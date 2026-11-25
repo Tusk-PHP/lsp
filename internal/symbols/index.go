@@ -797,6 +797,10 @@ func namespaceForFQN(fqn string) string {
 	return ""
 }
 
+func shortName(fqn string) string {
+	return fqn[strings.LastIndex(fqn, "\\")+1:]
+}
+
 // mergeEarlierLayer keeps what an earlier stub layer declared when a later one
 // only adds members to the same class, as version deltas do.
 func mergeEarlierLayer(sym, previous *Symbol) {
