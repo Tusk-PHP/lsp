@@ -101,6 +101,7 @@ func (s *Server) handleDidClose(msg *jsonRPCMessage) {
 	uri := params.TextDocument.URI
 	path := symbols.URIToPath(uri)
 	unsaved := s.docs.Close(uri)
+	s.clientURIs.forget(uri)
 	s.blade.forget(uri)
 	s.cancelDiagnostics(uri)
 	if s.analysis != nil {
