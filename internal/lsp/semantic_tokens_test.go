@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/document"
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
 func TestHandleSemanticTokensFull(t *testing.T) {
@@ -186,7 +187,7 @@ func TestHandleSemanticTokensFullAdvertisedInCapabilities(t *testing.T) {
 
 	root := testdataPath()
 	initID := h.send("initialize", map[string]interface{}{
-		"rootUri":      "file://" + root,
+		"rootUri":      symbols.PathToURI(root),
 		"capabilities": map[string]interface{}{},
 		"processId":    nil,
 	})

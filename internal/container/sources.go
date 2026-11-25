@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
@@ -294,7 +295,7 @@ func (set *bindingSet) ensure(serviceID, sourcePath string, pos textpos.Position
 	}
 	if binding, ok := set.bindings[serviceID]; ok {
 		if binding.DefinitionURI == "" {
-			binding.DefinitionURI = pathToFileURI(sourcePath)
+			binding.DefinitionURI = symbols.PathToURI(sourcePath)
 			binding.Definition = definition
 		}
 		if binding.Source == "" {
@@ -307,7 +308,7 @@ func (set *bindingSet) ensure(serviceID, sourcePath string, pos textpos.Position
 		Concrete:      serviceID,
 		Singleton:     true,
 		Source:        sourcePath,
-		DefinitionURI: pathToFileURI(sourcePath),
+		DefinitionURI: symbols.PathToURI(sourcePath),
 		Definition:    definition,
 	}
 	set.bindings[serviceID] = binding
