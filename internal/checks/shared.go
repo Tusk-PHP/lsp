@@ -72,14 +72,22 @@ func (s *Shared) ParseFile(source string, grammars phpparser.GrammarRange) *pars
 	return s.file
 }
 
-func (s *Shared) tree(source string, grammar token.Version) *fileSyntax {
-	if s == nil {
-		return newFileSyntax(source, grammar)
+func (s *Shared) tree(source string, file *parser.FileNode) *fileSyntax {
+	if s != nil && s.syntax != nil && s.syntax.src == source && s.syntax.tree.Version == file.Grammar {
+		return s.syntax
 	}
-	if s.syntax == nil || s.syntax.src != source || s.syntax.tree.Version != grammar {
-		s.syntax = newFileSyntax(source, grammar)
+	syntax := syntaxOf(source, file)
+	if s != nil {
+		s.syntax = syntax
 	}
-	return s.syntax
+	return syntax
+}
+
+func syntaxOf(source string, file *parser.FileNode) *fileSyntax {
+	if file.Tree == nil || file.Source != source {
+		return newFileSyntax(source, file.Grammar)
+	}
+	return &fileSyntax{src: source, tree: file.Tree, lines: ast.NewLines(source)}
 }
 
 type fileSyntax struct {

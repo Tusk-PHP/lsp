@@ -70,7 +70,7 @@ func (r *DeprecatedFunctionRule) Check(file *parser.FileNode, source string, ind
 	if file == nil {
 		return nil
 	}
-	syntax := r.Shared.tree(source, file.Grammar)
+	syntax := r.Shared.tree(source, file)
 	var findings []Finding
 	for _, call := range syntax.references().calls {
 		name, _, resolved := calledFunction(syntax.text(call.name), file.NamespaceAt(syntax.position(call.name)), file, index)
