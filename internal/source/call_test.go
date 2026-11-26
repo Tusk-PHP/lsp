@@ -8,6 +8,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
+	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
 func TestFunctionCallMarksOnlyANameCalledAsAFunction(t *testing.T) {
@@ -57,30 +58,29 @@ func TestFunctionCallMarksOnlyANameCalledAsAFunction(t *testing.T) {
 	}
 }
 
-func TestFunctionCallWithoutTokens(t *testing.T) {
-	if isCalled(nil, protocol.Range{End: protocol.Position{Line: 1, Character: 4}}) {
-		t.Error("no tokens, no call")
-	}
-}
-
 func TestCallAtFindsTheCalleeAndArgumentFromTokens(t *testing.T) {
 	cases := []struct {
 		src      string
 		ok       bool
 		callee   string
 		argument int
+		function bool
 	}{
-		{"area(|", true, "area", 0},
-		{"area($a, 'x, y', |", true, "area", 2},
-		{"area(f(1, 2), |", true, "area", 1},
-		{"area([1, 2, |", true, "area", 0},
-		{"area(\n    $a,\n    |", true, "area", 1},
-		{"$r->area($a, /* , */ |", true, "area", 1},
-		{"area(1); |", false, "", 0},
-		{"function () { |", false, "", 0},
-		{"area(function () { $x = [1]; }, |", true, "area", 1},
-		{"$fn(|", false, "", 0},
-		{"|", false, "", 0},
+		{"area(|", true, "area", 0, true},
+		{"area($a, 'x, y', |", true, "area", 2, true},
+		{"area(f(1, 2), |", true, "area", 1, true},
+		{"area([1, 2, |", true, "area", 0, true},
+		{"area(\n    $a,\n    |", true, "area", 1, true},
+		{"$r->area($a, /* , */ |", true, "area", 1, false},
+		{"area(1); |", false, "", 0, false},
+		{"function () { |", false, "", 0, false},
+		{"area(function () { $x = [1]; }, |", true, "area", 1, true},
+		{"$fn(|", true, "$fn", 0, false},
+		{"function &area(|", true, "area", 0, false},
+		{"f(); area(|", true, "area", 0, true},
+		{"#[Other([1]), Area(|", true, "Area", 0, false},
+		{"#[A] fn() => area(|", true, "area", 0, true},
+		{"|", false, "", 0, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.src, func(t *testing.T) {
@@ -88,15 +88,15 @@ func TestCallAtFindsTheCalleeAndArgumentFromTokens(t *testing.T) {
 			offset := strings.Index(src, "|")
 			src = src[:offset] + src[offset+1:]
 			pos := protocol.Position{Line: strings.Count(src[:offset], "\n"), Character: offset - strings.LastIndex(src[:offset], "\n") - 1}
-			callee, argument, ok := CallAt("file:///a.php", src, pos, phpparser.OnlyGrammar(token.Latest))
+			call, ok := CallAt(symbols.NewIndex(), "file:///a.php", src, pos)
 			if ok != tc.ok {
 				t.Fatalf("ok = %v, want %v", ok, tc.ok)
 			}
 			if !ok {
 				return
 			}
-			if callee.SymbolText != tc.callee || argument != tc.argument {
-				t.Errorf("callee %q, argument %d; want %q, %d", callee.SymbolText, argument, tc.callee, tc.argument)
+			if call.Name != tc.callee || call.Argument != tc.argument || call.Function != tc.function {
+				t.Errorf("callee %q, argument %d; want %q, %d", call.Name, call.Argument, tc.callee, tc.argument)
 			}
 		})
 	}
@@ -143,51 +143,130 @@ func TestMemberAccessReadsTheFormOfTheAccess(t *testing.T) {
 	}
 }
 
-func TestCalledVariableAtFindsOnlyAVariableBeingCalled(t *testing.T) {
+func TestCallAtFromADeclarationLexesOnlyFromThere(t *testing.T) {
+	cases := []struct {
+		name, src, from string
+		callee          string
+		argument        int
+		function        bool
+		unsure          bool
+	}{
+		{"a call after the declaration", "class A { function run() { area(1, |", "run", "area", 1, true, false},
+		{"a member call after the declaration", "class A { function run() { $this->area(|", "run", "area", 0, false, false},
+		{"the declaration's own parameters", "class A { function run($a, |", "run", "run", 1, false, false},
+		{"a call around the declaration", "area(new class { function run() {} }, |", "run", "area", 1, true, false},
+		{"an attribute in the declaration's parameters", "function run(#[Room(|", "run", "Room", 0, false, false},
+		{"a call in a parameter's default value", "function run($a = area(|", "run", "area", 0, false, true},
+		{"the declaration's name called on the next line", "f(run\n(|", "run", "run", 0, false, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			src := "<?php\n" + tc.src + "\n"
+			offset := strings.Index(src, "|")
+			src = src[:offset] + src[offset+1:]
+			call, _, ok := callBefore(src[:offset], uint32(strings.Index(src, tc.from)))
+			if !ok {
+				t.Fatal("no call")
+			}
+			if call.Name != tc.callee || call.Argument != tc.argument || call.Function != tc.function {
+				t.Errorf("got %+v, want %q argument %d function %v", call, tc.callee, tc.argument, tc.function)
+			}
+			whole, _, _ := callBefore(src[:offset], 0)
+			if tc.unsure {
+				whole.Function = false
+			}
+			if whole.Name != call.Name || whole.Offset != call.Offset || whole.Argument != call.Argument || whole.Function != call.Function {
+				t.Errorf("lexing the whole file gives %+v, from the declaration %+v", whole, call)
+			}
+		})
+	}
+}
+
+func TestCallAtOutsideTheSource(t *testing.T) {
+	idx := symbols.NewIndex()
+	for _, pos := range []protocol.Position{{Line: -1}, {Line: 5}} {
+		if _, ok := CallAt(idx, "file:///a.php", "<?php\nf(", pos); ok {
+			t.Errorf("%v: a call outside the source", pos)
+		}
+	}
+	for _, src := range []string{"<?php\n(", "(", "f"} {
+		if _, ok := CallAt(idx, "file:///a.php", src, protocol.Position{Line: strings.Count(src, "\n"), Character: 1}); ok {
+			t.Errorf("%q: no name before a parenthesis is no call", src)
+		}
+	}
+	if _, _, ok := callBefore("<?php\nf(", 7); !ok {
+		t.Error("a parenthesis that starts the lexed text is looked for again from the file's start")
+	}
+}
+
+func TestCallAtReadsTheNamespaceOfTheCall(t *testing.T) {
+	indexed := "<?php\nnamespace A;\nuse function B\\f as g;\nclass Room {\n    function run() {\n        g(1, 2);\n    }\n}\n"
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///room.php", indexed)
+	for _, tc := range []struct{ name, source string }{
+		{"the indexed text", indexed},
+		{"an edit after the declaration", strings.Replace(indexed, "        g(1", "        $x = 1;\n        g(1", 1)},
+		{"an edit before the declaration", strings.Replace(indexed, "Room", "Rooms", 1)},
+		{"a file that isn't indexed", indexed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			uri := "file:///room.php"
+			if tc.name == "a file that isn't indexed" {
+				uri = "file:///other.php"
+			}
+			offset := strings.Index(tc.source, "1, ") + len("1, ")
+			pos := protocol.Position{Line: strings.Count(tc.source[:offset], "\n"), Character: offset - strings.LastIndex(tc.source[:offset], "\n") - 1}
+			call, ok := CallAt(idx, uri, tc.source, pos)
+			if !ok || call.Name != "g" || call.Argument != 1 || !call.Function {
+				t.Fatalf("got %+v, want g's second argument", call)
+			}
+			if call.Namespace.Name != "A" || len(call.Namespace.Uses) != 1 || call.Namespace.Uses[0].Alias != "g" {
+				t.Errorf("namespace %+v, want A with g imported", call.Namespace)
+			}
+			if want := (protocol.Position{Line: pos.Line, Character: pos.Character - len("g(1, ")}); call.Position != want {
+				t.Errorf("callee at %v, want %v", call.Position, want)
+			}
+		})
+	}
+}
+
+func TestCallAtFindsAVariableBeingCalled(t *testing.T) {
 	cases := []struct {
 		src      string
 		name     string
 		argument int
+		found    bool
 	}{
-		{"$fn(|", "$fn", 0},
-		{"$fn(1, |", "$fn", 1},
-		{"$fn([1, 2], f(3), |", "$fn", 2},
-		{"$x = $greet('Hi', |)", "$greet", 1},
-		{"$obj->$method(|", "", 0},
-		{"Foo::$method(|", "", 0},
-		{"new $class(|", "", 0},
-		{"area(|", "", 0},
-		{"(|", "", 0},
-		{"$fn(1); |", "", 0},
+		{"$fn(|", "$fn", 0, true},
+		{"$fn(1, |", "$fn", 1, true},
+		{"$fn([1, 2], f(3), |", "$fn", 2, true},
+		{"$x = $greet('Hi', |)", "$greet", 1, true},
+		{"$obj->$method(|", "", 0, false},
+		{"Foo::$method(|", "", 0, false},
+		{"new $class(|", "", 0, false},
+		{"area(|", "area", 0, true},
+		{"(|", "", 0, false},
+		{"$fn(1); |", "", 0, false},
 	}
+	idx := symbols.NewIndex()
 	for _, tc := range cases {
 		cursor := strings.Index(tc.src, "|")
 		src := "<?php\n" + tc.src[:cursor] + tc.src[cursor+1:]
-		doc := NewDocument("file:///t.php", src, phpparser.OnlyGrammar(token.Latest))
-		name, at, argument, ok := doc.CalledVariableAt(protocol.Position{Line: 1, Character: cursor})
-		if tc.name == "" {
-			if ok {
-				t.Errorf("%q: want no called variable, got %s", tc.src, name)
-			}
+		call, ok := CallAt(idx, "file:///t.php", src, protocol.Position{Line: 1, Character: cursor})
+		if ok != tc.found {
+			t.Errorf("%q: found %v (%+v), want %v", tc.src, ok, call, tc.found)
 			continue
 		}
-		if !ok || name != tc.name || argument != tc.argument {
-			t.Errorf("%q: got %q argument %d (ok %v), want %q argument %d", tc.src, name, argument, ok, tc.name, tc.argument)
+		if !ok {
 			continue
 		}
-		if got := doc.Lines()[at.Line][at.Character:]; !strings.HasPrefix(got, tc.name) {
-			t.Errorf("%q: position points at %q, want the variable", tc.src, got)
+		if call.Name != tc.name || call.Argument != tc.argument || call.Variable != strings.HasPrefix(tc.name, "$") {
+			t.Errorf("%q: got %+v, want %q argument %d", tc.src, call, tc.name, tc.argument)
+			continue
 		}
-	}
-}
-
-func TestCallAtFindsANamedCallee(t *testing.T) {
-	src := "<?php\narea(1, f(2), "
-	callee, argument, ok := CallAt("file:///t.php", src, protocol.Position{Line: 1, Character: len("area(1, f(2), ")}, phpparser.OnlyGrammar(token.Latest))
-	if !ok || callee == nil || argument != 2 {
-		t.Fatalf("got callee %v argument %d ok %v, want area's third argument", callee, argument, ok)
-	}
-	if _, _, ok := CallAt("file:///t.php", "<?php\n$fn(1, ", protocol.Position{Line: 1, Character: len("$fn(1, ")}, phpparser.OnlyGrammar(token.Latest)); ok {
-		t.Error("a variable being called has no named callee")
+		line := strings.Split(src, "\n")[call.Position.Line]
+		if got := line[call.Position.Character:]; !strings.HasPrefix(got, tc.name) {
+			t.Errorf("%q: position points at %q, want the callee", tc.src, got)
+		}
 	}
 }

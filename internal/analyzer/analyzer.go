@@ -1081,12 +1081,15 @@ func (a *Analyzer) GetWorkspaceSymbols(query string) []protocol.SymbolInformatio
 }
 
 func (a *Analyzer) GetSignatureHelp(uri, source string, pos protocol.Position) *protocol.SignatureHelp {
-	doc := sourcectx.NewDocument(uri, source, a.index.GrammarOf(uri))
-	callee, activeParam, ok := doc.CallAt(pos)
+	call, ok := sourcectx.CallAt(a.index, uri, source, pos)
 	if !ok {
-		return a.closureSignatureHelp(doc, pos)
+		return nil
 	}
-	sym := a.symbolTarget(a.engine.Resolver(), uri, source, callee).sym
+	if call.Variable {
+		return a.closureSignatureHelp(uri, source, call)
+	}
+	activeParam := call.Argument
+	sym := a.calledSymbol(uri, source, call)
 	if sym == nil {
 		return nil
 	}
@@ -1112,13 +1115,10 @@ func (a *Analyzer) GetSignatureHelp(uri, source string, pos protocol.Position) *
 // closureSignatureHelp is the signature of a closure held in a variable
 // being called, `$fn(…)`, such as the Closure a partial application makes:
 // `$greet = greet(?, 'Hi'); $greet(` shows greet's open parameters.
-func (a *Analyzer) closureSignatureHelp(doc *sourcectx.Document, pos protocol.Position) *protocol.SignatureHelp {
-	name, at, activeParam, ok := doc.CalledVariableAt(pos)
-	if !ok {
-		return nil
-	}
+func (a *Analyzer) closureSignatureHelp(uri, source string, call sourcectx.Call) *protocol.SignatureHelp {
+	doc := sourcectx.NewDocument(uri, source, a.index.GrammarOf(uri))
 	r := a.engine.Resolver()
-	rt := r.CallableOf(r.ResolveVariableTypeTyped(name, doc.Lines(), at, doc.File()))
+	rt := r.CallableOf(r.ResolveVariableTypeTyped(call.Name, doc.Lines(), call.Position, doc.File()))
 	if rt.Callable == nil {
 		return nil
 	}
@@ -1141,13 +1141,22 @@ func (a *Analyzer) closureSignatureHelp(doc *sourcectx.Document, pos protocol.Po
 	if sig.Return != nil && sig.Return.FullString() != "" {
 		ret = sig.Return.FullString()
 	}
-	info.Label = name + "(" + strings.Join(params, ", ") + "): " + ret
+	info.Label = call.Name + "(" + strings.Join(params, ", ") + "): " + ret
+	activeParam := call.Argument
 	if len(params) == 0 {
 		activeParam = 0
 	} else if activeParam > len(params)-1 {
 		activeParam = len(params) - 1
 	}
 	return &protocol.SignatureHelp{Signatures: []protocol.SignatureInformation{info}, ActiveParameter: activeParam}
+}
+
+func (a *Analyzer) calledSymbol(uri, source string, call sourcectx.Call) *symbols.Symbol {
+	r := a.engine.Resolver()
+	if !call.Function {
+		return a.symbolTarget(r, uri, source, sourcectx.Analyze(uri, source, call.Position, a.index.GrammarOf(uri))).sym
+	}
+	return r.CalledFunction(call.Name, call.Namespace.View(&parser.FileNode{}))
 }
 
 // formatParams returns the parenthesized parameter list for a symbol, e.g.
