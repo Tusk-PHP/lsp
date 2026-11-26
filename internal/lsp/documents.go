@@ -32,7 +32,7 @@ func (s *Server) handleDidOpen(msg *jsonRPCMessage) {
 }
 
 func (s *Server) openDocument(uri string, version int, text string) document.Snapshot {
-	unsaved := s.index.GetFileSource(symbols.PathToURI(symbols.URIToPath(uri))) != text
+	unsaved := s.index.GetFileSource(uri) != text
 	return s.docs.Open(uri, version, text, unsaved)
 }
 
@@ -99,7 +99,6 @@ func (s *Server) handleDidClose(msg *jsonRPCMessage) {
 		return
 	}
 	uri := params.TextDocument.URI
-	path := symbols.URIToPath(uri)
 	unsaved := s.docs.Close(uri)
 	s.clientURIs.forget(uri)
 	s.blade.forget(uri)
@@ -116,7 +115,7 @@ func (s *Server) handleDidClose(msg *jsonRPCMessage) {
 			return
 		}
 		if unsaved || s.workspace.IsVendorFile(uri) {
-			s.queueRefresh([]string{path}, false)
+			s.queueRefresh([]string{symbols.URIToPath(uri)}, false)
 		}
 	})
 }
