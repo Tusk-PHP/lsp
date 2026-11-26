@@ -513,8 +513,11 @@ func (idx *Index) addDeclarationsLocked(uri string, decls []*Symbol, src SymbolS
 
 func (idx *Index) addDeclarationLocked(uri string, sym *Symbol, src SymbolSource) {
 	var previous *Symbol
-	if src == SourceBuiltin && sym.Kind == KindClass {
-		previous = idx.builtinLocked(sym.FQN)
+	if src == SourceBuiltin && sym.Kind.IsClassLike() {
+		previous = idx.symbols[sym.FQN]
+		if sym.Kind == KindClass {
+			previous = idx.builtinLocked(sym.FQN)
+		}
 	}
 	idx.addSymbolWithSource(uri, sym, src)
 	if !sym.Kind.IsClassLike() {
@@ -807,6 +810,10 @@ func namespaceForFQN(fqn string) string {
 	return ""
 }
 
+func shortName(fqn string) string {
+	return fqn[strings.LastIndex(fqn, "\\")+1:]
+}
+
 // mergeEarlierLayer keeps what an earlier stub layer declared when a later one
 // only adds members to the same class, as version deltas do.
 func mergeEarlierLayer(sym, previous *Symbol) {
@@ -821,6 +828,9 @@ func mergeEarlierLayer(sym, previous *Symbol) {
 		if !declared[child.Name] {
 			sym.Children = append(sym.Children, child)
 		}
+	}
+	if previous.URI == builtinRegistryURI {
+		return
 	}
 	if sym.DocComment == "" {
 		sym.DocComment = previous.DocComment
