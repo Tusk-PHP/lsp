@@ -491,13 +491,10 @@ func arrayKey(t *syntaxTree, key ast.Expr) string {
 }
 
 func literalValueType(t *syntaxTree, e ast.Expr) string {
-	switch n := e.(type) {
-	case *ast.Array:
-		rt := literalArrayType(t, n)
-		if rt.Shape != "" {
+	if n, ok := e.(*ast.Array); ok {
+		if rt := literalArrayType(t, n); rt.Shape != "" {
 			return rt.Shape
 		}
-		return "array"
 	}
 	if rt := literalNodeType(t, e); rt != "" {
 		return rt
