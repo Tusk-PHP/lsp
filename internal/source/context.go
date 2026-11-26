@@ -66,9 +66,7 @@ type NameContext struct {
 
 type CursorContext struct {
 	NameContext
-	Namespace string
-	Uses      []parser.UseNode
-	Scope     *Scope
+	Scope *Scope
 }
 
 func (c *CursorContext) Name() *NameContext {
@@ -130,11 +128,7 @@ func (d *Document) At(pos protocol.Position) *CursorContext {
 	if name == nil {
 		return nil
 	}
-	ctx := &CursorContext{NameContext: *name, Scope: at.scope}
-	if at.ns != nil {
-		ctx.Namespace, ctx.Uses = at.ns.Name, importsBefore(at.ns.Uses, pos.Line, pos.Character)
-	}
-	return ctx
+	return &CursorContext{NameContext: *name, Scope: at.scope}
 }
 
 func (d *Document) NameAt(pos protocol.Position) *NameContext {
@@ -164,7 +158,7 @@ func (d *Document) nameAt(pos protocol.Position) (*NameContext, cursorDeclaratio
 		Line:            line,
 		JoinedLine:      joinedLine,
 		JoinedWordStart: joinedWordStart,
-		File:            d.file,
+		File:            at.fileView(),
 		Called:          called,
 		FunctionCall:    called && accessKind == AccessNone,
 		Callback:        callbackAt(d.result.Tokens, d.lines, wordRange),
@@ -289,13 +283,29 @@ type cursorDeclarations struct {
 func declarationsAt(src string, tree *ast.File, file *parser.FileNode, pos protocol.Position) cursorDeclarations {
 	lines := ast.NewLines(src)
 	at := cursorDeclarations{src: src, file: file, pos: pos, lines: lines, offset: offsetOf(src, lines, pos), ns: file.NamespaceAt(pos.Line, pos.Character)}
+	var last *ast.Namespace
 	for _, stmt := range tree.Stmts {
 		if stmt.Bounds().Start > at.offset {
 			break
 		}
+		if ns, ok := stmt.(*ast.Namespace); ok {
+			last = ns
+		}
 		at.enclose(stmt)
 	}
+	if last != nil && last.Braced && at.offset > last.End {
+		at.ns = &parser.NamespaceNode{}
+	}
 	return at
+}
+
+func (at *cursorDeclarations) fileView() *parser.FileNode {
+	if at.ns == nil {
+		return at.file
+	}
+	view := *at.file
+	view.Namespace, view.Uses = at.ns.Name, importsBefore(at.ns.Uses, at.pos.Line, at.pos.Character)
+	return &view
 }
 
 func (at *cursorDeclarations) enclose(stmt ast.Stmt) {
