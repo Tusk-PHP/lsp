@@ -117,7 +117,7 @@ func TestIsNamespaceDeclaration(t *testing.T) {
 		"<?php namespace\\helper();":         false,
 		"<?php namespace":                    false,
 	} {
-		toks := Tokenize(src)
+		toks := tokensOf(src)
 		at := -1
 		for i, tok := range toks {
 			if tok.Kind == TokenNamespace {
