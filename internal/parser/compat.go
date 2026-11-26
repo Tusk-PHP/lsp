@@ -97,6 +97,7 @@ type ParamNode struct {
 	Attributes   []AttributeDef
 	Type         TypeNode
 	DefaultValue string
+	DefaultType  string
 	IsVariadic   bool
 	IsReference  bool
 	// DocComment is the parameter's own doc comment (PHP 8.6), written
@@ -138,6 +139,7 @@ type ConstantNode struct {
 	Name       string
 	Namespace  *NamespaceNode
 	Value      string
+	ValueType  string
 	Type       TypeNode
 	Visibility string
 	Attributes []AttributeDef
