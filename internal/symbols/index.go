@@ -783,6 +783,22 @@ func resolveNames(names []string, resolve func(string) string) []string {
 	return out
 }
 
+// enumInterfaces is what an enum implements: the interfaces it declares,
+// and UnitEnum, and BackedEnum for a backed enum, which PHP has every enum
+// implement without declaring them.
+func enumInterfaces(declared []string, backed bool) []string {
+	implicit := []string{"UnitEnum"}
+	if backed {
+		implicit = append(implicit, "BackedEnum")
+	}
+	for _, iface := range implicit {
+		if !slices.ContainsFunc(declared, func(d string) bool { return EqualFold(d, iface) }) {
+			declared = append(declared, iface)
+		}
+	}
+	return declared
+}
+
 func (idx *Index) clearParentLocked(fqn string) {
 	parent, ok := idx.inheritanceMap[fqn]
 	if !ok {
