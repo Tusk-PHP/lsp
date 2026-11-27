@@ -1,6 +1,8 @@
 package sourcectx
 
 import (
+	"cmp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -168,38 +170,66 @@ func (d *Document) At(pos protocol.Position) *CursorContext {
 }
 
 func (d *Document) NameAt(pos protocol.Position) *NameContext {
-	name, _ := d.nameAt(pos)
-	return name
+	return d.NamesAt([]protocol.Position{pos})[0]
 }
 
 func (d *Document) nameAt(pos protocol.Position) (*NameContext, cursorDeclarations) {
-	if pos.Line < 0 || pos.Line >= len(d.lines) {
-		return nil, cursorDeclarations{}
+	names, ats := d.namesAt([]protocol.Position{pos})
+	return names[0], ats[0]
+}
+
+// NamesAt is NameAt for each position, reading the syntax tree once for all
+// of them; a position outside the document gives nil.
+func (d *Document) NamesAt(positions []protocol.Position) []*NameContext {
+	names, _ := d.namesAt(positions)
+	return names
+}
+
+func (d *Document) namesAt(positions []protocol.Position) ([]*NameContext, []cursorDeclarations) {
+	names := make([]*NameContext, len(positions))
+	ats := make([]cursorDeclarations, len(positions))
+	inside := make([]int, 0, len(positions))
+	for i, pos := range positions {
+		if pos.Line < 0 || pos.Line >= len(d.lines) {
+			continue
+		}
+		ats[i] = cursorDeclarations{doc: d, pos: pos, offset: offsetOf(d.source, d.offsets, pos), ns: d.file.NamespaceAt(pos.Line, pos.Character)}
+		inside = append(inside, i)
 	}
-	line := d.lines[pos.Line]
-	word, wordRange := wordAtLine(line, pos)
-	joinedLine, joinedWordStart := resolve.JoinChainLines(d.lines, pos.Line, wordRange.Start.Character)
-	accessKind, subjectExpr := detectAccess(joinedLine, joinedWordStart)
-	called := isCalled(d.result.Tokens, wordRange)
-	at := d.declarationsAt(pos)
-	return &NameContext{
-		URI:             d.uri,
-		Position:        pos,
-		SymbolText:      word,
-		SymbolKind:      classifySymbolKind(word),
-		AccessKind:      accessKind,
-		SubjectExpr:     subjectExpr,
-		EnclosingFQN:    at.classFQN,
-		WordRange:       wordRange,
-		Line:            line,
-		JoinedLine:      joinedLine,
-		JoinedWordStart: joinedWordStart,
-		File:            d.views.at(at.ns, pos),
-		Called:          called,
-		FunctionCall:    called && accessKind == AccessNone,
-		Callback:        callbackAt(d.result.Tokens, d.lines, wordRange),
-		Declared:        isDeclared(d.result.Tokens, wordRange),
-	}, at
+	slices.SortStableFunc(inside, func(a, b int) int { return cmp.Compare(ats[a].offset, ats[b].offset) })
+	for _, stmt := range d.tree.Stmts {
+		if len(inside) == 0 || stmt.Bounds().Start > ats[inside[len(inside)-1]].offset {
+			break
+		}
+		encloseAll(ats, inside, stmt)
+	}
+	for _, i := range inside {
+		pos, at := positions[i], &ats[i]
+		line := d.lines[pos.Line]
+		word, wordRange := wordAtLine(line, pos)
+		joinedLine, joinedWordStart := resolve.JoinChainLines(d.lines, pos.Line, wordRange.Start.Character)
+		accessKind, subjectExpr := detectAccess(joinedLine, joinedWordStart)
+		called := isCalled(d.result.Tokens, wordRange)
+		names[i] = &NameContext{
+			URI:             d.uri,
+			Position:        pos,
+			SymbolText:      word,
+			SymbolKind:      classifySymbolKind(word),
+			AccessKind:      accessKind,
+			SubjectExpr:     subjectExpr,
+			EnclosingFQN:    at.classFQN,
+			WordRange:       wordRange,
+			Line:            line,
+			JoinedLine:      joinedLine,
+			JoinedWordStart: joinedWordStart,
+			File:            d.views.at(at.ns, pos),
+			Called:          called,
+			FunctionCall:    called && accessKind == AccessNone,
+			Callback:        callbackAt(d.result.Tokens, d.lines, wordRange),
+			Declared:        isDeclared(d.result.Tokens, wordRange),
+		}
+	}
+	return names, ats
 }
 
 func WordAt(source string, pos protocol.Position) (string, protocol.Range) {
@@ -316,21 +346,65 @@ type cursorDeclarations struct {
 	scopeFQN string
 }
 
-func (d *Document) declarationsAt(pos protocol.Position) cursorDeclarations {
-	at := cursorDeclarations{doc: d, pos: pos, offset: offsetOf(d.source, d.offsets, pos), ns: d.file.NamespaceAt(pos.Line, pos.Character)}
-	for _, stmt := range d.tree.Stmts {
-		if stmt.Bounds().Start > at.offset {
-			break
-		}
-		at.enclose(stmt)
+func encloseAll(ats []cursorDeclarations, byOffset []int, n ast.Node) {
+	span := n.Bounds()
+	lo := sort.Search(len(byOffset), func(k int) bool { return ats[byOffset[k]].offset >= span.Start })
+	hi := lo + sort.Search(len(byOffset)-lo, func(k int) bool { return ats[byOffset[lo+k]].offset > span.End })
+	inside := byOffset[lo:hi]
+	for _, i := range inside {
+		ats[i].enter(n)
 	}
-	return at
+	if len(inside) > 0 {
+		encloseChildren(ats, inside, n)
+	}
 }
 
-func (at *cursorDeclarations) enclose(n ast.Node) {
-	if span := n.Bounds(); at.offset < span.Start || at.offset > span.End {
-		return
+func encloseChildren(ats []cursorDeclarations, inside []int, n ast.Node) {
+	switch n := n.(type) {
+	case *ast.ClassDecl:
+		encloseAttributes(ats, inside, n.Attrs)
+		if n.Args != nil {
+			encloseAll(ats, inside, n.Args)
+		}
+		encloseMembers(ats, inside, n.Members)
+	case *ast.InterfaceDecl:
+		encloseAttributes(ats, inside, n.Attrs)
+		encloseMembers(ats, inside, n.Members)
+	case *ast.TraitDecl:
+		encloseAttributes(ats, inside, n.Attrs)
+		encloseMembers(ats, inside, n.Members)
+	case *ast.EnumDecl:
+		encloseAttributes(ats, inside, n.Attrs)
+		encloseMembers(ats, inside, n.Members)
+	default:
+		ast.Children(n, func(c ast.Node) { encloseAll(ats, inside, c) })
 	}
+}
+
+func encloseAttributes(ats []cursorDeclarations, inside []int, groups []*ast.AttributeGroup) {
+	for _, group := range groups {
+		if group != nil {
+			encloseAll(ats, inside, group)
+		}
+	}
+}
+
+func encloseMembers(ats []cursorDeclarations, inside []int, members []ast.Member) {
+	for k, m := 0, 0; k < len(inside); m++ {
+		offset := ats[inside[k]].offset
+		m += sort.Search(len(members)-m, func(j int) bool { return members[m+j].Bounds().End >= offset })
+		if m == len(members) {
+			return
+		}
+		start := members[m].Bounds().Start
+		k += sort.Search(len(inside)-k, func(j int) bool { return ats[inside[k+j]].offset >= start })
+		if k < len(inside) {
+			encloseAll(ats, inside[k:], members[m])
+		}
+	}
+}
+
+func (at *cursorDeclarations) enter(n ast.Node) {
 	switch n := n.(type) {
 	case *ast.ClassDecl:
 		if n.Name == nil {
@@ -338,45 +412,14 @@ func (at *cursorDeclarations) enclose(n ast.Node) {
 		} else {
 			at.enterClass(n.Name)
 		}
-		at.encloseAttributes(n.Attrs)
-		if n.Args != nil {
-			at.enclose(n.Args)
-		}
-		at.encloseMembers(n.Members)
-		return
 	case *ast.InterfaceDecl:
 		at.enterClass(n.Name)
-		at.encloseAttributes(n.Attrs)
-		at.encloseMembers(n.Members)
-		return
 	case *ast.TraitDecl:
 		at.enterClass(n.Name)
-		at.encloseAttributes(n.Attrs)
-		at.encloseMembers(n.Members)
-		return
 	case *ast.EnumDecl:
 		at.enterClass(n.Name)
-		at.encloseAttributes(n.Attrs)
-		at.encloseMembers(n.Members)
-		return
 	case *ast.Method, *ast.FunctionDecl, *ast.Closure, *ast.ArrowFunction:
 		at.scoped, at.scopeFQN = n, at.classFQN
-	}
-	ast.Children(n, at.enclose)
-}
-
-func (at *cursorDeclarations) encloseAttributes(groups []*ast.AttributeGroup) {
-	for _, group := range groups {
-		if group != nil {
-			at.enclose(group)
-		}
-	}
-}
-
-func (at *cursorDeclarations) encloseMembers(members []ast.Member) {
-	i := sort.Search(len(members), func(i int) bool { return members[i].Bounds().End >= at.offset })
-	for ; i < len(members) && members[i].Bounds().Start <= at.offset; i++ {
-		at.enclose(members[i])
 	}
 }
 
