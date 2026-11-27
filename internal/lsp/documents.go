@@ -136,6 +136,10 @@ func (s *Server) handleDidSave(msg *jsonRPCMessage) {
 	} else {
 		s.docs.MarkSaved(uri)
 	}
+	if s.workspace != nil {
+		saved := []string{symbols.URIToPath(uri)}
+		s.goSafe("workspace.NamesChanged", func() { s.workspace.NamesChanged(saved) })
+	}
 	if !isPHPDocument(uri) {
 		return
 	}
