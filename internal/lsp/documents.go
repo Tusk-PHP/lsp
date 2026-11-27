@@ -117,7 +117,7 @@ func (s *Server) handleDidClose(msg *jsonRPCMessage) {
 	s.docIndex.afterClose(uri, func() {
 		path, err := symbols.URIToPath(uri)
 		if err != nil {
-			s.workspace.RemoveFile(uri)
+			s.refreshModelsInBackground(s.workspace.RemoveFile(uri))
 			return
 		}
 		if unsaved || s.workspace.IsVendorFile(uri) {
