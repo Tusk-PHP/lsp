@@ -20,6 +20,7 @@ func (ws *Bootstrapped) updateFromTree(uri, source string) {
 	if path, err := symbols.URIToPath(uri); err != nil || !IsIDEHelperFile(path) {
 		ws.UpdateFile(uri, source)
 		ws.ValidationExtensions.IndexFile(uri, source)
+		ws.ValidationHelpers.IndexFile(uri, source)
 	}
 	if ws.RouteIndex != nil {
 		ws.RouteIndex.IndexFile(uri, source)
@@ -34,6 +35,7 @@ func (ws *Bootstrapped) RemoveFile(uri string) {
 
 func (ws *Bootstrapped) forgetProjectFile(uri string) {
 	ws.ViewData.IndexFile(uri, "")
+	ws.ValidationHelpers.IndexFile(uri, "")
 	ws.SymfonyCommands.UpdateFile(uri, "")
 	if ws.RouteIndex != nil {
 		ws.RouteIndex.RemoveFile(uri)
