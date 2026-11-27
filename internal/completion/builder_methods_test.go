@@ -50,6 +50,14 @@ func TestBuilderCompletesTheRelatedModelsColumnOfAnAggregate(t *testing.T) {
 	}
 	for _, code := range []string{
 		"<?php\nuse App\\Models\\Category;\nCategory::withSum('products', '‸')",
+		"<?php\nuse App\\Models\\Category;\nCategory::withMin('products as cheapest', '‸')",
+	} {
+		labels := completeMarked(p, code)
+		if !labels["price"] || labels["sort_order"] {
+			t.Errorf("%q: want the columns of Product, got %v", code, mapKeys(labels, 20))
+		}
+	}
+	for _, code := range []string{
 		"<?php\nuse App\\Models\\Product;\nProduct::withSum($relation, '‸')",
 		"<?php\nuse App\\Models\\Product;\nProduct::withCount('category', '‸')",
 		"<?php\nuse App\\Models\\Product;\nProduct::withSum('category', ['‸'])",

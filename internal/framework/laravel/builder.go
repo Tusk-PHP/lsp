@@ -3,6 +3,7 @@ package laravel
 import (
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -153,15 +154,23 @@ func IsLiveDBColumnProperty(m *symbols.Symbol) bool {
 	return m.Kind == symbols.KindProperty && m.IsVirtual && strings.HasPrefix(m.DocComment, DatabaseColumnDoc)
 }
 
+// RelatedModel returns the model a relation of model points to: the item
+// model of a to-many relation, typed Collection<int, X>, or the related model
+// of a to-one one, typed ?X. It returns "" when the relation's model can't be
+// told.
 func RelatedModel(index *symbols.Index, model, relation string) string {
 	for _, m := range index.GetClassMembers(model) {
-		if IsRelationProperty(m) && strings.TrimPrefix(m.Name, "$") == relation {
-			related, singular := strings.CutPrefix(m.Type, "?")
-			if !singular {
-				return ""
-			}
-			return related
+		if !IsRelationProperty(m) || strings.TrimPrefix(m.Name, "$") != relation {
+			continue
 		}
+		related := resolve.ParseGenericType(m.Type)
+		if n := len(related.Params); n > 0 {
+			return related.Params[n-1].FQN
+		}
+		if related.Nullable {
+			return related.FQN
+		}
+		return ""
 	}
 	return ""
 }

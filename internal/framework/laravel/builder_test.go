@@ -52,7 +52,7 @@ func TestBuilderArraysHoldNamesAsValuesOrKeys(t *testing.T) {
 
 func TestModelPropertyKinds(t *testing.T) {
 	relation := &symbols.Symbol{Kind: symbols.KindProperty, IsVirtual: true, Name: "$author", FQN: `App\Post::$author`, Type: `?App\User`, DocComment: "BelongsTo" + RelationDocSuffix}
-	many := &symbols.Symbol{Kind: symbols.KindProperty, IsVirtual: true, Name: "$comments", FQN: `App\Post::$comments`, Type: `Illuminate\Support\Collection`, DocComment: "HasMany" + RelationDocSuffix}
+	many := &symbols.Symbol{Kind: symbols.KindProperty, IsVirtual: true, Name: "$comments", FQN: `App\Post::$comments`, Type: `Illuminate\Support\Collection<int, App\Comment>`, DocComment: "HasMany" + RelationDocSuffix}
 	accessor := &symbols.Symbol{Kind: symbols.KindProperty, IsVirtual: true, Name: "$full", DocComment: AccessorDocPrefix + "getFullAttribute"}
 	column := &symbols.Symbol{Kind: symbols.KindProperty, IsVirtual: true, Name: "$title", FQN: `App\Post::$title`, DocComment: DatabaseColumnDoc}
 	declared := &symbols.Symbol{Kind: symbols.KindProperty, Name: "$table"}
@@ -77,7 +77,7 @@ func TestModelPropertyKinds(t *testing.T) {
 	for _, m := range []*symbols.Symbol{relation, many, column} {
 		idx.AddVirtualMember(`App\Post`, m)
 	}
-	for relationName, want := range map[string]string{"author": `App\User`, "comments": "", "title": "", "missing": ""} {
+	for relationName, want := range map[string]string{"author": `App\User`, "comments": `App\Comment`, "title": "", "missing": ""} {
 		if got := RelatedModel(idx, `App\Post`, relationName); got != want {
 			t.Errorf("RelatedModel(%s) = %q, want %q", relationName, got, want)
 		}
