@@ -30,6 +30,7 @@ type Provider struct {
 	authorization *frameworklaravel.Authorization
 	cfg           atomic.Pointer[config.Config]
 	coverage      *coverage.Store
+	validation    *frameworklaravel.ValidationRules
 }
 
 func NewProvider(index *symbols.Index, ca *container.ContainerAnalyzer, framework string) *Provider {
@@ -83,7 +84,8 @@ func (p *Provider) envKeyHover(ctx *sourcectx.CursorContext, pos protocol.Positi
 }
 
 func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol.Hover {
-	ctx := sourcectx.Analyze(p.index, uri, source, pos)
+	doc := sourcectx.IndexedDocument(p.index, uri, source)
+	ctx := doc.At(pos)
 	if ctx == nil {
 		return nil
 	}
@@ -110,6 +112,12 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 	// Check for config key hover: config('database.connections.mysql')
 	if hover := p.hoverConfigKey(line, pos.Character); hover != nil {
 		return hover
+	}
+
+	if ctx.InString && frameworklaravel.MayValidate(doc.Tokens(), source) {
+		if hover := p.hoverValidationRule(source, pos, file); hover != nil {
+			return hover
+		}
 	}
 
 	if isInStringLiteral(line, pos.Character) {
