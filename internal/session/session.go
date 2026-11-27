@@ -118,7 +118,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.hover.SetArrayResolver(arrays)
 	s.hover.SetTypedChainResolver(s.typedExpression)
 
-	validationRules := frameworklaravel.NewValidationRules(ws.Index, s.providers, read)
+	validationRules := frameworklaravel.NewValidationRules(ws.Index, ws.ValidationExtensions, read)
 	s.completion.SetValidationRules(validationRules)
 	s.hover.SetValidationRules(validationRules)
 
