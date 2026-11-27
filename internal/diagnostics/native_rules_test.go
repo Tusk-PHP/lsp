@@ -12,6 +12,14 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
+type stubAuthNames struct{}
+
+func (stubAuthNames) AuthName(*parser.FileNode, ast.CallArg) (frameworklaravel.AuthName, bool) {
+	return frameworklaravel.AuthName{}, false
+}
+
+func (stubAuthNames) ModelClass(*parser.FileNode, ast.Expr) string { return "" }
+
 func TestEveryRuleCodeIsEmittedByARule(t *testing.T) {
 	rules := NativeRules(NativeRulesOptions{
 		TypeResolver:           func(*parser.FileNode, ast.Expr) string { return "" },
@@ -19,6 +27,8 @@ func TestEveryRuleCodeIsEmittedByARule(t *testing.T) {
 		BuilderModelResolver:   func(*parser.FileNode, ast.Expr) frameworklaravel.QueriedModel { return frameworklaravel.QueriedModel{} },
 		BuilderMemberChecker:   &stubMemberChecker{},
 		ValidationRules:        frameworklaravel.NewValidationRules(symbols.NewIndex(), nil, nil, func(string) string { return "" }),
+		Authorization:          frameworklaravel.NewAuthorization("", symbols.NewIndex(), nil),
+		AuthNames:              stubAuthNames{},
 	}, &checks.Shared{})
 	emitted := map[rule.Code]bool{}
 	for _, r := range rules {
