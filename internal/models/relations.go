@@ -92,7 +92,7 @@ func extractEloquentRelations(model *symbols.Symbol, grammars phpparser.GrammarR
 		return nil
 	}
 	source := newModelSource(string(content), grammars)
-	classNode, decls := source.class(model.FQN)
+	classNode, _, decls := source.class(model.FQN)
 	if classNode == nil {
 		return nil
 	}

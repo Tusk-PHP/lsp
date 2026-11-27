@@ -400,8 +400,8 @@ class Author extends Model
 }
 
 func TestModelSourceOfAFileThatDidNotParseHasNoClass(t *testing.T) {
-	if class, methods := (modelSource{}).class(`App\Models\User`); class != nil || methods != nil {
-		t.Errorf("class = %+v, methods = %+v, want none", class, methods)
+	if class, decl, methods := (modelSource{}).class(`App\Models\User`); class != nil || decl != nil || methods != nil {
+		t.Errorf("class = %+v, decl = %+v, methods = %+v, want none", class, decl, methods)
 	}
 }
 
