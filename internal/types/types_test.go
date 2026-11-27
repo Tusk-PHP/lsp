@@ -201,3 +201,19 @@ func TestCompactWithNamesReplacesOnlyTypeNames(t *testing.T) {
 		t.Errorf("String() = %q, want the spaced form", got)
 	}
 }
+
+func TestMapNames(t *testing.T) {
+	expr := ParseTypeExpr(`?Collection<int, \App\Money|Money[]>`)
+	got := expr.MapNames(func(name string) string {
+		if name == "int" {
+			return name
+		}
+		return "[" + name + "]"
+	}).String()
+	if want := `?[Collection]<int, [\App\Money] | [Money][]>`; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if expr.Name != "Collection" {
+		t.Errorf("MapNames modified its receiver: %q", expr.Name)
+	}
+}
