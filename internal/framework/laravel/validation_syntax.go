@@ -28,6 +28,10 @@ type ValidationSyntax struct {
 	// IsSubtype reports whether child is parent or extends, implements or
 	// uses it.
 	IsSubtype func(child, parent string) bool
+	// Helper returns what a method of a class or trait supplies as rules
+	// when its returned value is used as validation rules elsewhere; nil
+	// follows no helper.
+	Helper func(class, method string) (RulesForm, bool)
 }
 
 // RuleString is a string literal Laravel reads as validation rules: a value
@@ -85,9 +89,10 @@ func (r RuleString) Segments(src string) []RuleSegment {
 // Validator::make(), Validator::validate(), validator() and the array a
 // form request's rules() returns; and in a Livewire component or form, the
 // rules of $this->validate() and validateOnly(), the array rules() returns,
-// the $rules property and #[Validate] and #[Rule] attributes. A rule built
-// at run time, by concatenation, interpolation or from a variable, is not
-// visited.
+// the $rules property and #[Validate] and #[Rule] attributes; and in what a
+// helper method returns into one of those (see ValidationHelpers). A rule
+// built at run time, by concatenation, interpolation or from a variable, is
+// not visited.
 func ValidationRuleStrings(src string, file *ast.File, syn ValidationSyntax, visit func(RuleString)) {
 	w := ruleWalk{src: src, syn: syn, visit: visit, keep: func(ast.Span) bool { return true }}
 	w.walk(file)
@@ -117,20 +122,32 @@ func ValidationRuleAt(src string, file *ast.File, syn ValidationSyntax, offset u
 }
 
 type ruleWalk struct {
-	src   string
-	syn   ValidationSyntax
-	keep  func(ast.Span) bool
-	visit func(RuleString)
+	src       string
+	syn       ValidationSyntax
+	keep      func(ast.Span) bool
+	visit     func(RuleString)
+	namespace string
 }
 
 func (w *ruleWalk) walk(root ast.Node) {
 	ast.Walk(root, func(n ast.Node) bool {
+		if ns, ok := n.(*ast.Namespace); ok {
+			w.namespace = ""
+			if ns.Name != nil {
+				w.namespace = ns.Name.Text(w.src)
+			}
+		}
 		if !w.keep(n.Bounds()) {
 			return false
 		}
 		switch n := n.(type) {
 		case *ast.ClassDecl:
-			w.rulesClass(n)
+			read := w.rulesClass(n)
+			if n.Name != nil {
+				w.helpers(n.Name, n.Members, read)
+			}
+		case *ast.TraitDecl:
+			w.helpers(n.Name, n.Members, false)
 		case *ast.MethodCall:
 			w.rulesArg(n.Args, w.methodRulesArg(n))
 		case *ast.StaticCall:
@@ -142,19 +159,22 @@ func (w *ruleWalk) walk(root ast.Node) {
 	})
 }
 
-func (w *ruleWalk) rulesClass(class *ast.ClassDecl) {
+// rulesClass visits the rules a class declares and reports whether that
+// included its rules() method, which a form request, a Livewire component and
+// a Livewire form use as rules.
+func (w *ruleWalk) rulesClass(class *ast.ClassDecl) bool {
 	for _, m := range class.Members {
 		if prop, ok := m.(*ast.Property); ok && w.keep(prop.Span) {
 			w.validateAttributes(prop.Attrs)
 		}
 	}
 	if class.Extends == nil {
-		return
+		return false
 	}
 	parent := w.syn.ClassName(class.Extends.Text(w.src))
 	livewire := w.syn.IsSubtype(parent, livewireComponent) || w.syn.IsSubtype(parent, livewireForm)
 	if !livewire && !w.syn.IsSubtype(parent, formRequest) {
-		return
+		return false
 	}
 	for _, m := range class.Members {
 		if !w.keep(m.Bounds()) {
@@ -180,6 +200,7 @@ func (w *ruleWalk) rulesClass(class *ast.ClassDecl) {
 			}
 		}
 	}
+	return true
 }
 
 func (w *ruleWalk) validateAttributes(groups []*ast.AttributeGroup) {
@@ -204,6 +225,33 @@ func (w *ruleWalk) validateAttributes(groups []*ast.AttributeGroup) {
 				}
 			}
 		}
+	}
+}
+
+func (w *ruleWalk) helpers(name *ast.Identifier, members []ast.Member, rulesRead bool) {
+	if w.syn.Helper == nil {
+		return
+	}
+	class := name.Text(w.src)
+	if w.namespace != "" {
+		class = w.namespace + `\` + class
+	}
+	for _, m := range members {
+		method, ok := m.(*ast.Method)
+		if !ok || method.Body == nil || !w.keep(method.Span) || (rulesRead && strings.EqualFold(method.Name.Text(w.src), "rules")) {
+			continue
+		}
+		form, ok := w.syn.Helper(class, method.Name.Text(w.src))
+		if !ok {
+			continue
+		}
+		w.returned(method.Body, func(value ast.Expr) {
+			if rules, isArray := value.(*ast.Array); isArray && form == RulesArray {
+				w.rules(rules)
+			} else if form == FieldRules {
+				w.fieldRules(value)
+			}
+		})
 	}
 }
 
