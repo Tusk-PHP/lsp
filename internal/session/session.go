@@ -101,12 +101,14 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	if ws.RouteIndex != nil {
 		s.completion.SetLaravelRouteIndex(ws.RouteIndex)
 	}
+	s.completion.SetLaravelAuthorization(ws.Authorization)
 	s.completion.SetViewResolver(ws.Views)
 	s.completion.SetTranslationResolver(ws.Translations)
 	s.completion.SetSymfonyTranslationResolver(s.symfonyTranslations)
 	s.completion.SetSymfonyCommands(ws.SymfonyCommands)
 
 	s.hover = hover.NewProvider(ws.Index, ws.Container, ws.Framework)
+	s.hover.SetLaravelAuthorization(ws.Authorization)
 	s.hover.SetArrayResolver(ws.ArrayKeys)
 	s.hover.SetEnvKeys(ws.EnvKeys)
 
@@ -116,6 +118,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	if ws.RouteIndex != nil {
 		s.analyzer.SetLaravelRouteIndex(ws.RouteIndex)
 	}
+	s.analyzer.SetLaravelAuthorization(ws.Authorization)
 	s.analyzer.SetViewResolver(ws.Views)
 	s.analyzer.SetTranslationResolver(ws.Translations)
 	s.analyzer.SetEnvKeys(ws.EnvKeys)

@@ -160,6 +160,9 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 	ws.NamesChanged(r.Paths)
 	if out.Composer {
 		ws.rereadAutoload()
+		if ws.Authorization != nil {
+			ws.Authorization.ComposerChanged(ws.autoload())
+		}
 	}
 	if out.Vendor {
 		out.VendorFiles = ws.indexComposerDependencies(r.editorOwns)

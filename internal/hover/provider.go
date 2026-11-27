@@ -27,6 +27,7 @@ type Provider struct {
 	framework     string
 	arrayResolver *models.FrameworkArrayResolver
 	envKeys       *frameworklaravel.EnvKeys
+	authorization *frameworklaravel.Authorization
 	cfg           atomic.Pointer[config.Config]
 	coverage      *coverage.Store
 }
@@ -47,6 +48,12 @@ func (p *Provider) SetArrayResolver(resolver *models.FrameworkArrayResolver) {
 
 func (p *Provider) SetEnvKeys(keys *frameworklaravel.EnvKeys) {
 	p.envKeys = keys
+}
+
+// SetLaravelAuthorization sets the Gate abilities and middleware names hover
+// describes in the arguments that take them.
+func (p *Provider) SetLaravelAuthorization(authorization *frameworklaravel.Authorization) {
+	p.authorization = authorization
 }
 
 // SetConfig stores the server config so hover can read live settings (e.g.
@@ -91,6 +98,13 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 
 	if base, path, key, ok := arrayKeyAt(ctx); ok {
 		return p.hoverArrayKey(r, file, base, path, key)
+	}
+	if p.framework == "laravel" && p.authorization != nil {
+		if arg, ok := ctx.CallArg(); ok && arg.Value == ast.ArgString {
+			if name, ok := frameworklaravel.AuthNameArg(r, p.index, file, arg); ok {
+				return p.hoverAuthName(r, file, name)
+			}
+		}
 	}
 
 	// Check for config key hover: config('database.connections.mysql')

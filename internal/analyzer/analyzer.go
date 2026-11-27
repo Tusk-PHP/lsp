@@ -26,6 +26,7 @@ type Analyzer struct {
 	engine              *resolve.Engine
 	framework           string
 	routes              *frameworklaravel.RouteIndex
+	authorization       *frameworklaravel.Authorization
 	views               *frameworklaravel.Views
 	translations        *frameworklaravel.TranslationResolver
 	envKeys             *frameworklaravel.EnvKeys
@@ -82,6 +83,12 @@ func (a *Analyzer) SetClientCommands(commands []protocol.CommandName) {
 	for _, c := range commands {
 		a.clientCommands[c] = true
 	}
+}
+
+// SetLaravelAuthorization sets the Gate abilities and middleware names that
+// definition follows from the arguments that take them.
+func (a *Analyzer) SetLaravelAuthorization(authorization *frameworklaravel.Authorization) {
+	a.authorization = authorization
 }
 
 func (a *Analyzer) SetLaravelRouteIndex(routeIndex *frameworklaravel.RouteIndex) {
@@ -311,6 +318,11 @@ func (a *Analyzer) definitionForCallArg(r *resolve.Resolver, arg ast.CallArg, fi
 	if a.framework == "laravel" && a.envKeys != nil {
 		if env, ok := frameworklaravel.EnvKeyArg(arg, a.index, file); ok {
 			return envKeyLocation(a.envKeys.Definition(env.Key))
+		}
+	}
+	if a.framework == "laravel" && a.authorization != nil {
+		if name, ok := frameworklaravel.AuthNameArg(r, a.index, file, arg); ok {
+			return a.authNameDefinition(r, file, name)
 		}
 	}
 	if a.framework == "symfony" {
