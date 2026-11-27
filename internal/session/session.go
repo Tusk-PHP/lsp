@@ -112,7 +112,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.hover.SetArrayResolver(ws.ArrayKeys)
 	s.hover.SetEnvKeys(ws.EnvKeys)
 
-	validationRules := frameworklaravel.NewValidationRules(ws.Index, s.providers, read)
+	validationRules := frameworklaravel.NewValidationRules(ws.Index, ws.ValidationExtensions, read)
 	s.completion.SetValidationRules(validationRules)
 	s.hover.SetValidationRules(validationRules)
 
