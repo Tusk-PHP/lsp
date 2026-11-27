@@ -87,9 +87,9 @@ func newModelSource(source string, grammars phpparser.GrammarRange) modelSource 
 	return modelSource{src: source, file: file, classDecls: classDecls}
 }
 
-func (m modelSource) class(fqn string) (*parser.ClassNode, map[string]*ast.Method) {
+func (m modelSource) class(fqn string) (*parser.ClassNode, *ast.ClassDecl, map[string]*ast.Method) {
 	if m.file == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	for i := range m.file.Classes {
 		if m.file.Classes[i].FullName != fqn {
@@ -101,9 +101,9 @@ func (m modelSource) class(fqn string) (*parser.ClassNode, map[string]*ast.Metho
 				methods[method.Name.Bounds().Text(m.src)] = method
 			}
 		}
-		return &m.file.Classes[i], methods
+		return &m.file.Classes[i], m.classDecls[i], methods
 	}
-	return nil, nil
+	return nil, nil, nil
 }
 
 func (m modelSource) resolve(name string) string {
@@ -143,13 +143,10 @@ func (m modelSource) relatedClass(e ast.Expr) string {
 		return strings.TrimPrefix(name, "\\")
 	}
 	fetch, ok := e.(*ast.ClassConstFetch)
-	if !ok || !strings.EqualFold(m.text(fetch.Name), "class") {
+	if !ok {
 		return ""
 	}
-	if class, ok := fetch.Class.(*ast.ConstFetch); ok && class.Name != nil {
-		return m.resolve(m.text(class.Name))
-	}
-	return ""
+	return m.classConst(fetch)
 }
 
 func (m modelSource) classArgument(call *ast.MethodCall, position int) string {
@@ -157,6 +154,17 @@ func (m modelSource) classArgument(call *ast.MethodCall, position int) string {
 		return ""
 	}
 	return m.relatedClass(call.Args.Args[position].Value)
+}
+
+func (m modelSource) classConst(fetch *ast.ClassConstFetch) string {
+	if !strings.EqualFold(m.text(fetch.Name), "class") {
+		return ""
+	}
+	class, ok := fetch.Class.(*ast.ConstFetch)
+	if !ok || class.Name == nil {
+		return ""
+	}
+	return m.resolve(m.text(class.Name))
 }
 
 func (r modelRelationMethod) returnType(declaring string) string {
@@ -218,10 +226,10 @@ func relationClass(kind string) string {
 
 var throughRelations = map[string]bool{"HasOneThrough": true, "HasManyThrough": true}
 
-// analyzeModelSource injects the relations and accessors model declares in
-// source, the text of the file that declares it.
+// analyzeModelSource injects the relations, accessors and attribute casts
+// model declares in source, the text of the file that declares it.
 func analyzeModelSource(index *symbols.Index, model *symbols.Symbol, source modelSource) {
-	classNode, decls := source.class(model.FQN)
+	classNode, decl, decls := source.class(model.FQN)
 	if classNode == nil {
 		return
 	}
@@ -279,6 +287,7 @@ func analyzeModelSource(index *symbols.Index, model *symbols.Symbol, source mode
 			})
 		}
 	}
+	injectCasts(index, model, source, decl, decls)
 }
 
 const modelCollectionFactory = "newCollection"
