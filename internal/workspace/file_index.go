@@ -23,6 +23,7 @@ func (ws *Bootstrapped) updateFromTree(uri, source string) {
 	if ws.RouteIndex != nil {
 		ws.RouteIndex.IndexFile(uri, source)
 	}
+	ws.Authorization.IndexFile(uri, source)
 }
 
 func (ws *Bootstrapped) RemoveFile(uri string) {
@@ -36,4 +37,5 @@ func (ws *Bootstrapped) forgetProjectFile(uri string) {
 	if ws.RouteIndex != nil {
 		ws.RouteIndex.RemoveFile(uri)
 	}
+	ws.Authorization.IndexFile(uri, "")
 }
