@@ -72,6 +72,7 @@ class Marker {}
 class Other { #[Marker] public function g() {} }
 `
 	idx := symbols.NewIndex()
+	idx.RegisterBuiltins()
 	idx.IndexFile("file:///test.php", source)
 	var got []string
 	for _, f := range (&InvalidOverrideRule{}).Check(parser.ParseFile(source, token.Latest), source, idx) {
