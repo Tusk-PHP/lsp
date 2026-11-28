@@ -17,7 +17,7 @@ func TestCastAttributesCompleteAsWhatTheyAreCastTo(t *testing.T) {
 	dir := t.TempDir()
 	index := func(name, src string) {
 		writeProjectFile(t, dir, name, src)
-		idx.IndexFile("file://"+filepath.Join(dir, name), src)
+		idx.IndexFile(symbols.PathToURI(filepath.Join(dir, name)), src)
 	}
 	index("Order.php", `<?php
 namespace App\Models;

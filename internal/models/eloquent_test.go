@@ -459,6 +459,7 @@ class Category extends Model
     public function owner() { return $this->morphTo(); }
     public function shipment() { return $this->hasOneThrough(Shipment::class); }
     public function related($class) { return $this->hasMany($class::class); }
+    public function constant() { return $this->hasMany(Product::MODEL); }
     public function typed(): HasMany { return $this->hasMany(Product::class); }
     /** @return HasMany<Product, $this> */
     public function documented() { return $this->hasMany(Product::class); }
@@ -479,6 +480,7 @@ class Category extends Model
 		"owner":      `Illuminate\Database\Eloquent\Relations\MorphTo`,
 		"shipment":   `Illuminate\Database\Eloquent\Relations\HasOneThrough`,
 		"related":    `Illuminate\Database\Eloquent\Relations\HasMany`,
+		"constant":   `Illuminate\Database\Eloquent\Relations\HasMany`,
 		"typed":      `Illuminate\Database\Eloquent\Relations\HasMany`,
 		"documented": "",
 	} {
