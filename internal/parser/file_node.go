@@ -17,9 +17,6 @@ func ParseFile(source string, version token.Version) *FileNode {
 }
 
 func ParseFileIn(source string, grammars phpparser.GrammarRange) *FileNode {
-	if !HasOpenTag(source) {
-		return newFileNode(source, grammars.ParseCode(source))
-	}
 	return newFileNode(source, grammars.Parse(source))
 }
 

@@ -1,8 +1,10 @@
 package parser
 
 import (
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"testing"
+
+	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 )
 
 func TestTokenizeSkipsInlineHTML(t *testing.T) {
@@ -36,10 +38,18 @@ func TestTokenizeSkipsInlineHTML(t *testing.T) {
 	}
 }
 
-func TestTokenizeWithoutOpenTagIsPHP(t *testing.T) {
-	src := "class Foo { function bar() {} }"
-	if got := ParseFile(src, token.Latest); got == nil || len(got.Classes) != 1 {
-		t.Fatalf("a snippet without <?php should still parse as PHP: %+v", got)
+func TestFileWithoutOpenTagIsInlineHTML(t *testing.T) {
+	for _, src := range []string{"<div></div>\n", "class Foo { function bar() {} }"} {
+		got := ParseFile(src, token.Latest)
+		if got == nil || len(got.Classes) != 0 || len(got.Errors) != 0 {
+			t.Errorf("%q: PHP reads a file without <?php as inline HTML, got %+v", src, got)
+		}
+	}
+}
+
+func TestFileWithoutOpenTagIsParsedOnceInARange(t *testing.T) {
+	if got := ParseFileIn("<div></div>\n", phpparser.AnyGrammar()); got == nil || got.Grammar != token.Latest {
+		t.Errorf("inline HTML parses cleanly with the newest grammar, got %+v", got)
 	}
 }
 
