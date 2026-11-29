@@ -171,6 +171,8 @@ func TestQualifyResolvesOnlyTheNamesOfAUnion(t *testing.T) {
 		`\Other\Thing|Local`:           `Other\Thing|App\View\Components\Local`,
 		"array<int|string, User>|User": `array<int | string, User>|App\Models\User`,
 		"(User&Countable)|null":        "(User & Countable)|null",
+		"int|User":                     `int|App\Models\User`,
+		"string":                       "string",
 	} {
 		st := &typingState{visiting: map[string]bool{}, files: map[string]siteFile{}}
 		if got := vt.qualify(typ, uri, st); got != want {
