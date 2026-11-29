@@ -25,6 +25,8 @@ use function Other\helper;
 		`HELPER`:                         `Other\helper`,
 		`lib\run`:                        `Vendor\Lib\run`,
 		`strlen`:                         `App\strlen Global fallback`,
+		`namespace\run`:                  `App\run`,
+		`NameSpace\Sub\run`:              `App\Sub\run`,
 	}
 	for name, want := range cases {
 		got, ok := FunctionNames(name, file)
