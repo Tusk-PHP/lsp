@@ -18,7 +18,7 @@ type NativeRulesOptions struct {
 func EditRules(opts NativeRulesOptions, shared *checks.Shared) []checks.Rule {
 	typeResolver := MemoizeTypeResolver(opts.TypeResolver)
 	uses := &checks.MemberUseCache{Shared: shared}
-	deprecatedFunctions := &checks.DeprecatedFunctionRule{}
+	deprecatedFunctions := &checks.DeprecatedFunctionRule{Shared: shared}
 	deprecatedSyntax := &checks.DeprecatedSyntaxRule{Shared: shared}
 	if opts.BuiltinUnavailableRule != nil {
 		deprecatedFunctions.PHPVersion = opts.BuiltinUnavailableRule.PHPVersion
@@ -27,14 +27,16 @@ func EditRules(opts NativeRulesOptions, shared *checks.Shared) []checks.Rule {
 	rules := []checks.Rule{
 		&checks.SyntaxErrorRule{},
 		&checks.AbstractInConcreteRule{},
-		&checks.UnknownClassRule{},
-		&checks.UnknownFunctionRule{},
+		&checks.UnknownClassRule{Shared: shared},
+		&checks.UnknownFunctionRule{Shared: shared},
 	}
 	if opts.TypeResolver != nil {
 		rules = append(rules, &checks.UnknownMemberRule{TypeResolver: typeResolver, ConventionMethod: frameworklaravel.ConventionMethod, Shared: shared})
 	}
 	if opts.BuiltinUnavailableRule != nil {
-		rules = append(rules, opts.BuiltinUnavailableRule)
+		builtins := *opts.BuiltinUnavailableRule
+		builtins.Shared = shared
+		rules = append(rules, &builtins)
 	}
 	rules = append(rules,
 		&checks.UnusedImportsRule{},
@@ -57,17 +59,17 @@ func EditRules(opts NativeRulesOptions, shared *checks.Shared) []checks.Rule {
 	)
 }
 
-func SaveRules(opts NativeRulesOptions) []checks.Rule {
+func SaveRules(opts NativeRulesOptions, shared *checks.Shared) []checks.Rule {
 	var rules []checks.Rule
 	if opts.TypeResolver != nil {
 		rules = append(rules, &checks.RedundantNullsafeRule{TypeResolver: opts.TypeResolver})
 	}
 	if opts.BuilderModelResolver != nil && opts.BuilderMemberChecker != nil {
-		rules = append(rules, &checks.InvalidBuilderArgRule{ModelResolver: opts.BuilderModelResolver, Members: opts.BuilderMemberChecker})
+		rules = append(rules, &checks.InvalidBuilderArgRule{ModelResolver: opts.BuilderModelResolver, Members: opts.BuilderMemberChecker, Shared: shared})
 	}
 	return rules
 }
 
-func NativeRules(opts NativeRulesOptions) []checks.Rule {
-	return append(EditRules(opts, &checks.Shared{}), SaveRules(opts)...)
+func NativeRules(opts NativeRulesOptions, shared *checks.Shared) []checks.Rule {
+	return append(EditRules(opts, shared), SaveRules(opts, shared)...)
 }
