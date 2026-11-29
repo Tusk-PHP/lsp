@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/php/token"
@@ -59,5 +60,37 @@ $x = new class {
 		if got := [2]int{c.start, c.end}; got != c.want {
 			t.Errorf("%s: lines %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+func TestTheStructParserEndsDeclarationsOnTheirClosingLine(t *testing.T) {
+	source := `<?php
+class One { private $x; }
+class Two { public function f() { return 1; }
+
+    abstract public function g();
+
+
+}
+interface Shape { public function area(): float; }
+
+trait Named { }
+
+enum Suit { case Hearts; }
+
+function helper() { }
+
+$after = new class { };
+
+`
+	result := New().Parse(source)
+	got := []int{
+		result.Classes[0].EndLine, result.Classes[1].EndLine, result.Classes[1].Methods[0].EndLine, result.Classes[1].Methods[1].EndLine,
+		result.Interfaces[0].EndLine, result.Traits[0].EndLine, result.Enums[0].EndLine, result.Functions[0].EndLine,
+		result.AnonymousClasses[0].EndLine,
+	}
+	want := []int{1, 7, 2, 4, 8, 10, 12, 14, 16}
+	if !slices.Equal(got, want) {
+		t.Errorf("end lines = %v, want %v", got, want)
 	}
 }
