@@ -568,22 +568,21 @@ func isFunctionSymbol(sym *symbols.Symbol) bool {
 }
 
 func functionExists(name string, file *parser.FileNode, index *symbols.Index) bool {
+	_, exists, ok := calledFunction(name, file, index)
+	return !ok || exists
+}
+
+func calledFunction(name string, file *parser.FileNode, index *symbols.Index) (fqn string, exists, ok bool) {
 	fqns, ok := resolve.FunctionNames(name, file)
 	if !ok || len(fqns) == 0 {
-		return true
+		return "", false, false
 	}
 	for _, fqn := range fqns {
-		if localFunctionExists(fqn, file) {
-			return true
-		}
-		if index == nil {
-			continue
-		}
-		if index.LookupFold(fqn, isFunctionSymbol) != nil {
-			return true
+		if localFunctionExists(fqn, file) || index != nil && index.LookupFold(fqn, isFunctionSymbol) != nil {
+			return fqn, true, true
 		}
 	}
-	return false
+	return fqns[len(fqns)-1], false, true
 }
 
 // memberAccess describes how a member is used, which decides the magic methods
