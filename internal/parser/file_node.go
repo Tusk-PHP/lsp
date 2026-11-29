@@ -16,7 +16,7 @@ func ParseFile(source string, version token.Version) *FileNode {
 }
 
 func ParseFileIn(source string, grammars phpparser.GrammarRange) *FileNode {
-	return newFileNode(source, ParseTreeIn(source, grammars))
+	return FileNodeOf(source, ParseTreeIn(source, grammars))
 }
 
 func ParseTree(source string, version token.Version) *ast.File {
@@ -51,7 +51,7 @@ type fileNodeBuilder struct {
 	fileHash string
 }
 
-func newFileNode(src string, tree *ast.File) (file *FileNode) {
+func FileNodeOf(src string, tree *ast.File) (file *FileNode) {
 	defer func() {
 		if r := recover(); r != nil {
 			if strict.Enabled() {
