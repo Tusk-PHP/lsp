@@ -45,19 +45,25 @@ func (s declScope) declaresFunctions() bool {
 }
 
 type fileNodeBuilder struct {
-	src      string
-	lines    ast.Lines
-	file     *FileNode
-	fileHash string
+	src        string
+	lines      ast.Lines
+	file       *FileNode
+	fileHash   string
+	classDecls []*ast.ClassDecl
 }
 
-func FileNodeOf(src string, tree *ast.File) (file *FileNode) {
+func FileNodeOf(src string, tree *ast.File) *FileNode {
+	file, _ := FileNodeWithClassDecls(src, tree)
+	return file
+}
+
+func FileNodeWithClassDecls(src string, tree *ast.File) (file *FileNode, decls []*ast.ClassDecl) {
 	defer func() {
 		if r := recover(); r != nil {
 			if strict.Enabled() {
 				panic(r)
 			}
-			file = nil
+			file, decls = nil, nil
 		}
 	}()
 	b := &fileNodeBuilder{src: src, lines: ast.NewLines(src), file: &FileNode{Grammar: tree.Version}}
@@ -68,7 +74,7 @@ func FileNodeOf(src string, tree *ast.File) (file *FileNode) {
 		line, col := b.position(e.Start)
 		b.file.Errors = append(b.file.Errors, ParseError{Message: e.Message, Line: line, Column: col})
 	}
-	return b.file
+	return b.file, b.classDecls
 }
 
 func (b *fileNodeBuilder) position(offset uint32) (line, col int) {
@@ -123,6 +129,7 @@ func (b *fileNodeBuilder) visit(n ast.Node, scope declScope) {
 	case *ast.ClassDecl:
 		if scope.declaresClasses() {
 			b.file.Classes = append(b.file.Classes, b.class(n, scope == scopeBlock))
+			b.classDecls = append(b.classDecls, n)
 		}
 		scope = scopeClass
 	case *ast.InterfaceDecl:
