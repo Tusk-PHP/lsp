@@ -36,7 +36,7 @@ func (a AttributeArg) String() string {
 	if a.Name == "" {
 		return a.Value
 	}
-	return a.Name + ":" + a.Value
+	return a.Name + ": " + a.Value
 }
 
 func (args AttributeArgs) String() string {
