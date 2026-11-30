@@ -66,7 +66,8 @@ type NameContext struct {
 
 type CursorContext struct {
 	NameContext
-	Scope *Scope
+	Scope  *Scope
+	NewUse UseSite
 }
 
 func (c *CursorContext) Name() *NameContext {
@@ -128,7 +129,7 @@ func (d *Document) At(pos protocol.Position) *CursorContext {
 	if name == nil {
 		return nil
 	}
-	return &CursorContext{NameContext: *name, Scope: at.scope}
+	return &CursorContext{NameContext: *name, Scope: at.scope, NewUse: at.newUse}
 }
 
 func (d *Document) NameAt(pos protocol.Position) *NameContext {
@@ -278,11 +279,13 @@ type cursorDeclarations struct {
 	ns       *parser.NamespaceNode
 	classFQN string
 	scope    *Scope
+	newUse   UseSite
 }
 
 func declarationsAt(src string, tree *ast.File, file *parser.FileNode, pos protocol.Position) cursorDeclarations {
 	lines := ast.NewLines(src)
 	at := cursorDeclarations{src: src, file: file, pos: pos, lines: lines, offset: offsetOf(src, lines, pos), ns: file.NamespaceAt(pos.Line, pos.Character)}
+	at.newUse = useSitesOf(src, lines, tree).at(at.offset)
 	for _, stmt := range tree.Stmts {
 		if stmt.Bounds().Start > at.offset {
 			break
