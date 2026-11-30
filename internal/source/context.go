@@ -296,12 +296,7 @@ func declarationsAt(src string, tree *ast.File, file *parser.FileNode, pos proto
 }
 
 func (at *cursorDeclarations) fileView() *parser.FileNode {
-	if at.ns == nil {
-		return at.file
-	}
-	view := *at.file
-	view.Namespace, view.Uses = at.ns.Name, importsBefore(at.ns.Uses, at.pos.Line, at.pos.Character)
-	return &view
+	return blockView(at.file, at.ns, at.pos)
 }
 
 func (at *cursorDeclarations) enclose(stmt ast.Stmt) {

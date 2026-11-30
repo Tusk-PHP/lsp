@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/php/lexer"
 	"github.com/Tusk-PHP/lsp/internal/php/token"
@@ -14,6 +15,34 @@ import (
 type UseSite struct {
 	Line     int
 	separate bool
+}
+
+// Imports answers, for positions in one file, the file as the namespace
+// block there sees it and where a new import goes in that block.
+type Imports struct {
+	src   string
+	lines ast.Lines
+	file  *parser.FileNode
+	sites *useSites
+}
+
+func ImportsOf(src string, tree *ast.File, file *parser.FileNode) *Imports {
+	lines := ast.NewLines(src)
+	return &Imports{src: src, lines: lines, file: file, sites: useSitesOf(src, lines, tree)}
+}
+
+func (im *Imports) At(pos protocol.Position) (*parser.FileNode, UseSite) {
+	view := blockView(im.file, im.file.NamespaceAt(pos.Line, pos.Character), pos)
+	return view, im.sites.at(offsetOf(im.src, im.lines, pos))
+}
+
+func blockView(file *parser.FileNode, ns *parser.NamespaceNode, pos protocol.Position) *parser.FileNode {
+	if ns == nil {
+		return file
+	}
+	view := *file
+	view.Namespace, view.Uses = ns.Name, importsBefore(ns.Uses, pos.Line, pos.Character)
+	return &view
 }
 
 type useSites struct {
