@@ -2,7 +2,6 @@ package checks
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -24,7 +23,7 @@ func (r *UnknownClassRule) Check(file *parser.FileNode, source string, index *sy
 	if file == nil {
 		return nil
 	}
-	syntax := r.Shared.tree(source, file.Grammar)
+	syntax := r.Shared.tree(source, file)
 	var findings []Finding
 	for _, ref := range syntax.references().classes {
 		name := syntax.text(ref.name)
@@ -42,7 +41,7 @@ func (r *UnknownClassRule) Check(file *parser.FileNode, source string, index *sy
 			Message:  fmt.Sprintf("Unknown %s '%s'", kind, strings.TrimPrefix(name, "\\")),
 		}))
 	}
-	return dropGuarded(findings, strings.Split(source, "\n"), findExtensionGuards(source))
+	return dropGuarded(findings, strings.Split(source, "\n"), syntax.extensionGuards())
 }
 
 // isPHPBuiltinAttribute reports whether an attribute resolves to one of PHP's
@@ -70,11 +69,11 @@ func (r *UnknownFunctionRule) Check(file *parser.FileNode, source string, index 
 	if file == nil {
 		return nil
 	}
-	syntax := r.Shared.tree(source, file.Grammar)
+	syntax := r.Shared.tree(source, file)
 	var findings []Finding
 	for _, call := range syntax.references().calls {
-		name := syntax.text(call)
-		ns := file.NamespaceAt(syntax.position(call))
+		name := syntax.text(call.name)
+		ns := file.NamespaceAt(syntax.position(call.name))
 		if functionExists(name, ns, file, index) {
 			continue
 		}
@@ -83,13 +82,13 @@ func (r *UnknownFunctionRule) Check(file *parser.FileNode, source string, index 
 		if _, _, builtin := builtinFunctionAvailability(name, ns); builtin {
 			continue
 		}
-		findings = append(findings, syntax.at(call, Finding{
+		findings = append(findings, syntax.at(call.name, Finding{
 			Severity: rule.SeverityWarning,
 			Code:     rule.UnknownFunction,
 			Message:  fmt.Sprintf("Unknown function '%s'", strings.TrimPrefix(name, "\\")),
 		}))
 	}
-	return dropGuarded(findings, strings.Split(source, "\n"), findExtensionGuards(source))
+	return dropGuarded(findings, strings.Split(source, "\n"), syntax.extensionGuards())
 }
 
 // UnknownMemberRule detects unresolved method/property/constant accesses when
@@ -101,111 +100,75 @@ type UnknownMemberRule struct {
 	// without the class declaring it, as Laravel does with a notification's
 	// toMail().
 	ConventionMethod func(class, method string) bool
-	// Shared, when set, shares the file's parse with the other rules. The
-	// rule reads tokens only in a file that may check for a member first.
+	// Shared, when set, shares the file's syntax tree with the other rules.
 	Shared *Shared
 }
 
 func (r *UnknownMemberRule) Codes() []rule.Code { return []rule.Code{rule.UnknownMember} }
 
-var unknownMemberAccessRe = regexp.MustCompile(`(\?\->|\->|::)\s*([A-Za-z_][A-Za-z0-9_]*)`)
-
 func (r *UnknownMemberRule) Check(file *parser.FileNode, source string, index *symbols.Index) []Finding {
 	if file == nil || r.TypeResolver == nil {
 		return nil
 	}
+	syntax := r.Shared.tree(source, file)
 	lines := strings.Split(source, "\n")
 	var findings []Finding
-	mask := newMaskState(source)
 	hierarchies := map[string]*memberHierarchy{}
 	instanceofLines := linesWithInstanceof(lines)
 	guards := memberGuards{file: file}
-	if memberGuardHintRe.MatchString(source) {
-		if result := r.Shared.parse(source); result != nil {
-			guards.collect(result.Tokens)
-		}
-	}
+	guards.collect(syntax)
 
-	for lineNum, raw := range lines {
-		line := maskPHPLine(raw, &mask)
-		for _, match := range unknownMemberAccessRe.FindAllStringSubmatchIndex(line, -1) {
-			opStart, opEnd := match[2], match[3]
-			nameStart, nameEnd := match[4], match[5]
-			member := line[nameStart:nameEnd]
-			isStatic := line[opStart:opEnd] == "::"
-			// `Foo::class` and `$foo::class` are part of the language, not members.
-			if isStatic && strings.EqualFold(member, "class") {
-				continue
-			}
-			ownerExpr := strings.TrimSpace(line[backwardExprStart(line, opStart):opStart])
-			// A line like `})->name('x')->middleware()` continues a chain begun on
-			// an earlier line, so its owner can't be worked out from this line.
-			if ownerExpr == "" || strings.Count(ownerExpr, ")") > strings.Count(ownerExpr, "(") {
-				continue
-			}
-			isCall := isCallAfter(line, nameEnd)
-			// method_exists(), property_exists() and is_callable() are how code
-			// asks whether an object has a member before using it.
-			if guards.covers(ownerExpr, member, isCall, isStatic, lineNum, opStart) {
-				continue
-			}
-
-			owners := r.resolveOwners(ownerExpr, lineNum, backwardExprStart(line, opStart), source, file, index)
-			if len(owners) == 0 {
-				continue
-			}
-			narrowed, ok := instanceofOwners(ownerExpr, lines, instanceofLines, lineNum, file, index)
-			if !ok {
-				continue
-			}
-			owners = appendNewOwners(owners, narrowed)
-			access := memberAccess{name: member, isStatic: isStatic, isCall: isCall}
-			if !access.isCall && !isStatic {
-				// isset(), unset(), empty() and ?? are how code asks whether a
-				// property is there; and a class with #[AllowDynamicProperties]
-				// (or stdClass) has whatever properties code gives it.
-				if propertyCheckedForPresence(line, backwardExprStart(line, opStart), nameEnd) || anyOwnerAllowsDynamicProperties(owners, index) {
-					continue
-				}
-			}
-			if anyOwnerMayHaveMember(owners, access, file, index, hierarchies) || r.conventionMethod(owners, access, hierarchies) {
-				continue
-			}
-			if anyImplementationHasMember(owners, isLateBoundOwner(ownerExpr), access, file, index, hierarchies) {
-				continue
-			}
-			names := make([]string, len(owners))
-			for i, owner := range owners {
-				names[i] = unknownSymbolShortName(owner)
-			}
-			findings = append(findings, Finding{
-				StartLine: lineNum,
-				StartCol:  nameStart,
-				EndLine:   lineNum,
-				EndCol:    nameEnd,
-				Severity:  rule.SeverityWarning,
-				Code:      rule.UnknownMember,
-				Message:   fmt.Sprintf("Unknown member '%s' on '%s'", member, strings.Join(names, "|")),
-			})
+	for _, ref := range syntax.references().members {
+		member := syntax.text(ref.name)
+		// `Foo::class` and `$foo::class` are part of the language, not members.
+		if ref.static && !ref.call() && strings.EqualFold(member, "class") {
+			continue
 		}
+		recv, ok := syntax.receiverOf(ref)
+		if !ok {
+			continue
+		}
+		lineNum, nameCol := syntax.lines.Position(ref.name.Start)
+		ownerExpr := recv.text
+		// method_exists(), property_exists() and is_callable() are how code
+		// asks whether an object has a member before using it.
+		if guards.covers(ownerExpr, member, ref.call(), ref.static, lineNum, nameCol) {
+			continue
+		}
+		owners := recv.classLikes(source, file, index, r.TypeResolver)
+		if len(owners) == 0 {
+			continue
+		}
+		narrowed, ok := instanceofOwners(ownerExpr, lines, instanceofLines, lineNum, file, index)
+		if !ok {
+			continue
+		}
+		owners = appendNewOwners(owners, narrowed)
+		access := memberAccess{name: member, isStatic: ref.static, isCall: ref.call()}
+		// isset(), unset(), empty() and ?? are how code asks whether a property
+		// is there; and a class with #[AllowDynamicProperties] (or stdClass)
+		// has whatever properties code gives it.
+		if !ref.call() && !ref.static && (ref.presence || anyOwnerAllowsDynamicProperties(owners, index)) {
+			continue
+		}
+		if anyOwnerMayHaveMember(owners, access, file, index, hierarchies) || r.conventionMethod(owners, access, hierarchies) {
+			continue
+		}
+		if anyImplementationHasMember(owners, isLateBoundOwner(ownerExpr), access, file, index, hierarchies) {
+			continue
+		}
+		names := make([]string, len(owners))
+		for i, owner := range owners {
+			names[i] = unknownSymbolShortName(owner)
+		}
+		findings = append(findings, syntax.at(ref.name, Finding{
+			Severity: rule.SeverityWarning,
+			Code:     rule.UnknownMember,
+			Message:  fmt.Sprintf("Unknown member '%s' on '%s'", member, strings.Join(names, "|")),
+		}))
 	}
 
 	return findings
-}
-
-// resolveOwners returns every class-like a member may be accessed on. It returns
-// nothing when any part of the type isn't known, since the member could be there.
-func (r *UnknownMemberRule) resolveOwners(ownerExpr string, lineNum, col int, source string, file *parser.FileNode, index *symbols.Index) []string {
-	if !strings.HasPrefix(ownerExpr, "$") && !strings.HasSuffix(ownerExpr, ")") && !strings.HasSuffix(ownerExpr, "]") {
-		fqn, ok := resolveClassLikeName(ownerExpr, lineNum, col, file)
-		if ok && fqn != "" {
-			if name, found := canonicalClassLike(fqn, file, index); found {
-				return []string{name}
-			}
-		}
-	}
-
-	return resolvedClassLikes(r.TypeResolver(ownerExpr, source, lineNum, col, file), file, index)
 }
 
 // instanceofOwners adds the classes an expression other than a plain
@@ -373,155 +336,6 @@ func collectClassLikes(expr types.TypeExpr, file *parser.FileNode, index *symbol
 	}
 	*owners = append(*owners, name)
 	return true
-}
-
-// maskState carries what maskPHPLine is inside of from one line to the next:
-// inline HTML, a block comment, a quoted string or a heredoc/nowdoc body.
-type maskState struct {
-	inHTML         bool // outside <?php … ?>
-	inBlockComment bool
-	quote          byte   // '\'' or '"' while inside a string spanning lines
-	heredocLabel   string // closing label while inside a heredoc/nowdoc body
-}
-
-// newMaskState returns the state for the first line of source. Text before
-// the first open tag is inline HTML; a source with no open tag is all PHP.
-func newMaskState(source string) maskState {
-	return maskState{inHTML: parser.HasOpenTag(source)}
-}
-
-// maskPHPLine blanks comments and string contents on one line so text
-// scanners only see code. Feed it every line of a file in order with the same
-// state, so strings, heredocs and comments spanning lines stay masked.
-func maskPHPLine(line string, st *maskState) string {
-	if line == "" {
-		return line
-	}
-	buf := []byte(line)
-	i := 0
-
-	if st.heredocLabel != "" {
-		// Heredoc/nowdoc body: masked until a line starting (after
-		// indentation) with the closing label.
-		trimmed := strings.TrimLeft(line, " \t")
-		indent := len(line) - len(trimmed)
-		if strings.HasPrefix(trimmed, st.heredocLabel) &&
-			(len(trimmed) == len(st.heredocLabel) || !parser.IsIdentByte(trimmed[len(st.heredocLabel)])) {
-			for j := 0; j < indent+len(st.heredocLabel); j++ {
-				buf[j] = ' '
-			}
-			i = indent + len(st.heredocLabel)
-			st.heredocLabel = ""
-		} else {
-			for j := range buf {
-				buf[j] = ' '
-			}
-			return string(buf)
-		}
-	}
-
-	escaped := false
-	for ; i < len(buf); i++ {
-		if st.inHTML {
-			// Inline HTML (and any <script> in it) is not PHP: blank it up to
-			// and including the next open tag.
-			if n := parser.OpenTagLen(line, i); n > 0 {
-				for j := i; j < i+n && j < len(buf); j++ {
-					buf[j] = ' '
-				}
-				i += n - 1
-				st.inHTML = false
-				continue
-			}
-			buf[i] = ' '
-			continue
-		}
-		if st.inBlockComment {
-			buf[i] = ' '
-			if i+1 < len(buf) && line[i] == '*' && line[i+1] == '/' {
-				buf[i+1] = ' '
-				st.inBlockComment = false
-				i++
-			}
-			continue
-		}
-		if st.quote != 0 {
-			buf[i] = ' '
-			if escaped {
-				escaped = false
-				continue
-			}
-			if line[i] == '\\' {
-				escaped = true
-				continue
-			}
-			if line[i] == st.quote {
-				st.quote = 0
-			}
-			continue
-		}
-
-		if i+1 < len(buf) && line[i] == '/' && line[i+1] == '*' {
-			buf[i] = ' '
-			buf[i+1] = ' '
-			st.inBlockComment = true
-			i++
-			continue
-		}
-		if line[i] == '?' && i+1 < len(buf) && line[i+1] == '>' {
-			// Close tag: back to inline HTML.
-			buf[i] = ' '
-			buf[i+1] = ' '
-			i++
-			st.inHTML = true
-			continue
-		}
-		if (i+1 < len(buf) && line[i] == '/' && line[i+1] == '/') || (line[i] == '#' && (i+1 >= len(buf) || line[i+1] != '[')) {
-			// `//` and `#` comments run to the end of the line or to a close
-			// tag, whichever comes first. PHP 8 attribute syntax `#[Name]`
-			// stays visible.
-			j := i
-			for ; j < len(buf) && !(line[j] == '?' && j+1 < len(buf) && line[j+1] == '>'); j++ {
-				buf[j] = ' '
-			}
-			i = j - 1
-			continue
-		}
-		if strings.HasPrefix(line[i:], "<<<") {
-			if label, ok := heredocOpenLabel(line[i+3:]); ok {
-				for j := i; j < len(buf); j++ {
-					buf[j] = ' '
-				}
-				st.heredocLabel = label
-				break
-			}
-		}
-		if line[i] == '\'' || line[i] == '"' {
-			buf[i] = ' '
-			st.quote = line[i]
-			continue
-		}
-	}
-
-	return string(buf)
-}
-
-// heredocOpenLabel reads the label after `<<<` (`SQL`, `'SQL'` or `"SQL"`)
-// when it is the last thing on the line.
-func heredocOpenLabel(rest string) (string, bool) {
-	rest = strings.TrimSpace(rest)
-	if len(rest) >= 2 && (rest[0] == '\'' || rest[0] == '"') && rest[len(rest)-1] == rest[0] {
-		rest = rest[1 : len(rest)-1]
-	}
-	if rest == "" || (rest[0] >= '0' && rest[0] <= '9') {
-		return "", false
-	}
-	for k := 0; k < len(rest); k++ {
-		if !parser.IsIdentByte(rest[k]) {
-			return "", false
-		}
-	}
-	return rest, true
 }
 
 // classLikeKnown is classLikeExists for unknown-class: a PHP builtin the
@@ -828,46 +642,6 @@ func isAbstractClassLike(sym *symbols.Symbol) bool {
 	return sym.Kind == symbols.KindInterface || (sym.Kind == symbols.KindClass && sym.IsAbstract)
 }
 
-// propertyCheckedForPresence reports whether the property access running
-// from exprStart to nameEnd is the argument of isset(), unset() or empty(), or
-// the left side of ??, where PHP doesn't require the property to exist.
-func propertyCheckedForPresence(line string, exprStart, nameEnd int) bool {
-	if rest := strings.TrimLeft(line[nameEnd:], " \t"); strings.HasPrefix(rest, "??") {
-		return true
-	}
-	depth := 0
-	for i := exprStart - 1; i >= 0; i-- {
-		switch line[i] {
-		case ')', ']':
-			depth++
-		case '(', '[':
-			if depth > 0 {
-				depth--
-				continue
-			}
-			if line[i] == '[' {
-				return false
-			}
-			j := i
-			for j > 0 && (line[j-1] == ' ' || line[j-1] == '\t') {
-				j--
-			}
-			k := j
-			for k > 0 && parser.IsIdentByte(line[k-1]) {
-				k--
-			}
-			switch strings.ToLower(line[k:j]) {
-			case "isset", "unset", "empty":
-				return true
-			}
-			return false
-		case ';', '{', '}':
-			return false
-		}
-	}
-	return false
-}
-
 // anyOwnerAllowsDynamicProperties reports whether one of the owners, or a
 // class it extends, is stdClass or has #[AllowDynamicProperties].
 func anyOwnerAllowsDynamicProperties(owners []string, index *symbols.Index) bool {
@@ -894,11 +668,6 @@ func anyOwnerAllowsDynamicProperties(owners []string, index *symbols.Index) bool
 	return false
 }
 
-func isCallAfter(line string, pos int) bool {
-	rest := strings.TrimLeft(line[pos:], " \t")
-	return strings.HasPrefix(rest, "(")
-}
-
 func resolveClassLikeName(name string, line, col int, file *parser.FileNode) (string, bool) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -920,7 +689,7 @@ func resolveClassLikeName(name string, line, col int, file *parser.FileNode) (st
 		return "", false
 	case "parent":
 		if cls := enclosingClassAtLine(file, line); cls != nil && cls.Extends != "" {
-			return resolve.ImportedName(cls.Extends, ns.Name, ns.Uses, ""), true
+			return parser.ResolveImportedName(cls.Extends, ns.Name, ns.Uses, "class"), true
 		}
 		return "", false
 	case "class", "readonly":
@@ -930,7 +699,7 @@ func resolveClassLikeName(name string, line, col int, file *parser.FileNode) (st
 	if symbols.IsPHPBuiltinType(lower) {
 		return "", false
 	}
-	return resolve.ImportedName(name, ns.Name, ns.Uses, "class"), true
+	return parser.ResolveImportedName(name, ns.Name, ns.Uses, "class"), true
 }
 
 func localClassLikeExists(fqn string, file *parser.FileNode) bool {
@@ -1067,43 +836,6 @@ func enclosingClassAtLine(file *parser.FileNode, line int) *parser.ClassNode {
 		}
 	}
 	return best
-}
-
-func backwardExprStart(line string, end int) int {
-	depthParen := 0
-	depthBracket := 0
-	for i := end - 1; i >= 0; i-- {
-		switch line[i] {
-		case ')':
-			depthParen++
-		case '(':
-			if depthParen == 0 {
-				return i + 1
-			}
-			depthParen--
-		case ']':
-			depthBracket++
-		case '[':
-			if depthBracket == 0 {
-				return i + 1
-			}
-			depthBracket--
-		}
-		if depthParen > 0 || depthBracket > 0 {
-			continue
-		}
-		// The `?` of a nullsafe `?->` is part of the chain, as in `$a?->b->c()`;
-		// a ternary's isn't.
-		if isExprChar(line[i]) || line[i] == '?' && strings.HasPrefix(line[i+1:], "->") {
-			continue
-		}
-		return i + 1
-	}
-	return 0
-}
-
-func isExprChar(b byte) bool {
-	return parser.IsIdentByte(b) || b == '$' || b == '\\' || b == ':' || b == '>' || b == '-' || b == ')' || b == '(' || b == ']' || b == '['
 }
 
 func unknownSymbolShortName(fqn string) string {
