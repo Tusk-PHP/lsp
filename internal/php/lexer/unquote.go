@@ -1,6 +1,9 @@
 package lexer
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 var doubleQuotedEscapes = map[byte]byte{'\\': '\\', '"': '"', '$': '$', 'n': '\n', 't': '\t', 'r': '\r', 'v': '\v', 'f': '\f', 'e': 0x1b}
 
@@ -29,16 +32,14 @@ func Unquote(lit string) (string, bool) {
 			i++
 			continue
 		}
-		if isNumericEscape(next) {
-			return "", false
+		if n, width := escapedNumber(body[i+1:]); width > 0 {
+			out.WriteString(n)
+			i += width
+			continue
 		}
 		out.WriteByte(c)
 	}
 	return out.String(), true
-}
-
-func isNumericEscape(c byte) bool {
-	return c == 'x' || c == 'u' || '0' <= c && c <= '7'
 }
 
 func singleQuotedValue(body string) string {
@@ -54,4 +55,34 @@ func singleQuotedValue(body string) string {
 		out.WriteByte(body[i])
 	}
 	return out.String()
+}
+
+func escapedNumber(s string) (string, int) {
+	switch {
+	case s[0] >= '0' && s[0] <= '7':
+		end := 1
+		for end < len(s) && end < 3 && s[end] >= '0' && s[end] <= '7' {
+			end++
+		}
+		v, _ := strconv.ParseUint(s[:end], 8, 16)
+		return string([]byte{byte(v)}), end
+	case s[0] == 'x' && len(s) > 1 && isHexDigit(s[1]):
+		end := 2
+		if end < len(s) && isHexDigit(s[end]) {
+			end++
+		}
+		v, _ := strconv.ParseUint(s[1:end], 16, 8)
+		return string([]byte{byte(v)}), end
+	case s[0] == 'u' && len(s) > 2 && s[1] == '{':
+		close := strings.IndexByte(s, '}')
+		if close < 0 {
+			return "", 0
+		}
+		v, err := strconv.ParseUint(s[2:close], 16, 32)
+		if err != nil {
+			return "", 0
+		}
+		return string(rune(v)), close + 1
+	}
+	return "", 0
 }
