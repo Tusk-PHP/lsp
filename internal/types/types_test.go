@@ -130,3 +130,32 @@ func TestExtractDocTypeString(t *testing.T) {
 		})
 	}
 }
+
+func TestMapNames(t *testing.T) {
+	expr := ParseTypeExpr(`?Collection<int, \App\Money|Money[]>`)
+	got := expr.MapNames(func(name string) string {
+		if name == "int" {
+			return name
+		}
+		return "[" + name + "]"
+	}).String()
+	if want := `?[Collection]<int, [\App\Money] | [Money][]>`; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if expr.Name != "Collection" {
+		t.Errorf("MapNames modified its receiver: %q", expr.Name)
+	}
+}
+
+func TestMapNamesReachesShapesCallablesAndConditionals(t *testing.T) {
+	mark := func(name string) string { return "[" + name + "]" }
+	for _, tc := range []struct{ written, want string }{
+		{`array{total: Money, items?: list<Item>}`, `array{total: [Money], items?: [list]<[Item]>}`},
+		{`Closure(Money): Item`, `Closure([Money]): [Item]`},
+		{`($value is Money ? Item : Other)`, `($value is [Money] ? [Item] : [Other])`},
+	} {
+		if got := ParseTypeExpr(tc.written).MapNames(mark).String(); got != tc.want {
+			t.Errorf("MapNames(%s) = %q, want %q", tc.written, got, tc.want)
+		}
+	}
+}
