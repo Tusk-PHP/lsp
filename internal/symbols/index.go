@@ -86,9 +86,9 @@ func (s *Symbol) IsDeprecated() bool {
 
 // Attribute is a PHP 8 attribute on a symbol.
 type Attribute struct {
-	Name string   // as written
-	FQN  string   // what the name resolves to
-	Args []string // each argument as written
+	Name string // as written
+	FQN  string // what the name resolves to
+	Args parser.AttributeArgs
 }
 
 // Attribute returns the attribute with this fully qualified name, if it has one.
@@ -356,15 +356,7 @@ func (idx *Index) IndexIDEHelperFile(uri string, source string) {
 			if c.Extends != "" {
 				sym.Extends = resolve(c.Extends)
 			}
-			for _, prop := range c.Properties {
-				ps := &Symbol{Name: prop.Name, FQN: fqn + "::" + prop.Name, Kind: KindProperty, URI: uri,
-					Visibility: prop.Visibility, SetVisibility: prop.SetVisibility,
-					IsStatic: prop.IsStatic, Type: resolve(prop.Type.Name),
-					DocComment: qualifyDocTypes(prop.DocComment, uses), ParentFQN: fqn,
-					Hooks: append([]parser.PropertyHook(nil), prop.Hooks...),
-					Range: symRange(prop.StartLine, prop.StartCol, len(prop.Name))}
-				sym.Children = append(sym.Children, ps)
-			}
+			addProperties(uri, sym, c.Properties, resolve, uses)
 			addMethods(uri, sym, c.Methods, resolve, uses)
 			addVirtualMembers(uri, sym, resolve)
 			idx.addDeclarationLocked(uri, sym, SourceProject)
@@ -970,9 +962,8 @@ func (idx *Index) updateSortedFQNsLocked() {
 	idx.sortedFQNs.update(func(yield func(string)) {
 		for fqn, sym := range idx.symbols {
 			// Only top-level symbols are needed for FQN-prefix search, and
-			// never one with an empty short name (M1 guard) or an anonymous
-			// class, which no one can write.
-			if sym.Kind.IsMember() || sym.Name == "" || sym.Name == parser.AnonymousClassName {
+			// never an anonymous class, which no one can write.
+			if sym.Kind.IsMember() || sym.Name == parser.AnonymousClassName {
 				continue
 			}
 			yield(fqn)
@@ -1081,8 +1072,7 @@ func (idx *Index) SearchByFQNPrefix(prefix string) ([]*Symbol, []string) {
 			break
 		}
 		sym, ok := idx.symbols[fqn]
-		if !ok || sym.Name == "" {
-			// M1: skip empty-name symbols
+		if !ok {
 			continue
 		}
 		// Compute the suffix after the prefix (using original case for slicing)
@@ -1581,22 +1571,7 @@ func resolveTypeName(name string, currentNs string, uses []parser.UseNode) strin
 	if phpBuiltinTypes[strings.ToLower(name)] {
 		return prefix + name
 	}
-	if strings.HasPrefix(name, "\\") {
-		return prefix + strings.TrimPrefix(name, "\\")
-	}
-	parts := strings.SplitN(name, "\\", 2)
-	for _, u := range uses {
-		if u.Alias == parts[0] {
-			if len(parts) > 1 {
-				return prefix + u.FullName + "\\" + parts[1]
-			}
-			return prefix + u.FullName
-		}
-	}
-	if currentNs != "" {
-		return prefix + currentNs + "\\" + name
-	}
-	return prefix + name
+	return prefix + parser.ResolveImportedName(name, currentNs, uses, "class")
 }
 
 func splitTypeExpr(name string) []string {
