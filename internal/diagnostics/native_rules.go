@@ -46,7 +46,7 @@ func EditRules(opts NativeRulesOptions, shared *checks.Shared) []checks.Rule {
 		&checks.UndefinedVariableRule{IncludedFile: opts.IncludedFile, Shared: shared},
 	)
 	if !opts.BladePHP {
-		rules = append(rules, &checks.UnusedVariableRule{Shared: shared})
+		rules = append(rules, &checks.UnusedVariableRule{Shared: shared}, &checks.CompileErrorRule{Shared: shared})
 	}
 	return append(rules,
 		&checks.DeprecatedUsageRule{TypeResolver: typeResolver, Uses: uses},
@@ -59,17 +59,17 @@ func EditRules(opts NativeRulesOptions, shared *checks.Shared) []checks.Rule {
 	)
 }
 
-func SaveRules(opts NativeRulesOptions) []checks.Rule {
+func SaveRules(opts NativeRulesOptions, shared *checks.Shared) []checks.Rule {
 	var rules []checks.Rule
 	if opts.TypeResolver != nil {
 		rules = append(rules, &checks.RedundantNullsafeRule{TypeResolver: opts.TypeResolver})
 	}
 	if opts.BuilderModelResolver != nil && opts.BuilderMemberChecker != nil {
-		rules = append(rules, &checks.InvalidBuilderArgRule{ModelResolver: opts.BuilderModelResolver, Members: opts.BuilderMemberChecker})
+		rules = append(rules, &checks.InvalidBuilderArgRule{ModelResolver: opts.BuilderModelResolver, Members: opts.BuilderMemberChecker, Shared: shared})
 	}
 	return rules
 }
 
 func NativeRules(opts NativeRulesOptions, shared *checks.Shared) []checks.Rule {
-	return append(EditRules(opts, shared), SaveRules(opts)...)
+	return append(EditRules(opts, shared), SaveRules(opts, shared)...)
 }
