@@ -66,7 +66,8 @@ type Server struct {
 	// publishMu orders diagnostics publishes (see publishDiagnostics).
 	publishMu sync.Mutex
 	// docIndex orders background indexing of open documents.
-	docIndex docIndexQueue
+	docIndex   docIndexQueue
+	clientURIs clientURIs
 	// diagSlots bounds how many background diagnostics passes run at once
 	// (see publishDiagnosticsInBackground).
 	diagSlots chan struct{}
@@ -107,7 +108,7 @@ type Server struct {
 }
 
 func NewServer(reader io.Reader, writer io.Writer, logger *log.Logger) *Server {
-	s := &Server{index: symbols.NewIndex(), schemaCache: models.NewSchemaCache(), docs: document.NewStore(symbols.URIToPath), indexed: make(chan struct{}), diagSlots: make(chan struct{}, runtime.GOMAXPROCS(0)), reader: bufio.NewReader(reader), writer: writer, logger: logger, exitFunc: os.Exit}
+	s := &Server{index: symbols.NewIndex(), schemaCache: models.NewSchemaCache(), docs: document.NewStore(), indexed: make(chan struct{}), diagSlots: make(chan struct{}, runtime.GOMAXPROCS(0)), reader: bufio.NewReader(reader), writer: writer, logger: logger, exitFunc: os.Exit}
 	s.cfg.Store(config.DefaultConfig())
 	return s
 }

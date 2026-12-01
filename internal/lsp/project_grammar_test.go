@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
 const php74Source = `<?php
@@ -35,11 +37,11 @@ func TestTheProjectsPHPVersionDecidesTheGrammar(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"require": {"php": "`+tc.constraint+`"}}`), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			uri := "file://" + path
+			uri := symbols.PathToURI(path)
 			h := newHarness(t)
 			defer h.close()
 			h.readResponse(h.send("initialize", map[string]interface{}{
-				"rootUri":      "file://" + root,
+				"rootUri":      symbols.PathToURI(root),
 				"capabilities": map[string]interface{}{},
 			}))
 			h.notify("initialized", map[string]interface{}{})
@@ -81,11 +83,11 @@ function run(Skin $skin): void {
 	if err := os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"require": {"php": ">=7.4"}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	uri := "file://" + path
+	uri := symbols.PathToURI(path)
 	h := newHarness(t)
 	defer h.close()
 	h.readResponse(h.send("initialize", map[string]interface{}{
-		"rootUri":      "file://" + root,
+		"rootUri":      symbols.PathToURI(root),
 		"capabilities": map[string]interface{}{},
 	}))
 	h.notify("initialized", map[string]interface{}{})
