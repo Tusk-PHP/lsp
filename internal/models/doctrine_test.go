@@ -454,3 +454,58 @@ class Tag
 		t.Errorf("the property is listed once: %d", members)
 	}
 }
+
+func TestDoctrineColumnsThroughAGroupUse(t *testing.T) {
+	source := `<?php
+namespace App\Entity;
+
+use Doctrine\ORM\{Mapping as ORM, EntityRepository};
+
+#[ORM\Entity]
+class User
+{
+    #[ORM\Column(type: 'integer')]
+    private $rank;
+}
+`
+	idx, rootPath := setupDoctrineIndex(t, source)
+	AnalyzeDoctrineEntities(idx, rootPath)
+	if sym := idx.Lookup(`App\Entity\User::$rank`); sym == nil || sym.Type != "int" {
+		t.Errorf("User::$rank = %+v, want it typed int from its column", sym)
+	}
+}
+
+func TestDoctrineEntitiesOfAFileThatDidNotParse(t *testing.T) {
+	if got := doctrineEntities(nil); got != nil {
+		t.Errorf("entities = %+v, want none", got)
+	}
+}
+
+func TestDoctrineStringClassNames(t *testing.T) {
+	idx, rootPath := setupDoctrineIndex(t, `<?php
+namespace App\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+
+/** @ORM\Entity(repositoryClass="App\Repository\UserRepository") */
+class User
+{
+    #[ORM\ManyToOne(targetEntity: 'Team')]
+    private $team;
+}
+`)
+	idx.IndexFile("file:///UserRepository.php", `<?php
+namespace App\Repository;
+
+class UserRepository {}
+`)
+
+	AnalyzeDoctrineEntities(idx, rootPath)
+
+	if got := idx.Lookup(`App\Repository\UserRepository::find`); got == nil || got.ReturnType != `?App\Entity\User` {
+		t.Errorf("the repository named by a string gets the entity's finders: %+v", got)
+	}
+	if got := idx.Lookup(`App\Entity\User::$team`); got == nil || got.Type != `?App\Entity\Team` {
+		t.Errorf("a bare target entity is read in the entity's namespace: %+v", got)
+	}
+}
