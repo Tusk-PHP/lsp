@@ -86,9 +86,9 @@ func (s *Symbol) IsDeprecated() bool {
 
 // Attribute is a PHP 8 attribute on a symbol.
 type Attribute struct {
-	Name string   // as written
-	FQN  string   // what the name resolves to
-	Args []string // each argument as written
+	Name string // as written
+	FQN  string // what the name resolves to
+	Args parser.AttributeArgs
 }
 
 // Attribute returns the attribute with this fully qualified name, if it has one.
@@ -356,15 +356,7 @@ func (idx *Index) IndexIDEHelperFile(uri string, source string) {
 			if c.Extends != "" {
 				sym.Extends = resolve(c.Extends)
 			}
-			for _, prop := range c.Properties {
-				ps := &Symbol{Name: prop.Name, FQN: fqn + "::" + prop.Name, Kind: KindProperty, URI: uri,
-					Visibility: prop.Visibility, SetVisibility: prop.SetVisibility,
-					IsStatic: prop.IsStatic, Type: resolve(prop.Type.Name),
-					DocComment: qualifyDocTypes(prop.DocComment, uses), ParentFQN: fqn,
-					Hooks: append([]parser.PropertyHook(nil), prop.Hooks...),
-					Range: symRange(prop.StartLine, prop.StartCol, len(prop.Name))}
-				sym.Children = append(sym.Children, ps)
-			}
+			addProperties(uri, sym, c.Properties, resolve, uses)
 			addMethods(uri, sym, c.Methods, resolve, uses)
 			addVirtualMembers(uri, sym, resolve)
 			idx.addDeclarationLocked(uri, sym, SourceProject)
@@ -769,6 +761,22 @@ func resolveNames(names []string, resolve func(string) string) []string {
 		out = append(out, resolve(name))
 	}
 	return out
+}
+
+// enumInterfaces is what an enum implements: the interfaces it declares,
+// and UnitEnum, and BackedEnum for a backed enum, which PHP has every enum
+// implement without declaring them.
+func enumInterfaces(declared []string, backed bool) []string {
+	implicit := []string{"UnitEnum"}
+	if backed {
+		implicit = append(implicit, "BackedEnum")
+	}
+	for _, iface := range implicit {
+		if !slices.ContainsFunc(declared, func(d string) bool { return strings.EqualFold(d, iface) }) {
+			declared = append(declared, iface)
+		}
+	}
+	return declared
 }
 
 func (idx *Index) clearParentLocked(fqn string) {
@@ -1442,7 +1450,7 @@ func (idx *Index) RefineProperty(fqn, fallbackType string, readonly bool) bool {
 		return false
 	}
 	refined := *existing
-	if refined.Type == "" || refined.Type == "mixed" {
+	if refined.Type == "" || refined.Type == "mixed" || strings.HasPrefix(fallbackType, refined.Type+"<") {
 		refined.Type = fallbackType
 	}
 	refined.IsReadonly = refined.IsReadonly || readonly
@@ -1450,6 +1458,33 @@ func (idx *Index) RefineProperty(fqn, fallbackType string, readonly bool) bool {
 		idx.replaceSymbolLocked(existing, &refined)
 	}
 	return true
+}
+
+// SetPropertyType replaces the type of the property fqn.
+func (idx *Index) SetPropertyType(fqn, typ string) {
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	existing := idx.symbols[fqn]
+	if existing == nil || existing.Kind != KindProperty || existing.Type == typ {
+		return
+	}
+	refined := *existing
+	refined.Type = typ
+	idx.replaceSymbolLocked(existing, &refined)
+}
+
+// RefineMethodReturnType sets the return type of the method fqn when it
+// declares none.
+func (idx *Index) RefineMethodReturnType(fqn, returnType string) {
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	existing := idx.symbols[fqn]
+	if existing == nil || existing.Kind != KindMethod || existing.ReturnType != "" {
+		return
+	}
+	refined := *existing
+	refined.ReturnType = returnType
+	idx.replaceSymbolLocked(existing, &refined)
 }
 
 func (idx *Index) replaceSymbolLocked(old, replacement *Symbol) {
@@ -1581,22 +1616,7 @@ func resolveTypeName(name string, currentNs string, uses []parser.UseNode) strin
 	if phpBuiltinTypes[strings.ToLower(name)] {
 		return prefix + name
 	}
-	if strings.HasPrefix(name, "\\") {
-		return prefix + strings.TrimPrefix(name, "\\")
-	}
-	parts := strings.SplitN(name, "\\", 2)
-	for _, u := range uses {
-		if u.Alias == parts[0] {
-			if len(parts) > 1 {
-				return prefix + u.FullName + "\\" + parts[1]
-			}
-			return prefix + u.FullName
-		}
-	}
-	if currentNs != "" {
-		return prefix + currentNs + "\\" + name
-	}
-	return prefix + name
+	return prefix + parser.ResolveImportedName(name, currentNs, uses, "class")
 }
 
 func splitTypeExpr(name string) []string {

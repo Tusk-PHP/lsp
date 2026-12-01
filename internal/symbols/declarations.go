@@ -76,7 +76,7 @@ func enumSymbol(uri string, en *parser.EnumNode) *Symbol {
 	fqn := en.FullName
 	resolve, uses := namespaceResolver(en.Namespace), en.Namespace.Uses
 	sym := &Symbol{Name: en.Name, FQN: fqn, Kind: KindEnum, URI: uri, DocComment: qualifyDocTypes(en.DocComment, uses),
-		BackedType: en.BackedType, Implements: resolveNames(en.Implements, resolve), Traits: resolveNames(en.Traits, resolve),
+		BackedType: en.BackedType, Implements: enumInterfaces(resolveNames(en.Implements, resolve), en.BackedType != ""), Traits: resolveNames(en.Traits, resolve),
 		traitRules: newTraitRules(fqn, en.TraitRules, resolve),
 		Attributes: indexAttributes(en.Attributes, resolve),
 		Range:      symRange(en.StartLine, en.StartCol, len(en.Name))}
@@ -144,7 +144,7 @@ func addProperties(uri string, parent *Symbol, props []parser.PropertyNode, reso
 	for _, prop := range props {
 		parent.Children = append(parent.Children, &Symbol{Name: prop.Name, FQN: parent.FQN + "::" + prop.Name, Kind: KindProperty, URI: uri,
 			Visibility: prop.Visibility, SetVisibility: prop.SetVisibility,
-			IsStatic: prop.IsStatic, IsReadonly: prop.IsReadonly, Type: resolve(prop.Type.Name),
+			IsStatic: prop.IsStatic, IsReadonly: prop.IsReadonly, Type: resolve(prop.Type.Name), Value: prop.DefaultValue,
 			DocComment: qualifyDocTypes(prop.DocComment, uses), ParentFQN: parent.FQN, Attributes: indexAttributes(prop.Attributes, resolve),
 			Hooks: append([]parser.PropertyHook(nil), prop.Hooks...),
 			Range: symRange(prop.StartLine, prop.StartCol, len(prop.Name))})
