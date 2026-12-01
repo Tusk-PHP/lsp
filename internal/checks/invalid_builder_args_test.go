@@ -1,11 +1,14 @@
 package checks
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 )
@@ -78,7 +81,8 @@ func setupBuilderArgRule() *InvalidBuilderArgRule {
 		},
 	}
 
-	resolver := func(prefix, method, source string, line int, file *parser.FileNode) frameworklaravel.QueriedModel {
+	resolver := func(file *parser.FileNode, receiver ast.Expr) frameworklaravel.QueriedModel {
+		prefix := receiver.Bounds().Text(file.Source)
 		if strings.Contains(prefix, "Category") {
 			return frameworklaravel.QueriedModel{FQN: "App\\Models\\Category"}
 		}
@@ -292,6 +296,27 @@ Category::withAvg('products', 'price');
 		assertNoFindings(t, findings)
 	})
 
+	t.Run("the second column of whereColumn and pluck", func(t *testing.T) {
+		source := `<?php
+use App\Models\Product;
+Product::whereColumn('price', 'missing_a');
+Product::orWhereColumn('price', '>', 'missing_b');
+Product::whereColumn($first, 'missing_c');
+Product::pluck('title', 'missing_d');
+Product::whereColumn('price', '=', 'category_id')->pluck('title', 'id');
+Product::whereColumn('price', 'missing_e', 'id');
+Product::whereColumn('price', '>=');
+`
+		file := parser.ParseFile(source, token.Latest)
+		findings := checker.Check(file, source, nil)
+		assertFindingCodes(t, findings, []string{"unknown-column", "unknown-column", "unknown-column", "unknown-column"})
+		for i, want := range []string{"missing_a", "missing_b", "missing_c", "missing_d"} {
+			if !strings.Contains(findings[i].Message, want) {
+				t.Errorf("finding %d = %q, want %s", i, findings[i].Message, want)
+			}
+		}
+	})
+
 	t.Run("orderBy with dot notation skipped", func(t *testing.T) {
 		source := `<?php
 use App\Models\Category;
@@ -311,7 +336,8 @@ func TestInvalidBuilderArgRuleStaysQuietWhenUnsure(t *testing.T) {
 	checker := setupBuilderArgRule()
 	checker.Members.(*mockMemberChecker).columns["App\\Models\\Draft"] = map[string]bool{"id": true}
 	checker.Members.(*mockMemberChecker).partial = map[string]bool{"App\\Models\\Draft": true}
-	checker.ModelResolver = func(prefix, method, source string, line int, file *parser.FileNode) frameworklaravel.QueriedModel {
+	checker.ModelResolver = func(file *parser.FileNode, receiver ast.Expr) frameworklaravel.QueriedModel {
+		prefix := receiver.Bounds().Text(file.Source)
 		switch {
 		case strings.Contains(prefix, "Draft"):
 			return frameworklaravel.QueriedModel{FQN: "App\\Models\\Draft"}
@@ -340,26 +366,214 @@ Draft::with('fromAnUnindexedTrait');
 	assertNoFindings(t, checker.Check(file, source, nil))
 }
 
-// TestInvalidBuilderArgRulePassesCallPrefix checks that the model resolver
-// gets the line up to the call's opening parenthesis, the form completion
-// resolves builder models from.
-func TestInvalidBuilderArgRulePassesCallPrefix(t *testing.T) {
+// TestInvalidBuilderArgRulePassesCallReceiver checks that the model resolver
+// gets each builder call's receiver node, even when the call starts on an
+// earlier line.
+func TestInvalidBuilderArgRulePassesCallReceiver(t *testing.T) {
 	checker := setupBuilderArgRule()
-	var prefixes []string
-	checker.ModelResolver = func(prefix, method, source string, line int, file *parser.FileNode) frameworklaravel.QueriedModel {
-		prefixes = append(prefixes, prefix)
+	var receivers []string
+	checker.ModelResolver = func(file *parser.FileNode, receiver ast.Expr) frameworklaravel.QueriedModel {
+		receivers = append(receivers, receiver.Bounds().Text(file.Source))
 		return frameworklaravel.QueriedModel{}
 	}
 	source := `<?php
 Category::query()->where('name', 1)->with('products');
+Category::query()
+    ->with('products');
 `
 	file := parser.ParseFile(source, token.Latest)
 	checker.Check(file, source, nil)
 	want := []string{
-		"Category::query()->where(",
-		"Category::query()->where('name', 1)->with(",
+		"Category::query()",
+		"Category::query()->where('name', 1)",
+		"Category::query()",
 	}
-	if strings.Join(prefixes, "|") != strings.Join(want, "|") {
-		t.Errorf("prefixes: want %q, got %q", want, prefixes)
+	if strings.Join(receivers, "|") != strings.Join(want, "|") {
+		t.Errorf("receivers: want %q, got %q", want, receivers)
+	}
+}
+
+func TestInvalidBuilderArgReadsArgumentsFromTheTree(t *testing.T) {
+	checker := setupBuilderArgRule()
+	source := `<?php
+use App\Models\Category;
+Category::query()->select(['name', 'nope', 'name' => 'alias'])->with(['products' => fn ($q) => $q, 'gone']);
+Category::with(
+    'missingOnNextLine');
+Category::withSum('products', 'cost')->get("absent")->where($column)->select();
+// Category::where('commented');
+$s = "Category::where('quoted')";
+`
+	var got []string
+	for _, f := range checker.Check(parser.ParseFile(source, token.Latest), source, nil) {
+		got = append(got, fmt.Sprintf("%d:%d-%d %s", f.StartLine, f.StartCol, f.EndCol, f.Message))
+	}
+	want := []string{
+		"2:36-40 Unknown column 'nope' on model 'Category'",
+		"2:100-104 Unknown relation 'gone' on model 'Category'",
+		"5:31-35 Unknown column 'cost' on related model 'Product'",
+		"5:44-50 Unknown column 'absent' on model 'Category'",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+}
+
+func TestInvalidBuilderArgFindsTheOperatorBeforeSpacedName(t *testing.T) {
+	checker := setupBuilderArgRule()
+	source := `<?php
+use App\Models\Category;
+Category::join('products', 'products.category_id', '=', 'categories.id')->  where('title', 1);
+Category::query()->  where('missing', 1);
+`
+	var got []string
+	for _, f := range checker.Check(parser.ParseFile(source, token.Latest), source, nil) {
+		got = append(got, fmt.Sprintf("%d:%d-%d %s", f.StartLine, f.StartCol, f.EndCol, f.Message))
+	}
+	want := []string{"3:28-35 Unknown column 'missing' on model 'Category'"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+}
+
+func TestInvalidBuilderArgFindsTheOperatorAcrossComments(t *testing.T) {
+	checker := setupBuilderArgRule()
+	source := `<?php
+use App\Models\Category;
+Category::join('products', 'products.category_id', '=', 'categories.id')->/* c */where('title', 1);
+Category::join('products', 'products.category_id', '=', 'categories.id') // c
+    ->where('title', 1);
+Category::query()?->/* c */where('missing', 1);
+`
+	var got []string
+	for _, f := range checker.Check(parser.ParseFile(source, token.Latest), source, nil) {
+		got = append(got, fmt.Sprintf("%d:%d-%d %s", f.StartLine, f.StartCol, f.EndCol, f.Message))
+	}
+	want := []string{"5:34-41 Unknown column 'missing' on model 'Category'"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+}
+
+func TestInvalidBuilderArgLooksNamedArgumentsUpByParameter(t *testing.T) {
+	checker := setupBuilderArgRule()
+	source := `<?php
+use App\Models\Category;
+Category::withSum(column: 'price', relation: 'products');
+Category::query()->whereIn(values: ['a', 'b'], column: 'name');
+Category::where(column: 'nope');
+Category::withSum(relation: 'products', column: 'cost');
+Category::where(...$args);
+`
+	var got []string
+	for _, f := range checker.Check(parser.ParseFile(source, token.Latest), source, nil) {
+		got = append(got, fmt.Sprintf("%d %s", f.StartLine, f.Message))
+	}
+	want := []string{
+		"4 Unknown column 'nope' on model 'Category'",
+		"5 Unknown column 'cost' on related model 'Product'",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+}
+
+func TestInvalidBuilderArgStaysQuietAfterAParenthesizedReceiver(t *testing.T) {
+	checker := setupBuilderArgRule()
+	source := `<?php
+use App\Models\Category;
+(Category::join('products', 'products.category_id', '=', 'categories.id'))->where('title', 1);
+(clone $query)->where('title', 1);
+(Category::query())->where('missing', 1);
+`
+	assertNoFindings(t, checker.Check(parser.ParseFile(source, token.Latest), source, nil))
+}
+
+func TestInvalidBuilderArgSkipsArrayItemsThatNameNoColumn(t *testing.T) {
+	checker := setupBuilderArgRule()
+	source := `<?php
+use App\Models\Category;
+Category::select([, 'missing_after_a_comma']);
+Category::select([...$columns, 'name']);
+Category::addSelect(['latest_post' => Post::select('name')]);
+Category::select(['alias' => Category::query()]);
+Category::query()->get(['alias' => 'x']);
+`
+	var got []string
+	for _, f := range checker.Check(parser.ParseFile(source, token.Latest), source, nil) {
+		got = append(got, fmt.Sprintf("%d:%d-%d %s", f.StartLine, f.StartCol, f.EndCol, f.Message))
+	}
+	want := []string{"2:21-42 Unknown column 'missing_after_a_comma' on model 'Category'"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+}
+
+func TestInvalidBuilderArgFindsTheOperatorAfterCommentsBeforeIt(t *testing.T) {
+	checker := setupBuilderArgRule()
+	checker.ModelResolver = func(*parser.FileNode, ast.Expr) frameworklaravel.QueriedModel {
+		return frameworklaravel.QueriedModel{FQN: "App\\Models\\Category"}
+	}
+	source := `<?php
+use App\Models\Category;
+Category::query() /* c */ ->where('missing', 1);
+Category::query() // c
+    ->where('missing', 2);
+Category::query() # c
+    ?->where('missing', 3);
+`
+	var got []string
+	for _, f := range checker.Check(parser.ParseFile(source, token.Latest), source, nil) {
+		got = append(got, fmt.Sprintf("%d:%d-%d", f.StartLine, f.StartCol, f.EndCol))
+	}
+	want := []string{"2:35-42", "4:13-20", "6:14-21"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("got %s, want %s", strings.Join(got, " "), strings.Join(want, " "))
+	}
+}
+
+func TestSharedParseFileWithoutSharedParses(t *testing.T) {
+	file := (*Shared)(nil).ParseFile("<?php\nclass A {}\n", phpparser.OnlyGrammar(token.Latest))
+	if file == nil || len(file.Classes) != 1 || file.Classes[0].Name != "A" {
+		t.Errorf("file = %+v, want class A", file)
+	}
+}
+
+func TestMemberOperatorWithNothingBeforeTheName(t *testing.T) {
+	syntax := newFileSyntax("<?php $a  b", token.Latest)
+	owner, name := &ast.Identifier{Span: ast.Span{Start: 6, End: 8}}, &ast.Identifier{Span: ast.Span{Start: 10, End: 11}}
+	if got := syntax.memberOperator(owner, name); got != 10 {
+		t.Errorf("operator at %d, want the name's start, 10", got)
+	}
+}
+
+func TestInvalidBuilderArgReadsArraysAsLaravelDoes(t *testing.T) {
+	checker := setupBuilderArgRule()
+	tests := []struct {
+		name string
+		code string
+		want []string
+	}{
+		{name: "where keys are columns", code: "Category::where(['nonexistent' => 1, 'name' => 2]);", want: []string{"unknown-column"}},
+		{name: "where values are not columns", code: "Category::where(['nonexistent']);"},
+		{name: "select values are columns", code: "Category::select(['name', 'nonexistent']);", want: []string{"unknown-column"}},
+		{name: "select keys are subquery aliases", code: "Category::select(['latest_price' => Product::select('price')]);"},
+		{name: "with keys and values are relations", code: "Category::with(['nonexistent' => fn ($q) => $q, 'missing']);", want: []string{"unknown-relation", "unknown-relation"}},
+		{name: "without values are relations", code: "Category::without(['nonexistent']);", want: []string{"unknown-relation"}},
+		{name: "without keys are not", code: "Category::without(['nonexistent' => 1]);"},
+		{name: "an empty slot", code: "Category::select(['name', , 'nonexistent']);", want: []string{"unknown-column"}},
+		{name: "pluck takes no array of columns", code: "Category::pluck(['nonexistent']);"},
+		{name: "whereIn takes its values in the array", code: "Category::whereIn(['nonexistent']);"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			source := "<?php\nuse App\\Models\\Category;\n" + tt.code + "\n"
+			findings := checker.Check(parser.ParseFile(source, token.Latest), source, nil)
+			if tt.want == nil {
+				assertNoFindings(t, findings)
+				return
+			}
+			assertFindingCodes(t, findings, tt.want)
+		})
 	}
 }
