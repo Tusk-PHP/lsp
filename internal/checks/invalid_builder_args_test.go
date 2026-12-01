@@ -1,11 +1,14 @@
 package checks
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 )
@@ -238,14 +241,13 @@ Category::where('bad_col', 'x');
 		}
 	})
 
-	t.Run("dot notation validates first segment", func(t *testing.T) {
+	t.Run("dot notation validates every segment", func(t *testing.T) {
 		source := `<?php
 use App\Models\Category;
-Category::with('products.tags');
+Category::with('products.category');
 `
 		file := parser.ParseFile(source, token.Latest)
 		findings := checker.Check(file, source, nil)
-		// 'products' exists as relation, so first segment is valid
 		assertNoFindings(t, findings)
 	})
 
@@ -307,6 +309,35 @@ Category::orderBy('relation.column');
 // TestInvalidBuilderArgRuleStaysQuietWhenUnsure covers code the rule can't
 // judge: calls in comments and strings, arguments that are not plain names,
 // and models whose columns or relations aren't all known.
+func TestInvalidBuilderArgRuleFollowsRelationPaths(t *testing.T) {
+	checker := setupBuilderArgRule()
+	members := checker.Members.(*mockMemberChecker)
+	members.relatedModel["App\\Models\\Category"]["unknownTarget"] = ""
+	members.relations["App\\Models\\Category"]["unknownTarget"] = true
+	members.columns["App\\Models\\Partial"] = map[string]bool{}
+	members.partial = map[string]bool{"App\\Models\\Partial": true}
+	members.relatedModel["App\\Models\\Category"]["partial"] = "App\\Models\\Partial"
+	members.relations["App\\Models\\Category"]["partial"] = true
+	for source, want := range map[string]string{
+		"Category::with('products.category');":                   "",
+		"Category::with('products.category.products:id,title');": "",
+		"Category::with('products.missing');":                    "Unknown relation 'missing' on model 'Product'",
+		"Category::whereHas('products.category.missing');":       "Unknown relation 'missing' on model 'Category'",
+		"Category::with('unknownTarget.anything');":              "",
+		"Category::with('partial.anything');":                    "",
+		"Category::with('products.');":                           "",
+	} {
+		src := "<?php\nuse App\\Models\\Category;\n" + source + "\n"
+		var got []string
+		for _, f := range checker.Check(parser.ParseFile(src, token.Latest), src, nil) {
+			got = append(got, f.Message)
+		}
+		if strings.Join(got, "\n") != want {
+			t.Errorf("%s: got %v, want %q", source, got, want)
+		}
+	}
+}
+
 func TestInvalidBuilderArgRuleStaysQuietWhenUnsure(t *testing.T) {
 	checker := setupBuilderArgRule()
 	checker.Members.(*mockMemberChecker).columns["App\\Models\\Draft"] = map[string]bool{"id": true}
@@ -361,5 +392,159 @@ Category::query()->where('name', 1)->with('products');
 	}
 	if strings.Join(prefixes, "|") != strings.Join(want, "|") {
 		t.Errorf("prefixes: want %q, got %q", want, prefixes)
+	}
+}
+
+func TestInvalidBuilderArgReadsArgumentsFromTheTree(t *testing.T) {
+	checker := setupBuilderArgRule()
+	source := `<?php
+use App\Models\Category;
+Category::query()->select(['name', 'nope', 'name' => 'alias'])->with(['products' => fn ($q) => $q, 'gone']);
+Category::with(
+    'missingOnNextLine');
+Category::withSum('products', 'cost')->get("absent")->where($column)->select();
+// Category::where('commented');
+$s = "Category::where('quoted')";
+`
+	var got []string
+	for _, f := range checker.Check(parser.ParseFile(source, token.Latest), source, nil) {
+		got = append(got, fmt.Sprintf("%d:%d-%d %s", f.StartLine, f.StartCol, f.EndCol, f.Message))
+	}
+	want := []string{
+		"2:36-40 Unknown column 'nope' on model 'Category'",
+		"2:100-104 Unknown relation 'gone' on model 'Category'",
+		"5:31-35 Unknown column 'cost' on related model 'Product'",
+		"5:44-50 Unknown column 'absent' on model 'Category'",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+}
+
+func TestInvalidBuilderArgFindsTheOperatorBeforeSpacedName(t *testing.T) {
+	checker := setupBuilderArgRule()
+	source := `<?php
+use App\Models\Category;
+Category::join('products', 'products.category_id', '=', 'categories.id')->  where('title', 1);
+Category::query()->  where('missing', 1);
+`
+	var got []string
+	for _, f := range checker.Check(parser.ParseFile(source, token.Latest), source, nil) {
+		got = append(got, fmt.Sprintf("%d:%d-%d %s", f.StartLine, f.StartCol, f.EndCol, f.Message))
+	}
+	want := []string{"3:28-35 Unknown column 'missing' on model 'Category'"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+}
+
+func TestInvalidBuilderArgFindsTheOperatorAcrossComments(t *testing.T) {
+	checker := setupBuilderArgRule()
+	source := `<?php
+use App\Models\Category;
+Category::join('products', 'products.category_id', '=', 'categories.id')->/* c */where('title', 1);
+Category::join('products', 'products.category_id', '=', 'categories.id') // c
+    ->where('title', 1);
+Category::query()?->/* c */where('missing', 1);
+`
+	var got []string
+	for _, f := range checker.Check(parser.ParseFile(source, token.Latest), source, nil) {
+		got = append(got, fmt.Sprintf("%d:%d-%d %s", f.StartLine, f.StartCol, f.EndCol, f.Message))
+	}
+	want := []string{"5:34-41 Unknown column 'missing' on model 'Category'"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+}
+
+func TestInvalidBuilderArgLooksNamedArgumentsUpByParameter(t *testing.T) {
+	checker := setupBuilderArgRule()
+	source := `<?php
+use App\Models\Category;
+Category::withSum(column: 'price', relation: 'products');
+Category::query()->whereIn(values: ['a', 'b'], column: 'name');
+Category::where(column: 'nope');
+Category::withSum(relation: 'products', column: 'cost');
+Category::where(...$args);
+`
+	var got []string
+	for _, f := range checker.Check(parser.ParseFile(source, token.Latest), source, nil) {
+		got = append(got, fmt.Sprintf("%d %s", f.StartLine, f.Message))
+	}
+	want := []string{
+		"4 Unknown column 'nope' on model 'Category'",
+		"5 Unknown column 'cost' on related model 'Product'",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+}
+
+func TestInvalidBuilderArgStaysQuietAfterAParenthesizedReceiver(t *testing.T) {
+	checker := setupBuilderArgRule()
+	source := `<?php
+use App\Models\Category;
+(Category::join('products', 'products.category_id', '=', 'categories.id'))->where('title', 1);
+(clone $query)->where('title', 1);
+(Category::query())->where('missing', 1);
+`
+	assertNoFindings(t, checker.Check(parser.ParseFile(source, token.Latest), source, nil))
+}
+
+func TestInvalidBuilderArgSkipsArrayItemsThatNameNoColumn(t *testing.T) {
+	checker := setupBuilderArgRule()
+	source := `<?php
+use App\Models\Category;
+Category::select([, 'missing_after_a_comma']);
+Category::select([...$columns, 'name']);
+Category::addSelect(['latest_post' => Post::select('name')]);
+Category::select(['alias' => Category::query()]);
+Category::query()->get(['alias' => 'x']);
+`
+	var got []string
+	for _, f := range checker.Check(parser.ParseFile(source, token.Latest), source, nil) {
+		got = append(got, fmt.Sprintf("%d:%d-%d %s", f.StartLine, f.StartCol, f.EndCol, f.Message))
+	}
+	want := []string{"2:21-42 Unknown column 'missing_after_a_comma' on model 'Category'"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+}
+
+func TestInvalidBuilderArgFindsTheOperatorAfterCommentsBeforeIt(t *testing.T) {
+	checker := setupBuilderArgRule()
+	checker.ModelResolver = func(string, string, string, int, *parser.FileNode) frameworklaravel.QueriedModel {
+		return frameworklaravel.QueriedModel{FQN: "App\\Models\\Category"}
+	}
+	source := `<?php
+use App\Models\Category;
+Category::query() /* c */ ->where('missing', 1);
+Category::query() // c
+    ->where('missing', 2);
+Category::query() # c
+    ?->where('missing', 3);
+`
+	var got []string
+	for _, f := range checker.Check(parser.ParseFile(source, token.Latest), source, nil) {
+		got = append(got, fmt.Sprintf("%d:%d-%d", f.StartLine, f.StartCol, f.EndCol))
+	}
+	want := []string{"2:35-42", "4:13-20", "6:14-21"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("got %s, want %s", strings.Join(got, " "), strings.Join(want, " "))
+	}
+}
+
+func TestSharedParseFileWithoutSharedParses(t *testing.T) {
+	file := (*Shared)(nil).ParseFile("<?php\nclass A {}\n", phpparser.OnlyGrammar(token.Latest))
+	if file == nil || len(file.Classes) != 1 || file.Classes[0].Name != "A" {
+		t.Errorf("file = %+v, want class A", file)
+	}
+}
+
+func TestMemberOperatorWithNothingBeforeTheName(t *testing.T) {
+	syntax := newFileSyntax("<?php $a  b", token.Latest)
+	owner, name := &ast.Identifier{Span: ast.Span{Start: 6, End: 8}}, &ast.Identifier{Span: ast.Span{Start: 10, End: 11}}
+	if got := syntax.memberOperator(owner, name); got != 10 {
+		t.Errorf("operator at %d, want the name's start, 10", got)
 	}
 }
