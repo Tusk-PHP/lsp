@@ -61,6 +61,9 @@ type NameContext struct {
 	Called          bool
 	FunctionCall    bool
 	Callback        *Callback
+	// InString says whether the cursor is inside a string literal, between
+	// its quotes.
+	InString bool
 }
 
 type CursorContext struct {
@@ -159,7 +162,21 @@ func (d *Document) NameAt(pos protocol.Position) *NameContext {
 		Called:          called,
 		FunctionCall:    called && accessKind == AccessNone,
 		Callback:        callbackAt(d.result.Tokens, d.lines, wordRange),
+		InString:        inString(d.result.Tokens, d.lines, pos),
 	}
+}
+
+func inString(tokens []parser.Token, lines []string, pos protocol.Position) bool {
+	offset := pos.Character
+	for _, l := range lines[:pos.Line] {
+		offset += len(l) + 1
+	}
+	i := sort.Search(len(tokens), func(i int) bool { return tokens[i].Offset >= offset }) - 1
+	if i < 0 {
+		return false
+	}
+	t := tokens[i]
+	return t.Kind == parser.TokenStringLiteral && offset < t.Offset+len(t.Value)
 }
 
 func WordAt(source string, pos protocol.Position) (string, protocol.Range) {
