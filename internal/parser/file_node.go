@@ -62,7 +62,7 @@ func FileNodeOf(src string, tree *ast.File) (file *FileNode) {
 			file = nil
 		}
 	}()
-	b := &fileNodeBuilder{src: src, lines: ast.NewLines(src), file: &FileNode{Grammar: tree.Version}}
+	b := &fileNodeBuilder{src: src, lines: ast.NewLines(src), file: &FileNode{Grammar: tree.Version, Clean: tree.Clean()}}
 	b.enterNamespace(&NamespaceNode{})
 	for _, stmt := range tree.Stmts {
 		b.visit(stmt, scopeFile)
