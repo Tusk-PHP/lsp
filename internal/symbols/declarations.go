@@ -100,13 +100,19 @@ func FunctionSymbol(uri string, fn *parser.FunctionNode) *Symbol {
 		Attributes: indexAttributes(fn.Attributes, resolve),
 		DocComment: qualifyDocTypes(fn.DocComment, fn.Namespace.Uses), Range: symRange(fn.StartLine, fn.StartCol, len(fn.Name))}
 	sym.Templates = docTemplates(sym.DocComment, resolve)
-	if len(fn.Params) > 0 {
-		sym.Params = make([]ParamInfo, 0, len(fn.Params))
-	}
-	for _, p := range fn.Params {
-		sym.Params = append(sym.Params, ParamInfo{Name: p.Name, Type: resolve(p.Type.Name), DefaultValue: p.DefaultValue, IsVariadic: p.IsVariadic, IsReference: p.IsReference})
-	}
+	sym.Params = paramInfos(fn.Params, resolve)
 	return sym
+}
+
+func paramInfos(params []parser.ParamNode, resolve func(string) string) []ParamInfo {
+	if len(params) == 0 {
+		return nil
+	}
+	out := make([]ParamInfo, len(params))
+	for i, p := range params {
+		out[i] = ParamInfo{Name: p.Name, Type: resolve(p.Type.Name), DefaultValue: p.DefaultValue, DefaultType: p.DefaultType, IsVariadic: p.IsVariadic, IsReference: p.IsReference}
+	}
+	return out
 }
 
 func addMethods(uri string, parent *Symbol, methods []parser.MethodNode, resolve func(string) string, uses []parser.UseNode) {
@@ -127,15 +133,7 @@ func addMethods(uri string, parent *Symbol, methods []parser.MethodNode, resolve
 			Range:      symRange(m.StartLine, m.StartCol, len(m.Name)),
 		}
 		ms.Templates = docTemplates(ms.DocComment, resolve)
-		for _, p := range m.Params {
-			ms.Params = append(ms.Params, ParamInfo{
-				Name:         p.Name,
-				Type:         resolve(p.Type.Name),
-				DefaultValue: p.DefaultValue,
-				IsVariadic:   p.IsVariadic,
-				IsReference:  p.IsReference,
-			})
-		}
+		ms.Params = paramInfos(m.Params, resolve)
 		parent.Children = append(parent.Children, ms)
 	}
 }
@@ -144,7 +142,7 @@ func addProperties(uri string, parent *Symbol, props []parser.PropertyNode, reso
 	for _, prop := range props {
 		parent.Children = append(parent.Children, &Symbol{Name: prop.Name, FQN: parent.FQN + "::" + prop.Name, Kind: KindProperty, URI: uri,
 			Visibility: prop.Visibility, SetVisibility: prop.SetVisibility,
-			IsStatic: prop.IsStatic, IsReadonly: prop.IsReadonly, Type: resolve(prop.Type.Name),
+			IsStatic: prop.IsStatic, IsReadonly: prop.IsReadonly, Type: resolve(prop.Type.Name), Value: prop.DefaultValue,
 			DocComment: qualifyDocTypes(prop.DocComment, uses), ParentFQN: parent.FQN, Attributes: indexAttributes(prop.Attributes, resolve),
 			Hooks: append([]parser.PropertyHook(nil), prop.Hooks...),
 			Range: symRange(prop.StartLine, prop.StartCol, len(prop.Name))})
