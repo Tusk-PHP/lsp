@@ -29,11 +29,11 @@ func (r *UnknownClassRule) Check(file *parser.FileNode, source string, index *sy
 	for _, ref := range syntax.references().classes {
 		name := syntax.text(ref.name)
 		line, col := syntax.position(ref.name)
-		if classLikeKnown(name, line, col, file, index) || ref.attribute && isPHPBuiltinAttribute(name, line, col, file) {
+		if classLikeKnown(name, line, col, file, index) || ref.kind == referenceAttribute && isPHPBuiltinAttribute(name, line, col, file) {
 			continue
 		}
 		kind := "class"
-		if ref.attribute {
+		if ref.kind == referenceAttribute {
 			kind = "attribute"
 		}
 		findings = append(findings, syntax.at(ref.name, Finding{
@@ -696,9 +696,11 @@ func (h *memberHierarchy) walk(fqn string, index *symbols.Index) {
 		h.open = true
 		return
 	}
-	// A trait's `$this` is whichever class uses it, and builtins registered by
-	// name alone have no members listed. Neither can show a member is missing.
-	if sym.Kind == symbols.KindTrait || (symbols.IsBuiltin(sym) && len(sym.Children) == 0 && sym.Extends == "" && len(sym.Implements) == 0) {
+	// A trait's `$this` is whichever class uses it, and a builtin is complete
+	// only as far as a hand-written stub declares it: the generated table
+	// comes from a few PHP builds, which lack what other builds and
+	// extensions add. Neither can show a member is missing.
+	if sym.Kind == symbols.KindTrait || symbols.IsBuiltin(sym) && !symbols.HasStubbedMembers(sym) {
 		h.open = true
 		return
 	}

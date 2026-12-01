@@ -8,9 +8,17 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/php/token"
 )
 
+type referenceKind uint8
+
+const (
+	referenceUse referenceKind = iota
+	referenceAttribute
+	referenceInstanceOf
+)
+
 type classReference struct {
-	name      *ast.Name
-	attribute bool
+	name *ast.Name
+	kind referenceKind
 }
 
 type references struct {
@@ -22,11 +30,11 @@ type references struct {
 func collectReferences(tree *ast.File) *references {
 	refs := &references{}
 	named := map[*ast.ConstFetch]bool{}
-	class := func(e ast.Expr) {
+	class := func(e ast.Expr, kind referenceKind) {
 		if c, ok := e.(*ast.ConstFetch); ok {
 			named[c] = true
 			if c.Name != nil {
-				refs.classes = append(refs.classes, classReference{name: c.Name})
+				refs.classes = append(refs.classes, classReference{name: c.Name, kind: kind})
 			}
 		}
 	}
@@ -51,15 +59,15 @@ func collectReferences(tree *ast.File) *references {
 				refs.constants = append(refs.constants, n.Name)
 			}
 		case *ast.New:
-			class(n.Class)
+			class(n.Class, referenceUse)
 		case *ast.InstanceOf:
-			class(n.Class)
+			class(n.Class, referenceInstanceOf)
 		case *ast.StaticCall:
-			class(n.Class)
+			class(n.Class, referenceUse)
 		case *ast.ClassConstFetch:
-			class(n.Class)
+			class(n.Class, referenceUse)
 		case *ast.StaticPropertyFetch:
-			class(n.Class)
+			class(n.Class, referenceUse)
 		case *ast.Catch:
 			classes(n.Types...)
 		case *ast.ClassDecl:
@@ -71,7 +79,7 @@ func collectReferences(tree *ast.File) *references {
 			classes(n.Implements...)
 		case *ast.Attribute:
 			if n.Name != nil {
-				refs.classes = append(refs.classes, classReference{name: n.Name, attribute: true})
+				refs.classes = append(refs.classes, classReference{name: n.Name, kind: referenceAttribute})
 			}
 		}
 		return true
