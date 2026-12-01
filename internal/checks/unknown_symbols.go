@@ -2,7 +2,6 @@ package checks
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -24,7 +23,7 @@ func (r *UnknownClassRule) Check(file *parser.FileNode, source string, index *sy
 	if file == nil {
 		return nil
 	}
-	syntax := r.Shared.tree(source, file.Grammar)
+	syntax := r.Shared.tree(source, file)
 	var findings []Finding
 	for _, ref := range syntax.references().classes {
 		name := syntax.text(ref.name)
@@ -42,7 +41,7 @@ func (r *UnknownClassRule) Check(file *parser.FileNode, source string, index *sy
 			Message:  fmt.Sprintf("Unknown %s '%s'", kind, strings.TrimPrefix(name, "\\")),
 		}))
 	}
-	return dropGuarded(findings, strings.Split(source, "\n"), findExtensionGuards(source))
+	return dropGuarded(findings, strings.Split(source, "\n"), syntax.extensionGuards())
 }
 
 // isPHPBuiltinAttribute reports whether an attribute resolves to one of PHP's
@@ -70,11 +69,11 @@ func (r *UnknownFunctionRule) Check(file *parser.FileNode, source string, index 
 	if file == nil {
 		return nil
 	}
-	syntax := r.Shared.tree(source, file.Grammar)
+	syntax := r.Shared.tree(source, file)
 	var findings []Finding
 	for _, call := range syntax.references().calls {
-		name := syntax.text(call)
-		ns := file.NamespaceAt(syntax.position(call))
+		name := syntax.text(call.name)
+		ns := file.NamespaceAt(syntax.position(call.name))
 		if functionExists(name, ns, file, index) {
 			continue
 		}
@@ -83,13 +82,13 @@ func (r *UnknownFunctionRule) Check(file *parser.FileNode, source string, index 
 		if _, _, builtin := builtinFunctionAvailability(name, ns); builtin {
 			continue
 		}
-		findings = append(findings, syntax.at(call, Finding{
+		findings = append(findings, syntax.at(call.name, Finding{
 			Severity: rule.SeverityWarning,
 			Code:     rule.UnknownFunction,
 			Message:  fmt.Sprintf("Unknown function '%s'", strings.TrimPrefix(name, "\\")),
 		}))
 	}
-	return dropGuarded(findings, strings.Split(source, "\n"), findExtensionGuards(source))
+	return dropGuarded(findings, strings.Split(source, "\n"), syntax.extensionGuards())
 }
 
 // UnknownMemberRule detects unresolved method/property/constant accesses when
@@ -101,93 +100,73 @@ type UnknownMemberRule struct {
 	// without the class declaring it, as Laravel does with a notification's
 	// toMail().
 	ConventionMethod func(class, method string) bool
-	// Shared, when set, shares the file's parse with the other rules. The
-	// rule reads tokens only in a file that may check for a member first.
+	// Shared, when set, shares the file's syntax tree with the other rules.
 	Shared *Shared
 }
 
 func (r *UnknownMemberRule) Codes() []rule.Code { return []rule.Code{rule.UnknownMember} }
 
-var unknownMemberAccessRe = regexp.MustCompile(`(\?\->|\->|::)\s*([A-Za-z_][A-Za-z0-9_]*)`)
-
 func (r *UnknownMemberRule) Check(file *parser.FileNode, source string, index *symbols.Index) []Finding {
 	if file == nil || r.TypeResolver == nil {
 		return nil
 	}
+	syntax := r.Shared.tree(source, file)
 	lines := strings.Split(source, "\n")
 	var findings []Finding
-	mask := newMaskState(source)
 	hierarchies := map[string]*memberHierarchy{}
 	instanceofLines := linesWithInstanceof(lines)
 	guards := memberGuards{file: file}
-	if memberGuardHintRe.MatchString(source) {
-		if result := r.Shared.parse(source); result != nil {
-			guards.collect(result.Tokens)
-		}
-	}
+	guards.collect(syntax)
 
-	for lineNum, raw := range lines {
-		line := maskPHPLine(raw, &mask)
-		for _, match := range unknownMemberAccessRe.FindAllStringSubmatchIndex(line, -1) {
-			opStart, opEnd := match[2], match[3]
-			nameStart, nameEnd := match[4], match[5]
-			member := line[nameStart:nameEnd]
-			isStatic := line[opStart:opEnd] == "::"
-			// `Foo::class` and `$foo::class` are part of the language, not members.
-			if isStatic && strings.EqualFold(member, "class") {
-				continue
-			}
-			ownerExpr := strings.TrimSpace(line[backwardExprStart(line, opStart):opStart])
-			// A line like `})->name('x')->middleware()` continues a chain begun on
-			// an earlier line, so its owner can't be worked out from this line.
-			if ownerExpr == "" || strings.Count(ownerExpr, ")") > strings.Count(ownerExpr, "(") {
-				continue
-			}
-			isCall := isCallAfter(line, nameEnd)
-			// method_exists(), property_exists() and is_callable() are how code
-			// asks whether an object has a member before using it.
-			if guards.covers(ownerExpr, member, isCall, isStatic, lineNum, opStart) {
-				continue
-			}
-
-			owners := r.resolveOwners(ownerExpr, lineNum, backwardExprStart(line, opStart), source, file, index)
-			if len(owners) == 0 {
-				continue
-			}
-			narrowed, ok := instanceofOwners(ownerExpr, lines, instanceofLines, lineNum, file, index)
-			if !ok {
-				continue
-			}
-			owners = appendNewOwners(owners, narrowed)
-			access := memberAccess{name: member, isStatic: isStatic, isCall: isCall}
-			if !access.isCall && !isStatic {
-				// isset(), unset(), empty() and ?? are how code asks whether a
-				// property is there; and a class with #[AllowDynamicProperties]
-				// (or stdClass) has whatever properties code gives it.
-				if propertyCheckedForPresence(line, backwardExprStart(line, opStart), nameEnd) || anyOwnerAllowsDynamicProperties(owners, index) {
-					continue
-				}
-			}
-			if anyOwnerMayHaveMember(owners, access, file, index, hierarchies) || r.conventionMethod(owners, access, hierarchies) {
-				continue
-			}
-			if anyImplementationHasMember(owners, isLateBoundOwner(ownerExpr), access, file, index, hierarchies) {
-				continue
-			}
-			names := make([]string, len(owners))
-			for i, owner := range owners {
-				names[i] = unknownSymbolShortName(owner)
-			}
-			findings = append(findings, Finding{
-				StartLine: lineNum,
-				StartCol:  nameStart,
-				EndLine:   lineNum,
-				EndCol:    nameEnd,
-				Severity:  rule.SeverityWarning,
-				Code:      rule.UnknownMember,
-				Message:   fmt.Sprintf("Unknown member '%s' on '%s'", member, strings.Join(names, "|")),
-			})
+	for _, ref := range syntax.references().members {
+		member := syntax.text(ref.name)
+		// `Foo::class` and `$foo::class` are part of the language, not members.
+		if ref.static && !ref.call() && strings.EqualFold(member, "class") {
+			continue
 		}
+		ownerSpan := ref.owner.Bounds()
+		ownerLine, ownerCol := syntax.lines.Position(ownerSpan.Start)
+		lineNum, nameCol := syntax.lines.Position(ref.name.Start)
+		if endLine, _ := syntax.lines.Position(ownerSpan.End); endLine != ownerLine || lineNum != ownerLine {
+			continue
+		}
+		ownerExpr := syntax.text(ref.owner)
+		// method_exists(), property_exists() and is_callable() are how code
+		// asks whether an object has a member before using it.
+		if guards.covers(ownerExpr, member, ref.call(), ref.static, lineNum, nameCol) {
+			continue
+		}
+		owners := r.resolveOwners(ownerExpr, ownerLine, ownerCol, source, file, index)
+		if len(owners) == 0 {
+			continue
+		}
+		narrowed, ok := instanceofOwners(ownerExpr, lines, instanceofLines, lineNum, file, index)
+		if !ok {
+			continue
+		}
+		owners = appendNewOwners(owners, narrowed)
+		access := memberAccess{name: member, isStatic: ref.static, isCall: ref.call()}
+		// isset(), unset(), empty() and ?? are how code asks whether a property
+		// is there; and a class with #[AllowDynamicProperties] (or stdClass)
+		// has whatever properties code gives it.
+		if !ref.call() && !ref.static && (ref.presence || anyOwnerAllowsDynamicProperties(owners, index)) {
+			continue
+		}
+		if anyOwnerMayHaveMember(owners, access, file, index, hierarchies) || r.conventionMethod(owners, access, hierarchies) {
+			continue
+		}
+		if anyImplementationHasMember(owners, isLateBoundOwner(ownerExpr), access, file, index, hierarchies) {
+			continue
+		}
+		names := make([]string, len(owners))
+		for i, owner := range owners {
+			names[i] = unknownSymbolShortName(owner)
+		}
+		findings = append(findings, syntax.at(ref.name, Finding{
+			Severity: rule.SeverityWarning,
+			Code:     rule.UnknownMember,
+			Message:  fmt.Sprintf("Unknown member '%s' on '%s'", member, strings.Join(names, "|")),
+		}))
 	}
 
 	return findings
@@ -828,46 +807,6 @@ func isAbstractClassLike(sym *symbols.Symbol) bool {
 	return sym.Kind == symbols.KindInterface || (sym.Kind == symbols.KindClass && sym.IsAbstract)
 }
 
-// propertyCheckedForPresence reports whether the property access running
-// from exprStart to nameEnd is the argument of isset(), unset() or empty(), or
-// the left side of ??, where PHP doesn't require the property to exist.
-func propertyCheckedForPresence(line string, exprStart, nameEnd int) bool {
-	if rest := strings.TrimLeft(line[nameEnd:], " \t"); strings.HasPrefix(rest, "??") {
-		return true
-	}
-	depth := 0
-	for i := exprStart - 1; i >= 0; i-- {
-		switch line[i] {
-		case ')', ']':
-			depth++
-		case '(', '[':
-			if depth > 0 {
-				depth--
-				continue
-			}
-			if line[i] == '[' {
-				return false
-			}
-			j := i
-			for j > 0 && (line[j-1] == ' ' || line[j-1] == '\t') {
-				j--
-			}
-			k := j
-			for k > 0 && parser.IsIdentByte(line[k-1]) {
-				k--
-			}
-			switch strings.ToLower(line[k:j]) {
-			case "isset", "unset", "empty":
-				return true
-			}
-			return false
-		case ';', '{', '}':
-			return false
-		}
-	}
-	return false
-}
-
 // anyOwnerAllowsDynamicProperties reports whether one of the owners, or a
 // class it extends, is stdClass or has #[AllowDynamicProperties].
 func anyOwnerAllowsDynamicProperties(owners []string, index *symbols.Index) bool {
@@ -894,11 +833,6 @@ func anyOwnerAllowsDynamicProperties(owners []string, index *symbols.Index) bool
 	return false
 }
 
-func isCallAfter(line string, pos int) bool {
-	rest := strings.TrimLeft(line[pos:], " \t")
-	return strings.HasPrefix(rest, "(")
-}
-
 func resolveClassLikeName(name string, line, col int, file *parser.FileNode) (string, bool) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -920,7 +854,7 @@ func resolveClassLikeName(name string, line, col int, file *parser.FileNode) (st
 		return "", false
 	case "parent":
 		if cls := enclosingClassAtLine(file, line); cls != nil && cls.Extends != "" {
-			return resolve.ImportedName(cls.Extends, ns.Name, ns.Uses, ""), true
+			return parser.ResolveImportedName(cls.Extends, ns.Name, ns.Uses, "class"), true
 		}
 		return "", false
 	case "class", "readonly":
@@ -930,7 +864,7 @@ func resolveClassLikeName(name string, line, col int, file *parser.FileNode) (st
 	if symbols.IsPHPBuiltinType(lower) {
 		return "", false
 	}
-	return resolve.ImportedName(name, ns.Name, ns.Uses, "class"), true
+	return parser.ResolveImportedName(name, ns.Name, ns.Uses, "class"), true
 }
 
 func localClassLikeExists(fqn string, file *parser.FileNode) bool {
