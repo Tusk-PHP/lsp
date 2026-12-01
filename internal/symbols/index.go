@@ -68,6 +68,7 @@ type Symbol struct {
 	Extends    string
 	BackedType string
 	Value      string
+	ValueType  string
 	IsVirtual  bool
 	// IsConditional marks a class declared inside a block, such as a
 	// placeholder under `if (false)` or a polyfill under `if (!class_exists())`:
@@ -86,9 +87,9 @@ func (s *Symbol) IsDeprecated() bool {
 
 // Attribute is a PHP 8 attribute on a symbol.
 type Attribute struct {
-	Name string   // as written
-	FQN  string   // what the name resolves to
-	Args []string // each argument as written
+	Name string // as written
+	FQN  string // what the name resolves to
+	Args parser.AttributeArgs
 }
 
 // Attribute returns the attribute with this fully qualified name, if it has one.
@@ -137,6 +138,7 @@ type ParamInfo struct {
 	Name         string
 	Type         string
 	DefaultValue string
+	DefaultType  string
 	IsVariadic   bool
 	IsReference  bool
 }
@@ -159,8 +161,9 @@ type Index struct {
 	foldIndex            map[string][]string // lowercase FQN → FQNs of class-likes and functions, whose names PHP matches case-insensitively
 	fileSymbols          map[string][]*Symbol
 	namespaceIndex       map[string][]string
-	optionalNamespaces   []string                   // lowercase prefixes of optional packages that aren't installed; see SetOptionalNamespaces
-	callForwards         map[string][]string        // class FQN → types it forwards unknown calls to; see SetCallForwards
+	optionalNamespaces   []string            // lowercase prefixes of optional packages that aren't installed; see SetOptionalNamespaces
+	callForwards         map[string][]string // class FQN → types it forwards unknown calls to; see SetCallForwards
+	templateFallbacks    map[string]TemplateFallback
 	scopeConventions     map[string]ScopeConvention // builder class FQN → how it finds its model's scopes; see SetScopeConventions
 	inheritanceMap       map[string]string
 	childrenMap          map[string][]string // lowercase parent FQN → direct subclass FQNs, the reverse of inheritanceMap
@@ -356,15 +359,7 @@ func (idx *Index) IndexIDEHelperFile(uri string, source string) {
 			if c.Extends != "" {
 				sym.Extends = resolve(c.Extends)
 			}
-			for _, prop := range c.Properties {
-				ps := &Symbol{Name: prop.Name, FQN: fqn + "::" + prop.Name, Kind: KindProperty, URI: uri,
-					Visibility: prop.Visibility, SetVisibility: prop.SetVisibility,
-					IsStatic: prop.IsStatic, Type: resolve(prop.Type.Name),
-					DocComment: qualifyDocTypes(prop.DocComment, uses), ParentFQN: fqn,
-					Hooks: append([]parser.PropertyHook(nil), prop.Hooks...),
-					Range: symRange(prop.StartLine, prop.StartCol, len(prop.Name))}
-				sym.Children = append(sym.Children, ps)
-			}
+			addProperties(uri, sym, c.Properties, resolve, uses)
 			addMethods(uri, sym, c.Methods, resolve, uses)
 			addVirtualMembers(uri, sym, resolve)
 			idx.addDeclarationLocked(uri, sym, SourceProject)
@@ -1581,22 +1576,7 @@ func resolveTypeName(name string, currentNs string, uses []parser.UseNode) strin
 	if phpBuiltinTypes[strings.ToLower(name)] {
 		return prefix + name
 	}
-	if strings.HasPrefix(name, "\\") {
-		return prefix + strings.TrimPrefix(name, "\\")
-	}
-	parts := strings.SplitN(name, "\\", 2)
-	for _, u := range uses {
-		if u.Alias == parts[0] {
-			if len(parts) > 1 {
-				return prefix + u.FullName + "\\" + parts[1]
-			}
-			return prefix + u.FullName
-		}
-	}
-	if currentNs != "" {
-		return prefix + currentNs + "\\" + name
-	}
-	return prefix + name
+	return prefix + parser.ResolveImportedName(name, currentNs, uses, "class")
 }
 
 func splitTypeExpr(name string) []string {
