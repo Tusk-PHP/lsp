@@ -297,7 +297,7 @@ class Magic { public function __call($n, $a) {} }
 class Tagged {}
 `)
 	types := map[string]string{"$this": `App\Mailer`, "$mailer": `App\Mailer`, "$either": `App\Mailer|App\Other`, "$magic": `App\Magic`, "$tagged": `App\Tagged`}
-	checker := &ArgumentCountRule{TypeResolver: func(expr, _ string, _, _ int, _ *parser.FileNode) string { return types[expr] }}
+	checker := &ArgumentCountRule{TypeResolver: typesByText(func(expr string) string { return types[expr] })}
 	source := `<?php
 namespace App;
 $mailer->send('a@example.test');
@@ -339,7 +339,7 @@ class Kernel { const VERSION_ID = 70000; }
 function pair($a, $b) {}
 `)
 	types := map[string]string{"$instance": `App\Handler`}
-	checker := &ArgumentCountRule{TypeResolver: func(expr, _ string, _, _ int, _ *parser.FileNode) string { return types[expr] }}
+	checker := &ArgumentCountRule{TypeResolver: typesByText(func(expr string) string { return types[expr] })}
 	source := `<?php
 namespace App;
 if (version_compare(Version::id(), '12.3.4', '>=')) {
@@ -482,5 +482,104 @@ f(1, 2);
 	want := []string{"4: Too many arguments to f(): 2 passed, at most 1 expected"}
 	if !slices.Equal(got, want) {
 		t.Errorf("each call is checked against its own block's f():\ngot  %v\nwant %v", got, want)
+	}
+}
+
+func TestArgumentCountFindsTheReceiverOnTheSyntaxTree(t *testing.T) {
+	idx := indexWithFunctions(`<?php
+namespace App;
+class Mailer {
+    public function send(string $to, string $subject): bool { return true; }
+    public function list(string $to, string $subject): void {}
+    public function mailer(): Mailer { return $this; }
+    public static function make(string $to): Mailer { return new Mailer(); }
+}
+function pair($a, $b) {}
+`)
+	types := map[string]string{"$this": `App\Mailer`, "$this->mailer": `App\Mailer`, "$this->mailer()": `App\Mailer`, "$this->all[0]": `App\Mailer`, "$mailer": `App\Mailer`, "new Mailer()": `App\Mailer`}
+	checker := &ArgumentCountRule{TypeResolver: typesByText(func(expr string) string { return types[expr] })}
+	source := `<?php
+namespace App;
+$mailer /* the mailer */ ->send('a');
+$mailer->list('a');
+$this->send('a');
+$f = function () {
+    $this->send('a');
+    $this->mailer->send('a');
+    $this->mailer()->send('a');
+    $this->all[0]->send('a');
+    (new Mailer())->send('a');
+};
+$g = fn () => $this->send('a');
+$mailer
+    ->send('a');
+static::make();
+$mailer::make();
+Unknown::make();
+Mailer::make(...);
+Mailer::make(?);
+$this->send('a');
+pair(pair(1)
+`
+	var got []string
+	for _, f := range checker.Check(parser.ParseFile(source, token.Latest), source, idx) {
+		got = append(got, f.Message)
+	}
+	want := []string{
+		"Too few arguments to send(): 1 passed, at least 2 required",
+		"Too few arguments to list(): 1 passed, at least 2 required",
+		"Too few arguments to send(): 1 passed, at least 2 required",
+		"Too few arguments to send(): 1 passed, at least 2 required",
+		"Too few arguments to send(): 1 passed, at least 2 required",
+		"Too few arguments to pair(): 1 passed, at least 2 required",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("a comment before -> and a method named like a keyword are checked; $this in a closure, a chain split over lines, static::, a variable class, a placeholder and an unclosed call aren't, though a closed call in it is:\ngot  %q\nwant %q", got, want)
+	}
+}
+
+func TestArgumentCountChecksEveryNestedCall(t *testing.T) {
+	idx := indexWithFunctions(`<?php
+namespace App;
+function bar(int $a): int { return $a; }
+class Mailer {
+    public function send(string $to, string $subject): bool { return true; }
+    public static function make(string $to): Mailer { return new Mailer(); }
+}
+`)
+	types := map[string]string{"$mailer": `App\Mailer`}
+	checker := &ArgumentCountRule{TypeResolver: typesByText(func(expr string) string { return types[expr] })}
+	source := `<?php
+namespace App;
+strlen(bar(1, 2, 3));
+$list = [bar(), 'k' => bar(1, 2)];
+$v = match (true) { bar(1) > 0 => bar(), default => Mailer::make() };
+$mailer->send(bar(1), $mailer->send('a'));
+bar(Mailer::make(), bar(bar()));
+strlen(...bar(1, 2));
+strlen(bar(...$args), bar(a: 1, b: 2), bar(...), unknown(1, 2, 3), $unknown->send('a'));
+`
+	type finding struct {
+		line    int
+		message string
+	}
+	var got []finding
+	for _, f := range checker.Check(parser.ParseFile(source, token.Latest), source, idx) {
+		got = append(got, finding{f.StartLine, f.Message})
+	}
+	want := []finding{
+		{2, "Too many arguments to bar(): 3 passed, at most 1 expected"},
+		{3, "Too few arguments to bar(): 0 passed, at least 1 required"},
+		{3, "Too many arguments to bar(): 2 passed, at most 1 expected"},
+		{4, "Too few arguments to bar(): 0 passed, at least 1 required"},
+		{4, "Too few arguments to make(): 0 passed, at least 1 required"},
+		{5, "Too few arguments to send(): 1 passed, at least 2 required"},
+		{6, "Too many arguments to bar(): 2 passed, at most 1 expected"},
+		{6, "Too few arguments to make(): 0 passed, at least 1 required"},
+		{6, "Too few arguments to bar(): 0 passed, at least 1 required"},
+		{7, "Too many arguments to bar(): 2 passed, at most 1 expected"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("a call nested in another call, an array or a match arm is checked like one on its own; spread, named and placeholder arguments and an unknown callee or receiver stay quiet:\ngot  %v\nwant %v", got, want)
 	}
 }

@@ -13,15 +13,44 @@ type classReference struct {
 	attribute bool
 }
 
+type functionCall struct {
+	name      *ast.Name
+	args      *ast.ArgList
+	statement bool
+}
+
+type memberReference struct {
+	owner     ast.Expr
+	name      *ast.IdentifierExpr
+	args      *ast.ArgList
+	static    bool
+	presence  bool
+	statement bool
+}
+
+func (m memberReference) call() bool {
+	return m.args != nil
+}
+
 type references struct {
-	classes   []classReference
-	calls     []*ast.Name
-	constants []*ast.Name
+	classes       []classReference
+	calls         []functionCall
+	constructions []functionCall
+	constants     []*ast.Name
+	members       []memberReference
+	closures      []ast.Span
 }
 
 func collectReferences(tree *ast.File) *references {
 	refs := &references{}
 	named := map[*ast.ConstFetch]bool{}
+	present := map[ast.Expr]bool{}
+	statements := map[ast.Expr]bool{}
+	member := func(n ast.Expr, owner, name ast.Expr, args *ast.ArgList, static bool) {
+		if id, ok := name.(*ast.IdentifierExpr); ok {
+			refs.members = append(refs.members, memberReference{owner: owner, name: id, args: args, static: static, presence: present[n], statement: statements[n]})
+		}
+	}
 	class := func(e ast.Expr) {
 		if c, ok := e.(*ast.ConstFetch); ok {
 			named[c] = true
@@ -39,11 +68,45 @@ func collectReferences(tree *ast.File) *references {
 	}
 	ast.Walk(tree, func(n ast.Node) bool {
 		switch n := n.(type) {
+		case *ast.ExprStmt:
+			statements[n.Expr] = true
+		case *ast.Closure:
+			refs.closures = append(refs.closures, n.Span)
+		case *ast.ArrowFunction:
+			refs.closures = append(refs.closures, n.Span)
+		case *ast.Isset:
+			for _, v := range n.Vars {
+				markPresence(present, v)
+			}
+		case *ast.Unset:
+			for _, v := range n.Vars {
+				markPresence(present, v)
+			}
+		case *ast.Empty:
+			markPresence(present, n.Operand)
+		case *ast.Binary:
+			if n.Op == token.Coalesce {
+				markPresence(present, n.Left)
+			}
+		case *ast.Assign:
+			if n.Op == token.CoalesceEqual {
+				present[n.Target] = true
+			}
+		case *ast.PropertyFetch:
+			member(n, n.Object, n.Name, nil, false)
+		case *ast.MethodCall:
+			member(n, n.Object, n.Name, n.Args, false)
+		case *ast.ClassConstFetch:
+			member(n, n.Class, n.Name, nil, true)
+			class(n.Class)
+		case *ast.StaticCall:
+			member(n, n.Class, n.Name, n.Args, true)
+			class(n.Class)
 		case *ast.Call:
 			if c, ok := n.Callee.(*ast.ConstFetch); ok {
 				named[c] = true
 				if c.Name != nil && c.Name.Kind != token.Static {
-					refs.calls = append(refs.calls, c.Name)
+					refs.calls = append(refs.calls, functionCall{name: c.Name, args: n.Args, statement: statements[n]})
 				}
 			}
 		case *ast.ConstFetch:
@@ -52,11 +115,10 @@ func collectReferences(tree *ast.File) *references {
 			}
 		case *ast.New:
 			class(n.Class)
+			if c, ok := n.Class.(*ast.ConstFetch); ok && c.Name != nil && c.Name.Kind != token.Static && n.Args != nil {
+				refs.constructions = append(refs.constructions, functionCall{name: c.Name, args: n.Args})
+			}
 		case *ast.InstanceOf:
-			class(n.Class)
-		case *ast.StaticCall:
-			class(n.Class)
-		case *ast.ClassConstFetch:
 			class(n.Class)
 		case *ast.StaticPropertyFetch:
 			class(n.Class)
@@ -76,6 +138,23 @@ func collectReferences(tree *ast.File) *references {
 		}
 		return true
 	})
+	slices.SortStableFunc(refs.members, func(a, b memberReference) int { return cmp.Compare(a.name.Start, b.name.Start) })
 	slices.SortStableFunc(refs.classes, func(a, b classReference) int { return cmp.Compare(a.name.Start, b.name.Start) })
 	return refs
+}
+
+func markPresence(present map[ast.Expr]bool, e ast.Expr) {
+	for e != nil {
+		present[e] = true
+		switch n := e.(type) {
+		case *ast.PropertyFetch:
+			e = n.Object
+		case *ast.MethodCall:
+			e = n.Object
+		case *ast.ArrayDimFetch:
+			e = n.Array
+		default:
+			return
+		}
+	}
 }

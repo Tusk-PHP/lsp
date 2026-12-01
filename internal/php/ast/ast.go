@@ -1,6 +1,11 @@
 package ast
 
-import "github.com/Tusk-PHP/lsp/internal/php/token"
+import (
+	"cmp"
+	"slices"
+
+	"github.com/Tusk-PHP/lsp/internal/php/token"
+)
 
 //go:generate go run ./gen
 
@@ -72,6 +77,25 @@ type File struct {
 	Errors   []Error
 	Warnings []Error
 	Version  token.Version
+	Docs     []Doc
+}
+
+// Doc is a doc comment and the start of the token after it; File.Docs holds
+// every one in source order, several of them when several come before one
+// token, the last of which documents it.
+type Doc struct {
+	Comment Span
+	Token   uint32
+}
+
+// DocBefore returns the doc comment that documents the token starting at
+// offset.
+func (f *File) DocBefore(offset uint32) (Span, bool) {
+	i, _ := slices.BinarySearchFunc(f.Docs, offset+1, func(d Doc, offset uint32) int { return cmp.Compare(d.Token, offset) })
+	if i == 0 || f.Docs[i-1].Token != offset {
+		return Span{}, false
+	}
+	return f.Docs[i-1].Comment, true
 }
 
 type Error struct {
@@ -153,6 +177,7 @@ type ArgList struct {
 	Span
 	Args            []*Arg
 	RestPlaceholder bool
+	Unclosed        bool
 }
 
 type Variable struct {
@@ -206,7 +231,8 @@ type ArrayItem struct {
 
 type Array struct {
 	Span
-	Short bool
+	Short    bool
+	Unclosed bool
 	expr
 	Items []*ArrayItem
 }
@@ -390,6 +416,7 @@ type ClassConstFetch struct {
 
 type ArrayDimFetch struct {
 	expr
+	Unclosed bool
 	Span
 	Array Expr
 	Dim   Expr
@@ -445,6 +472,7 @@ type Match struct {
 type BadExpr struct {
 	expr
 	Span
+	Attrs []*AttributeGroup
 }
 
 type InlineHTML struct {
