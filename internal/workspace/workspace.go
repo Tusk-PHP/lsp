@@ -86,11 +86,12 @@ func New(opts Options) *Bootstrapped {
 	var viewData *frameworklaravel.ViewData
 	var commands *frameworksymfony.CommandIndex
 	if opts.Framework == "symfony" {
-		commands = frameworksymfony.NewCommandIndex()
+		commands = frameworksymfony.NewCommandIndex(index.Grammars())
 	}
 	if opts.Framework == "laravel" {
 		index.SetCallForwards(frameworklaravel.CallForwards())
 		index.SetScopeConventions(frameworklaravel.ScopeConventions())
+		index.SetCollectionFactories(frameworklaravel.CollectionFactories())
 		routeIndex = frameworklaravel.NewRouteIndex(opts.RootPath, index.Grammars)
 		viewData = frameworklaravel.NewViewData(opts.RootPath)
 		aliases = frameworklaravel.NewAliases(opts.RootPath, index.Grammars)
@@ -357,7 +358,7 @@ func (ws *Bootstrapped) AnalyzeModelSchema() {
 	var migrationColumns map[string]map[string]*models.MigrationColumn
 	if ws.Framework == "laravel" && (schema == nil || schema.Source != models.SchemaSourceMigrations) {
 		migrationColumns = models.ScanMigrationColumns(ws.RootPath)
-		models.InjectMigrationColumns(ws.Index, ws.RootPath, migrationColumns)
+		models.InjectMigrationColumns(ws.Index, migrationColumns)
 	}
 	ws.modelMu.Lock()
 	ws.Schema = schema

@@ -52,7 +52,7 @@ enum E implements M {}
 	if want := []string{"#Attr", "Base", "I", "J", "Made", "Gone", "One", "Two", "Kind", "Stat", "Konst", "Prop", "static", "self", "K", "L", "M"}; !reflect.DeepEqual(classes, want) {
 		t.Errorf("classes: %v", classes)
 	}
-	calls := text(func(i int) string { return refs.calls[i].Bounds().Text(src) }, len(refs.calls))
+	calls := text(func(i int) string { return refs.calls[i].name.Bounds().Text(src) }, len(refs.calls))
 	if want := []string{`\strlen`, "helper"}; !reflect.DeepEqual(calls, want) {
 		t.Errorf("calls: %v", calls)
 	}
@@ -106,5 +106,87 @@ func TestSharedParseFileKeepsTheTreeForTheRules(t *testing.T) {
 	kept := shared.syntax
 	if kept == nil || shared.tree(src, file.Grammar) != kept {
 		t.Errorf("the rules parse the file again instead of reading the tree ParseFile built")
+	}
+}
+
+func TestMemberReferences(t *testing.T) {
+	src := `<?php
+isset($a->b->c[$d->e]); empty($f->g); unset($h->i); isset($z->y()->x);
+$j->k->jj['q'] ?? 1; $l->m ??= 2;
+$n?->o(); P::Q; R::s(); $t->{$u}; $v::$w; $x->$y();
+`
+	var got []string
+	for _, m := range newFileSyntax(src, token.Latest).references().members {
+		desc := m.owner.Bounds().Text(src) + " " + m.name.Bounds().Text(src)
+		if m.static {
+			desc += " static"
+		}
+		if m.call() {
+			desc += " call"
+		}
+		if m.presence {
+			desc += " presence"
+		}
+		got = append(got, desc)
+	}
+	want := []string{
+		"$a b presence", "$a->b c presence", "$d e", "$f g presence", "$h i presence", "$z y call presence", "$z->y() x presence",
+		"$j k presence", "$j->k jj presence", "$l m presence", "$n o call", "P Q static", "R s static call",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestUnknownMemberReadsAccessesFromTheTree(t *testing.T) {
+	decl := `<?php
+namespace App;
+class Post { public function publish() {} }
+`
+	source := `<?php
+namespace App;
+class C {
+    public function f(): void {
+        if (isset($this->post->draft) || ($this->post->title ?? false)) {}
+        $this->post
+            ->missingOnNextLine();
+        if ($this->other instanceof Unknown) { $this->other->gone(); }
+        $this->post->nope();
+        if (isset($this->post->draft) || $this->post->unguarded ?? false) {}
+        echo "{$this->post->interpolated()}";
+        $this->post -> spaced();
+        $a = $this->post->missingOffset['k'] ?? null;
+        $b = $this->post->missingOwner->deeper ?? null;
+    }
+}
+`
+	got := unknownMemberMessages(checkUnknownMembers(t, map[string]string{"$this->post": `App\Post`, "$this->other": `App\Post`}, decl, source))
+	want := []string{
+		"Unknown member 'nope' on 'Post'",
+		"Unknown member 'unguarded' on 'Post'",
+		"Unknown member 'interpolated' on 'Post'",
+		"Unknown member 'spaced' on 'Post'",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestSharedParseFileParsesASourceOnce(t *testing.T) {
+	src := "<?php\nfunction f() {}\n"
+	shared := &Shared{}
+	first := shared.ParseFile(src, phpparser.AnyGrammar())
+	if again := shared.ParseFile(src, phpparser.AnyGrammar()); again != first {
+		t.Errorf("the same source was parsed twice")
+	}
+	if other := shared.ParseFile(src+"function g() {}\n", phpparser.AnyGrammar()); other == first || len(other.Functions) != 2 {
+		t.Errorf("a new source kept the old declarations: %+v", other)
+	}
+}
+
+func TestParentResolvesThroughImports(t *testing.T) {
+	file := parser.ParseFile("<?php\nnamespace App;\nuse Vendor\\Base as Parent_;\nclass Child extends Parent_ {\n    function f() { parent::g(); }\n}\n", token.Latest)
+	if fqn, ok := resolveClassLikeName("parent", 4, 19, file); !ok || fqn != `Vendor\Base` {
+		t.Errorf("parent: %q %v", fqn, ok)
 	}
 }
