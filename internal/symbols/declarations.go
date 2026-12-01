@@ -4,7 +4,7 @@ import "github.com/Tusk-PHP/lsp/internal/parser"
 
 func fileDeclarations(uri string, file *parser.FileNode) []*Symbol {
 	decls := make([]*Symbol, 0, len(file.Classes)+len(file.AnonymousClasses)+len(file.Interfaces)+
-		len(file.Traits)+len(file.Enums)+len(file.Constants)+len(file.Functions))
+		len(file.Traits)+len(file.Enums)+len(file.Constants)+len(file.Defines)+len(file.Functions))
 	for i := range file.Classes {
 		decls = append(decls, classSymbol(uri, &file.Classes[i]))
 	}
@@ -21,6 +21,7 @@ func fileDeclarations(uri string, file *parser.FileNode) []*Symbol {
 		decls = append(decls, enumSymbol(uri, &file.Enums[i]))
 	}
 	decls = appendGlobalConstants(decls, uri, file.Constants)
+	decls = appendGlobalConstants(decls, uri, file.Defines)
 	for i := range file.Functions {
 		decls = append(decls, FunctionSymbol(uri, &file.Functions[i]))
 	}
@@ -144,7 +145,7 @@ func addProperties(uri string, parent *Symbol, props []parser.PropertyNode, reso
 	for _, prop := range props {
 		parent.Children = append(parent.Children, &Symbol{Name: prop.Name, FQN: parent.FQN + "::" + prop.Name, Kind: KindProperty, URI: uri,
 			Visibility: prop.Visibility, SetVisibility: prop.SetVisibility,
-			IsStatic: prop.IsStatic, IsReadonly: prop.IsReadonly, Type: resolve(prop.Type.Name),
+			IsStatic: prop.IsStatic, IsReadonly: prop.IsReadonly, Type: resolve(prop.Type.Name), Value: prop.DefaultValue,
 			DocComment: qualifyDocTypes(prop.DocComment, uses), ParentFQN: parent.FQN, Attributes: indexAttributes(prop.Attributes, resolve),
 			Hooks: append([]parser.PropertyHook(nil), prop.Hooks...),
 			Range: symRange(prop.StartLine, prop.StartCol, len(prop.Name))})
