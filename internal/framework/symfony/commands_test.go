@@ -1,11 +1,15 @@
 package symfony
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -107,8 +111,8 @@ class BarCommand extends Command {}
 }
 
 func TestCommandIndexFind(t *testing.T) {
-	ci := NewCommandIndex()
-	ci.UpdateFile("file:///src/Command/TestCommand.php", "<?php\nnamespace App\\Command;\n#[AsCommand(name: 'app:test')]\nclass TestCommand {}\n")
+	ci := NewCommandIndex(phpparser.OnlyGrammar(token.Latest))
+	ci.UpdateFile("file:///src/Command/TestCommand.php", "<?php\nnamespace App\\Command;\nuse Symfony\\Component\\Console\\Attribute\\AsCommand;\n#[AsCommand(name: 'app:test')]\nclass TestCommand {}\n")
 	if e := ci.Find("app:test"); e == nil {
 		t.Fatal("expected to find app:test")
 	}
@@ -199,25 +203,47 @@ func TestExtractCommandNameContext(t *testing.T) {
 	}
 }
 
-func TestParseAsCommandBlock(t *testing.T) {
-	tests := []struct {
-		block string
-		name  string
-		desc  string
-	}{
-		{`#[AsCommand(name: 'app:do-thing', description: 'Does the thing')]`, "app:do-thing", "Does the thing"},
-		{`#[AsCommand('app:simple')]`, "app:simple", ""},
-		{`#[AsCommand(name: "app:double-quoted")]`, "app:double-quoted", ""},
-		{`#[Route('/foo')]`, "", ""}, // not AsCommand — should be empty
+func TestAsCommandAttributes(t *testing.T) {
+	src := `<?php
+namespace App\Command;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Other\AsCommand as NotSymfony;
+
+#[AsCommand(name: 'app:do-thing', description: 'Does the thing')]
+class DoThing {}
+#[AsCommand('app:simple', 'Positional')]
+class Simple {}
+#[AsCommand(name: "app:double-quoted")]
+class DoubleQuoted {}
+#[\Symfony\Component\Console\Attribute\AsCommand(
+    name: 'app:multi-line',
+)]
+class MultiLine {}
+#[NotSymfony('app:other')]
+class Other {}
+#[AsCommand(name: self::NAME)]
+class Dynamic {}
+class Legacy {
+    protected static $defaultName = 'app:legacy';
+    protected static $defaultDescription = 'Old style';
+}
+class Unnamed {
+    protected static $defaultName = '';
+}
+`
+	var got []string
+	for _, e := range discoverCommandsInFile("file:///c.php", src, phpparser.OnlyGrammar(token.Latest)) {
+		got = append(got, fmt.Sprintf("%s %q %s %d:%d-%d", e.Name, e.Description, e.ClassFQN, e.Range.Start.Line, e.Range.Start.Character, e.Range.End.Character))
 	}
-	for _, tt := range tests {
-		name, desc := parseAsCommandBlock(tt.block)
-		if name != tt.name {
-			t.Errorf("block=%q: name=%q want=%q", tt.block, name, tt.name)
-		}
-		if desc != tt.desc {
-			t.Errorf("block=%q: desc=%q want=%q", tt.block, desc, tt.desc)
-		}
+	want := []string{
+		`app:do-thing "Does the thing" App\Command\DoThing 6:6-13`,
+		`app:simple "Positional" App\Command\Simple 8:6-12`,
+		`app:double-quoted "" App\Command\DoubleQuoted 10:6-18`,
+		`app:multi-line "" App\Command\MultiLine 14:6-15`,
+		`app:legacy "Old style" App\Command\Legacy 20:21-33`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
 	}
 }
 
@@ -313,14 +339,14 @@ class Application extends BaseApplication {}
 }
 
 func TestCommandIndexUpdateFile(t *testing.T) {
-	ci := NewCommandIndex()
+	ci := NewCommandIndex(phpparser.OnlyGrammar(token.Latest))
 	const uri = "file:///src/Command/A.php"
-	ci.UpdateFile(uri, "<?php\n#[AsCommand(name: 'app:a')]\nclass A {}\n")
-	ci.UpdateFile("file:///vendor/x/B.php", "<?php\n#[AsCommand(name: 'vendor:b')]\nclass B {}\n")
+	ci.UpdateFile(uri, "<?php\nuse Symfony\\Component\\Console\\Attribute\\AsCommand;\n#[AsCommand(name: 'app:a')]\nclass A {}\n")
+	ci.UpdateFile("file:///vendor/x/B.php", "<?php\nuse Symfony\\Component\\Console\\Attribute\\AsCommand;\n#[AsCommand(name: 'vendor:b')]\nclass B {}\n")
 	if got := strings.Join(ci.Names(), ","); got != "app:a" {
 		t.Fatalf("names = %q", got)
 	}
-	ci.UpdateFile(uri, "<?php\n#[AsCommand(name: 'app:renamed')]\nclass A {}\n")
+	ci.UpdateFile(uri, "<?php\nuse Symfony\\Component\\Console\\Attribute\\AsCommand;\n#[AsCommand(name: 'app:renamed')]\nclass A {}\n")
 	if got := strings.Join(ci.Names(), ","); got != "app:renamed" {
 		t.Errorf("after rename: names = %q", got)
 	}
@@ -328,8 +354,8 @@ func TestCommandIndexUpdateFile(t *testing.T) {
 	if len(ci.All()) != 0 {
 		t.Errorf("after removing the attribute: %v", ci.All())
 	}
-	other := NewCommandIndex()
-	other.UpdateFile(uri, "<?php\n#[AsCommand(name: 'app:z')]\nclass A {}\n")
+	other := NewCommandIndex(phpparser.OnlyGrammar(token.Latest))
+	other.UpdateFile(uri, "<?php\nuse Symfony\\Component\\Console\\Attribute\\AsCommand;\n#[AsCommand(name: 'app:z')]\nclass A {}\n")
 	ci.ReplaceWith(other)
 	if ci.Find("app:z") == nil {
 		t.Error("ReplaceWith lost app:z")
@@ -338,5 +364,62 @@ func TestCommandIndexUpdateFile(t *testing.T) {
 	nilIndex.UpdateFile(uri, "")
 	if nilIndex.All() != nil || nilIndex.Names() != nil || nilIndex.Find("x") != nil {
 		t.Error("a nil index should be empty")
+	}
+}
+
+func TestDiscoverCommandsReadsUnindexedSourcesWithTheProjectGrammar(t *testing.T) {
+	root := t.TempDir()
+	mustWriteFile(t, filepath.Join(root, "composer.json"), "{}\n")
+	kernel := filepath.Join(root, "src", "Kernel.php")
+	mustWriteFile(t, kernel, "<?php\nnamespace App;\nclass Kernel {}\n")
+	mustWriteFile(t, filepath.Join(root, "src", "Command", "AttributeCommand.php"), `<?php
+namespace App\Command;
+use Symfony\Component\Console\Attribute\AsCommand;
+#[AsCommand('app:attribute')]
+class AttributeCommand {}
+`)
+	mustWriteFile(t, filepath.Join(root, "src", "Command", "LegacyCommand.php"), `<?php
+namespace App\Command;
+class LegacyCommand {
+    protected static $defaultName = 'app:legacy';
+}
+`)
+	for _, tt := range []struct {
+		grammar token.Version
+		want    string
+	}{
+		{token.PHP74, "app:legacy"},
+		{token.PHP80, "app:attribute app:legacy"},
+	} {
+		idx := symbols.NewIndexFor(phpparser.OnlyGrammar(tt.grammar))
+		idx.IndexFile("file://"+filepath.ToSlash(kernel), "<?php\nnamespace App;\nclass Kernel {}\n")
+		names := DiscoverCommands(idx).Names()
+		if got := strings.Join(names, " "); got != tt.want {
+			t.Errorf("PHP %s: commands %q, want %q", tt.grammar, got, tt.want)
+		}
+	}
+}
+
+func TestAsCommandResolvesThroughItsNamespaceBlock(t *testing.T) {
+	src := `<?php
+namespace App\A {
+    use Symfony\Component\Console\Attribute\AsCommand;
+    #[AsCommand(name: 'app:a')]
+    class ACommand {}
+}
+namespace App\B {
+    #[AsCommand(name: 'app:b')]
+    class BCommand {}
+}
+`
+	var got []string
+	for _, e := range discoverCommandsInFile("file:///c.php", src, phpparser.OnlyGrammar(token.Latest)) {
+		got = append(got, e.Name)
+	}
+	if want := []string{"app:a"}; !slices.Equal(got, want) {
+		t.Errorf("commands = %v, want only the block that imports AsCommand", got)
+	}
+	if got := commandsIn("file:///c.php", nil); got != nil {
+		t.Errorf("commands of a file that didn't parse = %v, want none", got)
 	}
 }
