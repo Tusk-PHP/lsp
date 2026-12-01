@@ -71,15 +71,16 @@ func (ws *Bootstrapped) ConfigPath() string {
 	return filepath.Join(ws.RootPath, config.FileName)
 }
 
-func WatchGlobs() []string {
-	globs := make([]string, 0, len(phpSourceExtensions)+len(composerStateFiles)+1)
+func (ws *Bootstrapped) WatchGlobs() []string {
+	containerGlobs := ws.Container.WatchGlobs()
+	globs := make([]string, 0, len(phpSourceExtensions)+len(composerStateFiles)+1+len(containerGlobs))
 	for _, ext := range phpSourceExtensions {
 		globs = append(globs, "**/*"+ext)
 	}
 	for _, name := range append(slices.Clone(composerStateFiles), config.FileName) {
 		globs = append(globs, "**/"+name)
 	}
-	return globs
+	return append(globs, containerGlobs...)
 }
 
 func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
@@ -105,7 +106,7 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 		}
 	}
 	seen := make(map[string]struct{}, len(paths))
-	var sources []string
+	var sources, others []string
 	for _, path := range paths {
 		switch {
 		case path == configPath:
@@ -123,6 +124,10 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 					seen[source] = struct{}{}
 					sources = append(sources, source)
 				}
+			}
+			if _, dup := seen[path]; !dup {
+				seen[path] = struct{}{}
+				others = append(others, path)
 			}
 		}
 	}
@@ -154,8 +159,8 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 	if profile {
 		ws.refreshProfile(&out)
 	}
-	if len(out.Files) > 0 || out.Composer {
-		ws.Container.Analyze()
+	if err := ws.Container.Update(slices.Concat(sources, others)...); err != nil {
+		errs = append(errs, err)
 	}
 	return out, errors.Join(errs...)
 }

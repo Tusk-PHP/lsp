@@ -1,6 +1,8 @@
 package checks
 
 import (
+	"strings"
+
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
@@ -17,6 +19,7 @@ type Shared struct {
 	parsed      bool
 	significant []parser.Token
 	syntax      *fileSyntax
+	file        *parser.FileNode
 }
 
 // parse returns the parse of source, done once per Shared and source. The
@@ -54,13 +57,19 @@ func (s *Shared) significantTokens(source string) []parser.Token {
 
 // ParseFile parses source within grammars into the declarations the rules
 // take, and keeps the syntax tree they came from for the rules that read it,
-// so the file is parsed once.
+// so the file is parsed once. Asked again for the same source, it returns
+// the declarations it built.
 func (s *Shared) ParseFile(source string, grammars phpparser.GrammarRange) *parser.FileNode {
-	tree := parser.ParseTreeIn(source, grammars)
-	if s != nil {
-		s.syntax = &fileSyntax{src: source, tree: tree, lines: ast.NewLines(source)}
+	if s == nil {
+		return parser.ParseFileIn(source, grammars)
 	}
-	return parser.FileNodeOf(source, tree)
+	if s.file != nil && s.syntax != nil && s.syntax.src == source {
+		return s.file
+	}
+	tree := parser.ParseTreeIn(source, grammars)
+	s.syntax = &fileSyntax{src: source, tree: tree, lines: ast.NewLines(source)}
+	s.file = parser.FileNodeOf(source, tree)
+	return s.file
 }
 
 func (s *Shared) tree(source string, grammar token.Version) *fileSyntax {
@@ -74,10 +83,11 @@ func (s *Shared) tree(source string, grammar token.Version) *fileSyntax {
 }
 
 type fileSyntax struct {
-	src   string
-	tree  *ast.File
-	lines ast.Lines
-	refs  *references
+	src    string
+	tree   *ast.File
+	lines  ast.Lines
+	refs   *references
+	guards *extensionGuards
 }
 
 func (f *fileSyntax) references() *references {
@@ -89,6 +99,11 @@ func (f *fileSyntax) references() *references {
 
 func (f *fileSyntax) position(n ast.Node) (line, col int) {
 	return f.lines.Position(n.Bounds().Start)
+}
+
+func (f *fileSyntax) line(n ast.Node) int {
+	line, _ := f.position(n)
+	return line
 }
 
 func newFileSyntax(source string, grammar token.Version) *fileSyntax {
@@ -104,4 +119,60 @@ func (f *fileSyntax) at(n ast.Node, finding Finding) Finding {
 	finding.StartLine, finding.StartCol = f.lines.Position(span.Start)
 	finding.EndLine, finding.EndCol = f.lines.Position(span.End)
 	return finding
+}
+
+func (f *fileSyntax) stringLiteral(e ast.Expr) (string, bool) {
+	lit, ok := e.(*ast.Literal)
+	if !ok || lit.Kind != token.ConstantString {
+		return "", false
+	}
+	text := f.text(lit)
+	return text[1 : len(text)-1], true
+}
+
+func (f *fileSyntax) stringContent(e ast.Expr) (startCol, endCol int) {
+	span := e.Bounds()
+	_, startCol = f.lines.Position(span.Start + 1)
+	_, endCol = f.lines.Position(span.End - 1)
+	return startCol, endCol
+}
+
+func (f *fileSyntax) memberOperator(owner, name ast.Node) uint32 {
+	i, end := owner.Bounds().End, name.Bounds().Start
+	for i < end {
+		rest := f.src[i:end]
+		switch {
+		case strings.IndexByte(" \t\r\n", rest[0]) >= 0:
+			i++
+		case strings.HasPrefix(rest, "/*"):
+			_, after, _ := strings.Cut(rest[2:], "*/")
+			i = end - uint32(len(after))
+		case strings.HasPrefix(rest, "//") || rest[0] == '#':
+			_, after, _ := strings.Cut(rest, "\n")
+			i = end - uint32(len(after))
+		case rest[0] == ')':
+			i++
+		case rest[0] == '?':
+			return i + 1
+		default:
+			return i
+		}
+	}
+	return i
+}
+
+func (f *fileSyntax) argument(args []*ast.Arg, position int, parameter string) ast.Expr {
+	for i, arg := range args {
+		switch {
+		case arg.Unpack || arg.Placeholder:
+			return nil
+		case arg.Name == nil:
+			if i == position {
+				return arg.Value
+			}
+		case f.text(arg.Name) == parameter:
+			return arg.Value
+		}
+	}
+	return nil
 }
