@@ -3,14 +3,15 @@ package diagnostics
 import (
 	"github.com/Tusk-PHP/lsp/internal/checks"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
-	"github.com/Tusk-PHP/lsp/internal/parser"
 )
 
 type NativeRulesOptions struct {
-	TypeResolver           func(expr string, source string, line, col int, file *parser.FileNode) string
+	TypeResolver           checks.TypeResolver
 	BuiltinUnavailableRule *checks.BuiltinUnavailableRule
 	BuilderModelResolver   checks.ModelResolverFunc
 	BuilderMemberChecker   checks.MemberChecker
+	Authorization          *frameworklaravel.Authorization
+	AuthNames              checks.AuthNames
 	BladePHP               bool
 	IncludedFile           bool
 }
@@ -59,17 +60,20 @@ func EditRules(opts NativeRulesOptions, shared *checks.Shared) []checks.Rule {
 	)
 }
 
-func SaveRules(opts NativeRulesOptions) []checks.Rule {
+func SaveRules(opts NativeRulesOptions, shared *checks.Shared) []checks.Rule {
 	var rules []checks.Rule
 	if opts.TypeResolver != nil {
 		rules = append(rules, &checks.RedundantNullsafeRule{TypeResolver: opts.TypeResolver})
 	}
 	if opts.BuilderModelResolver != nil && opts.BuilderMemberChecker != nil {
-		rules = append(rules, &checks.InvalidBuilderArgRule{ModelResolver: opts.BuilderModelResolver, Members: opts.BuilderMemberChecker})
+		rules = append(rules, &checks.InvalidBuilderArgRule{ModelResolver: opts.BuilderModelResolver, Members: opts.BuilderMemberChecker, Shared: shared})
+	}
+	if opts.Authorization != nil && opts.AuthNames != nil {
+		rules = append(rules, &checks.UnknownAuthNameRule{Authorization: opts.Authorization, Names: opts.AuthNames})
 	}
 	return rules
 }
 
 func NativeRules(opts NativeRulesOptions, shared *checks.Shared) []checks.Rule {
-	return append(EditRules(opts, shared), SaveRules(opts)...)
+	return append(EditRules(opts, shared), SaveRules(opts, shared)...)
 }
