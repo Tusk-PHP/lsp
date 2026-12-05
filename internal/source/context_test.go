@@ -390,3 +390,42 @@ func TestTheLineAfterAClassIsOutsideIt(t *testing.T) {
 		t.Errorf("a line inside the interface is inside it: %+v", ctx)
 	}
 }
+
+func TestAnalyzeInString(t *testing.T) {
+	src := "<?php\n$a = ['k' => 'req', \"x\"];\n"
+	for _, tc := range []struct {
+		col  int
+		want bool
+	}{
+		{5, false}, {7, true}, {10, false}, {13, false}, {14, true}, {17, true}, {18, false}, {21, true}, {23, false},
+	} {
+		ctx := Analyze("file:///a.php", src, protocol.Position{Line: 1, Character: tc.col}, phpparser.OnlyGrammar(token.Latest))
+		if ctx.InString != tc.want {
+			t.Errorf("column %d (%q): InString %v, want %v", tc.col, src[6+tc.col:], ctx.InString, tc.want)
+		}
+	}
+}
+
+func TestAnalyzeInStringBeforeTheFirstToken(t *testing.T) {
+	src := "<p>intro</p>\n<?php echo 'x';\n"
+	if ctx := Analyze("file:///a.php", src, protocol.Position{Line: 0, Character: 4}, phpparser.OnlyGrammar(token.Latest)); ctx != nil && ctx.InString {
+		t.Error("inline HTML before the first PHP token is in a string")
+	}
+	if ctx := Analyze("file:///a.php", src, protocol.Position{Line: 1, Character: 12}, phpparser.OnlyGrammar(token.Latest)); ctx == nil || !ctx.InString {
+		t.Error("the PHP string after it is not in a string")
+	}
+}
+
+func TestScopeMethodNamesTheClassAndMethodTheCursorIsIn(t *testing.T) {
+	src := "<?php\nnamespace App;\nclass Form {\n    public function rules() {\n        return ['a' => 'x'];\n    }\n}\nfunction helper() { return 1; }\n"
+	if class, method := Analyze("file:///a.php", src, protocol.Position{Line: 4, Character: 18}, phpparser.OnlyGrammar(token.Latest)).ScopeMethod(); class != `App\Form` || method != "rules" {
+		t.Errorf("in a method: %q %q", class, method)
+	}
+	if class, method := Analyze("file:///a.php", src, protocol.Position{Line: 7, Character: 22}, phpparser.OnlyGrammar(token.Latest)).ScopeMethod(); class != "" || method != "" {
+		t.Errorf("in a function: %q %q", class, method)
+	}
+	var none *CursorContext
+	if class, method := none.ScopeMethod(); class != "" || method != "" {
+		t.Errorf("no context: %q %q", class, method)
+	}
+}
