@@ -136,11 +136,13 @@ func (s *Server) handleDidSave(msg *jsonRPCMessage) {
 	} else {
 		s.docs.MarkSaved(uri)
 	}
+	saved := symbols.URIToPath(uri)
 	s.goSafe("container.Update", func() {
-		if err := s.workspace.Container.Update(symbols.URIToPath(uri)); err != nil {
+		if err := s.workspace.Container.Update(saved); err != nil {
 			s.logger.Printf("container: %v", err)
 		}
 	})
+	s.goSafe("workspace.NamesChanged", func() { s.workspace.NamesChanged([]string{saved}) })
 	if !isPHPDocument(uri) {
 		return
 	}
