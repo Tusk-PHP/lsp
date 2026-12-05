@@ -63,8 +63,8 @@ type Server struct {
 	blade bladeViews
 	// writeMu keeps frames whole on the output stream (see writeMessage).
 	writeMu sync.Mutex
-	// publishMu orders diagnostics publishes (see publishDiagnostics).
-	publishMu sync.Mutex
+	// publishes orders diagnostics publishes (see publishDiagnostics).
+	publishes diagnosticsPublishes
 	// docIndex orders background indexing of open documents.
 	docIndex docIndexQueue
 	// diagSlots bounds how many background diagnostics passes run at once
@@ -89,6 +89,7 @@ type Server struct {
 	fileConfig                 atomic.Pointer[config.Config]
 	configProblems             reportedProblems
 	indexed                    chan struct{}
+	modelsAnalyzed             chan struct{}
 	watch                      watchedFiles
 	coverageNotifications      bool
 
@@ -107,7 +108,7 @@ type Server struct {
 }
 
 func NewServer(reader io.Reader, writer io.Writer, logger *log.Logger) *Server {
-	s := &Server{index: symbols.NewIndex(), schemaCache: models.NewSchemaCache(), docs: document.NewStore(symbols.URIToPath), indexed: make(chan struct{}), diagSlots: make(chan struct{}, runtime.GOMAXPROCS(0)), reader: bufio.NewReader(reader), writer: writer, logger: logger, exitFunc: os.Exit}
+	s := &Server{index: symbols.NewIndex(), schemaCache: models.NewSchemaCache(), docs: document.NewStore(symbols.URIToPath), indexed: make(chan struct{}), modelsAnalyzed: make(chan struct{}), diagSlots: make(chan struct{}, runtime.GOMAXPROCS(0)), reader: bufio.NewReader(reader), writer: writer, logger: logger, exitFunc: os.Exit}
 	s.cfg.Store(config.DefaultConfig())
 	return s
 }
