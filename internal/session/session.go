@@ -14,6 +14,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/checks"
 	"github.com/Tusk-PHP/lsp/internal/completion"
 	"github.com/Tusk-PHP/lsp/internal/config"
+	"github.com/Tusk-PHP/lsp/internal/container"
 	"github.com/Tusk-PHP/lsp/internal/diagnostics"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
@@ -21,10 +22,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/hover"
 	"github.com/Tusk-PHP/lsp/internal/inlayhint"
 	"github.com/Tusk-PHP/lsp/internal/models"
-	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
-	"github.com/Tusk-PHP/lsp/internal/textpos"
 	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
 
@@ -75,7 +73,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 
 	s := &Session{ws: ws}
 	cfg := ws.Config()
-	engine := diagnostics.TypeEngine(ws.Index, ws.Container)
+	engine := container.NewEngine(ws.Index, ws.Container)
 
 	s.diag = diagnostics.NewProvider(ws.Index, ws.Framework, ws.RootPath, logger, cfg)
 	s.diag.ResolveTypes(ws.Container)
@@ -90,12 +88,10 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.diag.Blade = s.blade
 	if ws.ViewData != nil {
 		s.viewTypes = &frameworklaravel.ViewTypes{
-			Data:  ws.ViewData,
-			Index: ws.Index,
-			Read:  read,
-			Resolve: func(expr, source string, file *parser.FileNode, line, col int) string {
-				return engine.Resolver().ExpressionClass(expr, source, textpos.Position{Line: line, Character: col}, file)
-			},
+			Data:     ws.ViewData,
+			Index:    ws.Index,
+			Read:     read,
+			Resolver: engine.Resolver,
 		}
 		s.diag.ViewTypes = s.viewTypes
 	}
@@ -109,24 +105,23 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	if ws.RouteIndex != nil {
 		s.completion.SetLaravelRouteIndex(ws.RouteIndex)
 	}
+	s.completion.SetLaravelAuthorization(ws.Authorization)
 	s.completion.SetViewResolver(s.views)
 	s.completion.SetTranslationResolver(s.translations)
 	s.completion.SetSymfonyTranslationResolver(s.symfonyTranslations)
 	s.completion.SetSymfonyCommands(ws.SymfonyCommands)
 
 	s.hover = hover.NewProvider(ws.Index, ws.Container, ws.Framework)
+	s.hover.SetLaravelAuthorization(ws.Authorization)
 	s.hover.SetArrayResolver(arrays)
-	s.hover.SetTypedChainResolver(s.typedExpression)
 
 	s.inlayHint = inlayhint.NewProvider(ws.Index, ws.Container)
-	s.inlayHint.SetTypedChainResolver(s.typedExpression)
 
 	s.analyzer = analyzer.NewAnalyzer(ws.Index, ws.Container)
-	s.analyzer.SetChainResolver(s.expression)
-	s.analyzer.SetTypedChainResolver(s.typedExpression)
 	if ws.RouteIndex != nil {
 		s.analyzer.SetLaravelRouteIndex(ws.RouteIndex)
 	}
+	s.analyzer.SetLaravelAuthorization(ws.Authorization)
 	s.analyzer.SetViewResolver(s.views)
 	s.analyzer.SetTranslationResolver(s.translations)
 	s.analyzer.SetSymfonyTranslationResolver(s.symfonyTranslations)
@@ -254,18 +249,6 @@ func (s *Session) InlayHints() *inlayhint.Provider { return s.inlayHint }
 // help. A transport adds only what it owns, such as the commands its client
 // can run.
 func (s *Session) Analyzer() *analyzer.Analyzer { return s.analyzer }
-
-// expression gives the class an expression evaluates to, as completion
-// resolves it, for the analyzer, which types method chains the same way.
-func (s *Session) expression(expr, source string, pos textpos.Position, file *parser.FileNode) string {
-	return s.completion.ResolveExpressionType(expr, source, pos, file)
-}
-
-// typedExpression gives an expression's type with its generic arguments, as
-// completion resolves it, for hover, inlay hints and the analyzer.
-func (s *Session) typedExpression(expr, source string, pos textpos.Position, file *parser.FileNode) resolve.ResolvedType {
-	return s.completion.ResolveExpressionTypeTyped(expr, source, pos, file)
-}
 
 // Views resolves Laravel view names, with the project's registered
 // namespaces.
