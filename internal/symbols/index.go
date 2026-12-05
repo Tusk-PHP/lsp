@@ -2,7 +2,6 @@ package symbols
 
 import (
 	"hash/maphash"
-	"os"
 	"slices"
 	"sort"
 	"strings"
@@ -1711,7 +1710,7 @@ func (idx *Index) GetFileSource(uri string) string {
 	if stored || !onDisk {
 		return entry.text
 	}
-	data, err := os.ReadFile(URIToPath(uri))
+	data, err := ReadURI(uri)
 	if err != nil {
 		return ""
 	}

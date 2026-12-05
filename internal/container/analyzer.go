@@ -3,8 +3,6 @@ package container
 import (
 	"cmp"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -117,11 +115,7 @@ func (ca *ContainerAnalyzer) extractFacadeAccessor(classFQN string) string {
 		if m.Name != "getFacadeAccessor" {
 			continue
 		}
-		if m.URI == "" || m.URI == "builtin" {
-			continue
-		}
-		path := symbols.URIToPath(m.URI)
-		content, err := os.ReadFile(path)
+		content, err := symbols.ReadURI(m.URI)
 		if err != nil {
 			continue
 		}
@@ -182,9 +176,8 @@ func (ca *ContainerAnalyzer) AnalyzeConstructorInjection(classFQN string) []Inje
 	// The Autowire list is indexed by parameter position (0-based) so it is
 	// independent of whether the AST parser correctly captures param names.
 	var autowireList []autowireAttr
-	if ca.framework == "symfony" && sym.URI != "" && sym.URI != "builtin" {
-		path := symbols.URIToPath(sym.URI)
-		if data, err := os.ReadFile(path); err == nil {
+	if ca.framework == "symfony" {
+		if data, err := symbols.ReadURI(sym.URI); err == nil {
 			autowireList = constructorAutowire(string(data), sym.FQN, ca.index.GrammarOf(sym.URI))
 		}
 	}
@@ -578,7 +571,7 @@ func (ca *ContainerAnalyzer) parseSymfonyClasses(path string, content string) cl
 	file := parser.ParseFileIn(content, ca.index.Grammars())
 	var bindings classBindings
 	ns := file.Namespace
-	uri := pathToFileURI(path)
+	uri := symbols.PathToURI(path)
 	for _, cls := range file.Classes {
 		fqn := cls.FullName
 		bindings = append(bindings, ServiceBinding{Abstract: fqn, Concrete: fqn, Singleton: true, Source: path, DefinitionURI: uri})
@@ -654,8 +647,4 @@ func parseInlineYAMLList(value string) []string {
 	}
 	sort.Strings(items)
 	return items
-}
-
-func pathToFileURI(path string) string {
-	return "file://" + filepath.ToSlash(path)
 }

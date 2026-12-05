@@ -2,7 +2,6 @@ package lsp
 
 import (
 	"errors"
-	"os"
 
 	"github.com/Tusk-PHP/lsp/internal/document"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
@@ -18,6 +17,9 @@ func (s *Server) handleDidOpen(msg *jsonRPCMessage) {
 	uri := params.TextDocument.URI
 	text := params.TextDocument.Text
 	doc := s.openDocument(uri, params.TextDocument.Version, text)
+	if _, err := symbols.URIToPath(uri); err != nil {
+		s.logger.Printf("Opened a document that is not a file, kept under the client's URI: %v", err)
+	}
 	if !isPHPDocument(uri) {
 		// Non-PHP documents (composer.json, tsconfig.json, …) are only
 		// stored so providers that read source — e.g. composer-hover —
@@ -32,7 +34,7 @@ func (s *Server) handleDidOpen(msg *jsonRPCMessage) {
 }
 
 func (s *Server) openDocument(uri string, version int, text string) document.Snapshot {
-	unsaved := s.index.GetFileSource(symbols.PathToURI(symbols.URIToPath(uri))) != text
+	unsaved := s.index.GetFileSource(uri) != text
 	return s.docs.Open(uri, version, text, unsaved)
 }
 
@@ -65,7 +67,7 @@ func (s *Server) handleDidChange(msg *jsonRPCMessage) {
 }
 
 func (s *Server) showDivergedFromDisk(uri string) {
-	content, err := os.ReadFile(symbols.URIToPath(uri))
+	content, err := symbols.ReadURI(uri)
 	if err != nil {
 		s.logger.Printf("didChange: reading %s from disk while its text is unknown: %v; keeping the last text that applied", uri, err)
 		return
@@ -99,8 +101,8 @@ func (s *Server) handleDidClose(msg *jsonRPCMessage) {
 		return
 	}
 	uri := params.TextDocument.URI
-	path := symbols.URIToPath(uri)
 	unsaved := s.docs.Close(uri)
+	s.clientURIs.forget(uri)
 	s.blade.forget(uri)
 	s.cancelDiagnostics(uri)
 	if s.analysis != nil {
@@ -110,11 +112,12 @@ func (s *Server) handleDidClose(msg *jsonRPCMessage) {
 		return
 	}
 	s.docIndex.afterClose(uri, func() {
-		indexed := symbols.PathToURI(path)
-		if indexed != uri {
+		path, err := symbols.URIToPath(uri)
+		if err != nil {
 			s.workspace.RemoveFile(uri)
+			return
 		}
-		if unsaved || s.workspace.IsVendorFile(indexed) {
+		if unsaved || s.workspace.IsVendorFile(uri) {
 			s.queueRefresh([]string{path}, false)
 		}
 	})
@@ -136,11 +139,13 @@ func (s *Server) handleDidSave(msg *jsonRPCMessage) {
 	} else {
 		s.docs.MarkSaved(uri)
 	}
-	s.goSafe("container.Update", func() {
-		if err := s.workspace.Container.Update(symbols.URIToPath(uri)); err != nil {
-			s.logger.Printf("container: %v", err)
-		}
-	})
+	if path, err := symbols.URIToPath(uri); err == nil {
+		s.goSafe("container.Update", func() {
+			if err := s.workspace.Container.Update(path); err != nil {
+				s.logger.Printf("container: %v", err)
+			}
+		})
+	}
 	if !isPHPDocument(uri) {
 		return
 	}
@@ -151,7 +156,7 @@ func (s *Server) handleDidSave(msg *jsonRPCMessage) {
 		s.goSafe("diagnostics.RunTools", func() {
 			// PHPStan and Pint run on .php files only: Pint would reformat a
 			// template, and PHPStan doesn't analyse .phtml unless configured to.
-			if !workspace.IsTemplate(uri) && !s.analysis.RunTools(uri, symbols.URIToPath(uri)) {
+			if filePath, err := symbols.URIToPath(uri); err == nil && !workspace.IsTemplate(uri) && !s.analysis.RunTools(uri, filePath) {
 				return
 			}
 			doc, open := s.docs.Get(uri)
@@ -171,7 +176,7 @@ func (s *Server) savedText(uri string, sent *string) (string, bool) {
 	if doc, open := s.docs.Get(uri); !open || !doc.Diverged() {
 		return "", false
 	}
-	content, err := os.ReadFile(symbols.URIToPath(uri))
+	content, err := symbols.ReadURI(uri)
 	if err != nil {
 		s.logger.Printf("didSave: reading %s, whose text diverged from the editor's, from disk: %v", uri, err)
 		return "", false
@@ -187,8 +192,7 @@ func (s *Server) getDocumentReader() func(string) string {
 			return source
 		}
 		// Fall back to reading from disk
-		path := symbols.URIToPath(uri)
-		content, err := os.ReadFile(path)
+		content, err := symbols.ReadURI(uri)
 		if err != nil {
 			return ""
 		}

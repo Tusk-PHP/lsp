@@ -50,7 +50,10 @@ func (s *Server) handleDidChangeWatchedFiles(msg *jsonRPCMessage) {
 	paths := make([]string, 0, len(params.Changes))
 	configChanged := false
 	for _, change := range params.Changes {
-		path := symbols.URIToPath(change.URI)
+		path, err := symbols.URIToPath(change.URI)
+		if err != nil {
+			continue
+		}
 		if filepath.Clean(path) == configPath {
 			configChanged = true
 			continue
@@ -162,13 +165,13 @@ func (s *Server) refreshWorkspace() {
 
 func (s *Server) handBackToEditor(uris []string) {
 	for _, uri := range uris {
-		if editorURI, open := s.docs.URIAt(symbols.URIToPath(uri)); open {
-			s.reindexOpenDocument(editorURI)
+		if _, open := s.docs.Get(uri); open {
+			s.reindexOpenDocument(uri)
 		}
 	}
 }
 
 func (s *Server) isOpenAt(path string) bool {
-	_, open := s.docs.URIAt(path)
+	_, open := s.docs.Get(symbols.PathToURI(path))
 	return open
 }
