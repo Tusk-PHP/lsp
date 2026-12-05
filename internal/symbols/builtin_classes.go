@@ -9,6 +9,7 @@ type builtinClassLike struct {
 	Implements          []string
 	VersionedImplements []builtinRelation
 	Since               string
+	Extension           string
 	Members             []builtinMember
 }
 
@@ -30,12 +31,25 @@ type builtinMember struct {
 	Value      string
 	ReturnType string
 	Params     []ParamInfo
+	Docs       builtinDocs
 	Since      string
 	Removed    string
 }
 
+var generatedBuiltinClassAvailability = builtinClassAvailability(generatedBuiltinClassLikes)
+
+func builtinClassAvailability(classes []builtinClassLike) map[string]BuiltinAvailability {
+	out := make(map[string]BuiltinAvailability)
+	for _, c := range classes {
+		if c.Since != "" || c.Extension != "" {
+			out[c.Name] = BuiltinAvailability{Since: c.Since, Extension: c.Extension}
+		}
+	}
+	return out
+}
+
 func (idx *Index) addBuiltinClassLikeWithMembersLocked(c builtinClassLike, profile BuiltinProfile) {
-	if !builtinInVersion(c.Since, "", profile.PHPVersion) || !builtinAvailable(c.Name, profile) {
+	if !builtinAvailable(c.Name, profile) {
 		return
 	}
 	class := &Symbol{Name: shortName(c.Name), FQN: c.Name, Kind: c.Kind, Source: SourceBuiltin, URI: builtinRegistryURI,
@@ -50,7 +64,7 @@ func (idx *Index) addBuiltinClassLikeWithMembersLocked(c builtinClassLike, profi
 		}
 		members = append(members, Symbol{Name: m.Name, FQN: c.Name + "::" + m.Name, Kind: m.Kind, Source: SourceBuiltin, URI: builtinRegistryURI,
 			ParentFQN: c.Name, Visibility: m.Visibility, IsStatic: m.IsStatic, IsAbstract: m.IsAbstract, IsFinal: m.IsFinal,
-			IsReadonly: m.IsReadonly, Type: m.Type, Value: m.Value, ReturnType: m.ReturnType, Params: m.Params})
+			IsReadonly: m.IsReadonly, Type: m.Type, Value: m.Value, ReturnType: m.ReturnType, Params: m.Params, DocComment: m.Docs.docFor(profile.PHPVersion)})
 		member := &members[len(members)-1]
 		class.Children = append(class.Children, member)
 		if hidden {
