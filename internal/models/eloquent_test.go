@@ -127,8 +127,8 @@ class Profile extends Model {}
 		if !sym.IsVirtual {
 			t.Error("expected IsVirtual")
 		}
-		if sym.Type != "Illuminate\\Database\\Eloquent\\Collection" {
-			t.Errorf("expected Collection type, got %q", sym.Type)
+		if sym.Type != "Illuminate\\Database\\Eloquent\\Collection<int, App\\Models\\Post>" {
+			t.Errorf("expected Collection<int, Post> type, got %q", sym.Type)
 		}
 	})
 
@@ -270,8 +270,8 @@ class Comment extends Model {}
 		if sym == nil {
 			t.Fatal("expected virtual property '$comments'")
 		}
-		if sym.Type != "Illuminate\\Database\\Eloquent\\Collection" {
-			t.Errorf("expected Collection type, got %q", sym.Type)
+		if sym.Type != "Illuminate\\Database\\Eloquent\\Collection<int, App\\Models\\Comment>" {
+			t.Errorf("expected Collection<int, Comment> type, got %q", sym.Type)
 		}
 	})
 }
@@ -365,14 +365,14 @@ class Author extends Model
 	model := idx.Lookup(`App\Models\Author`)
 	analyzeModelSource(idx, model, newModelSource(src, phpparser.OnlyGrammar(token.Latest)))
 	for prop, want := range map[string]string{
-		"$posts":           `Illuminate\Database\Eloquent\Collection`,
-		"$comments":        `Illuminate\Database\Eloquent\Collection`,
+		"$posts":           `Illuminate\Database\Eloquent\Collection<int, App\Models\Post>`,
+		"$comments":        `Illuminate\Database\Eloquent\Collection<int, App\Models\Comment>`,
 		"$team":            `?App\Models\Team`,
 		"$editor":          `?App\Models\User`,
-		"$tags":            `Illuminate\Database\Eloquent\Collection`,
+		"$tags":            `Illuminate\Database\Eloquent\Collection<int, App\Models\Tag>`,
 		"$dynamic":         "mixed",
 		"$byClassVariable": "mixed",
-		"$touched":         `Illuminate\Database\Eloquent\Collection`,
+		"$touched":         `Illuminate\Database\Eloquent\Collection<int, App\Models\Post>`,
 		"$full_name":       "string",
 		"$title":           "mixed",
 	} {
@@ -402,5 +402,88 @@ class Author extends Model
 func TestModelSourceOfAFileThatDidNotParseHasNoClass(t *testing.T) {
 	if class, methods := (modelSource{}).class(`App\Models\User`); class != nil || methods != nil {
 		t.Errorf("class = %+v, methods = %+v, want none", class, methods)
+	}
+}
+
+func TestEloquentToManyRelationsCarryTheRelatedModel(t *testing.T) {
+	src := `<?php
+namespace App\Models;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
+/**
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Featured> $featured
+ */
+class Category extends Model
+{
+    public function tags(): BelongsToMany { return $this->belongsToMany(Tag::class); }
+    public function comments(): MorphMany { return $this->morphMany(Comment::class, 'commentable'); }
+    public function labels(): MorphToMany { return $this->morphToMany(Label::class, 'labelable'); }
+    public function followers() { return $this->morphedByMany(Follower::class, 'followable'); }
+    public function orders(): HasManyThrough { return $this->hasManyThrough(Order::class, Product::class); }
+    public function featured(): BelongsToMany { return $this->belongsToMany(Product::class); }
+}
+`
+	dir := t.TempDir()
+	path := filepath.Join(dir, "Category.php")
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	idx := symbols.NewIndex()
+	idx.IndexFile("file://"+path, src)
+	analyzeModelSource(idx, idx.Lookup(`App\Models\Category`), newModelSource(src, phpparser.OnlyGrammar(token.Latest)))
+	for prop, want := range map[string]string{
+		"$tags":      `Illuminate\Database\Eloquent\Collection<int, App\Models\Tag>`,
+		"$comments":  `Illuminate\Database\Eloquent\Collection<int, App\Models\Comment>`,
+		"$labels":    `Illuminate\Database\Eloquent\Collection<int, App\Models\Label>`,
+		"$followers": `Illuminate\Database\Eloquent\Collection<int, App\Models\Follower>`,
+		"$orders":    `Illuminate\Database\Eloquent\Collection<int, App\Models\Order>`,
+		"$featured":  `Illuminate\Database\Eloquent\Collection<int, Featured>`,
+	} {
+		if sym := idx.Lookup(`App\Models\Category::` + prop); sym == nil || sym.Type != want {
+			t.Errorf("%s: %+v, want type %s", prop, sym, want)
+		}
+	}
+}
+
+func TestEloquentUntypedRelationMethodsReturnTheRelation(t *testing.T) {
+	src := `<?php
+namespace App\Models;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+class Category extends Model
+{
+    public function products() { return $this->hasMany(Product::class); }
+    public function followers() { return $this->morphedByMany(Follower::class, 'followable'); }
+    public function orders() { return $this->hasManyThrough(Order::class, Product::class); }
+    public function owner() { return $this->morphTo(); }
+    public function shipment() { return $this->hasOneThrough(Shipment::class); }
+    public function related($class) { return $this->hasMany($class::class); }
+    public function typed(): HasMany { return $this->hasMany(Product::class); }
+    /** @return HasMany<Product, $this> */
+    public function documented() { return $this->hasMany(Product::class); }
+}
+`
+	dir := t.TempDir()
+	path := filepath.Join(dir, "Category.php")
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	idx := symbols.NewIndex()
+	idx.IndexFile("file://"+path, src)
+	analyzeModelSource(idx, idx.Lookup(`App\Models\Category`), newModelSource(src, phpparser.OnlyGrammar(token.Latest)))
+	for method, want := range map[string]string{
+		"products":   `Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Product, App\Models\Category>`,
+		"followers":  `Illuminate\Database\Eloquent\Relations\MorphToMany<App\Models\Follower, App\Models\Category>`,
+		"orders":     `Illuminate\Database\Eloquent\Relations\HasManyThrough<App\Models\Order, App\Models\Product, App\Models\Category>`,
+		"owner":      `Illuminate\Database\Eloquent\Relations\MorphTo`,
+		"shipment":   `Illuminate\Database\Eloquent\Relations\HasOneThrough`,
+		"related":    `Illuminate\Database\Eloquent\Relations\HasMany`,
+		"typed":      `Illuminate\Database\Eloquent\Relations\HasMany`,
+		"documented": "",
+	} {
+		if sym := idx.Lookup(`App\Models\Category::` + method); sym == nil || sym.ReturnType != want {
+			t.Errorf("%s(): %+v, want return type %q", method, sym, want)
+		}
 	}
 }
