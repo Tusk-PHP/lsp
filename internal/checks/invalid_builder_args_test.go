@@ -81,7 +81,8 @@ func setupBuilderArgRule() *InvalidBuilderArgRule {
 		},
 	}
 
-	resolver := func(prefix, method, source string, line int, file *parser.FileNode) frameworklaravel.QueriedModel {
+	resolver := func(file *parser.FileNode, receiver ast.Expr) frameworklaravel.QueriedModel {
+		prefix := receiver.Bounds().Text(file.Source)
 		if strings.Contains(prefix, "Category") {
 			return frameworklaravel.QueriedModel{FQN: "App\\Models\\Category"}
 		}
@@ -295,6 +296,27 @@ Category::withAvg('products', 'price');
 		assertNoFindings(t, findings)
 	})
 
+	t.Run("the second column of whereColumn and pluck", func(t *testing.T) {
+		source := `<?php
+use App\Models\Product;
+Product::whereColumn('price', 'missing_a');
+Product::orWhereColumn('price', '>', 'missing_b');
+Product::whereColumn($first, 'missing_c');
+Product::pluck('title', 'missing_d');
+Product::whereColumn('price', '=', 'category_id')->pluck('title', 'id');
+Product::whereColumn('price', 'missing_e', 'id');
+Product::whereColumn('price', '>=');
+`
+		file := parser.ParseFile(source, token.Latest)
+		findings := checker.Check(file, source, nil)
+		assertFindingCodes(t, findings, []string{"unknown-column", "unknown-column", "unknown-column", "unknown-column"})
+		for i, want := range []string{"missing_a", "missing_b", "missing_c", "missing_d"} {
+			if !strings.Contains(findings[i].Message, want) {
+				t.Errorf("finding %d = %q, want %s", i, findings[i].Message, want)
+			}
+		}
+	})
+
 	t.Run("orderBy with dot notation skipped", func(t *testing.T) {
 		source := `<?php
 use App\Models\Category;
@@ -314,7 +336,8 @@ func TestInvalidBuilderArgRuleStaysQuietWhenUnsure(t *testing.T) {
 	checker := setupBuilderArgRule()
 	checker.Members.(*mockMemberChecker).columns["App\\Models\\Draft"] = map[string]bool{"id": true}
 	checker.Members.(*mockMemberChecker).partial = map[string]bool{"App\\Models\\Draft": true}
-	checker.ModelResolver = func(prefix, method, source string, line int, file *parser.FileNode) frameworklaravel.QueriedModel {
+	checker.ModelResolver = func(file *parser.FileNode, receiver ast.Expr) frameworklaravel.QueriedModel {
+		prefix := receiver.Bounds().Text(file.Source)
 		switch {
 		case strings.Contains(prefix, "Draft"):
 			return frameworklaravel.QueriedModel{FQN: "App\\Models\\Draft"}
@@ -343,27 +366,30 @@ Draft::with('fromAnUnindexedTrait');
 	assertNoFindings(t, checker.Check(file, source, nil))
 }
 
-// TestInvalidBuilderArgRulePassesCallPrefix checks that the model resolver
-// gets the line up to the call's opening parenthesis, the form completion
-// resolves builder models from.
-func TestInvalidBuilderArgRulePassesCallPrefix(t *testing.T) {
+// TestInvalidBuilderArgRulePassesCallReceiver checks that the model resolver
+// gets each builder call's receiver node, even when the call starts on an
+// earlier line.
+func TestInvalidBuilderArgRulePassesCallReceiver(t *testing.T) {
 	checker := setupBuilderArgRule()
-	var prefixes []string
-	checker.ModelResolver = func(prefix, method, source string, line int, file *parser.FileNode) frameworklaravel.QueriedModel {
-		prefixes = append(prefixes, prefix)
+	var receivers []string
+	checker.ModelResolver = func(file *parser.FileNode, receiver ast.Expr) frameworklaravel.QueriedModel {
+		receivers = append(receivers, receiver.Bounds().Text(file.Source))
 		return frameworklaravel.QueriedModel{}
 	}
 	source := `<?php
 Category::query()->where('name', 1)->with('products');
+Category::query()
+    ->with('products');
 `
 	file := parser.ParseFile(source, token.Latest)
 	checker.Check(file, source, nil)
 	want := []string{
-		"Category::query()->where(",
-		"Category::query()->where('name', 1)->with(",
+		"Category::query()",
+		"Category::query()->where('name', 1)",
+		"Category::query()",
 	}
-	if strings.Join(prefixes, "|") != strings.Join(want, "|") {
-		t.Errorf("prefixes: want %q, got %q", want, prefixes)
+	if strings.Join(receivers, "|") != strings.Join(want, "|") {
+		t.Errorf("receivers: want %q, got %q", want, receivers)
 	}
 }
 
@@ -485,7 +511,7 @@ Category::query()->get(['alias' => 'x']);
 
 func TestInvalidBuilderArgFindsTheOperatorAfterCommentsBeforeIt(t *testing.T) {
 	checker := setupBuilderArgRule()
-	checker.ModelResolver = func(string, string, string, int, *parser.FileNode) frameworklaravel.QueriedModel {
+	checker.ModelResolver = func(*parser.FileNode, ast.Expr) frameworklaravel.QueriedModel {
 		return frameworklaravel.QueriedModel{FQN: "App\\Models\\Category"}
 	}
 	source := `<?php
@@ -518,5 +544,36 @@ func TestMemberOperatorWithNothingBeforeTheName(t *testing.T) {
 	owner, name := &ast.Identifier{Span: ast.Span{Start: 6, End: 8}}, &ast.Identifier{Span: ast.Span{Start: 10, End: 11}}
 	if got := syntax.memberOperator(owner, name); got != 10 {
 		t.Errorf("operator at %d, want the name's start, 10", got)
+	}
+}
+
+func TestInvalidBuilderArgReadsArraysAsLaravelDoes(t *testing.T) {
+	checker := setupBuilderArgRule()
+	tests := []struct {
+		name string
+		code string
+		want []string
+	}{
+		{name: "where keys are columns", code: "Category::where(['nonexistent' => 1, 'name' => 2]);", want: []string{"unknown-column"}},
+		{name: "where values are not columns", code: "Category::where(['nonexistent']);"},
+		{name: "select values are columns", code: "Category::select(['name', 'nonexistent']);", want: []string{"unknown-column"}},
+		{name: "select keys are subquery aliases", code: "Category::select(['latest_price' => Product::select('price')]);"},
+		{name: "with keys and values are relations", code: "Category::with(['nonexistent' => fn ($q) => $q, 'missing']);", want: []string{"unknown-relation", "unknown-relation"}},
+		{name: "without values are relations", code: "Category::without(['nonexistent']);", want: []string{"unknown-relation"}},
+		{name: "without keys are not", code: "Category::without(['nonexistent' => 1]);"},
+		{name: "an empty slot", code: "Category::select(['name', , 'nonexistent']);", want: []string{"unknown-column"}},
+		{name: "pluck takes no array of columns", code: "Category::pluck(['nonexistent']);"},
+		{name: "whereIn takes its values in the array", code: "Category::whereIn(['nonexistent']);"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			source := "<?php\nuse App\\Models\\Category;\n" + tt.code + "\n"
+			findings := checker.Check(parser.ParseFile(source, token.Latest), source, nil)
+			if tt.want == nil {
+				assertNoFindings(t, findings)
+				return
+			}
+			assertFindingCodes(t, findings, tt.want)
+		})
 	}
 }
