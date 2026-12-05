@@ -283,18 +283,11 @@ func (r *Resolver) classConstantType(class, name string, static ResolvedType) (R
 			}
 		}
 	}
-	if sym == nil || sym.Value == "" {
+	if sym == nil {
 		return ResolvedType{}, false
 	}
-	v := strings.TrimSpace(sym.Value)
-	if strings.HasPrefix(v, "[") || strings.HasPrefix(strings.ToLower(v), "array(") {
-		rt := InferArrayLiteralType(v)
-		return rt, !rt.IsEmpty()
-	}
-	if lit := literalExprType(v); !lit.IsEmpty() {
-		return lit, true
-	}
-	return ResolvedType{}, false
+	rt := r.indexedValueType(sym.ValueType)
+	return rt, !rt.IsEmpty()
 }
 
 // qualifyDocName resolves a class name written in the PHPDoc of owner. The
@@ -606,9 +599,6 @@ func (r *Resolver) classStringFromLiteral(a ResolvedType) ResolvedType {
 	}
 	name := a.Literal[1 : len(a.Literal)-1]
 	name = strings.TrimPrefix(strings.ReplaceAll(name, `\\`, `\`), `\`)
-	if !isValidPHPClassName(name) {
-		return a
-	}
 	if sym := r.Index.Lookup(name); sym != nil {
 		switch sym.Kind {
 		case symbols.KindClass, symbols.KindInterface, symbols.KindEnum, symbols.KindTrait:
