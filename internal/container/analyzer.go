@@ -31,13 +31,15 @@ type ServiceBinding struct {
 }
 
 type ContainerAnalyzer struct {
-	view      atomic.Pointer[bindingSet]
-	sourcesMu sync.Mutex
-	sources   map[string]source
-	seq       atomic.Uint64
-	index     *symbols.Index
-	rootPath  string
-	framework string
+	view           atomic.Pointer[bindingSet]
+	sourcesMu      sync.Mutex
+	sources        map[string]source
+	environment    string
+	environmentSeq uint64
+	seq            atomic.Uint64
+	index          *symbols.Index
+	rootPath       string
+	framework      string
 }
 
 func NewContainerAnalyzer(index *symbols.Index, rootPath, framework string) *ContainerAnalyzer {
@@ -348,9 +350,15 @@ var symfonyDefaults = []ServiceBinding{
 	{Abstract: "Twig\\Environment", Concrete: "Twig\\Environment", Singleton: true},
 }
 
-func parseSymfonyServicesYAML(path, content string) serviceDefinitions {
+func parseSymfonyServicesYAML(path, content string) []part {
+	type section struct {
+		when when
+		defs serviceDefinitions
+	}
 	var (
-		defs           serviceDefinitions
+		sections       = []section{{}}
+		at             = 0
+		childIndent    = -1
 		inServices     bool
 		servicesIndent = -1
 		serviceIndent  = -1
@@ -366,22 +374,33 @@ func parseSymfonyServicesYAML(path, content string) serviceDefinitions {
 
 		indent := leadingIndent(line)
 		key, isMapping := parseYAMLMappingKey(trimmed)
-		if !inServices {
-			if isMapping && key == "services" {
-				inServices = true
-				servicesIndent = indent
-				serviceIndent = -1
-			}
-			continue
-		}
-		if indent <= servicesIndent {
+		if inServices && indent <= servicesIndent {
 			inServices = false
 			current = -1
 			inTags = false
 			serviceIndent = -1
+		}
+		if !inServices {
+			switch {
+			case !isMapping:
+			case indent == 0:
+				key = normalizeYAMLScalar(key)
+				at = 0
+				if env, ok := strings.CutPrefix(key, "when@"); ok {
+					sections = append(sections, section{when: onlyIn(env)})
+					at = len(sections) - 1
+					childIndent = -1
+					continue
+				}
+				inServices, servicesIndent = key == "services", 0
+			case at != 0 && (childIndent == -1 || indent == childIndent):
+				childIndent = indent
+				inServices, servicesIndent = normalizeYAMLScalar(key) == "services", indent
+			}
 			continue
 		}
-		if isMapping && indent > servicesIndent && (serviceIndent == -1 || indent == serviceIndent) {
+		defs := &sections[at].defs
+		if isMapping && (serviceIndent == -1 || indent == serviceIndent) {
 			current = -1
 			inTags = false
 			if serviceIndent == -1 {
@@ -396,15 +415,15 @@ func parseSymfonyServicesYAML(path, content string) serviceDefinitions {
 			if target, ok := yamlServiceReference(yamlMappingValue(trimmed)); ok {
 				def.setAlias(target)
 			}
-			defs = append(defs, def)
-			current = len(defs) - 1
+			*defs = append(*defs, def)
+			current = len(*defs) - 1
 			continue
 		}
 		if current < 0 || indent <= currentIndent {
 			inTags = false
 			continue
 		}
-		def := &defs[current]
+		def := &(*defs)[current]
 
 		if inTags && strings.HasPrefix(trimmed, "-") {
 			def.tags = append(def.tags, normalizeYAMLScalar(strings.TrimSpace(strings.TrimPrefix(trimmed, "-"))))
@@ -433,10 +452,16 @@ func parseSymfonyServicesYAML(path, content string) serviceDefinitions {
 			}
 		}
 	}
-	return defs
+	parts := make([]part, 0, len(sections))
+	for _, s := range sections {
+		if len(s.defs) > 0 {
+			parts = append(parts, part{phase: phaseSymfonyServicesYAML, when: s.when, contribution: s.defs})
+		}
+	}
+	return parts
 }
 
-func (ca *ContainerAnalyzer) parseSymfonyPHPConfigFile(path, content string) serviceDefinitions {
+func (ca *ContainerAnalyzer) parseSymfonyPHPConfigFile(path, content string) []part {
 	var defs serviceDefinitions
 	calls := newConfigCalls(content, ca.index.Grammars())
 	parameterBags := calls.parameterBags()
@@ -462,7 +487,10 @@ func (ca *ContainerAnalyzer) parseSymfonyPHPConfigFile(path, content string) ser
 		}
 		defs = append(defs, def)
 	}
-	return defs
+	if len(defs) == 0 {
+		return nil
+	}
+	return []part{{phase: phaseSymfonyServicesPHP, when: ca.symfonyConfigFileWhen(path).and(calls.configuratorWhen()), contribution: defs}}
 }
 
 type configCall struct {
@@ -574,20 +602,24 @@ func compactExpr(s string) string {
 	}, s)
 }
 
-func (ca *ContainerAnalyzer) parseSymfonyClasses(path string, content string) classBindings {
-	file := parser.ParseFileIn(content, ca.index.Grammars())
-	var bindings classBindings
-	ns := file.Namespace
-	uri := pathToFileURI(path)
-	for _, cls := range file.Classes {
-		fqn := cls.FullName
-		bindings = append(bindings, ServiceBinding{Abstract: fqn, Concrete: fqn, Singleton: true, Source: path, DefinitionURI: uri})
-		for _, iface := range cls.Implements {
-			ifaceFQN := parser.ResolveImportedName(iface, ns, file.Uses, "class")
-			bindings = append(bindings, ServiceBinding{Abstract: ifaceFQN, Concrete: fqn, Singleton: true, Source: path, DefinitionURI: uri})
+func (c configCalls) argument(list *ast.ArgList, name string, position int) ast.Expr {
+	if list == nil {
+		return nil
+	}
+	for _, arg := range list.Args {
+		if arg.Name != nil && c.text(arg.Name) == name {
+			return arg.Value
 		}
 	}
-	return bindings
+	if position < len(list.Args) && list.Args[position].Name == nil && !list.Args[position].Unpack {
+		return list.Args[position].Value
+	}
+	return nil
+}
+
+func (c configCalls) isNull(e ast.Expr) bool {
+	fetch, ok := e.(*ast.ConstFetch)
+	return ok && fetch.Name != nil && strings.EqualFold(c.text(fetch.Name), "null")
 }
 
 func leadingIndent(s string) int {

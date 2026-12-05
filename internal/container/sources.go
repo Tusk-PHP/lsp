@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
@@ -19,6 +20,7 @@ const (
 	phaseLaravelProvider sourcePhase = iota
 	phaseSymfonyServicesYAML
 	phaseSymfonyServicesPHP
+	phaseSymfonyAttributeAlias
 	phaseSymfonyClass
 )
 
@@ -26,17 +28,37 @@ type contribution interface {
 	apply(set *bindingSet)
 }
 
-type source struct {
-	seq          uint64
+type part struct {
 	phase        sourcePhase
+	when         when
 	contribution contribution
 }
 
-// Analyze reads every file the container bindings come from and replaces
-// what the analyzer knows with what it found.
-func (ca *ContainerAnalyzer) Analyze() {
+type source struct {
+	seq   uint64
+	parts []part
+}
+
+// Analyze reads every file the container bindings come from, and the
+// environment they are built in, and replaces what the analyzer knows with
+// what it found. An environment that can't be read is reported, and only
+// what every environment registers is bound.
+func (ca *ContainerAnalyzer) Analyze() error {
 	seq := ca.seq.Add(1)
-	ca.storeAll(seq, ca.readAll(seq))
+	env, err := ca.readEnvironment()
+	ca.storeAll(seq, env, ca.readAll(seq))
+	return err
+}
+
+func (ca *ContainerAnalyzer) readEnvironment() (string, error) {
+	if ca.framework != "symfony" {
+		return "", nil
+	}
+	return frameworksymfony.Environment(ca.rootPath, ca.index.Grammars())
+}
+
+func (ca *ContainerAnalyzer) isDotenvFile(path string) bool {
+	return ca.framework == "symfony" && filepath.Dir(path) == filepath.Clean(ca.rootPath) && frameworksymfony.IsDotenvFile(filepath.Base(path))
 }
 
 func (ca *ContainerAnalyzer) readAll(seq uint64) map[string]source {
@@ -54,16 +76,17 @@ func (ca *ContainerAnalyzer) readAll(seq uint64) map[string]source {
 			if err != nil {
 				return nil
 			}
-			found[path] = source{seq: seq, phase: phase, contribution: ca.parse(phase, path, string(content))}
+			found[path] = source{seq: seq, parts: ca.parse(phase, path, string(content))}
 			return nil
 		})
 	}
 	return found
 }
 
-func (ca *ContainerAnalyzer) storeAll(seq uint64, found map[string]source) {
+func (ca *ContainerAnalyzer) storeAll(seq uint64, env string, found map[string]source) {
 	ca.sourcesMu.Lock()
 	defer ca.sourcesMu.Unlock()
+	ca.setEnvironment(seq, env)
 	for path, src := range ca.sources {
 		if _, ok := found[path]; !ok && src.seq < seq {
 			delete(ca.sources, path)
@@ -80,14 +103,24 @@ func (ca *ContainerAnalyzer) storeAll(seq uint64, found map[string]source) {
 
 // Update re-reads the given files after they changed on disk and replaces
 // only their contributions to the bindings, rebuilding the merged view once.
-// Files the bindings are not read from are ignored; a file that no longer
-// exists drops its contribution.
+// A changed dotenv file reads the environment again. Files the bindings are
+// not read from are ignored; a file that no longer exists drops its
+// contribution.
 func (ca *ContainerAnalyzer) Update(paths ...string) error {
 	seq := ca.seq.Add(1)
 	changed := make(map[string]source, len(paths))
+	var env *string
 	var errs []error
 	for _, path := range paths {
 		path = filepath.Clean(path)
+		if env == nil && ca.isDotenvFile(path) {
+			read, err := ca.readEnvironment()
+			if err != nil {
+				errs = append(errs, err)
+			}
+			env = &read
+			continue
+		}
 		phase, ok := ca.phaseOf(path)
 		if !ok {
 			continue
@@ -99,29 +132,32 @@ func (ca *ContainerAnalyzer) Update(paths ...string) error {
 		}
 		changed[path] = src
 	}
-	ca.store(changed)
+	ca.store(seq, env, changed)
 	return errors.Join(errs...)
 }
 
 func (ca *ContainerAnalyzer) read(seq uint64, path string, phase sourcePhase) (source, error) {
-	src := source{seq: seq, phase: phase}
+	src := source{seq: seq}
 	content, err := os.ReadFile(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
 		return source{}, fmt.Errorf("re-read container bindings from %s: %w", path, err)
 	default:
-		src.contribution = ca.parse(phase, path, string(content))
+		src.parts = ca.parse(phase, path, string(content))
 	}
 	return src, nil
 }
 
-func (ca *ContainerAnalyzer) store(changed map[string]source) {
-	if len(changed) == 0 {
+func (ca *ContainerAnalyzer) store(seq uint64, env *string, changed map[string]source) {
+	if len(changed) == 0 && env == nil {
 		return
 	}
 	ca.sourcesMu.Lock()
 	defer ca.sourcesMu.Unlock()
+	if env != nil {
+		ca.setEnvironment(seq, *env)
+	}
 	for path, src := range changed {
 		if current, ok := ca.sources[path]; ok && current.seq > src.seq {
 			continue
@@ -131,8 +167,16 @@ func (ca *ContainerAnalyzer) store(changed map[string]source) {
 	ca.view.Store(ca.rebuild())
 }
 
+func (ca *ContainerAnalyzer) setEnvironment(seq uint64, env string) {
+	if seq < ca.environmentSeq {
+		return
+	}
+	ca.environment, ca.environmentSeq = env, seq
+}
+
 // WatchGlobs returns the file watcher globs for sources the editor's PHP
-// globs don't cover: a Symfony project's services YAML files.
+// globs don't cover: a Symfony project's services YAML files and the dotenv
+// files its environment is read from.
 func (ca *ContainerAnalyzer) WatchGlobs() []string {
 	if ca.framework != "symfony" {
 		return nil
@@ -141,7 +185,7 @@ func (ca *ContainerAnalyzer) WatchGlobs() []string {
 	for i, name := range symfonyServicesYAMLFiles {
 		globs[i] = "**/config/" + name
 	}
-	return globs
+	return append(globs, frameworksymfony.DotenvGlobs()...)
 }
 
 func (ca *ContainerAnalyzer) sourceDirs() []string {
@@ -167,6 +211,21 @@ func (ca *ContainerAnalyzer) symfonySrcDir() string {
 }
 
 var symfonyServicesYAMLFiles = []string{"services.yaml", "services.yml"}
+
+func (ca *ContainerAnalyzer) symfonyConfigFileWhen(path string) when {
+	configDir := ca.symfonyConfigDir()
+	dir := filepath.Dir(path)
+	if filepath.Dir(dir) == filepath.Join(configDir, "packages") {
+		return onlyIn(filepath.Base(dir))
+	}
+	if dir != configDir {
+		return when{}
+	}
+	if env, ok := strings.CutPrefix(strings.TrimSuffix(filepath.Base(path), ".php"), "services_"); ok {
+		return onlyIn(env)
+	}
+	return when{}
+}
 
 func (ca *ContainerAnalyzer) phaseOf(path string) (sourcePhase, bool) {
 	php := filepath.Ext(path) == ".php"
@@ -194,10 +253,10 @@ func within(dir, path string) bool {
 	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-func (ca *ContainerAnalyzer) parse(phase sourcePhase, path, content string) contribution {
+func (ca *ContainerAnalyzer) parse(phase sourcePhase, path, content string) []part {
 	switch phase {
 	case phaseLaravelProvider:
-		return ca.parseLaravelProvider(path, content)
+		return []part{{phase: phase, contribution: ca.parseLaravelProvider(path, content)}}
 	case phaseSymfonyServicesYAML:
 		return parseSymfonyServicesYAML(path, content)
 	case phaseSymfonyServicesPHP:
@@ -208,22 +267,24 @@ func (ca *ContainerAnalyzer) parse(phase sourcePhase, path, content string) cont
 }
 
 func (ca *ContainerAnalyzer) rebuild() *bindingSet {
-	type entry struct {
+	type placed struct {
 		path string
-		source
+		part part
 	}
 	set := newBindingSet(defaultBindings(ca.framework))
-	entries := make([]entry, 0, len(ca.sources))
+	parts := make([]placed, 0, len(ca.sources))
 	for path, src := range ca.sources {
-		if src.contribution != nil {
-			entries = append(entries, entry{path, src})
+		for _, p := range src.parts {
+			if p.when.holds(ca.environment) {
+				parts = append(parts, placed{path, p})
+			}
 		}
 	}
-	slices.SortFunc(entries, func(a, b entry) int {
-		return cmp.Or(cmp.Compare(a.phase, b.phase), compareWalkOrder(a.path, b.path))
+	slices.SortStableFunc(parts, func(a, b placed) int {
+		return cmp.Or(cmp.Compare(a.part.phase, b.part.phase), compareWalkOrder(a.path, b.path))
 	})
-	for _, e := range entries {
-		e.contribution.apply(set)
+	for _, p := range parts {
+		p.part.contribution.apply(set)
 	}
 	set.resolveAliases()
 	return set
@@ -245,11 +306,12 @@ func compareWalkOrder(a, b string) int {
 }
 
 type bindingSet struct {
-	bindings map[string]*ServiceBinding
+	bindings   map[string]*ServiceBinding
+	configured map[string]bool
 }
 
 func newBindingSet(defaults []ServiceBinding) *bindingSet {
-	set := &bindingSet{bindings: make(map[string]*ServiceBinding, len(defaults))}
+	set := &bindingSet{bindings: make(map[string]*ServiceBinding, len(defaults)), configured: make(map[string]bool)}
 	for _, b := range defaults {
 		set.bindings[b.Abstract] = &b
 	}
@@ -359,19 +421,34 @@ type serviceDefinitions []serviceDefinition
 
 func (defs serviceDefinitions) apply(set *bindingSet) {
 	for _, d := range defs {
-		b := set.ensure(d.id, d.source, d.at)
-		if d.class != "" {
-			b.Concrete = d.class
-		}
-		if d.alias != "" {
-			b.Alias = d.alias
-		}
-		switch d.sharing {
-		case sharingShared:
-			b.Singleton = true
-		case sharingUnshared:
-			b.Singleton = false
-		}
-		b.Tags = append(b.Tags, d.tags...)
+		set.define(d)
+		set.configured[d.id] = true
 	}
+}
+
+type attributeAliases []serviceDefinition
+
+func (defs attributeAliases) apply(set *bindingSet) {
+	for _, d := range defs {
+		if !set.configured[d.id] {
+			set.define(d)
+		}
+	}
+}
+
+func (set *bindingSet) define(d serviceDefinition) {
+	b := set.ensure(d.id, d.source, d.at)
+	if d.class != "" {
+		b.Concrete = d.class
+	}
+	if d.alias != "" {
+		b.Alias = d.alias
+	}
+	switch d.sharing {
+	case sharingShared:
+		b.Singleton = true
+	case sharingUnshared:
+		b.Singleton = false
+	}
+	b.Tags = append(b.Tags, d.tags...)
 }
