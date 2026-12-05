@@ -269,14 +269,14 @@ func injectSymfonySchemaProperties(index *symbols.Index, schema *Schema, rootPat
 		if err != nil {
 			continue
 		}
-		injectDoctrineSchemaSource(index, schema, content)
+		injectDoctrineSchemaSource(index, schema, uri, content)
 	}
 }
 
 // injectDoctrineSchemaSource adds the schema's columns to the Doctrine
 // entities declared in source, one file's text.
-func injectDoctrineSchemaSource(index *symbols.Index, schema *Schema, content string) {
-	for _, entity := range doctrineEntitiesIn(content, index.Grammars()) {
+func injectDoctrineSchemaSource(index *symbols.Index, schema *Schema, uri, content string) {
+	for _, entity := range doctrineEntitiesIn(content, index.GrammarOf(uri)) {
 		sym := index.Lookup(entity.fqn)
 		if sym == nil {
 			continue
