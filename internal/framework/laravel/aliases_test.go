@@ -136,3 +136,68 @@ return [
 		}
 	}
 }
+
+func TestConfigAliasesUnterminated(t *testing.T) {
+	got := configAliases("<?php\nreturn ['aliases' => ['Str' => 'Illuminate\\Support\\Str'", phpparser.OnlyGrammar(token.Latest))
+	if len(got) != 1 || got["Str"] != `Illuminate\Support\Str` {
+		t.Fatalf("configAliases = %v", got)
+	}
+}
+
+func TestConfigAliasesReadsTheLexer(t *testing.T) {
+	got := configAliases(`<?php
+return [
+    'name' => 'aliases',
+    "aliases" => Facade::defaultAliases()->merge([
+        'Str' => 'Illuminate\Support\Str',
+        'Mix' => 'A' . 'B',
+        'Arr' => \Illuminate\Support\Arr::class,
+        'Bad' =>
+    ])->toArray(),
+];
+`, phpparser.OnlyGrammar(token.Latest))
+	want := map[string]string{"Str": `Illuminate\Support\Str`, "Arr": `Illuminate\Support\Arr`}
+	if len(got) != len(want) || got["Str"] != want["Str"] || got["Arr"] != want["Arr"] {
+		t.Fatalf("configAliases = %v, want %v", got, want)
+	}
+}
+
+func TestConfigAliasesResolveImportedAndNamespacedNames(t *testing.T) {
+	got := configAliases(`<?php
+namespace Config;
+
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Redis as Store;
+
+return [
+    'aliases' => [
+        'Cache' => Cache::class,
+        'Store' => Store::class,
+        'Local' => Local::class,
+        'Redis' => Redis::class,
+        'Nameless' => \::class,
+    ],
+];
+`, phpparser.OnlyGrammar(token.Latest))
+	want := map[string]string{
+		"Cache": `Illuminate\Support\Facades\Cache`,
+		"Store": `Illuminate\Support\Facades\Redis`,
+		"Local": `Config\Local`,
+		"Redis": `Config\Redis`,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("configAliases = %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("configAliases[%s] = %q, want %q", k, got[k], v)
+		}
+	}
+}
+
+func TestConfigAliasesKeepAnUnimportedNameOutsideANamespace(t *testing.T) {
+	got := configAliases("<?php\nreturn ['aliases' => ['Local' => Local::class]];\n", phpparser.OnlyGrammar(token.Latest))
+	if len(got) != 1 || got["Local"] != "Local" {
+		t.Fatalf("configAliases = %v", got)
+	}
+}
