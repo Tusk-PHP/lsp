@@ -10,6 +10,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
 // Doctrine SQL type → PHP type mapping.
@@ -190,11 +191,11 @@ func AnalyzeDoctrineEntities(index *symbols.Index, rootPath string) {
 	uris := index.GetAllFileURIs()
 	for _, uri := range uris {
 		path := symbols.URIToPath(uri)
-		content, err := os.ReadFile(path)
+		content, err := textpos.ReadText(path)
 		if err != nil {
 			continue
 		}
-		analyzeDoctrineSource(index, rootPath, string(content))
+		analyzeDoctrineSource(index, rootPath, content)
 	}
 }
 

@@ -3,7 +3,6 @@ package container
 import (
 	"cmp"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -121,11 +120,11 @@ func (ca *ContainerAnalyzer) extractFacadeAccessor(classFQN string) string {
 			continue
 		}
 		path := symbols.URIToPath(m.URI)
-		content, err := os.ReadFile(path)
+		content, err := textpos.ReadText(path)
 		if err != nil {
 			continue
 		}
-		return parseFacadeAccessorReturn(string(content), ca.index.GrammarOf(m.URI))
+		return parseFacadeAccessorReturn(content, ca.index.GrammarOf(m.URI))
 	}
 	return ""
 }
@@ -184,8 +183,8 @@ func (ca *ContainerAnalyzer) AnalyzeConstructorInjection(classFQN string) []Inje
 	var autowireList []autowireAttr
 	if ca.framework == "symfony" && sym.URI != "" && sym.URI != "builtin" {
 		path := symbols.URIToPath(sym.URI)
-		if data, err := os.ReadFile(path); err == nil {
-			autowireList = constructorAutowire(string(data), sym.FQN, ca.index.GrammarOf(sym.URI))
+		if data, err := textpos.ReadText(path); err == nil {
+			autowireList = constructorAutowire(data, sym.FQN, ca.index.GrammarOf(sym.URI))
 		}
 	}
 

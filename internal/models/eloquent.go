@@ -1,7 +1,6 @@
 package models
 
 import (
-	"os"
 	"strings"
 	"unicode"
 
@@ -97,11 +96,11 @@ func injectEloquentStaticMethods(index *symbols.Index, model *symbols.Symbol) {
 }
 
 func analyzeModel(index *symbols.Index, model *symbols.Symbol) {
-	content, err := os.ReadFile(symbols.URIToPath(model.URI))
+	content, err := textpos.ReadText(symbols.URIToPath(model.URI))
 	if err != nil {
 		return
 	}
-	analyzeModelSource(index, model, newModelSource(string(content), index.GrammarOf(model.URI)))
+	analyzeModelSource(index, model, newModelSource(content, index.GrammarOf(model.URI)))
 }
 
 type modelSource struct {

@@ -9,6 +9,7 @@ import (
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
 	"github.com/Tusk-PHP/lsp/internal/phparray"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/textpos"
 	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
@@ -152,12 +153,11 @@ func (r *FrameworkArrayResolver) ParseConfigFile(name string) []types.ShapeField
 
 // parseConfigFileAt parses a single PHP config file that returns an array.
 func parseConfigFileAt(configPath string) []types.ShapeField {
-	content, err := os.ReadFile(configPath)
+	source, err := textpos.ReadText(configPath)
 	if err != nil {
 		return nil
 	}
 
-	source := string(content)
 	lines := strings.Split(source, "\n")
 	for i, line := range lines {
 		trimmed := strings.TrimSpace(line)
@@ -196,11 +196,11 @@ func (r *FrameworkArrayResolver) resolveFormRequestKeys(classFQN string) []types
 				continue
 			}
 			path := symbols.URIToPath(m.URI)
-			content, err := os.ReadFile(path)
+			content, err := textpos.ReadText(path)
 			if err != nil {
 				continue
 			}
-			return extractRulesKeys(string(content), r.index.GrammarOf(m.URI))
+			return extractRulesKeys(content, r.index.GrammarOf(m.URI))
 		}
 	}
 	return nil
@@ -280,11 +280,11 @@ func (r *FrameworkArrayResolver) discoverFromServiceProviders(vendorDir string) 
 		if strings.Contains(path, "test") || strings.Contains(path, "stub") {
 			return nil
 		}
-		content, err := os.ReadFile(path)
+		content, err := textpos.ReadText(path)
 		if err != nil {
 			return nil
 		}
-		r.parseMergeConfigFrom(string(content), filepath.Dir(path))
+		r.parseMergeConfigFrom(content, filepath.Dir(path))
 		return nil
 	})
 }
