@@ -195,3 +195,22 @@ class Extra {
 		t.Errorf("a call still reaches the mixin's method: got %+v on %s", m, owner.FQN)
 	}
 }
+
+func TestABuiltinInterfaceMethodKeepsItsGenericTypeOverTheNativeOne(t *testing.T) {
+	idx := symbols.NewIndex()
+	idx.RegisterBuiltins()
+	idx.IndexFile("file:///a.php", `<?php
+class Box {}
+/** @implements \ArrayAccess<int, Box> */
+abstract class Shelf implements \ArrayAccess {}
+/** @implements \Iterator<string, Box> */
+abstract class Belt implements \Iterator {}
+`)
+	r := NewResolver(idx)
+	if got := r.OffsetType(ResolvedType{FQN: "Shelf"}, "1").FQN; got != "Box" {
+		t.Errorf("$shelf[1] is %q, want Box", got)
+	}
+	if k, v, ok := r.IterableTypes(ResolvedType{FQN: "Belt"}); !ok || k.FQN != "string" || v.FQN != "Box" {
+		t.Errorf("iterating a Belt gives %s => %s (%v), want string => Box", k.FQN, v.FQN, ok)
+	}
+}

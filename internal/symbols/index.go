@@ -53,6 +53,7 @@ type Symbol struct {
 	IsAbstract    bool
 	IsFinal       bool
 	IsReadonly    bool
+	ReturnsByRef  bool
 	Type          string
 	DocComment    string
 	ParentFQN     string
@@ -803,19 +804,22 @@ func shortName(fqn string) string {
 }
 
 // mergeEarlierLayer keeps what an earlier stub layer declared when a later one
-// only adds members to the same class, as version deltas do.
+// only adds members to the same class, as version deltas do. A method the later
+// layer redeclares without native types takes them from the earlier one.
 func mergeEarlierLayer(sym, previous *Symbol) {
 	if previous == nil || previous.URI == sym.URI || previous.Kind != sym.Kind {
 		return
 	}
-	declared := make(map[string]bool, len(sym.Children))
+	declared := make(map[string]*Symbol, len(sym.Children))
 	for _, child := range sym.Children {
-		declared[child.Name] = true
+		declared[child.Name] = child
 	}
 	for _, child := range previous.Children {
-		if !declared[child.Name] {
-			sym.Children = append(sym.Children, child)
+		if redeclared := declared[child.Name]; redeclared != nil {
+			inheritNativeTypes(redeclared, child)
+			continue
 		}
+		sym.Children = append(sym.Children, child)
 	}
 	if previous.URI == builtinRegistryURI {
 		return
@@ -840,6 +844,23 @@ func mergeEarlierLayer(sym, previous *Symbol) {
 	}
 	if sym.traitRules == nil {
 		sym.traitRules = previous.traitRules
+	}
+}
+
+// inheritNativeTypes fills in the native return and parameter types method
+// leaves out from earlier, the same method in an earlier layer. A parameter
+// takes a type only from the parameter of the same name at its position.
+func inheritNativeTypes(method, earlier *Symbol) {
+	if method.Kind != KindMethod || earlier.Kind != KindMethod {
+		return
+	}
+	if method.ReturnType == "" {
+		method.ReturnType = earlier.ReturnType
+	}
+	for i := range min(len(method.Params), len(earlier.Params)) {
+		if p := &method.Params[i]; p.Type == "" && p.Name == earlier.Params[i].Name {
+			p.Type = earlier.Params[i].Type
+		}
 	}
 }
 
