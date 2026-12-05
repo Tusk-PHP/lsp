@@ -27,7 +27,7 @@ type Provider struct {
 
 	// TypeResolver resolves the type of a PHP expression for redundant nullsafe checks.
 	// Set by the LSP server after initialization.
-	TypeResolver func(expr string, source string, line, col int, file *parser.FileNode) string
+	TypeResolver checks.TypeResolver
 
 	// BuilderModelResolver resolves the Eloquent model FQN from a builder chain.
 	// Set by the LSP server after initialization.
@@ -36,6 +36,11 @@ type Provider struct {
 	// BuilderMemberChecker validates columns/relations on models.
 	// Set by the LSP server after initialization.
 	BuilderMemberChecker checks.MemberChecker
+
+	// Authorization and AuthNames check the Gate abilities and middleware
+	// names a Laravel app uses. Set by the server for a Laravel app.
+	Authorization *frameworklaravel.Authorization
+	AuthNames     checks.AuthNames
 
 	Profile func() symbols.BuiltinProfile
 
@@ -166,6 +171,8 @@ func (p *Provider) ruleOptions(bladePHP, includedFile bool) NativeRulesOptions {
 		BuiltinUnavailableRule: p.BuiltinUnavailableRule(),
 		BuilderModelResolver:   p.BuilderModelResolver,
 		BuilderMemberChecker:   p.BuilderMemberChecker,
+		Authorization:          p.Authorization,
+		AuthNames:              p.AuthNames,
 		BladePHP:               bladePHP,
 		IncludedFile:           includedFile,
 	}
