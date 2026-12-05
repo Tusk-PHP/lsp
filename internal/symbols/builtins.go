@@ -347,6 +347,13 @@ func (idx *Index) registerBuiltinRegistryLocked(profile BuiltinProfile) {
 		}
 		idx.addBuiltinClassLikeLocked(name, "PHP built-in class-like symbol")
 	}
+
+	idx.builtinProfile = &profile
+	for _, c := range generatedBuiltinConstants {
+		if strings.Contains(c.Name, "\\") && idx.builtinConstantMissingLocked(c) {
+			idx.storeBuiltinLocked(c.symbol())
+		}
+	}
 }
 
 // RegisterBuiltinStubs indexes embedded PHP stub declarations as built-in
@@ -382,9 +389,10 @@ func normalizeBuiltinProfile(profile BuiltinProfile) BuiltinProfile {
 
 func builtinAvailable(name string, profile BuiltinProfile) bool {
 	availability, ok := LookupAvailability(name)
-	if !ok {
-		return true
-	}
+	return !ok || availableIn(availability, profile)
+}
+
+func availableIn(availability BuiltinAvailability, profile BuiltinProfile) bool {
 	if !builtinInVersion(availability.Since, "", profile.PHPVersion) {
 		return false
 	}
@@ -403,12 +411,16 @@ func builtinAvailable(name string, profile BuiltinProfile) bool {
 // to a version or extension constraint. The hand-authored override map
 // (builtinAvailabilityByName in this file) wins over the generated table
 // (builtin_availability_generated.go) so we can correct upstream stub data
-// without regenerating.
+// without regenerating. Generated constants count only when their presence
+// depends on the PHP version alone (Warnable).
 func LookupAvailability(name string) (BuiltinAvailability, bool) {
 	if a, ok := builtinAvailabilityByName[name]; ok {
 		return a, true
 	}
 	if a, ok := generatedBuiltinAvailability[name]; ok {
+		return a, true
+	}
+	if a, ok := lookupWarnableConstant(name); ok && a != (BuiltinAvailability{}) {
 		return a, true
 	}
 	return BuiltinAvailability{}, false
