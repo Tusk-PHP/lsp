@@ -764,6 +764,22 @@ func resolveNames(names []string, resolve func(string) string) []string {
 	return out
 }
 
+// enumInterfaces is what an enum implements: the interfaces it declares,
+// and UnitEnum, and BackedEnum for a backed enum, which PHP has every enum
+// implement without declaring them.
+func enumInterfaces(declared []string, backed bool) []string {
+	implicit := []string{"UnitEnum"}
+	if backed {
+		implicit = append(implicit, "BackedEnum")
+	}
+	for _, iface := range implicit {
+		if !slices.ContainsFunc(declared, func(d string) bool { return EqualFold(d, iface) }) {
+			declared = append(declared, iface)
+		}
+	}
+	return declared
+}
+
 func (idx *Index) clearParentLocked(fqn string) {
 	parent, ok := idx.inheritanceMap[fqn]
 	if !ok {
@@ -1440,7 +1456,7 @@ func (idx *Index) RefineProperty(fqn, fallbackType string, readonly bool) bool {
 		return false
 	}
 	refined := *existing
-	if refined.Type == "" || refined.Type == "mixed" {
+	if refined.Type == "" || refined.Type == "mixed" || strings.HasPrefix(fallbackType, refined.Type+"<") {
 		refined.Type = fallbackType
 	}
 	refined.IsReadonly = refined.IsReadonly || readonly
@@ -1448,6 +1464,33 @@ func (idx *Index) RefineProperty(fqn, fallbackType string, readonly bool) bool {
 		idx.replaceSymbolLocked(existing, &refined)
 	}
 	return true
+}
+
+// SetPropertyType replaces the type of the property fqn.
+func (idx *Index) SetPropertyType(fqn, typ string) {
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	existing := idx.symbols[fqn]
+	if existing == nil || existing.Kind != KindProperty || existing.Type == typ {
+		return
+	}
+	refined := *existing
+	refined.Type = typ
+	idx.replaceSymbolLocked(existing, &refined)
+}
+
+// RefineMethodReturnType sets the return type of the method fqn when it
+// declares none.
+func (idx *Index) RefineMethodReturnType(fqn, returnType string) {
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	existing := idx.symbols[fqn]
+	if existing == nil || existing.Kind != KindMethod || existing.ReturnType != "" {
+		return
+	}
+	refined := *existing
+	refined.ReturnType = returnType
+	idx.replaceSymbolLocked(existing, &refined)
 }
 
 func (idx *Index) replaceSymbolLocked(old, replacement *Symbol) {

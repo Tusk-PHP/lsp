@@ -77,7 +77,7 @@ func enumSymbol(uri string, en *parser.EnumNode) *Symbol {
 	fqn := en.FullName
 	resolve, uses := namespaceResolver(en.Namespace), en.Namespace.Uses
 	sym := &Symbol{Name: en.Name, FQN: fqn, Kind: KindEnum, URI: uri, DocComment: qualifyDocTypes(en.DocComment, uses),
-		BackedType: en.BackedType, Implements: resolveNames(en.Implements, resolve), Traits: resolveNames(en.Traits, resolve),
+		BackedType: en.BackedType, Implements: enumInterfaces(resolveNames(en.Implements, resolve), en.BackedType != ""), Traits: resolveNames(en.Traits, resolve),
 		traitRules: newTraitRules(fqn, en.TraitRules, resolve),
 		Attributes: indexAttributes(en.Attributes, resolve),
 		Range:      symRange(en.StartLine, en.StartCol, len(en.Name))}
