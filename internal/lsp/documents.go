@@ -112,7 +112,7 @@ func (s *Server) handleDidClose(msg *jsonRPCMessage) {
 	s.docIndex.afterClose(uri, func() {
 		indexed := symbols.PathToURI(path)
 		if indexed != uri {
-			s.workspace.RemoveFile(uri)
+			s.refreshModelsInBackground(s.workspace.RemoveFile(uri))
 		}
 		if unsaved || s.workspace.IsVendorFile(indexed) {
 			s.queueRefresh([]string{path}, false)
