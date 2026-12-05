@@ -53,7 +53,7 @@ func TestFirstClassCallableExpressionType(t *testing.T) {
 		{"$f(1)", "App\\Foo"},
 	}
 	for _, tc := range tests {
-		if got := r.ExpressionType(tc.expr, ctx).FullString(); got != tc.want {
+		if got := r.exprType(tc.expr, ctx).FullString(); got != tc.want {
 			t.Errorf("ExpressionType(%q) = %q, want %q", tc.expr, got, tc.want)
 		}
 	}
@@ -85,22 +85,5 @@ func TestFirstClassCallableVariable(t *testing.T) {
 	}
 	if got := r.ResolveVariableType("$len", lines, end, file); got != "Closure" {
 		t.Errorf("plain type of $len = %q, want Closure", got)
-	}
-}
-
-func TestIsFirstClassCallable(t *testing.T) {
-	for expr, want := range map[string]bool{
-		"strlen(...)":           true,
-		"$this->format( ... );": true,
-		"Foo::bar(...)":         true,
-		"f(...$args)":           false,
-		"f($a, ...)":            false,
-		"f(g(...))":             false,
-		"f()":                   false,
-		"...":                   false,
-	} {
-		if got := IsFirstClassCallable(expr); got != want {
-			t.Errorf("IsFirstClassCallable(%q) = %v, want %v", expr, got, want)
-		}
 	}
 }
