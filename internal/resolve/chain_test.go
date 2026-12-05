@@ -5,21 +5,11 @@ import (
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
-
-func TestForwardsCallingClass(t *testing.T) {
-	for before, want := range map[string]bool{
-		"parent::": true, "  self :: ": true, "return STATIC::": true,
-		"Base::": false, "$this->": false, "$parent::": false, "": false,
-	} {
-		if got := ForwardsCallingClass(before); got != want {
-			t.Errorf("ForwardsCallingClass(%q) = %v, want %v", before, got, want)
-		}
-	}
-}
 
 const chainSource = `<?php
 namespace App;
@@ -103,7 +93,7 @@ func TestChainType(t *testing.T) {
 		"Article":                         `App\Models\Post`,
 		"":                                ``,
 	} {
-		if got := r.ChainType(expr, chainSource, pos, file).FullString(); got != want {
+		if got := r.chainTypeOf(expr, chainSource, pos, file).FullString(); got != want {
 			t.Errorf("ChainType(%q) = %q, want %q", expr, got, want)
 		}
 	}
@@ -115,7 +105,7 @@ func TestChainTypeWithoutFile(t *testing.T) {
 	for expr, want := range map[string]string{
 		"$this": ``, "self::make()": ``, "parent::make()": ``, "Person": `App\Person`, "$p->logger()": ``,
 	} {
-		if got := r.ChainType(expr, chainSource, pos, nil).FullString(); got != want {
+		if got := r.chainTypeOf(expr, chainSource, pos, nil).FullString(); got != want {
 			t.Errorf("ChainType(%q) without a file = %q, want %q", expr, got, want)
 		}
 	}
@@ -124,14 +114,14 @@ func TestChainTypeWithoutFile(t *testing.T) {
 // A container call answers through the ContainerCall hook.
 func TestChainTypeContainerCall(t *testing.T) {
 	r, file, pos := chainFixture(t)
-	r.ContainerCall = func(_ *Resolver, callExpr, source string, file *parser.FileNode) string {
-		switch callExpr {
+	r.ContainerCall = func(_ *Resolver, src string, _ *parser.FileNode, call ast.Expr) (ResolvedType, bool) {
+		switch call.Bounds().Text(src) {
 		case "app('log')":
-			return `App\Logger`
+			return ResolvedType{FQN: `App\Logger`}, true
 		case "config('a')":
-			return "-"
+			return ResolvedType{}, true
 		}
-		return ""
+		return ResolvedType{}, false
 	}
 	for expr, want := range map[string]string{
 		"app('log')":       `App\Logger`,
@@ -139,42 +129,9 @@ func TestChainTypeContainerCall(t *testing.T) {
 		"config('a')->x":   ``,
 		"app('other')->x":  ``,
 	} {
-		if got := r.ChainType(expr, chainSource, pos, file).FullString(); got != want {
+		if got := r.chainTypeOf(expr, chainSource, pos, file).FullString(); got != want {
 			t.Errorf("ChainType(%q) = %q, want %q", expr, got, want)
 		}
-	}
-}
-
-// A resolver wired to another one asks it, for whole chains and receivers.
-func TestChainTypeWired(t *testing.T) {
-	r, file, pos := chainFixture(t)
-	var asked []string
-	r.TypedChainResolver = func(_ *Resolver, expr, source string, pos textpos.Position, file *parser.FileNode) ResolvedType {
-		asked = append(asked, expr)
-		return ResolvedType{FQN: `App\Logger`}
-	}
-	if got := r.ChainType("$p->logger()", chainSource, pos, file).FQN; got != `App\Logger` {
-		t.Errorf("ChainType = %q", got)
-	}
-	// A slice, not a map: the order of the calls is checked below.
-	for _, tc := range []struct {
-		line string
-		ws   int
-	}{{"$p->info", 4}, {"$p?->info", 5}, {"Person :: make", 10}} {
-		if got := r.AccessOwnerType(tc.line, tc.ws, chainSource, pos, file).FQN; got != `App\Logger` {
-			t.Errorf("AccessOwnerType(%q) = %q", tc.line, got)
-		}
-	}
-	if got := r.AccessOwnerType("info", 0, chainSource, pos, file); !got.IsEmpty() {
-		t.Errorf("AccessOwnerType without an operator = %v", got)
-	}
-	want := []string{"$p->logger()", "$p", "$p", "Person "}
-	if strings.Join(asked, ",") != strings.Join(want, ",") {
-		t.Errorf("asked %q, want %q", asked, want)
-	}
-	r.TypedChainResolver = nil
-	if got := r.AccessOwnerType("$p->logger", 4, chainSource, pos, file).FQN; got != `App\Person` {
-		t.Errorf("own AccessOwnerType = %q", got)
 	}
 }
 
@@ -222,34 +179,27 @@ func TestResolveClassNameLooseFindsOnlyClasses(t *testing.T) {
 	}
 }
 
-func TestExtractNewClassAndArgs(t *testing.T) {
-	for in, want := range map[string][2]string{
-		"new Foo()":       {"Foo", ""},
-		"(new Foo(1, 2))": {"Foo", "1, 2"},
-		"new Foo":         {"Foo", ""},
-		"(new Foo)":       {"Foo", ""},
-		"(new Foo((1)))":  {"Foo", "(1)"},
-		"foo()":           {"", ""},
-	} {
-		if got := ExtractNewClass(in); got != want[0] {
-			t.Errorf("ExtractNewClass(%q) = %q, want %q", in, got, want[0])
-		}
-		if got := extractNewArgs(in); got != want[1] {
-			t.Errorf("extractNewArgs(%q) = %q, want %q", in, got, want[1])
-		}
+func TestClassKeyword(t *testing.T) {
+	if got := ClassKeyword("Self"); got != "self" {
+		t.Errorf("ClassKeyword = %q", got)
 	}
 }
 
-func TestChainOriginClassName(t *testing.T) {
-	r, file, _ := chainFixture(t)
-	if got := r.ChainOriginClassName("Person::make", 0, "Person", file); got != `App\Person` {
-		t.Errorf("origin = %q", got)
-	}
-	// A word after -> or :: is a member, never a class.
-	if got := r.ChainOriginClassName("$x->Person", 4, "Person", file); got != "" {
-		t.Errorf("member = %q", got)
-	}
-	if got := ClassKeyword("Self"); got != "self" {
-		t.Errorf("ClassKeyword = %q", got)
+// DiagnosticType gives the full generic-aware type of a node.
+func TestDiagnosticType(t *testing.T) {
+	src := "<?php\nnamespace App;\nclass Logger {}\nclass Person { public function logger(): Logger { return new Logger(); } }\nfunction run(Person $p) {\n    $p->logger();\n    $nothing;\n}\n"
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///diagnostic.php", src)
+	file := parser.ParseFile(src, token.Latest)
+	e := NewEngine(idx)
+	for expr, want := range map[string]string{"$p->logger()": `App\Logger`, "$nothing": ""} {
+		at := uint32(strings.Index(src, expr))
+		node := ast.ExprSpanning(file.Tree, ast.Span{Start: at, End: at + uint32(len(expr))})
+		if node == nil {
+			t.Fatalf("no node spans %q", expr)
+		}
+		if got := e.DiagnosticType(file, node); got != want {
+			t.Errorf("DiagnosticType(%q) = %q, want %q", expr, got, want)
+		}
 	}
 }
