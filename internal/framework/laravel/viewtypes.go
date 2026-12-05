@@ -1,7 +1,6 @@
 package laravel
 
 import (
-	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -12,6 +11,7 @@ import (
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/textpos"
 	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
@@ -412,11 +412,11 @@ func (t *ViewTypes) source(uri string) string {
 			return src
 		}
 	}
-	data, err := os.ReadFile(symbols.URIToPath(uri))
+	data, err := textpos.ReadText(symbols.URIToPath(uri))
 	if err != nil {
 		return ""
 	}
-	return string(data)
+	return data
 }
 
 // camel turns an attribute name such as `alert-type` into the variable a

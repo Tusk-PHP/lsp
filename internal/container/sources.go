@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -50,11 +49,11 @@ func (ca *ContainerAnalyzer) readAll(seq uint64) map[string]source {
 			if !ok {
 				return nil
 			}
-			content, err := os.ReadFile(path)
+			content, err := textpos.ReadText(path)
 			if err != nil {
 				return nil
 			}
-			found[path] = source{seq: seq, phase: phase, contribution: ca.parse(phase, path, string(content))}
+			found[path] = source{seq: seq, phase: phase, contribution: ca.parse(phase, path, content)}
 			return nil
 		})
 	}
@@ -105,13 +104,13 @@ func (ca *ContainerAnalyzer) Update(paths ...string) error {
 
 func (ca *ContainerAnalyzer) read(seq uint64, path string, phase sourcePhase) (source, error) {
 	src := source{seq: seq, phase: phase}
-	content, err := os.ReadFile(path)
+	content, err := textpos.ReadText(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
 		return source{}, fmt.Errorf("re-read container bindings from %s: %w", path, err)
 	default:
-		src.contribution = ca.parse(phase, path, string(content))
+		src.contribution = ca.parse(phase, path, content)
 	}
 	return src, nil
 }

@@ -3,7 +3,6 @@ package models
 import (
 	"fmt"
 	"log"
-	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -14,6 +13,7 @@ import (
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
 // defaultConnectTimeout is the fallback when no config is provided.
@@ -265,7 +265,7 @@ func injectSymfonySchemaProperties(index *symbols.Index, schema *Schema, rootPat
 	uris := index.GetAllFileURIs()
 	for _, uri := range uris {
 		path := symbols.URIToPath(uri)
-		content, err := readFileQuick(path)
+		content, err := textpos.ReadText(path)
 		if err != nil {
 			continue
 		}
@@ -362,12 +362,4 @@ func isVowel(b byte) bool {
 		return true
 	}
 	return false
-}
-
-func readFileQuick(path string) (string, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return "", err
-	}
-	return string(data), nil
 }

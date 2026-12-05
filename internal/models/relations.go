@@ -1,13 +1,13 @@
 package models
 
 import (
-	"os"
 	"sort"
 	"strings"
 
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
 // Relation describes a directed relationship edge between two model/entity classes.
@@ -87,11 +87,11 @@ func laravelRelations(index *symbols.Index) []Relation {
 }
 
 func extractEloquentRelations(model *symbols.Symbol, grammars phpparser.GrammarRange) []Relation {
-	content, err := os.ReadFile(symbols.URIToPath(model.URI))
+	content, err := textpos.ReadText(symbols.URIToPath(model.URI))
 	if err != nil {
 		return nil
 	}
-	source := newModelSource(string(content), grammars)
+	source := newModelSource(content, grammars)
 	classNode, decls := source.class(model.FQN)
 	if classNode == nil {
 		return nil
@@ -128,11 +128,11 @@ func symfonyEntities(index *symbols.Index) []indexedEntity {
 	seen := make(map[string]bool)
 	var result []indexedEntity
 	for _, uri := range index.GetAllFileURIs() {
-		raw, err := os.ReadFile(symbols.URIToPath(uri))
+		raw, err := textpos.ReadText(symbols.URIToPath(uri))
 		if err != nil {
 			continue
 		}
-		for _, entity := range doctrineEntitiesIn(string(raw), index.GrammarOf(uri)) {
+		for _, entity := range doctrineEntitiesIn(raw, index.GrammarOf(uri)) {
 			sym := index.Lookup(entity.fqn)
 			if sym == nil || seen[entity.fqn] {
 				continue
