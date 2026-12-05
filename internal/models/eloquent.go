@@ -139,8 +139,10 @@ func (m modelSource) resolve(name string) string {
 }
 
 type modelRelationMethod struct {
-	kind   string
-	target string
+	kind    string
+	target  string
+	through string
+	class   string
 }
 
 func (m modelSource) relation(method parser.MethodNode, decl *ast.Method) (modelRelationMethod, bool) {
@@ -156,8 +158,10 @@ func (m modelSource) relation(method parser.MethodNode, decl *ast.Method) (model
 		return modelRelationMethod{}, false
 	}
 	relation := modelRelationMethod{kind: kind}
-	if call != nil && len(call.Args.Args) > 0 {
-		relation.target = m.relatedClass(call.Args.Args[0].Value)
+	if call != nil {
+		relation.target = m.classArgument(call, 0)
+		relation.through = m.classArgument(call, 1)
+		relation.class = relationClass(callKind)
 	}
 	return relation, true
 }
@@ -174,6 +178,31 @@ func (m modelSource) relatedClass(e ast.Expr) string {
 		return m.resolve(m.text(class.Name))
 	}
 	return ""
+}
+
+func (m modelSource) classArgument(call *ast.MethodCall, position int) string {
+	if len(call.Args.Args) <= position {
+		return ""
+	}
+	return m.relatedClass(call.Args.Args[position].Value)
+}
+
+func (r modelRelationMethod) returnType(declaring string) string {
+	if r.class == "" {
+		return ""
+	}
+	fqn := frameworklaravel.EloquentRelations + r.class
+	switch {
+	case r.target == "":
+		return fqn
+	case throughRelations[r.class]:
+		if r.through == "" {
+			return fqn
+		}
+		return fqn + "<" + r.target + ", " + r.through + ", " + declaring + ">"
+	default:
+		return fqn + "<" + r.target + ", " + declaring + ">"
+	}
 }
 
 func (m modelSource) text(n ast.Node) string {
@@ -208,6 +237,15 @@ func (m modelSource) relationCall(decl *ast.Method) (*ast.MethodCall, string) {
 	return found, kind
 }
 
+func relationClass(kind string) string {
+	if kind == "MorphedByMany" {
+		return "MorphToMany"
+	}
+	return kind
+}
+
+var throughRelations = map[string]bool{"HasOneThrough": true, "HasManyThrough": true}
+
 // analyzeModelSource injects the relations and accessors model declares in
 // source, the text of the file that declares it.
 func analyzeModelSource(index *symbols.Index, model *symbols.Symbol, source modelSource) {
@@ -215,9 +253,13 @@ func analyzeModelSource(index *symbols.Index, model *symbols.Symbol, source mode
 	if classNode == nil {
 		return
 	}
+	injectModelCollection(index, model, source, classNode, decls)
 	for _, method := range classNode.Methods {
 		if relation, ok := source.relation(method, decls[method.Name]); ok {
 			injectRelation(index, model, method.Name, methodNameRange(method), relation)
+			if returnType := relation.returnType(model.FQN); returnType != "" && method.ReturnType.Name == "" && !hasDocReturn(method) {
+				index.RefineMethodReturnType(model.FQN+"::"+method.Name, returnType)
+			}
 			continue
 		}
 		if name, ok := legacyAccessorName(method.Name); ok {
@@ -267,6 +309,83 @@ func analyzeModelSource(index *symbols.Index, model *symbols.Symbol, source mode
 	}
 }
 
+const modelCollectionFactory = "newCollection"
+
+func injectModelCollection(index *symbols.Index, model *symbols.Symbol, source modelSource, classNode *parser.ClassNode, decls map[string]*ast.Method) {
+	for _, method := range classNode.Methods {
+		if method.Name != modelCollectionFactory {
+			continue
+		}
+		if class := source.newedClass(decls[method.Name]); class != "" {
+			index.RefineMethodReturnType(model.FQN+"::"+method.Name, class)
+		}
+		return
+	}
+	class := source.collectedBy(classNode)
+	if class == "" {
+		return
+	}
+	index.AddVirtualMember(model.FQN, &symbols.Symbol{
+		Name:       modelCollectionFactory,
+		FQN:        model.FQN + "::" + modelCollectionFactory,
+		Kind:       symbols.KindMethod,
+		URI:        model.URI,
+		Visibility: "public",
+		ReturnType: class,
+		Params:     []symbols.ParamInfo{{Name: "$models", Type: "array", DefaultValue: "[]"}},
+		IsVirtual:  true,
+		DocComment: "Collection from #[CollectedBy]",
+	})
+}
+
+func (m modelSource) collectedBy(classNode *parser.ClassNode) string {
+	for _, attr := range classNode.Attributes {
+		if !strings.EqualFold(m.resolve(attr.Name), frameworklaravel.CollectedByAttribute) {
+			continue
+		}
+		value, _ := attr.Args.Get("collectionClass", 0)
+		if class, ok := strings.CutSuffix(value, "::class"); ok && class != "" {
+			return m.resolve(class)
+		}
+	}
+	return ""
+}
+
+func (m modelSource) newedClass(decl *ast.Method) string {
+	if decl == nil || decl.Body == nil {
+		return ""
+	}
+	class := ""
+	ast.Walk(decl.Body, func(n ast.Node) bool {
+		if class != "" {
+			return false
+		}
+		ret, ok := n.(*ast.Return)
+		if !ok {
+			return true
+		}
+		if created, isNew := ret.Value.(*ast.New); isNew {
+			if name, named := created.Class.(*ast.ConstFetch); named && name.Name != nil {
+				switch written := m.text(name.Name); strings.ToLower(written) {
+				case "static", "self", "parent":
+				default:
+					class = m.resolve(written)
+				}
+			}
+		}
+		return false
+	})
+	return class
+}
+
+func hasDocReturn(method parser.MethodNode) bool {
+	if method.DocComment == "" {
+		return false
+	}
+	doc := parser.ParseDocBlock(method.DocComment)
+	return doc != nil && doc.Return.Type != ""
+}
+
 func legacyAccessorName(method string) (string, bool) {
 	name, ok := strings.CutPrefix(method, "get")
 	if !ok {
@@ -291,7 +410,7 @@ func injectRelation(index *symbols.Index, model *symbols.Symbol, methodName stri
 		if singularRelations[relation.kind] {
 			propType = "?" + relation.target
 		} else {
-			propType = "Illuminate\\Database\\Eloquent\\Collection"
+			propType = frameworklaravel.EloquentCollection + "<int, " + relation.target + ">"
 		}
 	}
 	propName := "$" + methodName
