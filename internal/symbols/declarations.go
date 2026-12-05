@@ -184,6 +184,7 @@ func addVirtualMembers(uri string, parent *Symbol, resolve func(string) string) 
 	indexTypeAliases(parent, doc, resolve)
 	parent.Templates = templateParams(doc, resolve)
 	parent.Supertypes = supertypes(doc, resolve)
+	templates := templateNames(parent.Templates)
 
 	for _, prop := range doc.Properties {
 		if prop.Name == "" {
@@ -196,7 +197,7 @@ func addVirtualMembers(uri string, parent *Symbol, resolve func(string) string) 
 			Kind:       KindProperty,
 			URI:        uri,
 			Visibility: "public",
-			Type:       resolve(prop.Type),
+			Type:       resolveDocTypeString(prop.Type, resolve, templates),
 			ParentFQN:  fqn,
 			IsVirtual:  true,
 			DocComment: prop.Description,
@@ -213,7 +214,7 @@ func addVirtualMembers(uri string, parent *Symbol, resolve func(string) string) 
 			Kind:       KindMethod,
 			URI:        uri,
 			Visibility: "public",
-			ReturnType: resolve(method.ReturnType),
+			ReturnType: resolveDocTypeString(method.ReturnType, resolve, templates),
 			ParentFQN:  fqn,
 			IsVirtual:  true,
 			IsStatic:   method.IsStatic,
