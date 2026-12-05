@@ -1440,7 +1440,7 @@ func (idx *Index) RefineProperty(fqn, fallbackType string, readonly bool) bool {
 		return false
 	}
 	refined := *existing
-	if refined.Type == "" || refined.Type == "mixed" {
+	if refined.Type == "" || refined.Type == "mixed" || strings.HasPrefix(fallbackType, refined.Type+"<") {
 		refined.Type = fallbackType
 	}
 	refined.IsReadonly = refined.IsReadonly || readonly
@@ -1448,6 +1448,20 @@ func (idx *Index) RefineProperty(fqn, fallbackType string, readonly bool) bool {
 		idx.replaceSymbolLocked(existing, &refined)
 	}
 	return true
+}
+
+// RefineMethodReturnType sets the return type of the method fqn when it
+// declares none.
+func (idx *Index) RefineMethodReturnType(fqn, returnType string) {
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	existing := idx.symbols[fqn]
+	if existing == nil || existing.Kind != KindMethod || existing.ReturnType != "" {
+		return
+	}
+	refined := *existing
+	refined.ReturnType = returnType
+	idx.replaceSymbolLocked(existing, &refined)
 }
 
 func (idx *Index) replaceSymbolLocked(old, replacement *Symbol) {
