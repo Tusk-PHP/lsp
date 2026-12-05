@@ -347,6 +347,13 @@ func (idx *Index) registerBuiltinRegistryLocked(profile BuiltinProfile) {
 		}
 		idx.addBuiltinClassLikeLocked(name, "PHP built-in class-like symbol")
 	}
+
+	idx.builtinProfile = &profile
+	for _, c := range generatedBuiltinConstants {
+		if strings.Contains(c.Name, "\\") && idx.builtinConstantMissingLocked(c) {
+			idx.storeBuiltinLocked(c.symbol())
+		}
+	}
 }
 
 // RegisterBuiltinStubs indexes embedded PHP stub declarations as built-in
@@ -382,9 +389,10 @@ func normalizeBuiltinProfile(profile BuiltinProfile) BuiltinProfile {
 
 func builtinAvailable(name string, profile BuiltinProfile) bool {
 	availability, ok := LookupAvailability(name)
-	if !ok {
-		return true
-	}
+	return !ok || availableIn(availability, profile)
+}
+
+func availableIn(availability BuiltinAvailability, profile BuiltinProfile) bool {
 	if !builtinInVersion(availability.Since, "", profile.PHPVersion) {
 		return false
 	}
