@@ -138,7 +138,7 @@ class StoreUserRequest {
 }
 `), 0644)
 
-	idx.IndexFileWithSource("file://"+requestPath, string(mustReadFile(t, requestPath)), symbols.SourceProject)
+	idx.IndexFileWithSource(symbols.PathToURI(requestPath), string(mustReadFile(t, requestPath)), symbols.SourceProject)
 
 	r := NewFrameworkArrayResolver(idx, dir, "laravel")
 	fields := r.ResolveMethodReturnKeys("App\\Http\\Requests\\StoreUserRequest", "validated")
@@ -428,7 +428,7 @@ func TestLaravelFormRequestKeysFromAParentsRules(t *testing.T) {
 		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		idx.IndexFile("file://"+path, content)
+		idx.IndexFile(symbols.PathToURI(path), content)
 	}
 
 	fields := NewFrameworkArrayResolver(idx, dir, "laravel").ResolveMethodReturnKeys(`App\Http\Requests\StorePostRequest`, "validated")

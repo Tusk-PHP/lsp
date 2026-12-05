@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -578,7 +577,7 @@ func (ca *ContainerAnalyzer) parseSymfonyClasses(path string, content string) cl
 	file := parser.ParseFileIn(content, ca.index.Grammars())
 	var bindings classBindings
 	ns := file.Namespace
-	uri := pathToFileURI(path)
+	uri := symbols.PathToURI(path)
 	for _, cls := range file.Classes {
 		fqn := cls.FullName
 		bindings = append(bindings, ServiceBinding{Abstract: fqn, Concrete: fqn, Singleton: true, Source: path, DefinitionURI: uri})
@@ -654,8 +653,4 @@ func parseInlineYAMLList(value string) []string {
 	}
 	sort.Strings(items)
 	return items
-}
-
-func pathToFileURI(path string) string {
-	return "file://" + filepath.ToSlash(path)
 }
