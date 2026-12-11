@@ -45,10 +45,7 @@ func (r *Resolver) rawMemberReturnType(member *symbols.Symbol) string {
 	return ""
 }
 
-// preferDocType picks between a member's native type and its PHPDoc type the
-// way PHPStan does: the PHPDoc type is used when it says more, as a template, a
-// generic, a shape, a callable signature, a narrower union or a subclass, and
-// the native type is kept when the PHPDoc is vaguer or contradicts it.
+// saysOnlyMixed reports whether a PHPDoc type is only mixed, null or both.
 func (r *Resolver) saysOnlyMixed(doc string) bool {
 	parts := r.parseType(doc).Parts()
 	for _, part := range parts {
@@ -59,6 +56,10 @@ func (r *Resolver) saysOnlyMixed(doc string) bool {
 	return len(parts) > 0
 }
 
+// preferDocType picks between a member's native type and its PHPDoc type the
+// way PHPStan does: the PHPDoc type is used when it says more, as a template, a
+// generic, a shape, a callable signature, a narrower union or a subclass, and
+// the native type is kept when the PHPDoc is vaguer or contradicts it.
 func (r *Resolver) preferDocType(native, doc string, methodTemplates []symbols.TemplateParam, ownerFQN string) string {
 	native, doc = strings.TrimSpace(native), strings.TrimSpace(doc)
 	if doc == "" {
