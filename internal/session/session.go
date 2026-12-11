@@ -106,12 +106,17 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	if ws.RouteIndex != nil {
 		s.completion.SetLaravelRouteIndex(ws.RouteIndex)
 	}
+	s.completion.SetLaravelAuthorization(ws.Authorization)
 	s.completion.SetViewResolver(s.views)
 	s.completion.SetTranslationResolver(s.translations)
 	s.completion.SetSymfonyTranslationResolver(s.symfonyTranslations)
 	s.completion.SetSymfonyCommands(ws.SymfonyCommands)
+	if ws.Authorization != nil {
+		s.diag.Authorization, s.diag.AuthNames = ws.Authorization, s.completion
+	}
 
 	s.hover = hover.NewProvider(ws.Index, ws.Container, ws.Framework)
+	s.hover.SetLaravelAuthorization(ws.Authorization)
 	s.hover.SetArrayResolver(arrays)
 
 	s.inlayHint = inlayhint.NewProvider(ws.Index, ws.Container)
@@ -120,6 +125,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	if ws.RouteIndex != nil {
 		s.analyzer.SetLaravelRouteIndex(ws.RouteIndex)
 	}
+	s.analyzer.SetLaravelAuthorization(ws.Authorization)
 	s.analyzer.SetViewResolver(s.views)
 	s.analyzer.SetTranslationResolver(s.translations)
 	s.analyzer.SetSymfonyTranslationResolver(s.symfonyTranslations)
