@@ -115,3 +115,33 @@ func TestReindexingAnEmptyFileTracksIt(t *testing.T) {
 		t.Error("an empty file is indexed like any other")
 	}
 }
+
+func TestRemoveVirtualMemberDropsOnlyThatVirtualMember(t *testing.T) {
+	idx := NewIndex()
+	const uri = "file:///app/Models/Post.php"
+	idx.IndexFileWithSource(uri, "<?php\nnamespace App\\Models;\nclass Post { public $title; }\n", SourceProject)
+	idx.AddVirtualMember(`App\Models\Post`, &Symbol{Name: "$total", FQN: `App\Models\Post::$total`, Kind: KindProperty, URI: uri, IsVirtual: true})
+	generation := idx.Generation()
+
+	idx.RemoveVirtualMember(`App\Models\Post::$total`)
+	idx.RemoveVirtualMember(`App\Models\Post::$title`)
+	if idx.Lookup(`App\Models\Post::$total`) != nil || len(idx.LookupByName("$total")) != 0 {
+		t.Error("the virtual member is still indexed")
+	}
+	for _, m := range append(idx.GetClassMembers(`App\Models\Post`), idx.GetFileSymbols(uri)...) {
+		if m.Name == "$total" {
+			t.Errorf("the virtual member is still listed: %+v", m)
+		}
+	}
+	if idx.Lookup(`App\Models\Post::$title`) == nil {
+		t.Error("a declared member was removed")
+	}
+	if idx.Generation() == generation {
+		t.Error("removing a member should change the index's generation")
+	}
+
+	idx.AddVirtualMember(`App\Models\Post`, &Symbol{Name: "$total", FQN: `App\Models\Post::$total`, Kind: KindProperty, URI: uri, IsVirtual: true, Type: "int"})
+	if sym := idx.Lookup(`App\Models\Post::$total`); sym == nil || sym.Type != "int" {
+		t.Errorf("the member can be added again, got %+v", sym)
+	}
+}

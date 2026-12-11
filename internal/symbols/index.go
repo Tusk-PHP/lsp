@@ -1492,6 +1492,38 @@ func (idx *Index) AddVirtualMember(parentFQN string, member *Symbol) {
 	idx.addSymbol(member.URI, member)
 }
 
+// RemoveVirtualMember drops the virtual member fqn, one AddVirtualMember
+// added, so that an analysis run again can derive it afresh. It does nothing
+// when fqn isn't a virtual member.
+func (idx *Index) RemoveVirtualMember(fqn string) {
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	sym := idx.symbols[fqn]
+	if sym == nil || !sym.IsVirtual || !sym.Kind.IsMember() {
+		return
+	}
+	idx.generation.Add(1)
+	if narrowsTypes(sym) {
+		key := FoldName(sym.Name)
+		if idx.narrowingNames[key] <= 1 {
+			delete(idx.narrowingNames, key)
+		} else {
+			idx.narrowingNames[key]--
+		}
+	}
+	delete(idx.symbols, fqn)
+	var byName keyedRemovals
+	byName.add(sym.Name, fqn)
+	byName.applyTo(idx.nameIndex)
+	if len(idx.nameIndex[sym.Name]) == 0 {
+		idx.sortedNames.remove(sym.Name)
+	}
+	idx.fileSymbols[sym.URI] = withoutSymbol(idx.fileSymbols[sym.URI], sym)
+	if parent := idx.symbols[sym.ParentFQN]; parent != nil {
+		parent.Children = withoutSymbol(parent.Children, sym)
+	}
+}
+
 func (idx *Index) RefineProperty(fqn, fallbackType string, readonly bool) bool {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()

@@ -184,3 +184,83 @@ func BenchmarkRefreshCastDependents(b *testing.B) {
 		cw.ws.RefreshModels(cw.ws.IndexFile(cw.castURI, versions[i%2]))
 	}
 }
+
+const stringCastOrder = `<?php
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Order extends Model
+{
+    protected $casts = ['total' => 'App\Casts\MoneyCast'];
+}
+`
+
+// newStringCastWorkspace is a project whose Order casts $total, a string
+// column, with MoneyCast written as a string, analysed with MoneyCast
+// indexed or not.
+func newStringCastWorkspace(t *testing.T, withCast bool) castWorkspace {
+	t.Helper()
+	root := t.TempDir()
+	files := map[string]string{
+		"database/migrations/2024_01_01_000000_create_orders_table.php": "<?php\nSchema::create('orders', function (Blueprint $table) {\n    $table->string('total');\n});\n",
+		"app/Models/Order.php": stringCastOrder,
+	}
+	if withCast {
+		files["app/Casts/MoneyCast.php"] = moneyCast(`\App\Money`)
+	}
+	for name, src := range files {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := config.DefaultConfig()
+	off := false
+	cfg.DatabaseEnabled = &off
+	ws := New(Options{RootPath: root, Framework: "laravel", Config: cfg, Logger: log.New(io.Discard, "", 0), BuiltinProfile: symbols.BuiltinProfile{PHPVersion: "8.3"}})
+	ws.Index.IndexFile("file:///vendor/Model.php", "<?php\nnamespace Illuminate\\Database\\Eloquent;\nabstract class Model {}\n")
+	ws.Index.IndexFile("file:///vendor/CastsAttributes.php", castContract)
+	cw := castWorkspace{
+		ws:       ws,
+		root:     root,
+		castURI:  symbols.PathToURI(filepath.Join(root, "app", "Casts", "MoneyCast.php")),
+		orderURI: symbols.PathToURI(filepath.Join(root, "app", "Models", "Order.php")),
+	}
+	if withCast {
+		ws.Index.IndexFile(cw.castURI, files["app/Casts/MoneyCast.php"])
+	}
+	ws.Index.IndexFile(cw.orderURI, stringCastOrder)
+	ws.AnalyzeModels()
+	return cw
+}
+
+// Refreshing a model after its cast class comes or goes gives what a fresh
+// analysis gives, however the cast names the class.
+func TestRefreshingAModelGivesWhatAFreshAnalysisGives(t *testing.T) {
+	withCast, withoutCast := newStringCastWorkspace(t, true), newStringCastWorkspace(t, false)
+	fresh := map[bool]string{true: withCast.total(t), false: withoutCast.total(t)}
+	if fresh[true] != `App\Money` || fresh[false] != "string" {
+		t.Fatalf("fresh analyses: with MoneyCast %q, without %q", fresh[true], fresh[false])
+	}
+
+	withCast.ws.RefreshModels(withCast.ws.RemoveFile(withCast.castURI))
+	if got := withCast.total(t); got != fresh[false] {
+		t.Errorf("after MoneyCast is removed: got %q, want the column's %q", got, fresh[false])
+	}
+	withCast.ws.RefreshModels(withCast.ws.IndexFile(withCast.castURI, moneyCast(`\App\Money`)))
+	if got := withCast.total(t); got != fresh[true] {
+		t.Errorf("after MoneyCast is back: got %q, want %q", got, fresh[true])
+	}
+
+	withoutCast.ws.RefreshModels(withoutCast.ws.IndexFile(withoutCast.castURI, moneyCast(`\App\Money`)))
+	if got := withoutCast.total(t); got != fresh[true] {
+		t.Errorf("after MoneyCast is indexed: got %q, want %q", got, fresh[true])
+	}
+	if sym := withoutCast.ws.Index.Lookup(`App\Models\Order::$total`); sym == nil || !strings.HasPrefix(sym.DocComment, "Cast: ") {
+		t.Errorf("$total should now be the cast's property, got %+v", sym)
+	}
+}

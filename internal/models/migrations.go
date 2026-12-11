@@ -121,11 +121,15 @@ func InjectMigrationColumns(index *symbols.Index, tableColumns map[string]map[st
 	}
 }
 
+// migrationDoc starts the doc comment of a property a migration's column
+// gave a model.
+const migrationDoc = "From migration"
+
 // injectMigrationColumnsInto adds columns to model as virtual properties,
 // leaving any property the model already has.
 func injectMigrationColumnsInto(index *symbols.Index, modelSym *symbols.Symbol, columns map[string]*MigrationColumn) {
 	for _, col := range columns {
-		docComment := "From migration"
+		docComment := migrationDoc
 		if col.Default != "" {
 			docComment += ", default: " + col.Default
 		}

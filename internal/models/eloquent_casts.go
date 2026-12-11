@@ -21,9 +21,12 @@ const (
 // injectCasts gives each attribute model's $casts and casts() name the type
 // Eloquent casts it to. casts() is merged over $casts, and a later entry
 // over an earlier one, as HasAttributes does; members the model already has
-// (an accessor, a @property, an IDE helper entry) are left as they are, and
-// a property an earlier analysis made from the same cast takes the type the
-// cast has now. It returns the classes those types were read from.
+// (an accessor, a @property, an IDE helper entry) are left as they are.
+// Analysing a model again gives what a first analysis would: a cast replaces
+// the property a database column gave the attribute, and a property an
+// earlier analysis made from a cast takes the type the cast has now, or is
+// dropped, for its column to give the attribute back, when the cast no
+// longer types it. It returns the classes those types were read from.
 func injectCasts(index *symbols.Index, model *symbols.Symbol, source modelSource, decl *ast.ClassDecl, methods map[string]*ast.Method) (dependsOn []string) {
 	items := source.castItems(decl, methods)
 	if len(items) == 0 {
@@ -41,15 +44,20 @@ func injectCasts(index *symbols.Index, model *symbols.Symbol, source modelSource
 		seen[name] = true
 		phpType, classes, ok := source.castType(r, item.Value)
 		dependsOn = append(dependsOn, classes...)
-		if !ok {
-			continue
-		}
 		propName := "$" + name
 		fqn := model.FQN + "::" + propName
 		if existing := index.Lookup(fqn); existing != nil {
-			if isCastProperty(existing) {
+			switch {
+			case isCastProperty(existing) && ok:
 				index.SetPropertyType(fqn, phpType)
+				continue
+			case isCastProperty(existing) || ok && isColumnProperty(existing):
+				index.RemoveVirtualMember(fqn)
+			default:
+				continue
 			}
+		}
+		if !ok {
 			continue
 		}
 		index.AddVirtualMember(model.FQN, &symbols.Symbol{
@@ -69,6 +77,13 @@ func injectCasts(index *symbols.Index, model *symbols.Symbol, source modelSource
 
 func isCastProperty(sym *symbols.Symbol) bool {
 	return sym.IsVirtual && strings.HasPrefix(sym.DocComment, castDoc)
+}
+
+// isColumnProperty reports whether sym is a property a database column gave
+// the model, read from the database or from migrations.
+func isColumnProperty(sym *symbols.Symbol) bool {
+	return sym.IsVirtual && sym.Kind == symbols.KindProperty &&
+		(strings.HasPrefix(sym.DocComment, frameworklaravel.DatabaseColumnDoc) || strings.HasPrefix(sym.DocComment, migrationDoc))
 }
 
 func (m modelSource) castItems(decl *ast.ClassDecl, methods map[string]*ast.Method) []*ast.ArrayItem {
