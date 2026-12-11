@@ -7,10 +7,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 )
 
 // AutoloadEntry represents a single autoload entry (PSR-4 directory or file).
@@ -114,15 +110,14 @@ func GetPlatform(rootPath string) Platform {
 	return platform
 }
 
-// GetAutoloadPaths returns all PSR-4 namespace-to-directory mappings from the
-// project's own composer.json (autoload + autoload-dev) and from every
-// installed vendor package listed in vendor/composer/installed.json.
+// GetAutoloadPaths returns the project's autoload entries and those of its
+// installed vendor packages. Without a root composer.json it also discovers
+// the vendors bundled by WordPress plugins and themes.
 func GetAutoloadPaths(rootPath string) []AutoloadEntry {
 	var entries []AutoloadEntry
 
-	// 1. Project's own autoload mappings
-	projectComposer := filepath.Join(rootPath, "composer.json")
-	if data, err := os.ReadFile(projectComposer); err == nil {
+	data, manifestErr := os.ReadFile(filepath.Join(rootPath, "composer.json"))
+	if manifestErr == nil {
 		var cj composerJSON
 		if json.Unmarshal(data, &cj) == nil {
 			entries = append(entries, parsePSR4(cj.Autoload.PSR4, rootPath, false)...)
@@ -132,28 +127,65 @@ func GetAutoloadPaths(rootPath string) []AutoloadEntry {
 		}
 	}
 
-	// 2. Vendor package autoload mappings from installed.json
-	composerDir := vendorComposerDir(rootPath)
-	data, err := os.ReadFile(InstalledJSONPath(rootPath))
-	if err != nil {
-		return appendComposerAutoloadFiles(entries, rootPath)
+	entries = appendVendorAutoload(entries, vendorComposerDir(rootPath), false)
+	if os.IsNotExist(manifestErr) {
+		entries = appendWordPressVendorAutoload(entries, rootPath)
 	}
+	return entries
+}
 
-	// Composer v2 format: {"packages": [...]}
-	// Composer v1 format: [...]
+func appendWordPressVendorAutoload(entries []AutoloadEntry, rootPath string) []AutoloadEntry {
+	for _, kind := range []string{"plugins", "themes"} {
+		parent := filepath.Join(rootPath, "wp-content", kind)
+		dirs, _ := os.ReadDir(parent) // ReadDir sorts entries by name.
+		for _, dir := range dirs {
+			if !dir.IsDir() {
+				continue
+			}
+			composerDir := vendorComposerDir(filepath.Join(parent, dir.Name()))
+			if info, err := os.Stat(composerDir); err == nil && info.IsDir() {
+				entries = append(entries, appendVendorAutoload(nil, composerDir, true)...)
+			}
+		}
+	}
+	return entries
+}
+
+func appendVendorAutoload(entries []AutoloadEntry, composerDir string, generatedFallback bool) []AutoloadEntry {
+	baseDir := filepath.Dir(filepath.Dir(composerDir))
+	data, err := os.ReadFile(filepath.Join(composerDir, "installed.json"))
 	var packages []installedPackage
+	if err == nil {
+		packages = parseInstalledAutoload(data)
+		entries = appendPackageAutoload(entries, composerDir, packages)
+	}
+	if err == nil || generatedFallback {
+		entries = appendComposerRuntime(entries, composerDir)
+	}
+	if generatedFallback && packages == nil {
+		entries = appendGeneratedClassAutoload(entries, baseDir)
+	}
+	return appendComposerAutoloadFiles(entries, baseDir)
+}
+
+func parseInstalledAutoload(data []byte) []installedPackage {
+	// Composer v2 format: {"packages": [...]}
 	var v2 installedJSON
 	if json.Unmarshal(data, &v2) == nil && v2.Packages != nil {
-		packages = v2.Packages
-	} else {
-		json.Unmarshal(data, &packages)
+		return v2.Packages
 	}
+	// Composer v1 format: [...]
+	var packages []installedPackage
+	if json.Unmarshal(data, &packages) != nil {
+		return nil
+	}
+	return packages
+}
 
+func appendPackageAutoload(entries []AutoloadEntry, composerDir string, packages []installedPackage) []AutoloadEntry {
 	for _, pkg := range packages {
 		// install-path is relative to vendor/composer/
-		pkgDir := filepath.Join(composerDir, pkg.InstallPath)
-		pkgDir = filepath.Clean(pkgDir)
-		pkgDir, targetDir := autoloadBase(pkgDir, pkg.TargetDir)
+		pkgDir, targetDir := autoloadBase(filepath.Join(composerDir, pkg.InstallPath), pkg.TargetDir)
 		if len(pkg.Autoload.PSR4) > 0 {
 			entries = append(entries, parsePSR4(pkg.Autoload.PSR4, pkgDir, true)...)
 		}
@@ -167,9 +199,7 @@ func GetAutoloadPaths(rootPath string) []AutoloadEntry {
 			entries = append(entries, parseClassmap(withTargetDir(pkg.Autoload.Classmap, pkgDir, targetDir), pkgDir)...)
 		}
 	}
-
-	entries = appendComposerRuntime(entries, composerDir)
-	return appendComposerAutoloadFiles(entries, rootPath)
+	return entries
 }
 
 // autoloadBase returns the directory a package's autoload paths are relative
@@ -266,60 +296,6 @@ func parsePSR0(psr0 map[string]interface{}, basePath string) []AutoloadEntry {
 				add(AutoloadEntry{Path: base + ".php", IsVendor: true, IsFile: true})
 			}
 		}
-	}
-	return entries
-}
-
-func appendComposerAutoloadFiles(entries []AutoloadEntry, rootPath string) []AutoloadEntry {
-	data, err := os.ReadFile(filepath.Join(rootPath, "vendor", "composer", "autoload_files.php"))
-	if err != nil {
-		return entries
-	}
-	src := string(data)
-	files := phpparser.Parse(src, token.Latest).ReturnedArray()
-	if files == nil {
-		return entries
-	}
-
-	seen := make(map[string]bool, len(entries)+len(files.Items))
-	for _, entry := range entries {
-		if entry.IsFile {
-			seen[filepath.Clean(entry.Path)] = true
-		}
-	}
-
-	vendorDir := filepath.Join(rootPath, "vendor")
-	dirs := map[string]string{"$vendorDir": vendorDir, "$baseDir": rootPath}
-	for _, item := range files.Items {
-		if item == nil {
-			continue
-		}
-		concat, ok := item.Value.(*ast.Binary)
-		if !ok || concat.Op != token.Dot {
-			continue
-		}
-		dirVar, ok := concat.Left.(*ast.Variable)
-		if !ok {
-			continue
-		}
-		base, ok := dirs[dirVar.Text(src)]
-		if !ok {
-			continue
-		}
-		rel, ok := ast.StringValue(concat.Right, src)
-		if !ok || !strings.HasSuffix(rel, ".php") {
-			continue
-		}
-		path := filepath.Clean(filepath.Join(base, rel))
-		if seen[path] {
-			continue
-		}
-		seen[path] = true
-		entries = append(entries, AutoloadEntry{
-			Path:     path,
-			IsVendor: strings.HasPrefix(path, vendorDir+string(filepath.Separator)),
-			IsFile:   true,
-		})
 	}
 	return entries
 }
