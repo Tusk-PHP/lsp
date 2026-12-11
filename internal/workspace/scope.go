@@ -54,13 +54,16 @@ func (ws *Bootstrapped) rescope(old, next *settings, editorOwns func(path string
 	}
 	was := make(map[string]struct{}, len(before))
 	var errs []error
+	// The models whose casts read a class that comes into scope or leaves
+	// it, refreshed once the scope is settled: this runs in the background.
+	var castDependents []string
 	for _, path := range before {
 		was[path] = struct{}{}
 		uri := symbols.PathToURI(path)
 		if _, stays := kept[path]; stays || editorOwns(path) || !ws.Index.HasFile(uri) || ws.composerLoads(path) {
 			continue
 		}
-		ws.RemoveFile(uri)
+		castDependents = append(castDependents, ws.RemoveFile(uri)...)
 		out.Files = append(out.Files, uri)
 	}
 	for _, path := range after {
@@ -77,12 +80,13 @@ func (ws *Bootstrapped) rescope(old, next *settings, editorOwns func(path string
 			out.Failed = append(out.Failed, path)
 			continue
 		}
-		ws.IndexFile(uri, content)
+		castDependents = append(castDependents, ws.IndexFile(uri, content)...)
 		out.Files = append(out.Files, uri)
 		if editorOwns(path) {
 			out.EditorOpened = append(out.EditorOpened, uri)
 		}
 	}
+	ws.RefreshModels(notIn(castDependents, out.Files))
 	return errors.Join(errs...)
 }
 

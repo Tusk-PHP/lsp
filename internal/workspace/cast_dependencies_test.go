@@ -264,3 +264,27 @@ func TestRefreshingAModelGivesWhatAFreshAnalysisGives(t *testing.T) {
 		t.Errorf("$total should now be the cast's property, got %+v", sym)
 	}
 }
+
+// A scope change that takes a cast class out of the index, or brings it
+// back, refreshes the models whose casts read it.
+func TestRescopingACastClassRefreshesTheModelsThatUseIt(t *testing.T) {
+	cw := newStringCastWorkspace(t, true)
+	scope := func(exclude ...string) {
+		cfg := config.DefaultConfig()
+		off := false
+		cfg.DatabaseEnabled = &off
+		cfg.ExcludePaths = append(cfg.ExcludePaths, exclude...)
+		refreshWith(t, cw.ws, cfg, cw.root)
+	}
+	scope("app/Casts")
+	if cw.ws.Index.HasFile(cw.castURI) {
+		t.Fatal("MoneyCast.php should be out of scope")
+	}
+	if got := cw.total(t); got != "string" {
+		t.Errorf("with MoneyCast out of scope: got %q, want the column's string", got)
+	}
+	scope()
+	if got := cw.total(t); got != `App\Money` {
+		t.Errorf("with MoneyCast back in scope: got %q, want App\\Money", got)
+	}
+}
