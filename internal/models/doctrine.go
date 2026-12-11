@@ -439,11 +439,16 @@ func parseDoctrineXMLMapping(index *symbols.Index, entitySym *symbols.Symbol, en
 	for _, field := range entity.Fields {
 		mapDoctrineXMLProperty(index, entitySym, field.Name, doctrineXMLFieldType(field), "Doctrine column", false)
 	}
+	// A to-one relation without a target-entity says nothing of its type.
 	for _, rel := range entity.OneToOne {
-		mapDoctrineXMLProperty(index, entitySym, rel.Field, "?"+resolve(rel.TargetEntity), "OneToOne relation", false)
+		if rel.TargetEntity != "" {
+			mapDoctrineXMLProperty(index, entitySym, rel.Field, "?"+resolve(rel.TargetEntity), "OneToOne relation", false)
+		}
 	}
 	for _, rel := range entity.ManyToOne {
-		mapDoctrineXMLProperty(index, entitySym, rel.Field, "?"+resolve(rel.TargetEntity), "ManyToOne relation", false)
+		if rel.TargetEntity != "" {
+			mapDoctrineXMLProperty(index, entitySym, rel.Field, "?"+resolve(rel.TargetEntity), "ManyToOne relation", false)
+		}
 	}
 	for _, rel := range entity.OneToMany {
 		mapDoctrineXMLProperty(index, entitySym, rel.Field, doctrineToManyType(resolve(rel.TargetEntity)), "OneToMany relation", false)

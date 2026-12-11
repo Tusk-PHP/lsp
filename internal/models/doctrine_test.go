@@ -558,6 +558,8 @@ class Product
     private $category;
     private $cover;
     private $location;
+    private $owner;
+    private $avatar;
 }
 `)
 	xmlPath := filepath.Join(dir, "Product.orm.xml")
@@ -571,6 +573,8 @@ class Product
         <many-to-one field="category" target-entity="App\Entity\Category"/>
         <one-to-one field="cover" target-entity="App\Entity\Image"/>
         <field name="location" type="geometry"/>
+        <many-to-one field="owner"/>
+        <one-to-one field="avatar"/>
     </entity>
 </doctrine-mapping>`), 0o644); err != nil {
 		t.Fatal(err)
@@ -584,6 +588,9 @@ class Product
 		"$category": `?App\Entity\Category`,
 		"$cover":    `?App\Entity\Image`,
 		"$location": "mixed",
+		// Without a target-entity the declared type is left alone.
+		"$owner":  "",
+		"$avatar": "",
 	} {
 		if sym := idx.Lookup(`App\Entity\Product::` + prop); sym == nil || sym.Type != want {
 			t.Errorf("%s: %+v, want type %s", prop, sym, want)
