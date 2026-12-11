@@ -78,6 +78,7 @@ class Label extends Model
     public function labelText(): string { return ''; }
 }
 `)
+	index("SpecialProduct.php", "<?php\nnamespace App\\Models;\nclass SpecialProduct extends Product {}\n")
 	index("Plain.php", "<?php\nnamespace App\\Models;\nuse Illuminate\\Database\\Eloquent\\Model;\nclass Plain extends Model { public function plainName(): string { return ''; } }\n")
 	for class, method := range map[string]string{"ProductCollection": "totalSku", "TagCollection": "colors", "LabelCollection": "texts"} {
 		index(class+".php", "<?php\nnamespace App\\Collections;\nuse Illuminate\\Database\\Eloquent\\Collection;\nclass "+class+" extends Collection { public function "+method+"(): array { return []; } }\n")
@@ -110,5 +111,11 @@ class Label extends Model
 				t.Errorf("%s should offer %s(), got %v", c.body, c.want, mapKeys(labels, 20))
 			}
 		})
+	}
+	// PHP doesn't inherit attributes, and Laravel reads #[CollectedBy] off
+	// static::class: a subclass's models come in Eloquent's own collection.
+	body := "\\App\\Models\\SpecialProduct::query()->get()->|"
+	if labels := completeAtMarker(p, in(body)); labels["totalSku"] || !labels["first"] {
+		t.Errorf("%s should offer Eloquent's collection, not ProductCollection: %v", body, mapKeys(labels, 20))
 	}
 }

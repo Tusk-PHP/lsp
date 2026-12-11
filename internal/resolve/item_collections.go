@@ -27,10 +27,15 @@ func (r *Resolver) itemCollection(t ResolvedType) ResolvedType {
 func (r *Resolver) builtCollection(item, factory, base string) string {
 	var method *symbols.Symbol
 	for _, m := range r.Index.ClassMembersNamed(item, factory) {
-		if m.Kind == symbols.KindMethod {
-			method = m
-			break
+		if m.Kind != symbols.KindMethod {
+			continue
 		}
+		if m.OwnClassOnly && !strings.EqualFold(m.ParentFQN, item) {
+			// Built for its own class only: an ancestor's doesn't count.
+			continue
+		}
+		method = m
+		break
 	}
 	if method == nil {
 		return ""

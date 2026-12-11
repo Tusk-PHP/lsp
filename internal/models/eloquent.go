@@ -314,7 +314,10 @@ func injectModelCollection(index *symbols.Index, model *symbols.Symbol, source m
 		ReturnType: class,
 		Params:     []symbols.ParamInfo{{Name: "$models", Type: "array", DefaultValue: "[]"}},
 		IsVirtual:  true,
-		DocComment: "Collection from #[CollectedBy]",
+		// Laravel reads #[CollectedBy] off static::class only, so a subclass
+		// gets Eloquent's own collection unless it says otherwise.
+		OwnClassOnly: true,
+		DocComment:   "Collection from #[CollectedBy]",
 	})
 }
 

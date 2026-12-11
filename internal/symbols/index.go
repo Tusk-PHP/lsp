@@ -70,6 +70,10 @@ type Symbol struct {
 	Value      string
 	ValueType  string
 	IsVirtual  bool
+	// OwnClassOnly marks a virtual member that describes its own class only,
+	// as one a framework derives from an attribute (PHP doesn't inherit
+	// attributes): a subclass's collection isn't built with it.
+	OwnClassOnly bool
 	// IsConditional marks a class declared inside a block, such as a
 	// placeholder under `if (false)` or a polyfill under `if (!class_exists())`:
 	// its members may not be those of the class code runs with.

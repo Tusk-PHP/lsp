@@ -1,6 +1,10 @@
 package resolve
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Tusk-PHP/lsp/internal/symbols"
+)
 
 func TestReturnTypesResolveInTheMethodsEnvironment(t *testing.T) {
 	r, file, _ := setupBoxResolver(t, `<?php
@@ -109,5 +113,60 @@ class Shop
 	}
 	if _, ok := r.Index.CollectionFactory(`App\ProductCollection`); ok {
 		t.Error("only the registered collection class has a factory")
+	}
+}
+
+func TestACollectionFactoryForItsOwnClassOnlyIsNotInherited(t *testing.T) {
+	r, file, _ := setupBoxResolver(t, `<?php
+namespace App;
+
+/**
+ * @template TKey
+ * @template TItem
+ */
+class Collection {}
+
+/**
+ * @template TKey
+ * @template TItem
+ * @extends Collection<TKey, TItem>
+ */
+class ProductCollection extends Collection {}
+
+class Product {}
+class SpecialProduct extends Product {}
+class Tag { public function newCollection(): ProductCollection {} }
+class SpecialTag extends Tag {}
+
+class Shop
+{
+    /** @return Collection<int, Product> */
+    public function products() {}
+    /** @return Collection<int, SpecialProduct> */
+    public function specials() {}
+    /** @return Collection<int, SpecialTag> */
+    public function specialTags() {}
+}
+`)
+	// What the Laravel model analysis adds for #[CollectedBy] on Product.
+	r.Index.AddVirtualMember(`App\Product`, &symbols.Symbol{
+		Name:         "newCollection",
+		FQN:          `App\Product::newCollection`,
+		Kind:         symbols.KindMethod,
+		URI:          "file:///box.php",
+		Visibility:   "public",
+		ReturnType:   `App\ProductCollection`,
+		IsVirtual:    true,
+		OwnClassOnly: true,
+	})
+	r.Index.SetCollectionFactories(map[string]string{`App\Collection`: "newCollection"})
+	for expr, want := range map[string]string{
+		"(new Shop())->products()":    `App\ProductCollection<int, App\Product>`,
+		"(new Shop())->specials()":    `App\Collection<int, App\SpecialProduct>`,
+		"(new Shop())->specialTags()": `App\ProductCollection<int, App\SpecialTag>`,
+	} {
+		if got := r.exprType(expr, ExprContext{File: file}).FullString(); got != want {
+			t.Errorf("%s = %q, want %q", expr, got, want)
+		}
 	}
 }
