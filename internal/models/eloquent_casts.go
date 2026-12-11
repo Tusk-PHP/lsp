@@ -122,19 +122,23 @@ func (m modelSource) castType(r *resolve.Resolver, value ast.Expr) (phpType stri
 			return builtin, nil, true
 		}
 		class, arguments, _ := strings.Cut(cast, ":")
-		class = strings.TrimPrefix(class, "\\")
-		if r.Index.Lookup(class) == nil {
-			return "", []string{class}, false
-		}
-		phpType, dependsOn = frameworklaravel.ClassCastType(r, class, splitCastArguments(arguments))
-		return phpType, dependsOn, true
+		return classCastType(r, strings.TrimPrefix(class, "\\"), splitCastArguments(arguments))
 	}
 	class, args, isClass := m.classCast(value)
 	if !isClass {
 		return "", nil, false
 	}
-	phpType, dependsOn = frameworklaravel.ClassCastType(r, class, args)
-	return phpType, dependsOn, true
+	return classCastType(r, class, args)
+}
+
+// classCastType is the type of an attribute cast by class. ok is false when
+// the cast leaves the attribute as its column has it, and when class isn't
+// known, however it is written: there is nothing to type it with.
+func classCastType(r *resolve.Resolver, class string, args []string) (phpType string, dependsOn []string, ok bool) {
+	if r.Index.Lookup(class) == nil {
+		return "", []string{class}, false
+	}
+	return frameworklaravel.ClassCastType(r, class, args)
 }
 
 func (m modelSource) classCast(value ast.Expr) (class string, args []string, ok bool) {

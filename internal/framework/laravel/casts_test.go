@@ -20,6 +20,11 @@ interface CastsAttributes
     public function get($model, string $key, mixed $value, array $attributes);
 }
 
+interface CastsInboundAttributes
+{
+    public function set($model, string $key, mixed $value, array $attributes);
+}
+
 interface Castable
 {
     /** @return class-string<CastsAttributes>|CastsAttributes */
@@ -32,6 +37,7 @@ namespace App;
 
 use Illuminate\Contracts\Database\Eloquent\Castable;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
+use Illuminate\Contracts\Database\Eloquent\CastsInboundAttributes;
 
 class Money {}
 class Euro extends Money {}
@@ -99,6 +105,22 @@ class Loop implements Castable
     public static function castUsing(array $arguments): Loop {}
 }
 
+class HashCast implements CastsInboundAttributes
+{
+    public function set($model, string $key, mixed $value, array $attributes) {}
+}
+
+class AsHashed implements Castable
+{
+    public static function castUsing(array $arguments): HashCast {}
+}
+
+class AsInbound implements Castable
+{
+    /** @return \Illuminate\Contracts\Database\Eloquent\CastsInboundAttributes */
+    public static function castUsing(array $arguments) {}
+}
+
 class AsSecond implements Castable
 {
     /**
@@ -154,8 +176,26 @@ func TestClassCastTypeIsWhatTheCastReads(t *testing.T) {
 		{`App\Plain`, nil, "mixed"},
 		{`App\Missing`, nil, "mixed"},
 	} {
-		if got, _ := ClassCastType(r, tc.class, tc.args); got != tc.want {
-			t.Errorf("ClassCastType(%s, %v) = %q, want %q", tc.class, tc.args, got, tc.want)
+		if got, _, ok := ClassCastType(r, tc.class, tc.args); got != tc.want || !ok {
+			t.Errorf("ClassCastType(%s, %v) = %q, %v; want %q, true", tc.class, tc.args, got, ok, tc.want)
+		}
+	}
+}
+
+// Eloquent returns the stored value of an attribute whose caster is a
+// CastsInboundAttributes one: it only casts what is set.
+func TestAnInboundCastLeavesTheAttributeAsStored(t *testing.T) {
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///vendor/contracts.php", castContracts)
+	idx.IndexFile("file:///app/casts.php", castClasses)
+	r := resolve.NewResolver(idx)
+	for _, class := range []string{`App\HashCast`, `App\AsHashed`, `App\AsInbound`} {
+		got, dependsOn, ok := ClassCastType(r, class, nil)
+		if ok || got != "" {
+			t.Errorf("ClassCastType(%s) = %q, %v; want the attribute left as stored", class, got, ok)
+		}
+		if len(dependsOn) == 0 || dependsOn[0] != class {
+			t.Errorf("ClassCastType(%s) depends on %v, want the cast class first", class, dependsOn)
 		}
 	}
 }
@@ -169,7 +209,7 @@ use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 
 abstract class Partial implements CastsAttributes {}
 `)
-	if got, _ := ClassCastType(resolve.NewResolver(idx), `App\Partial`, nil); got != "mixed" {
+	if got, _, _ := ClassCastType(resolve.NewResolver(idx), `App\Partial`, nil); got != "mixed" {
 		t.Errorf("a cast without get() reads as %q, want mixed", got)
 	}
 }

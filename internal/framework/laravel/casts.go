@@ -9,6 +9,7 @@ import (
 
 const (
 	castsAttributesInterface = `Illuminate\Contracts\Database\Eloquent\CastsAttributes`
+	castsInboundInterface    = `Illuminate\Contracts\Database\Eloquent\CastsInboundAttributes`
 	supportCarbon            = `Illuminate\Support\Carbon`
 	carbonImmutable          = `Carbon\CarbonImmutable`
 	maxCastDepth             = 4
@@ -71,23 +72,31 @@ func BuiltinCastType(cast string) (phpType string, ok bool) {
 // for a Castable class what the caster its castUsing() gives returns, with
 // args, the class names the cast passes as its arguments (AsEnumCollection's
 // enum, AsCollection::using()'s collection), binding castUsing()'s templates.
-// It is "mixed" when the class or what it returns is unknown. dependsOn are
-// the classes the type was read from, with their ancestors: an edit to any
-// of them can change it.
-func ClassCastType(r *resolve.Resolver, class string, args []string) (phpType string, dependsOn []string) {
+// It is "mixed" when the class or what it returns is unknown. ok is false
+// when the cast is a CastsInboundAttributes one, which only casts what is
+// set: Eloquent reads the attribute as it is stored. dependsOn are the
+// classes the type was read from, with their ancestors: an edit to any of
+// them can change it.
+func ClassCastType(r *resolve.Resolver, class string, args []string) (phpType string, dependsOn []string, ok bool) {
 	t := castTyping{r: r}
 	dependsOn = append(dependsOn, args...)
 	rt := t.classCastType(class, args, 0)
 	dependsOn = append(dependsOn, t.read...)
-	if rt.IsEmpty() {
-		return "mixed", dependsOn
+	if t.inbound {
+		return "", dependsOn, false
 	}
-	return rt.FullString(), dependsOn
+	if rt.IsEmpty() {
+		return "mixed", dependsOn, true
+	}
+	return rt.FullString(), dependsOn, true
 }
 
 type castTyping struct {
 	r    *resolve.Resolver
 	read []string
+	// inbound is set when the caster only casts on set
+	// (HasAttributes::getClassCastableAttributeValue).
+	inbound bool
 }
 
 func (t *castTyping) classCastType(class string, args []string, depth int) resolve.ResolvedType {
@@ -106,6 +115,10 @@ func (t *castTyping) classCastType(class string, args []string, depth int) resol
 	if castUsing := method(t.r.Index, class, "castUsing"); castUsing != nil && castUsing.IsStatic {
 		return t.casterType(castUsing, args, depth)
 	}
+	if t.r.Index.IsSubtypeOf(class, castsInboundInterface) {
+		t.inbound = true
+		return resolve.ResolvedType{}
+	}
 	if !t.r.Index.IsSubtypeOf(class, castsAttributesInterface) {
 		return resolve.ResolvedType{}
 	}
@@ -119,6 +132,10 @@ func (t *castTyping) classCastType(class string, args []string, depth int) resol
 func (t *castTyping) casterType(castUsing *symbols.Symbol, args []string, depth int) resolve.ResolvedType {
 	caster := t.r.MemberTypeForCall(castUsing, nil, castUsing.ParentFQN, nil, castArguments(args))
 	caster = resolve.ClassStringTarget(caster)
+	if strings.EqualFold(caster.FQN, castsInboundInterface) {
+		t.inbound = true
+		return resolve.ResolvedType{}
+	}
 	if strings.EqualFold(caster.FQN, castsAttributesInterface) {
 		if len(caster.Params) == 0 {
 			return resolve.ResolvedType{}

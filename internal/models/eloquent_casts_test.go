@@ -25,6 +25,11 @@ interface CastsAttributes
     public function get($model, string $key, mixed $value, array $attributes);
 }
 
+interface CastsInboundAttributes
+{
+    public function set($model, string $key, mixed $value, array $attributes);
+}
+
 interface Castable
 {
     /** @return class-string<CastsAttributes>|CastsAttributes */
@@ -118,6 +123,16 @@ class Address {}
 enum OrderStatus: string
 {
     case Paid = 'paid';
+}
+`,
+	`<?php
+namespace App\Casts;
+
+use Illuminate\Contracts\Database\Eloquent\CastsInboundAttributes;
+
+class HashCast implements CastsInboundAttributes
+{
+    public function set($model, string $key, mixed $value, array $attributes) {}
 }
 `,
 }
@@ -230,7 +245,6 @@ func TestEloquentClassCasts(t *testing.T) {
 		{"options", "AsCollection::using(OptionCollection::class)", `App\Support\OptionCollection`},
 		{"statuses", "AsEnumCollection::of(OrderStatus::class)", `Illuminate\Support\Collection<array-key, App\OrderStatus>`},
 		{"statuses_concatenated", "AsEnumCollection::class.':'.OrderStatus::class", `Illuminate\Support\Collection<array-key, App\OrderStatus>`},
-		{"unknown", `\App\Casts\Missing::class`, "mixed"},
 	}
 	var entries strings.Builder
 	for _, c := range casts {
@@ -336,6 +350,7 @@ func TestEloquentCastsItCantReadLeaveTheColumn(t *testing.T) {
 		"0 => 'int'",
 		"'' => 'int'",
 		"'missing_class' => 'App\\Missing'",
+		"'missing_class_constant' => \\App\\Missing::class",
 		"'dynamic' => $caster::using(OptionCollection::class)",
 		"'joined' => 'App' . 'Casts'",
 		"'suffixed' => MoneyCast::class . $suffix",
@@ -343,7 +358,7 @@ func TestEloquentCastsItCantReadLeaveTheColumn(t *testing.T) {
 		"'created' => new MoneyCast()",
 	}
 	columns := map[string]*MigrationColumn{}
-	for _, name := range []string{"missing_class", "dynamic", "joined", "suffixed", "plain_suffix", "created"} {
+	for _, name := range []string{"missing_class", "missing_class_constant", "dynamic", "joined", "suffixed", "plain_suffix", "created"} {
 		columns[name] = &MigrationColumn{Name: name, Type: "string"}
 	}
 	for form, source := range castForms("        " + strings.Join(entries, ",\n        ") + ",") {
@@ -355,6 +370,24 @@ func TestEloquentCastsItCantReadLeaveTheColumn(t *testing.T) {
 		}
 		if idx.Lookup(`App\Models\Order::$`) != nil || idx.Lookup(`App\Models\Order::$0`) != nil {
 			t.Errorf("%s: a cast without a name made a property", form)
+		}
+	}
+}
+
+// Eloquent reads an attribute whose cast only casts on set as it is stored.
+func TestEloquentInboundCastsLeaveTheColumn(t *testing.T) {
+	source := castModel(`    protected $casts = [
+        'password' => \App\Casts\HashCast::class,
+        'secret' => 'App\Casts\HashCast',
+    ];`)
+	migrations := map[string]map[string]*MigrationColumn{"orders": {
+		"password": {Name: "password", Type: "string"},
+		"secret":   {Name: "secret", Type: "string", Nullable: true},
+	}}
+	idx := analyzeOrder(t, source, nil, migrations)
+	for name, want := range map[string]string{"password": "string", "secret": "?string"} {
+		if got := propertyType(t, idx, name); got != want {
+			t.Errorf("$%s: got %q, want the column's %s", name, got, want)
 		}
 	}
 }

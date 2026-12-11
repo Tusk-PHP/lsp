@@ -125,8 +125,8 @@ func TestEditingACastClassRefreshesTheModelsThatUseIt(t *testing.T) {
 		t.Fatalf("removing the cast class should name Order's file, got %q", dependents)
 	}
 	cw.ws.RefreshModels([]string{cw.orderURI})
-	if got := cw.total(t); got != "mixed" {
-		t.Errorf("after removing the cast class: got %q, want mixed", got)
+	if got := cw.total(t); got != "?string" {
+		t.Errorf("after removing the cast class: got %q, want the column's ?string", got)
 	}
 }
 
