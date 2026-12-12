@@ -8,7 +8,16 @@
       ...
     }:
     let
-      version = "0-unstable-${self.lastModifiedDate or "0"}";
+      # The release main.go stamps (bumped at each release), then the commit:
+      # 0.19.0-unstable-1a2b3c4 is a build of main after 0.19.0.
+      release = lib.pipe ../cmd/tusk-php/main.go [
+        builtins.readFile
+        (lib.splitString "\n")
+        (map (builtins.match "[[:space:]]*version[[:space:]]*=[[:space:]]*\"([^\"]+)\".*"))
+        (lib.findFirst (m: m != null) (throw "cmd/tusk-php/main.go declares no version"))
+        builtins.head
+      ];
+      version = "${release}-unstable-${self.shortRev or self.dirtyShortRev or "dirty"}";
     in
     {
       packages = {

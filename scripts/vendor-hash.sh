@@ -12,7 +12,9 @@ if [[ -z "$current" ]]; then
 fi
 
 set_hash() {
-    sed -i "s#vendorHash = \"$1\";#vendorHash = \"$2\";#" "$file"
+    # -i.bak works with both GNU and BSD (macOS) sed.
+    sed -i.bak "s#vendorHash = \"$1\";#vendorHash = \"$2\";#" "$file"
+    rm -f "${file}.bak"
 }
 
 if nix build "$attr" --no-link 2>/dev/null; then
