@@ -113,7 +113,7 @@ func New(opts Options) *Bootstrapped {
 		routeIndex = frameworklaravel.NewRouteIndex(opts.RootPath, index.GrammarOf)
 		authorization = frameworklaravel.NewAuthorization(opts.RootPath, index, index.GrammarOf)
 		viewData = frameworklaravel.NewViewData(opts.RootPath)
-		validationExtensions = frameworklaravel.NewValidationExtensions()
+		validationExtensions = frameworklaravel.NewValidationExtensions(index.GrammarOf)
 		aliases = frameworklaravel.NewAliases(opts.RootPath, index.GrammarOf)
 		index.SetClassGenerator(aliases)
 	}
