@@ -92,3 +92,29 @@ func TestValidationHelpersFollowComposerAutoloadFiles(t *testing.T) {
 		t.Errorf("a helper in a Composer autoload file: %v %v", form, ok)
 	}
 }
+
+func TestValidationRulesIncompleteWhenTheWalkStopsAtMaxIndexFiles(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{
+		"composer.json":                  `{"autoload": {"psr-4": {"App\\": "app/"}}}`,
+		"vendor/composer/installed.json": `{"packages": [{"name": "laravel/framework", "install-path": "../laravel/framework", "autoload": {"psr-4": {"Illuminate\\": "src/Illuminate/"}}}]}`,
+		"vendor/laravel/framework/src/Illuminate/Validation/Concerns/ValidatesAttributes.php": "<?php\nnamespace Illuminate\\Validation\\Concerns;\ntrait ValidatesAttributes { public function validateRequired($attribute, $value) {} }\n",
+		"app/A.php": "<?php\nnamespace App;\nclass A {}\n",
+		"app/B.php": "<?php\nnamespace App;\nclass B {}\n",
+	})
+	complete := func(limit int) bool {
+		cfg := config.DefaultConfig()
+		cfg.MaxIndexFiles = limit
+		ws := New(Options{RootPath: root, Framework: "laravel", Config: cfg, Logger: log.New(io.Discard, "", 0), BuiltinProfile: symbols.BuiltinProfile{PHPVersion: "8.3"}})
+		ws.IndexComposerDependencies()
+		ws.IndexWorkspace()
+		ws.Index.MarkReady()
+		return frameworklaravel.NewValidationRules(ws.Index, ws.ValidationExtensions, nil, func(string) string { return "" }).Complete()
+	}
+	if !complete(0) {
+		t.Error("every rule is known once the whole workspace is read")
+	}
+	if complete(1) {
+		t.Error("files past maxIndexFiles may register rules")
+	}
+}
