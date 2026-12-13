@@ -99,6 +99,33 @@ func TestSymfonyServicesYAMLDecodesQuotedScalars(t *testing.T) {
 	}
 }
 
+func TestNormalizeYAMLScalarDecodesYAMLEscapes(t *testing.T) {
+	for input, want := range map[string]string{
+		`"a\ b\/c\_d"`: "a b/c\u00a0d",
+		`"\0\e\N\L\P"`: "\x00\x1b\u0085\u2028\u2029",
+		`'a\ b\/c\_d'`: `a\ b\/c\_d`,
+	} {
+		if got := normalizeYAMLScalar(input); got != want {
+			t.Errorf("normalizeYAMLScalar(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+// An editor may see a service name halfway through an edit. Keep the
+// best-effort value instead of returning a partially decoded prefix.
+func TestNormalizeYAMLScalarFallsBackForInvalidQuotes(t *testing.T) {
+	for input, want := range map[string]string{
+		`"app.\u006dailer`:   `app.\u006dailer`,
+		`"app.\q" # service`: `app.\q`,
+		`"app.\`:             `app.\`,
+		`"app" suffix`:       `app" suffix`,
+	} {
+		if got := normalizeYAMLScalar(input); got != want {
+			t.Errorf("normalizeYAMLScalar(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
 func TestUpdateIgnoresFilesTheBindingsAreNotReadFrom(t *testing.T) {
 	root := t.TempDir()
 	writeProjectFile(t, root, "app/Providers/AppServiceProvider.php", laravelProvider("AppServiceProvider", "payments", `App\Stripe`))
