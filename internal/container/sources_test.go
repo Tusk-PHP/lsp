@@ -89,11 +89,13 @@ func TestSymfonyServicesYAMLDecodesQuotedScalars(t *testing.T) {
 	if b := ca.ResolveDependency("app.contact"); b == nil || b.Concrete != `App\Mailer` {
 		t.Errorf("contact resolves to %+v, want App\\Mailer", b)
 	}
-	if b := ca.LookupBinding("app.mailer"); b != nil {
-		want := []string{"mailer's transport", `smtp "default" # primary`}
-		if !slices.Equal(b.Tags, want) {
-			t.Errorf("mailer tags = %q, want %q", b.Tags, want)
-		}
+	b := ca.LookupBinding("app.mailer")
+	if b == nil {
+		t.Fatal("missing app.mailer binding")
+	}
+	want := []string{"mailer's transport", `smtp "default" # primary`}
+	if !slices.Equal(b.Tags, want) {
+		t.Errorf("mailer tags = %q, want %q", b.Tags, want)
 	}
 }
 
