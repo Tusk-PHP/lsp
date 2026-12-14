@@ -561,6 +561,7 @@ app/code/Magento/Sales/Controller/Adminhtml/Transactions.php	unused-import	Unuse
 app/code/Magento/Sales/Controller/Adminhtml/Transactions/Fetch.php	unused-import	Unused import 'Magento\Backend\App\Action'
 app/code/Magento/Sales/Controller/Adminhtml/Transactions/Grid.php	unused-import	Unused import 'Magento\Backend\App\Action'
 app/code/Magento/Sales/Controller/Adminhtml/Transactions/View.php	unused-import	Unused import 'Magento\Backend\App\Action'
+app/code/Magento/Sales/Model/Order/Item.php	unknown-member	Unknown member 'getForceApplyDiscountToParentItem' on 'AbstractType'
 app/code/Magento/Sales/Model/Order/Payment/Operations/AuthorizeOperation.php	unused-import	Unused import 'Magento\Sales\Model\Order'
 app/code/Magento/Sales/Model/Order/Payment/Processor.php	unused-import	Unused import 'Magento\Sales\Model\Order\Invoice'
 app/code/Magento/Sales/Model/Order/Payment/Transaction/Builder.php	unused-import	Unused import 'Magento\Sales\Model\Order\Payment'

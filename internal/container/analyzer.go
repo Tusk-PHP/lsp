@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	frameworkmagento "github.com/Tusk-PHP/lsp/internal/framework/magento"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
@@ -38,6 +39,10 @@ type ContainerAnalyzer struct {
 	index          *symbols.Index
 	rootPath       string
 	framework      string
+
+	// magentoDI is what a Magento project's di.xml files say (magento.go).
+	magentoMu sync.Mutex
+	magentoDI atomic.Pointer[frameworkmagento.DIConfig]
 }
 
 func NewContainerAnalyzer(index *symbols.Index, rootPath, framework string) *ContainerAnalyzer {

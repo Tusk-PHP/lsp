@@ -52,7 +52,7 @@ internal/
 ├── framework/laravel/           Routes, views and view data, translations, components, registrations
 │   └── blade/                   Blade templates as virtual PHP
 ├── framework/symfony/           Routes, translations, console commands
-├── framework/magento/           Classes Magento generates at build time
+├── framework/magento/           Classes Magento generates at build time; what di.xml prefers and wires
 ├── workspace/                   Builds the index for a root: files, Composer dependencies, framework analysis
 │
 ├── completion/ hover/        5. Features
@@ -223,7 +223,7 @@ The engine stays in this module. Moving it into a module or repository of its ow
 - **`models`**: Eloquent attributes, casts, relations, scopes and accessors; Doctrine entities; table columns from migrations (read from tokens) or, when configured, the live database; IDE helper files.
 - **`framework/laravel`**: routes, views and the data each view receives, translations, Blade components and provider registrations (directives, components, view namespaces), and call forwarding for facades and models.
 - **`framework/symfony`**: routes, translations and console commands.
-- **`framework/magento`**: generated classes (`*Factory`, `*\Proxy`, `*\Interceptor`, `*SearchResults`, `*ExtensionInterface`, `*Extension`), built from their source class on demand.
+- **`framework/magento`**: generated classes (`*Factory`, `*\Proxy`, `*\Interceptor`, `*SearchResults`, `*ExtensionInterface`, `*Extension`), built from their source class on demand; and the project's `di.xml` files (`app/etc`, and every module's global and area `etc/di.xml`), which the container reads after indexing and again when one changes: a `<preference>` answers a member an interface doesn't declare from the class preferred for it, and every place `di.xml` names a class (a preference, `<type>`, `<plugin>`, virtual type or object argument) is among that class's references.
 - **`coverage`**: reads coverage reports from PHPUnit and Pest (it never runs tests) for hover, the editor's coverage view and MCP.
 
 ## Concurrency

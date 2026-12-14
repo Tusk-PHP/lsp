@@ -40,6 +40,9 @@ func NewEngine(index *symbols.Index, ca *ContainerAnalyzer) *resolve.Engine {
 	e := resolve.NewEngine(index)
 	if ca != nil {
 		e.ContainerCall = ca.CallType
+		if ca.framework == "magento" {
+			e.Preferences = ca.preferences
+		}
 	}
 	return e
 }

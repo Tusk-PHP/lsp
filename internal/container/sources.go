@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	frameworkmagento "github.com/Tusk-PHP/lsp/internal/framework/magento"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
@@ -47,6 +48,7 @@ func (ca *ContainerAnalyzer) Analyze() error {
 	seq := ca.seq.Add(1)
 	env, err := ca.readEnvironment()
 	ca.storeAll(seq, env, ca.readAll(seq))
+	ca.loadMagentoDI()
 	return err
 }
 
@@ -111,8 +113,13 @@ func (ca *ContainerAnalyzer) Update(paths ...string) error {
 	changed := make(map[string]source, len(paths))
 	var env *string
 	var errs []error
+	diChanged := false
 	for _, path := range paths {
 		path = filepath.Clean(path)
+		if ca.framework == "magento" && frameworkmagento.IsDIFile(path) {
+			diChanged = true
+			continue
+		}
 		if env == nil && ca.isDotenvFile(path) {
 			read, err := ca.readEnvironment()
 			if err != nil {
@@ -133,6 +140,9 @@ func (ca *ContainerAnalyzer) Update(paths ...string) error {
 		changed[path] = src
 	}
 	ca.store(seq, env, changed)
+	if diChanged {
+		ca.loadMagentoDI()
+	}
 	return errors.Join(errs...)
 }
 
@@ -178,6 +188,9 @@ func (ca *ContainerAnalyzer) setEnvironment(seq uint64, env string) {
 // globs don't cover: a Symfony project's services YAML files and the dotenv
 // files its environment is read from.
 func (ca *ContainerAnalyzer) WatchGlobs() []string {
+	if ca.framework == "magento" {
+		return []string{"**/etc/di.xml", "**/etc/*/di.xml"}
+	}
 	if ca.framework != "symfony" {
 		return nil
 	}

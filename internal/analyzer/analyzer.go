@@ -604,7 +604,9 @@ func (a *Analyzer) References(uri, source string, pos protocol.Position, readDoc
 	if sym == nil || symbols.IsBuiltin(sym) {
 		return References{}
 	}
-	return a.findSymbolOccurrences(r, sym, readDocument, uri, source)
+	refs := a.findSymbolOccurrences(r, sym, readDocument, uri, source)
+	refs.Locations = append(refs.Locations, a.diMentions(sym)...)
+	return refs
 }
 
 // resolveSymbolAtCursor resolves the word at cursor to a Symbol, handling

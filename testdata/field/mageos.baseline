@@ -793,6 +793,7 @@ vendor/mage-os/module-sales/Controller/Adminhtml/Transactions.php	unused-import	
 vendor/mage-os/module-sales/Controller/Adminhtml/Transactions/Fetch.php	unused-import	Unused import 'Magento\Backend\App\Action'
 vendor/mage-os/module-sales/Controller/Adminhtml/Transactions/Grid.php	unused-import	Unused import 'Magento\Backend\App\Action'
 vendor/mage-os/module-sales/Controller/Adminhtml/Transactions/View.php	unused-import	Unused import 'Magento\Backend\App\Action'
+vendor/mage-os/module-sales/Model/Order/Item.php	unknown-member	Unknown member 'getForceApplyDiscountToParentItem' on 'AbstractType'
 vendor/mage-os/module-sales/Model/Order/Payment/Operations/AuthorizeOperation.php	unused-import	Unused import 'Magento\Sales\Model\Order'
 vendor/mage-os/module-sales/Model/Order/Payment/Processor.php	unused-import	Unused import 'Magento\Sales\Model\Order\Invoice'
 vendor/mage-os/module-sales/Model/Order/Payment/Transaction/Builder.php	unused-import	Unused import 'Magento\Sales\Model\Order\Payment'
