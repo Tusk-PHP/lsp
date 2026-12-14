@@ -1,6 +1,7 @@
 package container
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/framework/wordpress"
 	"slices"
 	"strings"
 
@@ -42,6 +43,9 @@ func NewEngine(index *symbols.Index, ca *ContainerAnalyzer) *resolve.Engine {
 		e.ContainerCall = ca.CallType
 		if ca.framework == "magento" {
 			e.Preferences = ca.preferences
+		}
+		if ca.framework == "wordpress" {
+			e.GlobalType = wordpress.GlobalType
 		}
 	}
 	return e

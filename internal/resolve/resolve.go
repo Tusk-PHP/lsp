@@ -40,6 +40,13 @@ type Engine struct {
 	// which only the preferred Request\Http has.
 	Preferences func(fqn string) []string
 
+	// GlobalType, when set, gives the PHPDoc type of a global variable the
+	// project's framework sets up, such as WordPress's `$wpdb`, by its name
+	// with the `$`; "" when it sets up no such global. Names in it are
+	// fully qualified. It types a variable a `global` statement brings in,
+	// while nothing has assigned to it since.
+	GlobalType func(name string) string
+
 	// files holds the recently used files' lines, scopes and remembered
 	// answers, since one request asks about many variables of a file.
 	files fileCache
@@ -622,6 +629,11 @@ func (r *Resolver) resolveVariableTypeTypedBase(varName string, lines []string, 
 
 	// Fall back to standard resolution
 	fqn := r.resolveVariableTypePlain(varName, lines, pos, file, vs)
+	if fqn == "" {
+		if rt := r.frameworkGlobalType(varName, lines, file, vs); !rt.IsEmpty() {
+			return rt
+		}
+	}
 	return ResolvedType{FQN: fqn}
 }
 
