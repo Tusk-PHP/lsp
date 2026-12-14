@@ -63,7 +63,10 @@ changes, they are three lines of `servers.json` each.
 
 **Footprint.** Peak RSS of the server *and its children*, sampled four times a
 second, reported both at the moment of readiness and across the whole run, plus
-total CPU seconds. A Node or PHP server carries its runtime in these numbers.
+total CPU seconds. Between readiness and the first case, RSS is also sampled
+for a fixed window (`-settle`, 5 s): the median of the window's second half is
+the **settled RSS** (`settledRssMB`), what the server holds once indexing has
+finished, before the cases add their own work. A Node or PHP server carries its runtime in these numbers.
 That is a real cost to the user, but it is not a like-for-like comparison of
 indexing strategy — read it as "what the machine pays", not "who wrote better
 code". Tusk PHP runs with PHPStan and Pint turned off (`servers.json`): in a
@@ -152,7 +155,7 @@ be wrong — it must never reach the conformance corpus.
 1.0.0, one per framework (Tusk-PHP/lsp#431). `make reference-apps` fetches
 them; `make bench-reference` benchmarks this server on them and checks the
 run against `bench/passmarks.json` (`-passmarks`): per workspace, the
-minimum number of cases passed, the time to ready, the peak RSS and the p95
+minimum number of cases passed, the time to ready, the peak and settled RSS and the p95
 latency of correct answers per feature. A miss fails the run, which is how CI
 gates on them. The marks are ratchets: raise them when a change earns it, and
 lower one only with a reason in the pull request.

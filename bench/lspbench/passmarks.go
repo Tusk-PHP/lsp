@@ -19,10 +19,12 @@ type PassMarks struct {
 
 // WorkspaceMark is the bar for one workspace. A zero value isn't checked.
 type WorkspaceMark struct {
-	MinPass      int                `json:"minPass"`      // cases passed
-	MaxReadyMs   float64            `json:"maxReadyMs"`   // spawn to first correct cross-file answer
-	MaxPeakRSSMB float64            `json:"maxPeakRssMB"` // peak RSS across the run
-	MaxP95Ms     map[string]float64 `json:"maxP95Ms"`     // per feature, over correct answers
+	MinPass      int     `json:"minPass"`      // cases passed
+	MaxReadyMs   float64 `json:"maxReadyMs"`   // spawn to first correct cross-file answer
+	MaxPeakRSSMB float64 `json:"maxPeakRssMB"` // peak RSS across the run
+	// MaxSettledRSSMB bounds the RSS once indexing has finished (settledRssMB).
+	MaxSettledRSSMB float64            `json:"maxSettledRssMB"`
+	MaxP95Ms        map[string]float64 `json:"maxP95Ms"` // per feature, over correct answers
 }
 
 func loadPassMarks(path string) (PassMarks, error) {
@@ -78,6 +80,11 @@ func checkPassMarks(rep Report, pm PassMarks, workspaces []string) []string {
 		}
 		if mark.MaxPeakRSSMB > 0 && run.PeakRSSMB > mark.MaxPeakRSSMB {
 			misses = append(misses, fmt.Sprintf("%s: peak RSS %.0f MB, the pass mark is %.0f MB", ws, run.PeakRSSMB, mark.MaxPeakRSSMB))
+		}
+		// A run with no settled figure (the window was skipped, or the
+		// process couldn't be read) misses the mark rather than passing it.
+		if mark.MaxSettledRSSMB > 0 && (run.SettledRSSMB <= 0 || run.SettledRSSMB > mark.MaxSettledRSSMB) {
+			misses = append(misses, fmt.Sprintf("%s: settled RSS %s, the pass mark is %.0f MB", ws, mbCell(run.SettledRSSMB), mark.MaxSettledRSSMB))
 		}
 		features := make([]string, 0, len(mark.MaxP95Ms))
 		for f := range mark.MaxP95Ms {

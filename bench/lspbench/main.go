@@ -37,6 +37,7 @@ type options struct {
 	diagTimeout  time.Duration
 	readyTimeout time.Duration
 	sampleEvery  time.Duration
+	settle       time.Duration
 	warmFS       bool
 	verbose      bool
 }
@@ -53,6 +54,7 @@ func main() {
 		diagFlag     = flag.Duration("diagnostics-timeout", 15*time.Second, "how long to wait for pushed diagnostics")
 		readyFlag    = flag.Duration("ready-timeout", 0, "override each server's readyTimeoutSec")
 		sampleFlag   = flag.Duration("sample-interval", 250*time.Millisecond, "memory sampling interval")
+		settleFlag   = flag.Duration("settle", 5*time.Second, "how long to sample RSS after readiness for the settled memory (0 skips it)")
 		outFlag      = flag.String("out", "", "output directory (default: bench/results/<timestamp>)")
 		noWarmFSFlag = flag.Bool("no-warm-fs", false, "skip warming the OS file cache before the first server")
 		listFlag     = flag.Bool("list", false, "list servers and cases, then exit")
@@ -96,6 +98,7 @@ func main() {
 		diagTimeout:     *diagFlag,
 		readyTimeout:    *readyFlag,
 		sampleEvery:     *sampleFlag,
+		settle:          *settleFlag,
 		warmFS:          !*noWarmFSFlag,
 		verbose:         *verboseFlag,
 	}
@@ -279,6 +282,11 @@ func runServer(spec ServerSpec, suite Suite, root string, fileCount int, opts op
 		if !waitIndexDone(spec, client, spawn.Add(readyTimeout)) {
 			fmt.Printf("  ! index not done within %s; cases run anyway\n", readyTimeout)
 		}
+	}
+	// What the server holds once indexing is over, before the cases add
+	// their own work.
+	if run.ReadyMs > 0 {
+		run.SettledRSSMB = settledRSS(opts.settle, opts.sampleEvery, sampler.Current, time.Sleep)
 	}
 	if sig, at, ok := firstReadySignal(spec, client); ok {
 		run.ReadySignal = sig

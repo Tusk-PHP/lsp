@@ -40,3 +40,22 @@ func TestCheckPassMarks(t *testing.T) {
 		t.Fatalf("a workspace with marks but no run must miss, got %v", misses)
 	}
 }
+
+// The settled RSS is held to its mark, and a run that measured none misses it.
+func TestSettledRSSPassMark(t *testing.T) {
+	run := ServerRun{ServerID: "tusk-php", Workspace: "woocommerce", ReadyMs: 900, SettledRSSMB: 180}
+	pm := PassMarks{Server: "tusk-php", Workspaces: map[string]WorkspaceMark{"woocommerce": {MaxSettledRSSMB: 200}}}
+	check := func(r ServerRun) []string { return checkPassMarks(Report{Runs: []ServerRun{r}}, pm, nil) }
+
+	if misses := check(run); len(misses) != 0 {
+		t.Errorf("settled under the mark: %v", misses)
+	}
+	run.SettledRSSMB = 250
+	if misses := check(run); len(misses) != 1 || !strings.Contains(misses[0], "settled RSS 250 MB, the pass mark is 200 MB") {
+		t.Errorf("settled over the mark: %v", misses)
+	}
+	run.SettledRSSMB = 0
+	if misses := check(run); len(misses) != 1 || !strings.Contains(misses[0], "settled RSS —") {
+		t.Errorf("no settled figure: %v", misses)
+	}
+}

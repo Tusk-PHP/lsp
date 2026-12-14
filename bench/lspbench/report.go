@@ -30,7 +30,10 @@ type ServerRun struct {
 	ReadySignal   string  `json:"readySignal,omitempty"`
 	IndexPeakMB   float64 `json:"indexPeakMB"` // peak RSS at the moment readiness was reached
 	PeakRSSMB     float64 `json:"peakRssMB"`   // peak RSS across the whole run
-	CPUSeconds    float64 `json:"cpuSeconds"`
+	// SettledRSSMB is the RSS once indexing has finished: the median over the
+	// second half of a window sampled after readiness, before any case runs.
+	SettledRSSMB float64 `json:"settledRssMB,omitempty"`
+	CPUSeconds   float64 `json:"cpuSeconds"`
 
 	// Capabilities lists the providers the server advertised, so a case scored
 	// "unsupported" can be audited against what the server actually claimed.
@@ -177,14 +180,14 @@ func renderMarkdown(rep Report) string {
 		}
 
 		b.WriteString("### Startup and footprint\n\n")
-		b.WriteString("| server | initialize | ready (first correct cross-file answer) | RSS at ready | peak RSS | CPU |\n|---|--:|--:|--:|--:|--:|\n")
+		b.WriteString("| server | initialize | ready (first correct cross-file answer) | RSS at ready | settled RSS | peak RSS | CPU |\n|---|--:|--:|--:|--:|--:|--:|\n")
 		for _, r := range runs {
 			if r.Error != "" {
-				fmt.Fprintf(&b, "| %s | _failed: %s_ | | | | |\n", r.ServerName, truncate(r.Error, 80))
+				fmt.Fprintf(&b, "| %s | _failed: %s_ | | | | | |\n", r.ServerName, truncate(r.Error, 80))
 				continue
 			}
-			fmt.Fprintf(&b, "| %s | %.0f ms | %s | %.0f MB | %.0f MB | %.1f s |\n",
-				r.ServerName, r.StartupMs, readyCell(r), r.IndexPeakMB, r.PeakRSSMB, r.CPUSeconds)
+			fmt.Fprintf(&b, "| %s | %.0f ms | %s | %.0f MB | %s | %.0f MB | %.1f s |\n",
+				r.ServerName, r.StartupMs, readyCell(r), r.IndexPeakMB, mbCell(r.SettledRSSMB), r.PeakRSSMB, r.CPUSeconds)
 		}
 		b.WriteString("\n")
 
@@ -477,7 +480,7 @@ func printConsole(rep Report) {
 	for _, ws := range workspacesIn(rep) {
 		runs := runsFor(rep, ws)
 		fmt.Printf("\nworkspace: %s\n", ws)
-		fmt.Printf("%-16s %10s %10s %9s %9s   %s\n", "server", "init", "ready", "rss@ready", "peak", "correctness")
+		fmt.Printf("%-16s %10s %10s %9s %9s %9s   %s\n", "server", "init", "ready", "rss@ready", "settled", "peak", "correctness")
 		for _, r := range runs {
 			if r.Error != "" {
 				fmt.Printf("%-16s  failed: %s\n", r.ServerID, truncate(r.Error, 90))
@@ -494,8 +497,16 @@ func printConsole(rep Report) {
 			if r.ReadyMs > 0 {
 				ready = fmt.Sprintf("%.0fms", r.ReadyMs)
 			}
-			fmt.Printf("%-16s %9.0fms %10s %8.0fMB %8.0fMB   %s\n",
-				r.ServerID, r.StartupMs, ready, r.IndexPeakMB, r.PeakRSSMB, correctnessCell(total))
+			fmt.Printf("%-16s %9.0fms %10s %8.0fMB %9s %8.0fMB   %s\n",
+				r.ServerID, r.StartupMs, ready, r.IndexPeakMB, strings.ReplaceAll(mbCell(r.SettledRSSMB), " ", ""), r.PeakRSSMB, correctnessCell(total))
 		}
 	}
+}
+
+// mbCell shows a memory figure, or a dash when it wasn't measured.
+func mbCell(mb float64) string {
+	if mb <= 0 {
+		return "—"
+	}
+	return fmt.Sprintf("%.0f MB", mb)
 }
