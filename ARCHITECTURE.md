@@ -53,7 +53,7 @@ internal/
 │   └── blade/                   Blade templates as virtual PHP
 ├── framework/symfony/           Routes, translations, console commands
 ├── framework/magento/           Classes Magento generates at build time; what di.xml prefers and wires
-├── framework/wordpress/         Whether a root is a WordPress site, plugin or theme; the globals core sets up
+├── framework/wordpress/         Whether a root is a WordPress site, plugin or theme; the globals core sets up; WP-CLI stubs
 ├── workspace/                   Builds the index for a root: files, Composer dependencies, framework analysis
 │
 ├── completion/ hover/        5. Features
@@ -225,7 +225,7 @@ The engine stays in this module. Moving it into a module or repository of its ow
 - **`framework/laravel`**: routes, views and the data each view receives, translations, Blade components and provider registrations (directives, components, view namespaces), and call forwarding for facades and models.
 - **`framework/symfony`**: routes, translations and console commands.
 - **`framework/magento`**: generated classes (`*Factory`, `*\Proxy`, `*\Interceptor`, `*SearchResults`, `*ExtensionInterface`, `*Extension`), built from their source class on demand; and the project's `di.xml` files (`app/etc`, and every module's global and area `etc/di.xml`), which the container reads after indexing and again when one changes: a `<preference>` answers a member an interface doesn't declare from the class preferred for it, and every place `di.xml` names a class (a preference, `<type>`, `<plugin>`, virtual type or object argument) is among that class's references.
-- **`framework/wordpress`**: whether a root is WordPress: a site, a plugin or theme opened on its own (its header, read as WordPress reads it), or a project requiring a WordPress package; and the types of the globals core sets up (`$wpdb`, `$wp_query`, `$post`, …), which `global $wpdb;` takes.
+- **`framework/wordpress`**: whether a root is WordPress: a site, a plugin or theme opened on its own (its header, read as WordPress reads it), or a project requiring a WordPress package; and the types of the globals core sets up (`$wpdb`, `$wp_query`, `$post`, …), which `global $wpdb;` takes; and WP-CLI's API, embedded from `php-stubs/wp-cli-stubs` and indexed as built-in declarations in a WordPress workspace, so a WP-CLI the project installs wins over it.
 - **`coverage`**: reads coverage reports from PHPUnit and Pest (it never runs tests) for hover, the editor's coverage view and MCP.
 
 ## Concurrency

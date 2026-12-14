@@ -36,7 +36,9 @@ func PHPManualURL(sym *Symbol, owner *Symbol, locale string) string {
 	if sym == nil || sym.Name == "" {
 		return ""
 	}
-	if !IsBuiltin(sym) {
+	// Only PHP's own builtins are in the PHP manual, not a framework's
+	// built-in stubs.
+	if !IsBuiltin(sym) || strings.HasPrefix(sym.URI, "builtin://") && !isPHPBuiltinURI(sym.URI) {
 		return ""
 	}
 

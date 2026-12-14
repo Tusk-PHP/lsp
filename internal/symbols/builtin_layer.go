@@ -15,6 +15,14 @@ func isBuiltinURI(uri string) bool {
 	return uri == builtinRegistryURI || strings.HasPrefix(uri, "builtin://")
 }
 
+// isPHPBuiltinURI reports whether uri holds PHP's own builtins: the generated
+// registry or an embedded PHP stub. Other built-in files, such as the WP-CLI
+// stubs a WordPress workspace adds, aren't PHP's and stay when the PHP
+// profile changes.
+func isPHPBuiltinURI(uri string) bool {
+	return uri == builtinRegistryURI || strings.HasPrefix(uri, "builtin://php/")
+}
+
 func (p BuiltinProfile) Equal(other BuiltinProfile) bool {
 	a, b := normalizeBuiltinProfile(p), normalizeBuiltinProfile(other)
 	return a.PHPVersion == b.PHPVersion && slices.Equal(a.Extensions, b.Extensions) && a.Grammars == b.Grammars
@@ -40,7 +48,7 @@ func (idx *Index) ReplaceBuiltins(profile BuiltinProfile) {
 		idx.grammarEpoch++
 	}
 	for uri := range idx.fileSymbols {
-		if isBuiltinURI(uri) {
+		if isPHPBuiltinURI(uri) {
 			idx.removeFileSymbols(uri)
 		}
 	}
