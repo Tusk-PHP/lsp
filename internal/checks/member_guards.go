@@ -19,9 +19,13 @@ type memberGuard struct {
 	receiver string // normalized receiver expression, see normalizeGuardReceiver
 	name     string // lowercased for methods, as written for properties
 	method   bool   // method_exists() or is_callable(), otherwise property_exists()
-	line     int
-	col      int
-	scope    funcScope
+	// class is set when the receiver is a class named in a string, as in
+	// method_exists('WP_CLI', 'readline'): receiver is then its fully
+	// qualified name, matched against the class a static access resolves to.
+	class bool
+	line  int
+	col   int
+	scope funcScope
 }
 
 // funcScope is the function or method body a line is in, by its declaration's
@@ -52,12 +56,12 @@ func (g *memberGuards) collect(syntax *fileSyntax) {
 		if !memberGuardFuncs[fn] {
 			continue
 		}
-		receiver, name, ok := guardArguments(syntax, fn, call.args.Args)
+		receiver, name, class, ok := guardArguments(syntax, fn, call.args.Args)
 		if !ok {
 			continue
 		}
 		line, col := syntax.lines.Position(call.name.Start)
-		guard := memberGuard{receiver: receiver, name: name, method: fn != "property_exists", line: line, col: col}
+		guard := memberGuard{receiver: receiver, name: name, method: fn != "property_exists", class: class, line: line, col: col}
 		if guard.method {
 			guard.name = strings.ToLower(name)
 		}
@@ -85,10 +89,17 @@ func (g *memberGuards) covers(ownerExpr, member string, isCall, isStatic bool, l
 		return false
 	}
 	receiver := normalizeGuardReceiver(ownerExpr)
+	var class string
+	if isStatic {
+		class, _ = resolveClassLikeName(ownerExpr, lineNum, col, g.file)
+	}
 	var scope funcScope
 	scoped := false
 	for _, guard := range candidates {
-		if guard.method != isCall || guard.receiver != receiver {
+		if guard.method != isCall {
+			continue
+		}
+		if guard.class && !strings.EqualFold(guard.receiver, class) || !guard.class && guard.receiver != receiver {
 			continue
 		}
 		if guard.line > lineNum || (guard.line == lineNum && guard.col > col) {
@@ -105,34 +116,53 @@ func (g *memberGuards) covers(ownerExpr, member string, isCall, isStatic bool, l
 }
 
 // guardArguments reads the receiver and member name of a guard call. The
-// receiver must be a variable, a property chain or a class reference (`$x`,
-// `$this->items`, `static::class`, `$x::class`, `Foo::class`); the name must
-// be a plain string literal naming a member.
-func guardArguments(syntax *fileSyntax, fn string, args []*ast.Arg) (receiver, name string, ok bool) {
+// receiver must be a variable, a property chain, a class reference (`$x`,
+// `$this->items`, `static::class`, `$x::class`, `Foo::class`) or a class
+// named in a string (`'Foo'`, class set); the name must be a plain string
+// literal naming a member.
+func guardArguments(syntax *fileSyntax, fn string, args []*ast.Arg) (receiver, name string, class, ok bool) {
 	var parts []ast.Expr
 	switch fn {
 	case "method_exists":
 		parts = []ast.Expr{syntax.argument(args, 0, "object_or_class"), syntax.argument(args, 1, "method")}
 	case "property_exists":
 		parts = []ast.Expr{syntax.argument(args, 0, "object_or_class"), syntax.argument(args, 1, "property")}
-	case "is_callable":
+	default: // is_callable, the last of memberGuardFuncs
 		array, isArray := syntax.argument(args, 0, "value").(*ast.Array)
 		if !isArray || len(array.Items) != 2 || array.Items[0].Key != nil || array.Items[1].Key != nil {
-			return "", "", false
+			return "", "", false, false
 		}
 		parts = []ast.Expr{array.Items[0].Value, array.Items[1].Value}
-	default:
-		return "", "", false
 	}
 	if parts[0] == nil || parts[1] == nil {
-		return "", "", false
+		return "", "", false, false
 	}
-	receiver = normalizeGuardReceiver(syntax.text(parts[0]))
-	if !isGuardReceiver(receiver) {
-		return "", "", false
+	receiver, class = classNameString(syntax.text(parts[0]))
+	if !class {
+		receiver = normalizeGuardReceiver(syntax.text(parts[0]))
+		if !isGuardReceiver(receiver) {
+			return "", "", false, false
+		}
 	}
 	name, ok = plainMemberName(syntax.text(parts[1]))
-	return receiver, name, ok
+	return receiver, name, class, ok
+}
+
+// classNameString returns the class a quoted string literal names, as
+// `'WP_CLI'` or `"Acme\\Tool"` in `method_exists('WP_CLI', 'readline')`,
+// and false for any other string. A class named in a string is always fully
+// qualified, so a leading backslash is dropped.
+func classNameString(lit string) (string, bool) {
+	if len(lit) < 3 || (lit[0] != '\'' && lit[0] != '"') || lit[len(lit)-1] != lit[0] {
+		return "", false
+	}
+	name := strings.TrimPrefix(strings.ReplaceAll(lit[1:len(lit)-1], `\\`, `\`), `\`)
+	for _, part := range strings.Split(name, `\`) {
+		if !parser.IsIdentifier(part) {
+			return "", false
+		}
+	}
+	return name, true
 }
 
 // plainMemberName returns the member a quoted string literal names, as
