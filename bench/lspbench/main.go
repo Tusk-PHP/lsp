@@ -42,7 +42,7 @@ type options struct {
 
 	// secrets are the {{env:NAME}} values, taken out of the environment.
 	secrets map[string]string
-	verbose      bool
+	verbose bool
 }
 
 func main() {
