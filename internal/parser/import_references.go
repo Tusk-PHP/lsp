@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math/bits"
 	"strings"
+
+	"github.com/Tusk-PHP/lsp/internal/php/ast"
 )
 
 type importKinds uint8
@@ -30,6 +32,16 @@ func importKindOf(kind string) importKinds {
 
 type ImportReferences struct {
 	used map[string]importKinds
+	// blocks hold, in a file with several namespace blocks, what each
+	// block's code uses of that block's imports.
+	blocks []importBlock
+	lines  ast.Lines
+	size   int
+}
+
+type importBlock struct {
+	span ast.Span
+	used map[string]importKinds
 }
 
 type importCollector struct {
@@ -39,9 +51,25 @@ type importCollector struct {
 }
 
 func (refs ImportReferences) Used(u UseNode) bool {
+	used := refs.used
+	if len(refs.blocks) > 0 {
+		used = nil
+		off, _ := refs.lines.Offset(u.StartLine, u.StartCol, refs.size)
+		for _, b := range refs.blocks {
+			if b.span.Start <= off && off < b.span.End {
+				used = b.used
+				break
+			}
+		}
+		if used == nil {
+			// An import outside every block isn't one this file read:
+			// never call it unused.
+			return true
+		}
+	}
 	kind := importKindOf(u.Kind)
 	var buf [64]byte
-	return refs.used[string(appendImportKey(buf[:0], u.Alias, kind))]&kind != 0
+	return used[string(appendImportKey(buf[:0], u.Alias, kind))]&kind != 0
 }
 
 func appendImportKey(dst []byte, name string, kinds importKinds) []byte {

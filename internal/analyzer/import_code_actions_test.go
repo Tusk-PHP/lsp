@@ -299,3 +299,12 @@ func BenchmarkOrganizeImports(b *testing.B) {
 		a.GetCodeActions("file:///bench.php", source, params)
 	}
 }
+
+// An import used only in another namespace block is removed: PHP reads
+// that block's names through its own imports.
+func TestGetCodeActionsOrganizeImportsScopesEachNamespaceBlock(t *testing.T) {
+	source := "<?php\nnamespace A;\nuse Foo\\Alpha;\nuse Foo\\Gamma;\nnew Gamma();\nnamespace B;\nnew Alpha();\n"
+	if got, ok := organizeImportsReplacement(t, source); !ok || got != "use Foo\\Gamma;" {
+		t.Fatalf("expected only Foo\\Gamma to stay, got %q (action %v)", got, ok)
+	}
+}

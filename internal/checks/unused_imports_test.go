@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -284,5 +285,18 @@ func assertFindingCodes(t *testing.T, findings []Finding, codes []string) {
 		if string(findings[i].Code) != code {
 			t.Errorf("finding[%d].Code = %q, want %q", i, findings[i].Code, code)
 		}
+	}
+}
+
+func TestUnusedImportsRuleScopesEachNamespaceBlock(t *testing.T) {
+	source := "<?php\nnamespace A {\n    use Foo\\Alpha;\n    use Foo\\Gamma;\n    new Beta();\n    new Gamma();\n}\nnamespace B {\n    use Foo\\Beta;\n    new Alpha();\n}\n"
+	findings := (&UnusedImportsRule{}).Check(parser.ParseFile(source, token.Latest), source, nil)
+	var got []string
+	for _, f := range findings {
+		got = append(got, f.Message)
+	}
+	want := []string{"Unused import 'Foo\\Alpha'", "Unused import 'Foo\\Beta'"}
+	if strings.Join(got, "; ") != strings.Join(want, "; ") {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

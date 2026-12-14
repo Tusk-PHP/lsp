@@ -157,3 +157,41 @@ func TestImportReferencesOfStopsWhenEveryImportIsUsed(t *testing.T) {
 		t.Error("Post is used")
 	}
 }
+
+// PHP reads the names of each namespace block through that block's own
+// imports, so a name used only in another block leaves an import unused.
+func TestImportReferencesOfScopesEachNamespaceBlock(t *testing.T) {
+	for name, tc := range map[string]struct {
+		src    string
+		unused []string
+	}{
+		"braced": {"<?php\nnamespace A {\n    use Foo\\Alpha;\n    new Beta();\n}\nnamespace B {\n    use Foo\\Beta;\n    new Alpha();\n}\n",
+			[]string{`Foo\Alpha`, `Foo\Beta`}},
+		"unbraced": {"<?php\nnamespace A;\nuse Foo\\Alpha;\nnew Beta();\nnamespace B;\nuse Foo\\Beta;\nnew Alpha();\n",
+			[]string{`Foo\Alpha`, `Foo\Beta`}},
+		"each block uses its own": {"<?php\nnamespace A;\nuse Foo\\Alpha;\nnew Alpha();\nnamespace B;\nuse Foo\\Alpha;\nnew Alpha();\n",
+			nil},
+		"doc comment in the other block": {"<?php\nnamespace A;\nuse Foo\\Alpha;\nnamespace B;\n/** @var Alpha $a */\n$a = 1;\n",
+			[]string{`Foo\Alpha`}},
+		"inline var in the other block": {"<?php\nnamespace A;\nuse Foo\\Alpha;\nnamespace B;\n/* @var $a Alpha */\n$a = 1;\n",
+			[]string{`Foo\Alpha`}},
+		"doc comment in its own block": {"<?php\nnamespace A;\nuse Foo\\Alpha;\n/** @var Alpha $a */\n$a = 1;\nnamespace B;\n",
+			nil},
+		"broken file": {"<?php\nnamespace A;\nuse Foo\\Alpha;\nfunction f() { ) }\nnamespace B;\nuse Foo\\Beta;\nnew Alpha();\nnew Beta();\n",
+			[]string{`Foo\Alpha`}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tree := ParseTree(tc.src, token.Latest)
+			refs := ImportReferencesOf(tc.src, tree, FileNodeOf(tc.src, tree).Uses, func() []lexer.Token { return lexer.Lex(tc.src, token.Latest) })
+			var unused []string
+			for _, u := range FileNodeOf(tc.src, tree).Uses {
+				if !refs.Used(u) {
+					unused = append(unused, u.FullName)
+				}
+			}
+			if strings.Join(unused, " ") != strings.Join(tc.unused, " ") {
+				t.Errorf("unused = %q, want %q", unused, tc.unused)
+			}
+		})
+	}
+}

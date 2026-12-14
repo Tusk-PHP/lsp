@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
@@ -18,26 +19,88 @@ import (
 // with PHP 7.4's grammar, where an attribute (`#[Route('/')]`, which PHP 8
 // reads) is a comment.
 func ImportReferencesOf(src string, tree *ast.File, uses []UseNode, lexed func() []lexer.Token) ImportReferences {
-	c := newImportCollector(uses)
-	if c.pending == 0 || tree == nil {
-		return ImportReferences{used: c.used}
+	if tree == nil {
+		return ImportReferences{used: newImportCollector(uses).used}
 	}
-	if len(tree.Errors) > 0 || tree.Version < token.PHP80 && strings.Contains(src, "#[") {
-		c.collectLexed(src, lexed(), useStatementSpans(tree.Stmts, nil))
-		return ImportReferences{used: c.used}
+	starts := namespaceStarts(tree.Stmts)
+	if len(starts) < 2 {
+		return ImportReferences{used: importsUsedIn(src, tree, tree.Stmts, ast.Span{End: uint32(len(src))}, uses, lexed)}
+	}
+	// PHP reads each namespace block's names through that block's imports,
+	// so each block's imports are matched only against its own code.
+	var tokens []lexer.Token
+	lexedOnce := func() []lexer.Token {
+		if tokens == nil {
+			tokens = lexed()
+		}
+		return tokens
+	}
+	lines := ast.NewLines(src)
+	refs := ImportReferences{blocks: make([]importBlock, len(starts))}
+	for i := range starts {
+		block := ast.Span{Start: starts[i], End: uint32(len(src))}
+		if i == 0 {
+			block.Start = 0
+		}
+		if i+1 < len(starts) {
+			block.End = starts[i+1]
+		}
+		var blockUses []UseNode
+		for _, u := range uses {
+			if off, _ := lines.Offset(u.StartLine, u.StartCol, len(src)); block.Start <= off && off < block.End {
+				blockUses = append(blockUses, u)
+			}
+		}
+		var stmts []ast.Stmt
+		for _, stmt := range tree.Stmts {
+			if block.Start <= stmt.Bounds().Start && stmt.Bounds().Start < block.End {
+				stmts = append(stmts, stmt)
+			}
+		}
+		refs.blocks[i] = importBlock{span: block, used: importsUsedIn(src, tree, stmts, block, blockUses, lexedOnce)}
+	}
+	refs.lines, refs.size = lines, len(src)
+	return refs
+}
+
+// namespaceStarts are the offsets of the namespace statements among stmts,
+// in order. An unbraced block's statements follow its namespace statement
+// as siblings, so a block runs from one start to the next.
+func namespaceStarts(stmts []ast.Stmt) []uint32 {
+	var starts []uint32
+	for _, stmt := range stmts {
+		if ns, ok := stmt.(*ast.Namespace); ok {
+			starts = append(starts, ns.Start)
+		}
+	}
+	return starts
+}
+
+// importsUsedIn finds which of uses the code of stmts, and the comments
+// within block, refer to.
+func importsUsedIn(src string, tree *ast.File, stmts []ast.Stmt, block ast.Span, uses []UseNode, lexed func() []lexer.Token) map[string]importKinds {
+	c := newImportCollector(uses)
+	if c.pending == 0 {
+		return c.used
+	}
+	if len(tree.Errors) > 0 || tree.Version < token.PHP80 && strings.Contains(src[block.Start:block.End], "#[") {
+		c.collectLexed(src, tokensWithin(lexed(), block), useStatementSpans(stmts, nil))
+		return c.used
 	}
 	w := importWalker{c: c, src: src}
-	for _, stmt := range tree.Stmts {
+	for _, stmt := range stmts {
 		w.node(stmt)
 	}
 	for _, doc := range tree.Docs {
 		if c.pending == 0 {
 			break
 		}
-		c.markDocComment(doc.Doc.Text(src))
+		if block.Start <= doc.Doc.Start && doc.Doc.Start < block.End {
+			c.markDocComment(doc.Doc.Text(src))
+		}
 	}
-	if c.pending > 0 && hasAnnotationBlockComment(src) {
-		for _, tok := range lexed() {
+	if c.pending > 0 && hasAnnotationBlockComment(src[block.Start:block.End]) {
+		for _, tok := range tokensWithin(lexed(), block) {
 			if c.pending == 0 {
 				break
 			}
@@ -48,7 +111,14 @@ func ImportReferencesOf(src string, tree *ast.File, uses []UseNode, lexed func()
 			}
 		}
 	}
-	return ImportReferences{used: c.used}
+	return c.used
+}
+
+// tokensWithin are the tokens of toks that start inside block.
+func tokensWithin(toks []lexer.Token, block ast.Span) []lexer.Token {
+	from := sort.Search(len(toks), func(i int) bool { return toks[i].Start >= block.Start })
+	to := sort.Search(len(toks), func(i int) bool { return toks[i].Start >= block.End })
+	return toks[from:to]
 }
 
 func newImportCollector(uses []UseNode) *importCollector {
