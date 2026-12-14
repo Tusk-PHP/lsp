@@ -1,0 +1,492 @@
+# Checks
+
+Tusk PHP's built-in checks catch mistakes as you type, without running PHPStan or any
+other tool. Most look at the file you're editing and answer in a few milliseconds; the
+ones that need types or your Eloquent models run when you save.
+
+They fall into six groups:
+
+- **Code PHP won't run**: syntax errors, and code that parses but that PHP refuses to compile.
+- **Names that don't exist**: classes, functions, methods and properties nobody defines, and
+  built-ins your PHP version or extensions don't have.
+- **Variables and calls**: undefined and unused variables, wrong argument counts, ignored results.
+- **Dead code and cleanup**: unused imports and private members, unreachable code, redundant
+  types, deprecated functions.
+- **Laravel**: columns, relations, validation rules, Gate abilities and middleware that don't exist.
+- **Blade**: unclosed directives, and views and components that don't exist.
+
+Each check has a code. Use it to change the check's severity, turn it off or ignore one
+finding; see [Diagnostics](diagnostics.md). A check that can't be sure stays quiet: a
+missing warning costs less than a false one.
+
+## Code PHP won't run
+
+### `syntax-error`
+
+Code that doesn't parse. *Error.*
+
+```php
+// Reported: missing semicolon
+function total(array $items) {
+    return array_sum($items)
+}
+```
+
+```php
+// Fine
+function total(array $items) {
+    return array_sum($items);
+}
+```
+
+### `compile-error`
+
+Code that parses but that PHP refuses to compile on your project's PHP version, with
+PHP's own message: nested ternaries without parentheses, `$a{0}`, `(unset)`, `break`
+outside a loop, assigning to `$this`, duplicate parameters or members, `return;` in a
+typed function and the like. In Blade, `@break(2)` and `@continue` are checked as Laravel
+compiles them. *Error.*
+
+```php
+// Reported: PHP 8 refuses unparenthesized nested ternaries
+return $n > 0 ? 'positive' : $n < 0 ? 'negative' : 'zero';
+```
+
+```php
+// Fine
+return $n > 0 ? 'positive' : ($n < 0 ? 'negative' : 'zero');
+```
+
+### `abstract-in-concrete`
+
+An abstract method in a class that isn't declared abstract. *Error.*
+
+```php
+// Reported
+class Report {
+    abstract public function render(): string;
+}
+```
+
+```php
+// Fine
+abstract class Report {
+    abstract public function render(): string;
+}
+```
+
+### `invalid-override`
+
+A method marked `#[\Override]` that doesn't override anything. *Error.*
+
+```php
+// Reported: the parent has handle(), not hadle()
+class Child extends Base {
+    #[\Override]
+    public function hadle(): void {}
+}
+```
+
+```php
+// Fine
+class Child extends Base {
+    #[\Override]
+    public function handle(): void {}
+}
+```
+
+### `unknown-named-argument`
+
+A named argument the function, method or constructor has no parameter for, which PHP
+throws on. *Error.*
+
+```php
+// Reported
+area(width: 3, heigth: 4);
+```
+
+```php
+// Fine
+area(width: 3, height: 4);
+```
+
+## Names that don't exist
+
+These wait until the project is indexed, so they never flag a class that's only still loading.
+
+### `unknown-class`
+
+A class, interface, trait or enum that isn't defined in the project, its Composer
+dependencies or PHP. *Warning.*
+
+```php
+// Reported
+$date = new DateTimeImmutabel('now');
+```
+
+```php
+// Fine
+$date = new DateTimeImmutable('now');
+```
+
+### `unknown-function`
+
+A function that isn't defined anywhere. *Warning.*
+
+```php
+// Reported
+$parts = str_splitt('abc');
+```
+
+```php
+// Fine
+$parts = str_split('abc');
+```
+
+### `unknown-member`
+
+A method, property or constant that the receiver's class doesn't have. *Warning.*
+
+```php
+// Reported
+(new DateTimeImmutable())->formatt('Y-m-d');
+```
+
+```php
+// Fine
+(new DateTimeImmutable())->format('Y-m-d');
+```
+
+### `builtin-unavailable`
+
+A PHP function, class or constant that exists, but not in your project's PHP version
+(from `composer.json`) or installed extensions. Uses behind `function_exists()`, a
+version check or a polyfill aren't reported. *Warning.*
+
+```php
+// Reported when composer.json requires "php": "^8.4": clamp() is new in PHP 8.6
+$value = clamp($input, 0, 10);
+```
+
+```php
+// Fine
+$value = max(0, min($input, 10));
+```
+
+## Variables and calls
+
+### `undefined-variable`
+
+A variable used before it's assigned. *Warning.*
+
+```php
+// Reported
+function greet(string $name): string {
+    return 'Hello, ' . $nmae;
+}
+```
+
+```php
+// Fine
+function greet(string $name): string {
+    return 'Hello, ' . $name;
+}
+```
+
+### `unused-variable`
+
+A variable assigned and never read. *Hint.*
+
+```php
+// Reported: $currency is never read
+function price(int $cents): string {
+    $currency = 'EUR';
+    return number_format($cents / 100, 2);
+}
+```
+
+```php
+// Fine
+function price(int $cents): string {
+    $currency = 'EUR';
+    return number_format($cents / 100, 2) . " $currency";
+}
+```
+
+### `argument-count-mismatch`
+
+A call with too few or too many arguments. *Warning.*
+
+```php
+// Reported
+function area(int $width, int $height): int { return $width * $height; }
+area(3);
+```
+
+```php
+// Fine
+area(3, 4);
+```
+
+### `unused-result`
+
+A call to something marked `#[\NoDiscard]` whose result is thrown away. *Warning.*
+
+```php
+// Reported
+#[\NoDiscard]
+function save(array $row): bool { /* ... */ }
+
+save($row);
+```
+
+```php
+// Fine: use the result, or cast to (void) to drop it on purpose
+if (!save($row)) {
+    throw new RuntimeException('Not saved');
+}
+(void) save($draft);
+```
+
+## Dead code and cleanup
+
+### `unused-import`
+
+A `use` statement nothing in the file uses. *Hint.* Organize Imports removes it.
+
+```php
+// Reported: DateTimeZone is never used
+use DateTimeImmutable;
+use DateTimeZone;
+
+function now(): DateTimeImmutable { return new DateTimeImmutable(); }
+```
+
+```php
+// Fine
+use DateTimeImmutable;
+
+function now(): DateTimeImmutable { return new DateTimeImmutable(); }
+```
+
+### `unused-private-method`, `unused-private-property`, `unused-private-constant`
+
+A private method nothing calls (*Info*), or a private property or constant nothing reads (*Hint*).
+
+```php
+// Reported: PREFIX, $retries and legacyNumber() are never used
+final class Invoice {
+    private const PREFIX = 'INV-';
+    private int $retries = 0;
+
+    public function number(int $id): string { return (string) $id; }
+
+    private function legacyNumber(int $id): string { return 'OLD' . $id; }
+}
+```
+
+```php
+// Fine
+final class Invoice {
+    private const PREFIX = 'INV-';
+
+    public function number(int $id): string { return self::PREFIX . $this->pad($id); }
+
+    private function pad(int $id): string { return str_pad((string) $id, 6, '0', STR_PAD_LEFT); }
+}
+```
+
+### `unreachable-code`
+
+Code after a `return`, `throw`, `exit` and the like. *Warning.*
+
+```php
+// Reported
+function find(array $rows, int $id): ?array {
+    return $rows[$id] ?? null;
+    echo 'not found';
+}
+```
+
+```php
+// Fine
+function find(array $rows, int $id): ?array {
+    return $rows[$id] ?? null;
+}
+```
+
+### `redundant-union-member`
+
+A union type with a duplicate member, or one another member already covers. *Info.*
+
+```php
+// Reported: mixed already covers int
+function parse(int|mixed $value): string { /* ... */ }
+```
+
+```php
+// Fine
+function parse(mixed $value): string { /* ... */ }
+```
+
+### `redundant-nullsafe`
+
+`?->` on a value that can't be null. *Info, on save.*
+
+```php
+// Reported: $date can't be null
+function year(DateTimeImmutable $date): string {
+    return $date?->format('Y');
+}
+```
+
+```php
+// Fine
+function year(?DateTimeImmutable $date): ?string {
+    return $date?->format('Y');
+}
+```
+
+### `deprecated`
+
+Use of a function, constant, argument or construct deprecated in your PHP version, or of
+anything marked `#[\Deprecated]`. *Warning.*
+
+```php
+// Reported on PHP 8.2 and later
+$text = utf8_encode($latin1);
+```
+
+```php
+// Fine
+$text = mb_convert_encoding($latin1, 'UTF-8', 'ISO-8859-1');
+```
+
+## Laravel
+
+These run on save. Each stays quiet when the name could come from somewhere the server
+can't read, such as a package's service provider or a name built at run time.
+
+### `unknown-column`
+
+An Eloquent query naming a column the model doesn't have. *Warning.*
+
+```php
+// Reported
+Product::where('prise', '<', 10)->get();
+```
+
+```php
+// Fine
+Product::where('price', '<', 10)->get();
+```
+
+### `unknown-relation`
+
+An Eloquent query naming a relation the model doesn't have. *Warning.*
+
+```php
+// Reported
+Product::query()->with('categroy')->get();
+```
+
+```php
+// Fine
+Product::query()->with('category')->get();
+```
+
+### `unknown-validation-rule`
+
+A validation rule name that neither Laravel nor your service providers define, in
+`$request->validate()`, `Validator::make()` or a form request's `rules()`. *Warning.*
+
+```php
+// Reported
+$request->validate(['email' => 'requierd|email']);
+```
+
+```php
+// Fine
+$request->validate(['email' => 'required|email']);
+```
+
+### `unknown-ability`
+
+A Gate ability that no `Gate::define()`, `Gate::resource()` or policy defines, in
+`Gate::allows()`, `$user->can()`, `@can` or `can:` middleware. *Warning.*
+
+```php
+// Reported
+Gate::define('edit-product', fn (User $user) => $user->isAdmin());
+
+if (Gate::allows('edti-product')) { /* ... */ }
+```
+
+```php
+// Fine
+Gate::define('edit-product', fn (User $user) => $user->isAdmin());
+
+if (Gate::allows('edit-product')) { /* ... */ }
+```
+
+### `unknown-middleware`
+
+A `->middleware()` or `withoutMiddleware()` name that is no alias or group from
+`bootstrap/app.php`, the HTTP kernel or Laravel's defaults. Class names aren't checked. *Warning.*
+
+```php
+// Reported
+Route::get('/admin', AdminController::class)->middleware('atuh');
+```
+
+```php
+// Fine
+Route::get('/admin', AdminController::class)->middleware('auth');
+```
+
+## Blade
+
+### `unclosed-directive`
+
+A block directive such as `@if` or `@foreach` with no matching `@end…`. *Error.*
+
+```blade
+{{-- Reported --}}
+@if ($products->isEmpty())
+    <p>No products yet.</p>
+```
+
+```blade
+{{-- Fine --}}
+@if ($products->isEmpty())
+    <p>No products yet.</p>
+@endif
+```
+
+### `unknown-view`
+
+An `@include`, `@extends` or other view name that has no view file. *Warning.*
+
+```blade
+{{-- Reported --}}
+@extends('layouts.ap')
+```
+
+```blade
+{{-- Fine --}}
+@extends('layouts.app')
+```
+
+### `unknown-component`
+
+An `<x-…>` component that the project and its packages don't define. *Warning.*
+
+```blade
+{{-- Reported --}}
+<x-app-logoo />
+```
+
+```blade
+{{-- Fine --}}
+<x-app-logo />
+```

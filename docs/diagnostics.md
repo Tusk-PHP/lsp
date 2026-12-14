@@ -6,7 +6,7 @@ Tusk PHP reports problems in your code from three sources:
 
 | Source | What it reports | When it runs | Shown as |
 |---|---|---|---|
-| **Built-in checks** | Unknown classes and members, undefined variables, wrong argument counts and more ([full list](#built-in-rules)) | As you type, on the file you're editing | `tusk-php` |
+| **Built-in checks** | Unknown classes and members, undefined variables, wrong argument counts and more ([full list](checks.md)) | As you type, on the file you're editing | `tusk-php` |
 | **PHPStan** | Whatever your PHPStan setup reports | On save, on the file you saved | `phpstan` |
 | **Laravel Pint** | Code that Pint would reformat | On save, on the file you saved | `pint` |
 
@@ -18,49 +18,16 @@ build (vscode.dev) can't start processes, so it never runs them.
 
 The built-in checks run inside the server, with no extra process. After an edit
 the server waits 200 ms of no typing, then checks the open file only, so their
-cost grows with the size of that file, not with the project.
-
-A few rules need types or Eloquent models, so they run when you save the file
-instead (marked *on save* below).
+cost grows with the size of that file, not with the project. A few rules need
+types or Eloquent models, so they run when you save the file instead.
 
 While the project is still being indexed, the server holds back the rules that
 need to know every class in the project (`unknown-class`, `unknown-function`,
 `unknown-member`, `invalid-override`), so you don't see warnings that would
 disappear a moment later.
 
-### Built-in rules
-
-| Code | Reports | Default severity |
-|---|---|---|
-| `syntax-error` | Code that doesn't parse | Error |
-| `abstract-in-concrete` | An abstract method in a class that isn't declared abstract, which PHP refuses to compile | Error |
-| `compile-error` | Code that parses but that PHP refuses to compile on your project's PHP version, with PHP's own message: `1 ? 2 : 3 ? 4 : 5`, `$a{0}`, `(unset)`, `break` outside a loop, assigning to `$this`, duplicate parameters or members, a method body where none is allowed, `return;` in a typed function and the like. In a Blade view, `@break(2)` and `@continue` are checked as Laravel compiles them, except in a view that uses a directive the project registers | Error |
-| `unknown-class` | A class, interface, trait or enum that isn't defined in the project, its Composer dependencies or PHP | Warning |
-| `unknown-function` | A function that isn't defined anywhere | Warning |
-| `unknown-member` | A method, property or constant that the receiver's class doesn't have | Warning |
-| `builtin-unavailable` | A PHP function or class that exists, but not in your project's PHP version or installed extensions (from `composer.json`) | Warning |
-| `undefined-variable` | A variable used before it's assigned | Warning |
-| `unused-variable` | A variable assigned and never read | Hint |
-| `argument-count-mismatch` | A call with too few or too many arguments | Warning |
-| `unknown-named-argument` | A named argument the function, method or constructor has no parameter for, such as `new User(nmae: 'x')`, which PHP throws on | Error |
-| `unused-import` | A `use` statement nothing in the file uses | Hint |
-| `unused-private-method` | A private method nothing calls | Info |
-| `unused-private-property` | A private property nothing reads | Hint |
-| `unused-private-constant` | A private class constant nothing reads | Hint |
-| `unreachable-code` | Code after a `return`, `throw`, `exit` and the like | Warning |
-| `redundant-union-member` | A union type with a duplicate member, or a member already covered by another (`int\|mixed`) | Warning |
-| `deprecated` | Use of a PHP function, constant, argument, name or construct deprecated in your PHP version (such as `return` in a `finally` block or a class called `let` on PHP 8.6), or of anything marked `#[\Deprecated]` | Warning |
-| `unused-result` | A call to something marked `#[\NoDiscard]` whose result is thrown away (cast to `(void)` to do that on purpose) | Warning |
-| `invalid-override` | A method with `#[\Override]` that doesn't override anything, which PHP refuses to compile | Error |
-| `redundant-nullsafe` | `?->` on a value that can't be null (*on save*) | Info |
-| `unknown-column` | An Eloquent query naming a column the model doesn't have, such as `where('nmae', …)` (*on save*) | Warning |
-| `unknown-relation` | An Eloquent query naming a relation the model doesn't have, such as `with('comments')` (*on save*) | Warning |
-| `unknown-validation-rule` | A Laravel validation rule name that neither the framework nor your service providers define, such as `'requierd\|email'` in `$request->validate()`, `Validator::make()` or a form request's `rules()`. Rules built at run time are not checked, a name passed to `extend()` on an object the server can't tell is the validator is never reported, and nothing is reported while a file registers a rule under a name the server can't read or `maxIndexFiles` left part of the workspace unread (*on save*) | Warning |
-| `unknown-ability` | In a Laravel app, a Gate ability no `Gate::define()`, `Gate::resource()` or policy defines, such as `Gate::allows('edti-post')`, `$user->can(…)`, `@can(…)` or `can:…` middleware. Abilities registered in any of the project's files count, tests included. Stays quiet while abilities may come from somewhere it can't read: a computed name, `Gate::before()`/`after()`/`guessPolicyNamesUsing()`, a package's provider, or a model whose class or policy it can't tell (*on save*) | Warning |
-| `unknown-middleware` | In a Laravel app, a `->middleware(…)` or `withoutMiddleware(…)` name that is no alias or group from `bootstrap/app.php`, the HTTP kernel, a router call anywhere in the project or Laravel's defaults. Class names aren't checked, and it stays quiet while middleware may be registered somewhere it can't read, such as a package's provider (*on save*) | Warning |
-| `unclosed-directive` | In a Blade view, a block directive such as `@if` or `@foreach` with no matching `@end…` | Error |
-| `unknown-view` | In a Blade view, an `@include`, `@extends` or other view name that has no view file | Warning |
-| `unknown-component` | In a Blade view, an `<x-…>` component that the project and its packages don't define | Warning |
+Every check, with its code, its default severity and an example of what it
+reports, is in [Checks](checks.md).
 
 ## PHPStan
 
