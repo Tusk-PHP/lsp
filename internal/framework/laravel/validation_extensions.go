@@ -263,7 +263,8 @@ func (s *extensionScan) classMembers(members []ast.Member) {
 			}
 			continue
 		}
-		s.walk(m, scope)
+		// A property hook's body has its own variables, like a method's.
+		s.walk(m, s.withParams(nil, scope))
 	}
 }
 
@@ -306,15 +307,23 @@ func (s *extensionScan) staticCall(n *ast.StaticCall) {
 	switch {
 	case isExtend(name):
 		s.add(n.Args)
-	case name == "resolver":
+	case strings.EqualFold(name, "resolver"):
 		s.found.unread = true
 	}
 }
 
 func (s *extensionScan) methodCall(n *ast.MethodCall, scope validatorScope) {
-	switch name := memberName(s.src, n.Name); name {
-	case "extendImplicit", "extendDependent":
+	name := memberName(s.src, n.Name)
+	switch strings.ToLower(name) {
+	case "extendimplicit", "extenddependent":
 		s.add(n.Args)
+	case "addextension", "addimplicitextension", "adddependentextension":
+		// A Validator instance's own rules, as a form request's
+		// withValidator() adds them: the receiver is rarely typed, so the
+		// names are possible rules.
+		s.addPossible(n.Args)
+	case "addextensions", "addimplicitextensions", "adddependentextensions":
+		s.addPossibleKeys(n.Args)
 	case "extend":
 		switch {
 		case s.isValidator(n.Object, scope):
@@ -336,8 +345,8 @@ func (s *extensionScan) methodCall(n *ast.MethodCall, scope validatorScope) {
 // callAfterResolving() or extend() of the 'validator' service or the
 // validation Factory.
 func (s *extensionScan) wrapsValidator(method string, args *ast.ArgList) bool {
-	switch method {
-	case "resolving", "afterResolving", "callAfterResolving", "extend":
+	switch strings.ToLower(method) {
+	case "resolving", "afterresolving", "callafterresolving", "extend":
 	default:
 		return false
 	}
@@ -411,6 +420,29 @@ func (s *extensionScan) add(args *ast.ArgList) {
 	s.found.rules = append(s.found.rules, Registration{Name: unescapePHP(name), URI: s.uri, Line: at.Line, Col: at.Character})
 }
 
+// addPossibleKeys records the literal keys of the array addExtensions()
+// takes as possible rule names; anything else leaves the file unread.
+func (s *extensionScan) addPossibleKeys(args *ast.ArgList) {
+	if len(args.Args) == 0 {
+		return
+	}
+	array, ok := args.Args[0].Value.(*ast.Array)
+	if !ok {
+		s.found.unread = true
+		return
+	}
+	for _, item := range array.Items {
+		if item == nil || item.Key == nil {
+			continue
+		}
+		if name, ok := constantString(s.src, item.Key); ok && name != "" {
+			s.found.possible = append(s.found.possible, unescapePHP(name))
+		} else {
+			s.found.unread = true
+		}
+	}
+}
+
 func (s *extensionScan) addPossible(args *ast.ArgList) {
 	if len(args.Args) == 0 {
 		return
@@ -421,37 +453,44 @@ func (s *extensionScan) addPossible(args *ast.ArgList) {
 }
 
 func namesValidatorExtension(src string, version token.Version) bool {
-	if !mentionsExtend(src) && !strings.Contains(src, "resolver") && !strings.Contains(src, "esolving") {
+	if !mentionsExtend(src) && !containsFold(src, "extension") && !containsFold(src, "resolver") && !containsFold(src, "esolving") {
 		return false
 	}
 	for _, t := range lexer.Lex(src, version) {
 		if t.Kind != token.Identifier {
 			continue
 		}
-		switch name := t.Text(src); {
-		case isExtend(name), name == "resolver", name == "resolving", name == "afterResolving", name == "callAfterResolving":
+		switch name := strings.ToLower(t.Text(src)); name {
+		case "extend", "extendimplicit", "extenddependent",
+			"addextension", "addimplicitextension", "adddependentextension",
+			"addextensions", "addimplicitextensions", "adddependentextensions",
+			"resolver", "resolving", "afterresolving", "callafterresolving":
 			return true
 		}
 	}
 	return false
 }
 
+// mentionsExtend reports whether src names extend in any case, other than
+// as the extends of a class declaration.
 func mentionsExtend(src string) bool {
-	for rest := src; ; {
-		i := strings.Index(rest, "extend")
-		if i < 0 {
-			return false
+	for i := 0; i+len("extend") <= len(src); i++ {
+		if !containsFold(src[i:i+len("extend")], "extend") {
+			continue
 		}
-		rest = rest[i+len("extend"):]
-		if rest == "" || rest[0] != 's' {
+		rest := src[i+len("extend"):]
+		if rest == "" || rest[0] != 's' && rest[0] != 'S' {
 			return true
 		}
 	}
+	return false
 }
 
+// isExtend reports whether name, a method name in any case, is one of the
+// validation Factory's extend methods.
 func isExtend(name string) bool {
-	switch name {
-	case "extend", "extendImplicit", "extendDependent":
+	switch strings.ToLower(name) {
+	case "extend", "extendimplicit", "extenddependent":
 		return true
 	}
 	return false

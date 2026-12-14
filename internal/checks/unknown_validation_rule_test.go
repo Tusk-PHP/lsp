@@ -280,3 +280,28 @@ func TestUnknownValidationRuleReportsItsCode(t *testing.T) {
 		t.Errorf("Codes() = %v", codes)
 	}
 }
+
+// Rules a Validator instance adds itself, and extend() spelled in another
+// case or on another class, are trusted rather than reported.
+func TestUnknownValidationRuleTrustsInstanceExtensionsAndOtherSpellings(t *testing.T) {
+	const body = `$request->validate(['s' => 'isbn|requierd']);`
+	const want = "requierd: Unknown validation rule `requierd`"
+	for name, src := range map[string]string{
+		"addExtension in withValidator": "<?php\nnamespace App\\Http\\Requests;\nclass StoreRequest {\n    public function withValidator($validator): void {\n        $validator->addExtension('isbn', fn () => true);\n    }\n}\n",
+		"addExtension on make()":        "<?php\nuse Illuminate\\Support\\Facades\\Validator;\n$v = Validator::make([], []);\n$v->addExtension('isbn', fn () => true);\n",
+		"addImplicitExtension":          "<?php\n$v->addImplicitExtension('isbn', fn () => true);\n",
+		"addDependentExtension":         "<?php\n$v->addDependentExtension('isbn', fn () => true);\n",
+		"addExtensions array":           "<?php\n$v->addExtensions(['isbn' => fn () => true]);\n",
+		"Extend capitalised":            "<?php\nuse Illuminate\\Support\\Facades\\Validator;\nValidator::Extend('isbn', fn () => true);\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			files := map[string]string{"app/Probe.php": src}
+			for rel, src := range validationRuleFixture {
+				files[rel] = src
+			}
+			if got := newValidationRuleCheck(t, "", files).findings(t, body); got != want {
+				t.Errorf("got  %q\nwant %q", got, want)
+			}
+		})
+	}
+}

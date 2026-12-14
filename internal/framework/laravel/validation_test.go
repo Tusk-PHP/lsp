@@ -905,3 +905,14 @@ $this->manager->extend();
 		t.Errorf("possible: %q", got)
 	}
 }
+
+// A property hook's body is scanned with its own variables, as a method's
+// is; it used to write to a nil map and stop the workspace scan.
+func TestValidationExtensionsInAPropertyHook(t *testing.T) {
+	e := NewValidationExtensions(latestGrammar)
+	e.IndexFile("file:///a.php", "<?php\nclass A {\n    public int $x {\n        set(int $v) { $f = app('validator'); $f->extend('hooked', fn () => true); $this->x = $v; }\n    }\n}\n")
+	rules := e.snapshot().rules
+	if len(rules) != 1 || rules[0].Name != "hooked" {
+		t.Errorf("rules = %+v, want hooked", rules)
+	}
+}
