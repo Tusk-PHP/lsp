@@ -1,6 +1,7 @@
 package laravel
 
 import (
+	"maps"
 	"strings"
 	"sync"
 
@@ -68,7 +69,7 @@ const (
 	// Validator::make() and validator().
 	alwaysRules siteKind = iota + 1
 	// rulesMethod is what subject's rules() returns: rules when subject is
-	// a form request.
+	// a form request, a Livewire component or a Livewire form.
 	rulesMethod
 	// methodArgument is an argument of a call on a receiver of class
 	// subject: rules when methodRulesPosition says so.
@@ -82,7 +83,8 @@ func (s useSite) takesRules(index *symbols.Index) bool {
 	case alwaysRules:
 		return true
 	case rulesMethod:
-		return index.IsSubtypeOf(s.subject, formRequest)
+		return index.IsSubtypeOf(s.subject, formRequest) ||
+			index.IsSubtypeOf(s.subject, livewireComponent) || index.IsSubtypeOf(s.subject, livewireForm)
 	}
 	at := methodRulesPosition(s.call, func() string { return s.subject }, index.IsSubtypeOf)
 	return at >= 0 && (s.position == at || s.position == namedRules)
@@ -199,7 +201,7 @@ func (h *ValidationHelpers) named(method string) ([]helperUse, []helperEdge) {
 }
 
 func helpersIn(src string, grammars phpparser.GrammarRange) fileHelpers {
-	if !strings.Contains(src, "alidat") && !strings.Contains(src, "rules") {
+	if !containsFold(src, "alidat") && !containsFold(src, "rules") {
 		return fileHelpers{}
 	}
 	s := helperScan{src: src, names: fileNames{uses: map[string]string{}}}
@@ -359,8 +361,46 @@ func (s *helperScan) rulesValue(value ast.Expr, form RulesForm, site useSite) {
 func (s *helperScan) calls(root ast.Node) {
 	ast.Walk(root, func(n ast.Node) bool {
 		switch n := n.(type) {
-		case *ast.Closure, *ast.ArrowFunction:
-			return true
+		case *ast.Closure:
+			// A closure sees only the variables it imports with use.
+			outer := s.params
+			s.params = s.paramClasses(n.Params)
+			for _, u := range n.Uses {
+				if u.Var == nil {
+					continue
+				}
+				name := u.Var.Text(s.src)
+				if class, ok := outer[name]; ok {
+					if s.params == nil {
+						s.params = map[string]string{}
+					}
+					s.params[name] = class
+				}
+			}
+			if n.Body != nil {
+				s.calls(n.Body)
+			}
+			s.params = outer
+			return false
+		case *ast.ArrowFunction:
+			// An arrow function sees the enclosing variables, but its own
+			// parameters hide those of the same name.
+			outer := s.params
+			s.params = maps.Clone(outer)
+			if s.params == nil {
+				s.params = map[string]string{}
+			}
+			for _, p := range n.Params {
+				if p.Var != nil {
+					delete(s.params, p.Var.Text(s.src))
+				}
+			}
+			maps.Copy(s.params, s.paramClasses(n.Params))
+			if n.Body != nil {
+				s.calls(n.Body)
+			}
+			s.params = outer
+			return false
 		case *ast.ClassDecl, *ast.FunctionDecl:
 			return false
 		case *ast.MethodCall:
@@ -478,4 +518,26 @@ func (s *helperScan) helperCall(e ast.Expr) (method, owner string, ok bool) {
 		}
 	}
 	return "", "", false
+}
+
+// containsFold reports whether s contains lower, an ASCII lower-case
+// string, ignoring the case of ASCII letters in s.
+func containsFold(s, lower string) bool {
+	n := len(lower)
+	for i := 0; i+n <= len(s); i++ {
+		j := 0
+		for ; j < n; j++ {
+			c := s[i+j]
+			if 'A' <= c && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			if c != lower[j] {
+				break
+			}
+		}
+		if j == n {
+			return true
+		}
+	}
+	return false
 }

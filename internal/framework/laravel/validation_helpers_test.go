@@ -424,3 +424,82 @@ func BenchmarkMayHoldRules(b *testing.B) {
 		})
 	}
 }
+
+// A link of a helper chain in a file that only names Rules with a capital
+// letter is still read: the file gate ignores case.
+func TestValidationHelpersFollowAChainAcrossFiles(t *testing.T) {
+	idx := symbols.NewIndex()
+	h := NewValidationHelpers(idx.GrammarOf)
+	for uri, src := range map[string]string{
+		"file:///app/Http/Controllers/ProfileController.php": "<?php\nnamespace App\\Http\\Controllers;\n\nclass ProfileController\n{\n    use \\App\\Concerns\\ProfileFields;\n\n    public function update(\\Illuminate\\Http\\Request $request)\n    {\n        $request->validate($this->profileRules());\n    }\n}\n",
+		"file:///app/Concerns/ProfileFields.php":             "<?php\nnamespace App\\Concerns;\n\nuse App\\Support\\NameRule;\n\ntrait ProfileFields\n{\n    protected function profileRules(): array\n    {\n        return ['name' => NameRule::get()];\n    }\n}\n",
+		"file:///app/Support/NameRule.php":                   "<?php\nnamespace App\\Support;\n\nclass NameRule\n{\n    public static function get(): array { return ['required', 'string']; }\n}\n",
+		"file:///vendor/Request.php":                         "<?php\nnamespace Illuminate\\Http;\nclass Request {}\n",
+	} {
+		idx.IndexFileWithSource(uri, src, symbols.SourceProject)
+		h.IndexFile(uri, src)
+	}
+	if form, ok := h.Form(idx, `App\Concerns\ProfileFields`, "profileRules"); !ok || form != RulesArray {
+		t.Errorf("profileRules(): %v %v", form, ok)
+	}
+	if form, ok := h.Form(idx, `App\Support\NameRule`, "get"); !ok || form != FieldRules {
+		t.Errorf("NameRule::get(), returned into a field of profileRules() from another file: %v %v", form, ok)
+	}
+}
+
+// A Livewire component's rules() is rules, so the helpers it calls are too.
+func TestValidationHelpersInALivewireRulesMethod(t *testing.T) {
+	idx := symbols.NewIndex()
+	idx.IndexFileWithSource("file:///vendor/Component.php", "<?php\nnamespace Livewire;\nclass Component {}\n", symbols.SourceVendor)
+	idx.IndexFileWithSource("file:///vendor/Form.php", "<?php\nnamespace Livewire;\nclass Form {}\n", symbols.SourceVendor)
+	const src = "<?php\nnamespace App\\Livewire;\n\nclass CreatePost extends \\Livewire\\Component\n{\n    public function rules() { return ['title' => $this->titleRules()]; }\n    public function titleRules() { return ['required']; }\n}\n\nclass PostForm extends \\Livewire\\Form\n{\n    public function rules() { return ['body' => $this->bodyRules()]; }\n    public function bodyRules() { return ['string']; }\n}\n\nclass Plain\n{\n    public function rules() { return ['body' => $this->otherRules()]; }\n    public function otherRules() { return ['string']; }\n}\n"
+	idx.IndexFileWithSource("file:///app/Livewire/CreatePost.php", src, symbols.SourceProject)
+	h := NewValidationHelpers(idx.GrammarOf)
+	h.IndexFile("file:///app/Livewire/CreatePost.php", src)
+	for _, tc := range []struct {
+		class, method string
+		want          RulesForm
+	}{
+		{`App\Livewire\CreatePost`, "titleRules", FieldRules},
+		{`App\Livewire\PostForm`, "bodyRules", FieldRules},
+		{`App\Livewire\Plain`, "otherRules", 0},
+	} {
+		form, ok := h.Form(idx, tc.class, tc.method)
+		if ok != (tc.want != 0) || form != tc.want {
+			t.Errorf("%s::%s: %v %v, want %v", tc.class, tc.method, form, ok, tc.want)
+		}
+	}
+}
+
+// A closure's parameter doesn't take the class of a method parameter of the
+// same name; one it imports with use does, and an arrow function sees it
+// unless its own parameter hides it.
+func TestValidationHelpersScopeClosureParameters(t *testing.T) {
+	idx := symbols.NewIndex()
+	idx.IndexFileWithSource("file:///vendor/Request.php", "<?php\nnamespace Illuminate\\Http;\nclass Request {}\n", symbols.SourceVendor)
+	const src = "<?php\nnamespace App;\n\nuse Illuminate\\Http\\Request;\n\nclass Importer\n{\n    public function run(Request $request, array $rows)\n    {\n        array_map(function ($request) { $request->validate($this->shadowedRules()); }, $rows);\n        array_map(function () use ($request) { $request->validate($this->importedRules()); }, $rows);\n        array_map(fn () => $request->validate($this->arrowRules()), $rows);\n        array_map(fn ($request) => $request->validate($this->hiddenRules()), $rows);\n    }\n    public function shadowedRules() { return ['a' => 'x']; }\n    public function importedRules() { return ['a' => 'x']; }\n    public function arrowRules() { return ['a' => 'x']; }\n    public function hiddenRules() { return ['a' => 'x']; }\n}\n"
+	idx.IndexFileWithSource("file:///app/Importer.php", src, symbols.SourceProject)
+	h := NewValidationHelpers(idx.GrammarOf)
+	h.IndexFile("file:///app/Importer.php", src)
+	for method, want := range map[string]bool{"shadowedRules": false, "importedRules": true, "arrowRules": true, "hiddenRules": false} {
+		if _, ok := h.Form(idx, `App\Importer`, method); ok != want {
+			t.Errorf("%s follows: %v, want %v", method, ok, want)
+		}
+	}
+}
+
+func TestContainsFold(t *testing.T) {
+	for _, tc := range []struct {
+		s, sub string
+		want   bool
+	}{
+		{"ProfileRules", "rules", true},
+		{"VALIDATOR", "alidat", true},
+		{"rule", "rules", false},
+		{"", "rules", false},
+	} {
+		if got := containsFold(tc.s, tc.sub); got != tc.want {
+			t.Errorf("containsFold(%q, %q) = %v", tc.s, tc.sub, got)
+		}
+	}
+}
