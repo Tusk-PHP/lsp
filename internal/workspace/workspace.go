@@ -289,11 +289,8 @@ func walkSources(root, dir string, exclude excludeRules, visit func(path string,
 			return nil
 		}
 		if start != dir {
-			rel, relErr := filepath.Rel(start, path)
-			if relErr != nil {
-				return nil
-			}
-			path = filepath.Join(dir, rel)
+			// Every path the walk reports starts with start.
+			path = dir + path[len(start):]
 		}
 		if info.IsDir() {
 			if exclude.excludesDir(root, path) {
