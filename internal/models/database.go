@@ -286,25 +286,29 @@ func injectDoctrineSchemaSource(index *symbols.Index, schema *Schema, uri, conte
 }
 
 func injectColumnsAsProperties(index *symbols.Index, classSym *symbols.Symbol, cols []SchemaColumn) {
+	var members []*symbols.Symbol
 	for _, col := range cols {
-		injectColumn(index, classSym, col.Name, mapSQLTypeToPhp(col.DataType, col.ColumnType), col.IsNullable,
-			fmt.Sprintf("%s %s — %s", frameworklaravel.DatabaseColumnDoc, col.DataType, col.ColumnType))
+		if m := columnMember(index, classSym, col.Name, mapSQLTypeToPhp(col.DataType, col.ColumnType), col.IsNullable,
+			fmt.Sprintf("%s %s — %s", frameworklaravel.DatabaseColumnDoc, col.DataType, col.ColumnType)); m != nil {
+			members = append(members, m)
+		}
 	}
+	index.AddVirtualMembers(classSym.FQN, members)
 }
 
-// injectColumn adds the column name to class as a virtual property, unless
-// class already has that property. A property an attribute cast gave it
-// keeps the cast's type, made nullable when the column is: Eloquent casts
-// null to null.
-func injectColumn(index *symbols.Index, class *symbols.Symbol, name, phpType string, nullable bool, doc string) {
+// columnMember returns the virtual property for the column name, to add to
+// class with AddVirtualMembers, or nil when class already has that property.
+// A property an attribute cast gave it keeps the cast's type, made nullable
+// when the column is: Eloquent casts null to null.
+func columnMember(index *symbols.Index, class *symbols.Symbol, name, phpType string, nullable bool, doc string) *symbols.Symbol {
 	fqn := class.FQN + "::$" + name
 	if existing := index.Lookup(fqn); existing != nil {
 		if nullable && isCastProperty(existing) {
 			index.SetPropertyType(fqn, nullableType(existing.Type))
 		}
-		return
+		return nil
 	}
-	index.AddVirtualMember(class.FQN, &symbols.Symbol{
+	return &symbols.Symbol{
 		Name:       "$" + name,
 		FQN:        fqn,
 		Kind:       symbols.KindProperty,
@@ -313,7 +317,7 @@ func injectColumn(index *symbols.Index, class *symbols.Symbol, name, phpType str
 		Type:       ifNullable(phpType, nullable),
 		IsVirtual:  true,
 		DocComment: doc,
-	})
+	}
 }
 
 func ifNullable(phpType string, nullable bool) string {

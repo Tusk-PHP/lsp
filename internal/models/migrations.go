@@ -128,13 +128,17 @@ const migrationDoc = "From migration"
 // injectMigrationColumnsInto adds columns to model as virtual properties,
 // leaving any property the model already has.
 func injectMigrationColumnsInto(index *symbols.Index, modelSym *symbols.Symbol, columns map[string]*MigrationColumn) {
+	var members []*symbols.Symbol
 	for _, col := range columns {
 		docComment := migrationDoc
 		if col.Default != "" {
 			docComment += ", default: " + col.Default
 		}
-		injectColumn(index, modelSym, col.Name, col.Type, col.Nullable, docComment)
+		if m := columnMember(index, modelSym, col.Name, col.Type, col.Nullable, docComment); m != nil {
+			members = append(members, m)
+		}
 	}
+	index.AddVirtualMembers(modelSym.FQN, members)
 }
 
 func ScanMigrationSchema(rootPath string) *Schema {

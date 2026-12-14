@@ -2,6 +2,7 @@ package symbols
 
 import (
 	"hash/maphash"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -313,16 +314,18 @@ func (idx *Index) indexIDEHelperParsedLocked(uri, source string, file *parser.Fi
 			// Class already exists — only inject virtual members from this file's docblock
 			if c.DocComment != "" {
 				doc := parser.ParseDocBlock(c.DocComment)
-				indexTypeAliases(existing, doc, resolve)
 				templates := templateNames(existing.Templates)
+				var added []*Symbol
+				seen := map[string]bool{}
 				for _, prop := range doc.Properties {
 					if prop.Name == "" {
 						continue
 					}
 					propName := "$" + prop.Name
-					if idx.symbols[fqn+"::"+propName] != nil {
+					if idx.symbols[fqn+"::"+propName] != nil || seen[propName] {
 						continue
 					}
+					seen[propName] = true
 					ps := &Symbol{
 						Name:       propName,
 						FQN:        fqn + "::" + propName,
@@ -334,16 +337,22 @@ func (idx *Index) indexIDEHelperParsedLocked(uri, source string, file *parser.Fi
 						IsVirtual:  true,
 						DocComment: prop.Description,
 					}
-					existing.Children = append(existing.Children, ps)
-					idx.addSymbolWithSource(uri, ps, SourceProject)
+					added = append(added, ps)
 				}
 				for _, method := range doc.Methods {
-					if idx.symbols[fqn+"::"+method.Name] != nil {
+					if idx.symbols[fqn+"::"+method.Name] != nil || seen[method.Name] {
 						continue
 					}
-					ms := docMethodSymbol(fqn, uri, method, resolve, templates)
-					existing.Children = append(existing.Children, ms)
-					idx.addSymbolWithSource(uri, ms, SourceProject)
+					seen[method.Name] = true
+					added = append(added, docMethodSymbol(fqn, uri, method, resolve, templates))
+				}
+				idx.republishLocked(existing, func(class *Symbol) {
+					class.TypeAliases = maps.Clone(class.TypeAliases)
+					indexTypeAliases(class, doc, resolve)
+					class.Children = append(slices.Clip(class.Children), added...)
+				})
+				for _, member := range added {
+					idx.addSymbolWithSource(uri, member, SourceProject)
 				}
 			}
 		} else {
@@ -640,7 +649,7 @@ func (idx *Index) removeFileSymbols(uri string) {
 		// helper's @property) leaves that class's members with it.
 		if sym.Kind.IsMember() && sym.ParentFQN != "" {
 			if parent := idx.symbols[sym.ParentFQN]; parent != nil && parent.URI != uri {
-				parent.Children = withoutSymbol(parent.Children, sym)
+				idx.removeChildLocked(parent, sym)
 			}
 		}
 		if narrowsTypes(sym) {
@@ -1478,18 +1487,35 @@ func (idx *Index) isDescendantOf(fqn, baseFQN string, visited map[string]bool) b
 // AddVirtualMember adds a virtual member to an existing class symbol.
 // Thread-safe — acquires the write lock.
 func (idx *Index) AddVirtualMember(parentFQN string, member *Symbol) {
+	idx.AddVirtualMembers(parentFQN, []*Symbol{member})
+}
+
+// AddVirtualMembers adds virtual members to the existing class parentFQN,
+// leaving out any whose FQN the index already has. Adding a class's members
+// in one call publishes the class once rather than once per member.
+// Thread-safe — acquires the write lock.
+func (idx *Index) AddVirtualMembers(parentFQN string, members []*Symbol) {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
-	if idx.symbols[member.FQN] != nil {
-		return // already exists
-	}
 	parent := idx.symbols[parentFQN]
 	if parent == nil {
 		return
 	}
-	member.ParentFQN = parentFQN
-	parent.Children = append(parent.Children, member)
-	idx.addSymbol(member.URI, member)
+	var added []*Symbol
+	for _, member := range members {
+		if idx.symbols[member.FQN] != nil {
+			continue // already exists
+		}
+		member.ParentFQN = parentFQN
+		idx.addSymbol(member.URI, member)
+		added = append(added, member)
+	}
+	if len(added) == 0 {
+		return
+	}
+	idx.republishLocked(parent, func(class *Symbol) {
+		class.Children = append(slices.Clip(class.Children), added...)
+	})
 }
 
 // RemoveVirtualMember drops the virtual member fqn, one AddVirtualMember
@@ -1520,7 +1546,7 @@ func (idx *Index) RemoveVirtualMember(fqn string) {
 	}
 	idx.fileSymbols[sym.URI] = withoutSymbol(idx.fileSymbols[sym.URI], sym)
 	if parent := idx.symbols[sym.ParentFQN]; parent != nil {
-		parent.Children = withoutSymbol(parent.Children, sym)
+		idx.removeChildLocked(parent, sym)
 	}
 }
 
@@ -1579,9 +1605,39 @@ func (idx *Index) replaceSymbolLocked(old, replacement *Symbol) {
 	idx.generation.Add(1)
 	idx.symbols[old.FQN] = replacement
 	idx.fileSymbols[old.URI] = withSymbolReplaced(idx.fileSymbols[old.URI], old, replacement)
-	if parent := idx.symbols[old.ParentFQN]; parent != nil {
-		parent.Children = withSymbolReplaced(parent.Children, old, replacement)
+	if parent := idx.symbols[old.ParentFQN]; parent != nil && slices.Contains(parent.Children, old) {
+		idx.republishLocked(parent, func(class *Symbol) {
+			class.Children = withSymbolReplaced(class.Children, old, replacement)
+		})
 	}
+}
+
+// removeChildLocked drops child from parent's members.
+func (idx *Index) removeChildLocked(parent, child *Symbol) {
+	if slices.Contains(parent.Children, child) {
+		idx.republishLocked(parent, func(class *Symbol) {
+			class.Children = withoutSymbol(class.Children, child)
+		})
+	}
+}
+
+// republishLocked puts a copy of old, changed by edit, everywhere the index
+// keeps old, and returns the copy. Callers of Lookup and the other getters
+// read a symbol without the lock, so a symbol the index has handed out is
+// never changed in place. edit must give the copy new slices and maps rather
+// than write to old's.
+func (idx *Index) republishLocked(old *Symbol, edit func(*Symbol)) *Symbol {
+	idx.generation.Add(1)
+	updated := *old
+	edit(&updated)
+	if idx.symbols[old.FQN] == old {
+		idx.symbols[old.FQN] = &updated
+	}
+	idx.fileSymbols[old.URI] = withSymbolReplaced(idx.fileSymbols[old.URI], old, &updated)
+	if defs := idx.shadowed[old.FQN]; len(defs) > 0 {
+		idx.shadowed[old.FQN] = withSymbolReplaced(defs, old, &updated)
+	}
+	return &updated
 }
 
 func withSymbolReplaced(syms []*Symbol, old, replacement *Symbol) []*Symbol {
