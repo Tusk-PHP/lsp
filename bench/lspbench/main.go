@@ -39,6 +39,9 @@ type options struct {
 	sampleEvery  time.Duration
 	settle       time.Duration
 	warmFS       bool
+
+	// secrets are the {{env:NAME}} values, taken out of the environment.
+	secrets map[string]string
 	verbose      bool
 }
 
@@ -110,6 +113,7 @@ func main() {
 	if err != nil {
 		fatal(err)
 	}
+	opts.secrets = takeSecrets(specs)
 	suites, err := LoadSuites(opts.suiteDir)
 	if err != nil {
 		fatal(err)
@@ -161,6 +165,8 @@ func main() {
 			}
 			fmt.Printf("\n=== %s on %s ===\n", spec.ID, suite.Workspace)
 			run := runServer(spec, suite, root, fileCount, opts)
+			run.Error = redact(run.Error, opts.secrets)
+			run.StderrTail = redact(run.StderrTail, opts.secrets)
 			rep.Runs = append(rep.Runs, run)
 			if run.Error != "" {
 				fmt.Printf("  ! %s\n", run.Error)
@@ -197,6 +203,7 @@ func runServer(spec ServerSpec, suite Suite, root string, fileCount int, opts op
 		"workspace": root,
 		"storage":   storage,
 	}
+	secretVars(vars, opts.secrets)
 	if err := resetPaths(spec, vars, opts.benchDir); err != nil {
 		run.Error = err.Error()
 		return run

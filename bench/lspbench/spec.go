@@ -208,19 +208,57 @@ func readJSON(path string, v interface{}) error {
 	return nil
 }
 
-// envVar matches {{env:NAME}}, which expands to the environment variable NAME
-// (empty when unset), so a secret such as a licence key never sits in a file.
+// envVar matches {{env:NAME}}: the value of the environment variable NAME,
+// for a secret such as a licence key that must not sit in servers.json.
 var envVar = regexp.MustCompile(`\{\{env:([A-Za-z_][A-Za-z0-9_]*)\}\}`)
 
+// takeSecrets reads every variable a spec names with {{env:NAME}} and removes
+// it from this process's environment, so no server, nor any tool the harness
+// starts, inherits it: a secret reaches only the place its spec puts it. The
+// result goes into the expansion variables (see secretVars) and redact.
+func takeSecrets(specs []ServerSpec) map[string]string {
+	raw, err := json.Marshal(specs)
+	if err != nil {
+		return nil
+	}
+	secrets := map[string]string{}
+	for _, m := range envVar.FindAllStringSubmatch(string(raw), -1) {
+		name := m[1]
+		if _, seen := secrets[name]; seen {
+			continue
+		}
+		secrets[name] = os.Getenv(name)
+		os.Unsetenv(name)
+	}
+	return secrets
+}
+
+// secretVars adds the secrets to a set of expansion variables as env:NAME.
+func secretVars(vars, secrets map[string]string) map[string]string {
+	for name, value := range secrets {
+		vars["env:"+name] = value
+	}
+	return vars
+}
+
+// redact replaces every secret's value in s, for anything written to a report.
+func redact(s string, secrets map[string]string) string {
+	for _, value := range secrets {
+		if value != "" {
+			s = strings.ReplaceAll(s, value, "[redacted]")
+		}
+	}
+	return s
+}
+
 // expandVars substitutes {{root}}, {{workspace}}, {{storage}}, {{tools}} and
-// {{env:NAME}}.
+// the secrets from takeSecrets ({{env:NAME}}); an {{env:NAME}} that isn't
+// one expands to nothing.
 func expandVars(s string, vars map[string]string) string {
 	for k, v := range vars {
 		s = strings.ReplaceAll(s, "{{"+k+"}}", v)
 	}
-	return envVar.ReplaceAllStringFunc(s, func(m string) string {
-		return os.Getenv(envVar.FindStringSubmatch(m)[1])
-	})
+	return envVar.ReplaceAllString(s, "")
 }
 
 func expandSlice(in []string, vars map[string]string) []string {
