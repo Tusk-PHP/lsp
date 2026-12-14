@@ -34,7 +34,7 @@ go run ./bench/lspbench -repeat 20                   # more samples per case
 | server | what it is | how it is run |
 |---|---|---|
 | **tusk-php** | this repository | `build/tusk-php --stdio` |
-| **Intelephense** | the de-facto default for VS Code; closed source, free tier | npm package, run with no licence key |
+| **Intelephense** | the de-facto default for VS Code; closed source, free tier plus a paid licence | npm package, licensed when `INTELEPHENSE_LICENCE_KEY` is set |
 | **Phpactor** | open-source PHP server, also the engine behind several Vim/Neovim setups | official phar |
 | **php-lsp** | Rust server by jorgsowa, MIT | prebuilt release binary, stdio with no arguments |
 | **PHPantom** | Rust server, MIT | prebuilt release binary, `--stdio` |
@@ -124,12 +124,59 @@ the harness, not by convention:
    (`workspace/configuration`, `window/workDoneProgress/create`,
    `client/registerCapability`). A server that stalls waiting for a reply is a
    harness bug, not a server result.
-6. **No paid tiers.** Intelephense runs without a licence key. Its premium
-   features (rename, code actions, find implementations) are therefore scored
-   `n/a`, not failed.
+6. **Every server at its best.** Intelephense runs licensed when
+   `INTELEPHENSE_LICENCE_KEY` is set, as it is for the published numbers, so
+   its premium features (rename, code actions, find implementations) are
+   asked like everyone else's. Without a key they are scored `n/a`, not
+   failed, and the report says which way it ran.
 7. **Diagnostics get `didSave` as well as `didOpen`,** because some servers only
    analyse on save, and the question is what the analysis finds — not which
    notification a server listens for.
+
+## The numbers in the README
+
+The README's tables come from the **release benchmark**: the
+[Benchmark workflow](../.github/workflows/bench.yml) on GitHub Actions
+(`ubuntu-latest`), one job per workspace, every server one after another on
+the same machine, with Intelephense licensed. It runs once per release, and
+only for a release that can change the numbers: tag it with `[bench]` in the
+tag message and the release workflow starts it.
+
+```bash
+git tag -a 0.20.0 -m "0.20.0 [bench]"
+```
+
+It can also be started by hand for any released tag, from the Actions tab or:
+
+```bash
+gh workflow run bench.yml -f tag=0.20.0
+```
+
+The harness and the questions come from the workflow's commit and the server
+is built from the tag, so an older release can be measured with today's
+suite. Each job writes its `report.md` to the run's summary and uploads
+`results.json` as an artifact.
+
+To run the same thing locally (numbers on your machine will differ):
+
+```bash
+make reference-apps && make bench-install && make bench
+```
+
+How to read the tables:
+
+- **Ready** is the first correct answer to the workspace's ready probe. On
+  Sylius, WooCommerce and Mage-OS the probe is a workspace-symbol search that
+  only a finished index answers, so it measures a full index; elsewhere it is
+  a cross-file go-to-definition, which a server may answer before indexing
+  ends. A server that doesn't answer within five minutes is shown as "over 5 min".
+- **Peak memory** is the server and its child processes across the whole run,
+  runtime included (see [What is measured](#what-is-measured)).
+- **Correct answers** count completion, definition, hover, references,
+  signature help, symbols and diagnostics. Cases a server doesn't advertise
+  support for are left out of its count, so its denominator can be smaller.
+- Tusk PHP's PHPStan and Pint integrations are off, since no other server
+  starts external tools.
 
 ## Workspaces
 
