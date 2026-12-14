@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-14
+
+Thanks to [@stubbedev](https://github.com/stubbedev), who contributed most of Laravel's new support in this release, and to [@ChinesePrince07](https://github.com/ChinesePrince07) and [@chenxiaokeng666-prog](https://github.com/chenxiaokeng666-prog) for their first contributions.
+
+### Added
+
+- **Laravel validation rules** complete and show their description on hover: in `$request->validate()`, `$this->validate()`, `Validator::make()`, `validator()` and a form request's `rules()`, in `'required|max:255'` strings and in array form, including rules your service providers register with `Validator::extend()`. A rule with required parameters inserts their placeholders (`required_if:anotherfield,value`). This also works in Livewire (`rules()`, `$rules`, `#[Validate]`, `#[Rule]`, `validate()` and `validateOnly()`) and for rules returned by helper methods such as `passwordRules()`.
+- **`unknown-validation-rule` diagnostic** (on save): a rule name neither Laravel nor your service providers define, such as `'requierd|email'`, is reported. Rules built at run time aren't checked, and it stays quiet in apps whose providers register rules it can't read.
+- **Gate abilities and middleware names** complete, show on hover and go to their definition. Abilities come from `Gate::define()`, `Gate::resource()` and policies (registered, or found in `app/Policies` by Laravel's naming convention). Middleware names come from `bootstrap/app.php`, the HTTP kernel, router calls and Laravel's defaults. They work in `Gate::allows()` and its siblings, `$user->can()`, `$this->authorize()`, route `->can()` and `->middleware()`, `new Middleware()` and Blade's `@can` family.
+- **`unknown-ability` and `unknown-middleware` diagnostics** (warning, on save) flag a misspelt ability or middleware name, such as `Gate::allows('edti-post')` or `->middleware('auht')`. They stay quiet whenever the app registers abilities or middleware in a way the server can't read, such as a `Gate::before()` or a permission package's provider.
+- **`env()` keys** complete from the project's `.env`, `.env.example` and `.env.<environment>` files. Hover lists the files that set a key, or says none does, and go to definition opens its line. Values are never shown. The `.env` reader now follows phpdotenv more closely: literal single-quoted values, quoted keys, `${VAR}` references and a leading byte-order mark.
+- **Eloquent attribute casts type the attribute**:
+  - `datetime` gives Carbon, `array` an array, an enum class the enum, a custom cast what its `get()` returns, and `AsCollection` and `AsEnumCollection::of()` their collections. A cast on a nullable column is nullable.
+  - Editing a cast class, or an enum used as a cast, updates the attributes cast with it.
+  - An accessor documented `@return Attribute<int, never>` is typed `int`, and one without PHPDoc takes its `get` closure's return type.
+- **Relations and collections**:
+  - The items of a to-many relation (`hasMany`, `belongsToMany`, the morph relations, `hasManyThrough`, and Doctrine's `OneToMany` and `ManyToMany`) are typed as the related model when looped over or taken with `->first()`.
+  - A relation method with no return type is typed as its relation.
+  - A model's own collection class, from `#[CollectedBy]` or `newCollection()`, types its relations, `->get()` and `::all()`.
+- **Doctrine entities mapped in XML** get their property types from the mapping, as attribute mappings already did.
+- **Symfony services follow the active environment**: the environment your `.env` files select with `APP_ENV` (default `dev`). Services under `when@<env>`, per-environment config files, `#[When]`, `#[WhenNot]` and `#[AsAlias(when: …)]` are bound only in their environment, so navigation through an autowired interface reaches the service that environment uses.
+- **Symfony services registered by the app's bundles** are known (`form.factory`, `router`, and each bundle's own services). `$container->get('form.factory')` is typed, and go to definition on the id opens the bundle's registration. The app's own configuration still overrides a bundle's, and a bundle enabled only in some environments counts only in those.
+- **Magento `di.xml` preferences**: a method an interface doesn't declare is found on the class `di.xml` prefers for it, for go to definition, hover and the unknown-member check (`$this->getRequest()->isAjax()` reaches `Request\Http`). Find references on a class lists where `di.xml` names it, so a plugin's references include the `<plugin>` that wires it.
+- **WordPress**:
+  - Framework auto-detection recognises a WordPress site, a plugin or theme opened on its own, and a project that requires the WordPress stubs or core through Composer. `framework` also accepts `wordpress`.
+  - `global $wpdb;` and WordPress's other globals (`$wp_query`, `$post`, `$current_user`, …) have their types, so their members complete, hover and go to their definition.
+  - WP-CLI's API (`WP_CLI`, `WP_CLI\Formatter`, the `WP_CLI\Utils` functions) is known even when WP-CLI isn't installed in the project. A WP-CLI the project installs is used instead.
+  - Sites without a root `composer.json` get the Composer dependencies bundled by their plugins and themes indexed.
+- **Nix**: install with `nix profile install github:Tusk-PHP/lsp`, or use the flake as an input. Nix builds report a version that names the release they follow (`0.20.0-unstable-1a2b3c4`), and Intel Macs are supported.
+- **Benchmark**: reports include each server's **settled RSS**, its memory once indexing has finished, and `bench/passmarks.json` can hold a reference app to a `maxSettledRssMB`. A release tag whose message contains `[bench]` benchmarks the release against the other servers on GitHub Actions.
+
+### Changed
+
+- **Magento templates' `@var $block \Class` comments**, written name first, now type the variable, as PHPStan and PhpStorm read them.
+- **Relation paths** like `with('products.reviews')` are checked past their first relation, and aggregates such as `withSum('products', 'price')` check and complete the related model's columns. Nothing is reported past a relation whose model can't be told, such as `morphTo`.
+
+### Fixed
+
+- Projects opened through a symbolic link (for example `tusk-php check --root /path/to/link`) are indexed and checked. Before, they held no files and `check` reported success.
+- `undefined-variable` stays quiet at the top level of templates written in PHP throughout, such as WooCommerce's plain-text emails, whose variables are set by the file that includes them.
+- `unused-import` and Organize Imports read each namespace block of a file through its own imports.
+- A static call is no longer flagged as an unknown member after `method_exists('SomeClass', 'method')` checks for it.
+- A race at startup could report a false unknown member on an Eloquent model while its database columns were still being read.
+- New and deleted Blade views and new translation keys show up in completion and go to definition without a restart, and `config()` completion picks up the config of packages installed with `composer require`.
+- Quoted class names and aliases in Symfony service YAML resolve when they use YAML escapes.
+
 ## [0.19.0] - 2026-12-09
 
 Thanks to [@stubbedev](https://github.com/stubbedev), who contributed most of this release.
