@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Tusk-PHP/lsp/internal/framework/wordpress"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 )
 
@@ -474,10 +475,12 @@ func DetectFramework(rootPath string) string {
 			fileExists(filepath.Join(rootPath, "symfony.lock"))) {
 		return "symfony"
 	}
+	wordpressPackage := false
 	composerPath := filepath.Join(rootPath, "composer.json")
 	if data, err := os.ReadFile(composerPath); err == nil {
 		var composer struct {
-			Require map[string]string `json:"require"`
+			Require    map[string]string `json:"require"`
+			RequireDev map[string]string `json:"require-dev"`
 		}
 		if json.Unmarshal(data, &composer) == nil {
 			if _, ok := composer.Require["laravel/framework"]; ok {
@@ -491,11 +494,24 @@ func DetectFramework(rootPath string) string {
 					return "magento"
 				}
 			}
+			// The WordPress stubs are usually a development requirement.
+			for _, pkg := range wordpress.ComposerPackages {
+				_, inRequire := composer.Require[pkg]
+				_, inRequireDev := composer.RequireDev[pkg]
+				if inRequire || inRequireDev {
+					wordpressPackage = true
+				}
+			}
 		}
 	}
 	// Magento 2 itself, and stores installed from its repository.
 	if fileExists(filepath.Join(rootPath, "bin", "magento")) && fileExists(filepath.Join(rootPath, "app", "etc", "di.xml")) {
 		return "magento"
+	}
+	// WordPress comes last: a Laravel, Symfony or Magento project that also
+	// requires a WordPress package is still detected as itself.
+	if wordpressPackage || wordpress.IsSite(rootPath) || wordpress.IsPluginOrTheme(rootPath) {
+		return "wordpress"
 	}
 	return "none"
 }

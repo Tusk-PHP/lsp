@@ -9,7 +9,7 @@ Back to the [README](../README.md).
 | `tuskPhpLsp.enable` | `true` | Enable/disable the extension |
 | `tuskPhpLsp.executablePath` | `""` | Custom path to the binary |
 | `tuskPhpLsp.phpVersion` | `"8.6"` | Target PHP version (`7.4`, `8.0`-`8.6`), used when `composer.json` requires none. It decides which builtins exist and how files are parsed; without it the `php` on your PATH decides; with neither, builtins follow `8.6` and any version from `7.4` to `8.6` may be parsed. With a `composer.json` PHP constraint, builtins follow the oldest version it admits, and files are parsed with the versions it admits. Where several versions are possible, each file is first parsed as the newest one it has no syntax error on, or as the newest when it has errors on all of them; after an edit it keeps that version, and moves to the newest once that parses it without errors. |
-| `tuskPhpLsp.framework` | `"auto"` | Framework: `auto`, `laravel`, `symfony`, `magento`, `none` |
+| `tuskPhpLsp.framework` | `"auto"` | Framework: `auto`, `laravel`, `symfony`, `magento`, `wordpress`, `none` |
 | `tuskPhpLsp.diagnostics.enable` | `true` | Enable diagnostics |
 | `tuskPhpLsp.diagnostics.phpstan.enable` | `true` | Run PHPStan on save |
 | `tuskPhpLsp.diagnostics.pint.enable` | `true` | Run Laravel Pint on save |
@@ -65,7 +65,7 @@ Create `.tusk-php.json` in your project root for settings everyone who opens the
 
 A key in `.tusk-php.json` that the server doesn't know, at any depth, is ignored and reported by name, so a typo or a removed setting doesn't go unnoticed. The editor shows `Tusk PHP skipped part of its configuration: unknown setting "inlayHints.paramNames" is ignored`, and `tusk-php check` prints `skipped part of the configuration: unknown setting "inlayHints.paramNames" is ignored` on stderr. Key names match regardless of case. Rule names under `diagnosticRules` are checked as described below, and the options a client sends in `initializationOptions` aren't checked.
 
-All diagnostic rules are enabled by default. Set a rule to `false` (or `"off"`) to disable it, or to `"error"`, `"warning"`, `"info"` or `"hint"` to change its severity. A rule name or severity that doesn't exist is an error: the editor shows it, and `tusk-php check` stops with it. Every rule, and how to turn off PHPStan and Pint, is in [Diagnostics](diagnostics.md). Framework is auto-detected from `artisan` (Laravel), `bin/console` (Symfony), `bin/magento` (Magento 2), or `composer.json`.
+All diagnostic rules are enabled by default. Set a rule to `false` (or `"off"`) to disable it, or to `"error"`, `"warning"`, `"info"` or `"hint"` to change its severity. A rule name or severity that doesn't exist is an error: the editor shows it, and `tusk-php check` stops with it. Every rule, and how to turn off PHPStan and Pint, is in [Diagnostics](diagnostics.md). Framework is auto-detected from `artisan` (Laravel), `bin/console` (Symfony), `bin/magento` (Magento 2), WordPress's own files, a plugin or theme header (WordPress), or `composer.json`.
 
 ### PHPStan and Pint runs
 
