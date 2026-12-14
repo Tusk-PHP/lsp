@@ -208,12 +208,19 @@ func readJSON(path string, v interface{}) error {
 	return nil
 }
 
-// expandVars substitutes {{root}}, {{workspace}}, {{storage}} and {{tools}}.
+// envVar matches {{env:NAME}}, which expands to the environment variable NAME
+// (empty when unset), so a secret such as a licence key never sits in a file.
+var envVar = regexp.MustCompile(`\{\{env:([A-Za-z_][A-Za-z0-9_]*)\}\}`)
+
+// expandVars substitutes {{root}}, {{workspace}}, {{storage}}, {{tools}} and
+// {{env:NAME}}.
 func expandVars(s string, vars map[string]string) string {
 	for k, v := range vars {
 		s = strings.ReplaceAll(s, "{{"+k+"}}", v)
 	}
-	return s
+	return envVar.ReplaceAllStringFunc(s, func(m string) string {
+		return os.Getenv(envVar.FindStringSubmatch(m)[1])
+	})
 }
 
 func expandSlice(in []string, vars map[string]string) []string {

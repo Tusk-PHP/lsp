@@ -102,3 +102,39 @@ jobs:
     secrets:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+  # Benchmarks run once per release, and only when the release can change the
+  # numbers: tag it with `[bench]` in the tag message
+  # (git tag -a 0.20.0 -m "0.20.0 [bench]").
+  bench-gate:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.tag.outputs.run }}
+    steps:
+      - name: Read the tag message
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          ref="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}")"
+          message=""
+          if [[ "$(jq -r .object.type <<< "$ref")" == "tag" ]]; then
+            message="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/$(jq -r .object.sha <<< "$ref")" --jq .message)"
+          fi
+          if grep -qF '[bench]' <<< "$message"; then echo "run=true"; else echo "run=false"; fi >> "$GITHUB_OUTPUT"
+
+  bench:
+    needs: bench-gate
+    if: ${{ needs.bench-gate.outputs.run == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/bench.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      INTELEPHENSE_LICENCE_KEY: ${{ secrets.INTELEPHENSE_LICENCE_KEY }}

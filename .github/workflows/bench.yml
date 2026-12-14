@@ -1,0 +1,126 @@
+name: Benchmark
+
+# Compares one release of Tusk PHP with the other PHP language servers on the
+# reference apps and the two fixtures, as in the README's benchmark tables.
+#
+# It runs once per release, and only for a release whose tag message contains
+# `[bench]` (release.yml starts it), or by hand from the Actions tab for any
+# released tag. The harness and the questions come from the workflow's own
+# commit; the server is built from the tag, so an older release can be
+# measured with today's suite.
+#
+# Intelephense runs licensed when the INTELEPHENSE_LICENCE_KEY secret is set.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      INTELEPHENSE_LICENCE_KEY:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to benchmark, such as 0.19.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    name: Benchmark ${{ inputs.tag }} (${{ matrix.workspace }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      # One workspace per job: every server in a job runs on the same machine,
+      # one after another, so each row of the tables is a fair comparison.
+      matrix:
+        workspace: [filament, sylius, woocommerce, mageos, symfony, diagnostics]
+
+    steps:
+      - name: Checkout the harness
+        uses: actions/checkout@v5
+
+      - name: Checkout the release
+        uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          path: .release-src
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Cache the reference app
+        if: ${{ !contains(fromJSON('["symfony", "diagnostics"]'), matrix.workspace) }}
+        uses: actions/cache@v4
+        with:
+          path: testdata/${{ matrix.workspace }}
+          key: field-${{ matrix.workspace }}-${{ hashFiles('testdata/field/manifest.json', 'testdata/field/locks/**', format('scripts/fetch-{0}.sh', matrix.workspace), 'scripts/lib/reference-app.sh') }}
+
+      - name: Fetch the workspace
+        env:
+          WORKSPACE: ${{ matrix.workspace }}
+        run: |
+          case "$WORKSPACE" in
+            symfony) composer install --working-dir testdata/symfony --no-interaction --no-progress --prefer-dist --no-scripts ;;
+            diagnostics) ;;
+            *) bash "scripts/fetch-$WORKSPACE.sh" ;;
+          esac
+
+      - name: Build the release
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p build
+          cd .release-src
+          CGO_ENABLED=0 go build -ldflags="-s -w -X main.version=${TAG}" -trimpath -o "$GITHUB_WORKSPACE/build/tusk-php" ./cmd/tusk-php/
+          "$GITHUB_WORKSPACE/build/tusk-php" --version || true
+
+      - name: Install the other servers
+        run: bash bench/tools/install.sh
+
+      - name: Benchmark
+        env:
+          INTELEPHENSE_LICENCE_KEY: ${{ secrets.INTELEPHENSE_LICENCE_KEY }}
+        run: go run ./bench/lspbench -workspaces ${{ matrix.workspace }}
+
+      - name: Summarise
+        if: always()
+        env:
+          LICENSED: ${{ secrets.INTELEPHENSE_LICENCE_KEY != '' }}
+        run: |
+          {
+            echo "Intelephense licensed: $LICENSED"
+            echo
+            cat bench/results/*/report.md 2>/dev/null || echo "No report was written."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-${{ inputs.tag }}-${{ matrix.workspace }}
+          path: bench/results/
+          if-no-files-found: ignore

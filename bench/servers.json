@@ -30,14 +30,15 @@
     "initializationOptions": {
       "storagePath": "{{storage}}",
       "clearCache": true,
-      "globalStoragePath": "{{storage}}"
+      "globalStoragePath": "{{storage}}",
+      "licenceKey": "{{env:INTELEPHENSE_LICENCE_KEY}}"
     },
     "resetPaths": ["{{storage}}"],
     "readySignals": [
       { "type": "notification", "method": "indexingEnded" }
     ],
     "readyTimeoutSec": 300,
-    "notes": "Run without a licence key, so only free-tier features are measured. Premium adds rename, code actions and finding implementations."
+    "notes": "Licensed when INTELEPHENSE_LICENCE_KEY is set (as in the release benchmark); without it only free-tier features are measured, and rename, code actions and finding implementations are scored n/a."
   },
   {
     "id": "phpactor",
