@@ -207,3 +207,23 @@ func TestCheckUsesTheConfigFilesPHPVersion(t *testing.T) {
 		t.Errorf(".tusk-php.json's phpVersion applies when composer.json names none: %+v %v", profile, err)
 	}
 }
+
+// A root that is a symbolic link to the project is checked as the project
+// itself, with paths relative to the link (Tusk-PHP/lsp#460).
+func TestCheckSymlinkedRoot(t *testing.T) {
+	project := writeProject(t, map[string]string{
+		"composer.json": `{"autoload": {"psr-4": {"App\\": "src/"}}}`,
+		"src/Bad.php":   "<?php\nnamespace App;\nclass Bad {\n    public function run(): int\n    {\n        return $missing;\n    }\n}\n",
+	})
+	link := filepath.Join(t.TempDir(), "app")
+	if err := os.Symlink(project, link); err != nil {
+		t.Skipf("symbolic links unavailable: %v", err)
+	}
+
+	want := "src/Bad.php:6:16: warning undefined-variable: Undefined variable $missing\n"
+	for _, args := range [][]string{{"--root", link}, {"--root", link, "src"}} {
+		if code, out, _ := check(t, args...); code != 1 || out != want {
+			t.Errorf("check %v: exit %d, output\n%s\nwant exit 1 and\n%s", args, code, out, want)
+		}
+	}
+}
