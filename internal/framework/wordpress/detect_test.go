@@ -52,3 +52,74 @@ func TestIsPluginOrThemeReadsTheTopLevelOnly(t *testing.T) {
 		t.Error("a plugin header in a subfolder made the root a plugin")
 	}
 }
+
+func writeTree(t *testing.T, files map[string]string) string {
+	t.Helper()
+	root := t.TempDir()
+	for name, body := range files {
+		path := filepath.Join(root, name)
+		if strings.HasSuffix(name, "/") {
+			if err := os.MkdirAll(path, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+// A site has WordPress's own files at its top level, or in src/ in a
+// wordpress-develop checkout; both of them, and as files.
+func TestIsSite(t *testing.T) {
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  bool
+	}{
+		{"site", map[string]string{"wp-settings.php": "<?php\n", "wp-includes/version.php": "<?php\n"}, true},
+		{"wordpress-develop", map[string]string{"src/wp-settings.php": "<?php\n", "src/wp-includes/version.php": "<?php\n"}, true},
+		{"no version.php", map[string]string{"wp-settings.php": "<?php\n"}, false},
+		{"no wp-settings.php", map[string]string{"wp-includes/version.php": "<?php\n"}, false},
+		{"folders by those names", map[string]string{"wp-settings.php/": "", "wp-includes/version.php/": ""}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := IsSite(writeTree(t, tc.files)); got != tc.want {
+				t.Errorf("IsSite = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// A plugin has a plugin header in a top-level PHP file, a theme a theme
+// header in style.css; anything else, or a root that can't be read, is
+// neither.
+func TestIsPluginOrTheme(t *testing.T) {
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  bool
+	}{
+		{"plugin", map[string]string{"readme.txt": "Plugin Name: no", "index.php": "<?php\n", "acme.PHP": "<?php\n/* Plugin Name: Acme */\n"}, true},
+		{"theme", map[string]string{"style.css": "/*\nTheme Name: Acme\n*/\n"}, true},
+		{"plain project", map[string]string{"index.php": "<?php\necho 'hi';\n", "src/": ""}, false},
+		{"style.css without a theme header", map[string]string{"style.css": "body { margin: 0; }\n"}, false},
+		{"style.css that is a folder", map[string]string{"style.css/": ""}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := IsPluginOrTheme(writeTree(t, tc.files)); got != tc.want {
+				t.Errorf("IsPluginOrTheme = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	if IsPluginOrTheme(filepath.Join(t.TempDir(), "missing")) {
+		t.Error("a root that doesn't exist is a plugin or theme")
+	}
+}
