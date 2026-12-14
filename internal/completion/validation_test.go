@@ -306,6 +306,23 @@ func readURIText(t testing.TB) func(uri string) string {
 	}
 }
 
+// A file whose only validation call is written with a qualified name still
+// gets rule completion: the token gate reads the name's last segment.
+func TestValidationRuleCompletionWithQualifiedNames(t *testing.T) {
+	p := validationProvider(t)
+	for name, tc := range map[string]struct{ src, want string }{
+		"fully qualified facade": {"<?php\nnamespace App\\Http\\Controllers;\n\nclass PostController\n{\n    public function store($request)\n    {\n        \\Illuminate\\Support\\Facades\\Validator::make($request->all(), ['title' => 'requ|^']);\n    }\n}\n", "required required_if"},
+		"fully qualified helper": {"<?php\nnamespace App\\Http\\Controllers;\n\nclass PostController\n{\n    public function store($request)\n    {\n        \\validator($request->all(), ['title' => 'i|^']);\n    }\n}\n", "in"},
+		"livewire attribute":     {"<?php\nnamespace App\\Livewire;\n\nclass CreatePost extends \\Livewire\\Component\n{\n    #[\\Livewire\\Attributes\\Validate('string|ma|^')]\n    public $title = '';\n}\n", "max"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := labels(completeValidationAtMarker(t, p, tc.src)); got != tc.want {
+				t.Errorf("got  %q\nwant %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestValidationRuleCompletionInLivewire(t *testing.T) {
 	p := validationProvider(t)
 	const component = `<?php

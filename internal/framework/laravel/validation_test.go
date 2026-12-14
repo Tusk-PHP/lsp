@@ -435,12 +435,16 @@ func TestValidationRuleAt(t *testing.T) {
 
 func TestMayValidate(t *testing.T) {
 	for src, want := range map[string]bool{
-		"<?php $request->validate([]);":          true,
-		"<?php function rules() {}":              true,
-		"<?php protected $rules = ['a' => 'x'];": true,
-		"<?php Validator::make($a, $b);":         true,
-		"<?php $x = 'validate'; // validate":     false,
-		"<?php $user->save(['name' => 'x|y']);":  false,
+		"<?php $request->validate([]);":                                  true,
+		"<?php function rules() {}":                                      true,
+		"<?php protected $rules = ['a' => 'x'];":                         true,
+		"<?php Validator::make($a, $b);":                                 true,
+		"<?php $x = 'validate'; // validate":                             false,
+		"<?php $user->save(['name' => 'x|y']);":                          false,
+		"<?php \\Illuminate\\Support\\Facades\\Validator::make($a, $b);": true,
+		"<?php Facades\\Validator::make($a, $b);":                        true,
+		"<?php \\validator($a, $b);":                                     true,
+		"<?php \\App\\Support\\Mailer::send($a);":                        false,
 	} {
 		if got := MayValidate(lexer.LexSource(src, token.Latest), src); got != want {
 			t.Errorf("MayValidate(%q) = %v", src, got)

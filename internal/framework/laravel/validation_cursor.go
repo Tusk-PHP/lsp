@@ -46,8 +46,14 @@ func MayValidate(tokens []lexer.Token, src string) bool {
 		text := t.Text(src)
 		switch t.Kind {
 		case token.Identifier:
-			switch strings.ToLower(text) {
-			case "validate", "validatewithbag", "validateonly", "validator", "rules", "rule":
+			if validationName(text) {
+				return true
+			}
+		case token.NameQualified, token.NameFullyQualified:
+			// \Illuminate\Support\Facades\Validator::make(), \validator()
+			// and #[\Livewire\Attributes\Validate] are named by their last
+			// segment.
+			if validationName(text[strings.LastIndexByte(text, '\\')+1:]) {
 				return true
 			}
 		case token.Variable:
@@ -55,6 +61,16 @@ func MayValidate(tokens []lexer.Token, src string) bool {
 				return true
 			}
 		}
+	}
+	return false
+}
+
+// validationName reports whether an unqualified name is one MayValidate
+// looks for.
+func validationName(name string) bool {
+	switch strings.ToLower(name) {
+	case "validate", "validatewithbag", "validateonly", "validator", "rules", "rule":
+		return true
 	}
 	return false
 }
