@@ -518,11 +518,23 @@ func readPackageProvider(src string, grammars phpparser.GrammarRange) authOpen {
 	return open
 }
 
+// permissionPackages grant abilities from classes their service provider
+// only reaches through other objects, such as spatie/laravel-permission's
+// PermissionRegistrar calling Gate::before() in versions before 6, so
+// reading the provider can't see it. While one is installed, the app's
+// abilities aren't all known.
+var permissionPackages = []string{"spatie/laravel-permission", "silber/bouncer", "santigarcor/laratrust"}
+
 func readPackageProviders(rootPath string, autoload []composer.AutoloadEntry, grammarOf func(uri string) phpparser.GrammarRange) authOpen {
 	if _, err := os.Stat(filepath.Join(rootPath, "vendor", "composer", "installed.json")); err != nil {
 		return authOpen{abilities: true, middleware: true}
 	}
 	var open authOpen
+	for _, pkg := range composer.InstalledPackages(rootPath) {
+		if slices.Contains(permissionPackages, strings.ToLower(pkg.Name)) {
+			open.abilities = true
+		}
+	}
 	for _, provider := range composer.LaravelPackageProviders(rootPath) {
 		path, src, ok := readClassFile(provider, autoload)
 		if !ok {

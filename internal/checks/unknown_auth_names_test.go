@@ -406,3 +406,66 @@ function f(User $user, array $names) {
 		t.Errorf("no file has no findings: %v", findings)
 	}
 }
+
+// spatie/laravel-permission before 6 grants abilities from
+// PermissionRegistrar, which its provider only calls: the provider never
+// names the Gate. With the package installed, abilities stay open.
+func TestUnknownAbilitiesQuietWithAnOlderPermissionPackage(t *testing.T) {
+	src := authCheckUses + `
+function f(User $user) {
+    $user->can('edit articles');
+}
+`
+	provider := "<?php\nnamespace Spatie\\Permission;\n\nuse Illuminate\\Support\\ServiceProvider;\n\nclass PermissionServiceProvider extends ServiceProvider\n{\n    public function boot(PermissionRegistrar $permissionLoader)\n    {\n        $permissionLoader->registerPermissions();\n    }\n}\n"
+	for name, tc := range map[string]struct {
+		pkg  string
+		want int
+	}{
+		"spatie/laravel-permission 5": {"spatie/laravel-permission", 0},
+		"another package":             {"acme/pkg", 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			installed := `{"packages": [{"name": "` + tc.pkg + `", "autoload": {"psr-4": {"Spatie\\Permission\\": "src/"}}, "install-path": "../pkg", "extra": {"laravel": {"providers": ["Spatie\\Permission\\PermissionServiceProvider"]}}}]}`
+			fx := authFixture{files: map[string]string{
+				"vendor/composer/installed.json":               installed,
+				"vendor/pkg/src/PermissionServiceProvider.php": provider,
+			}}
+			if got := checkAuthNames(t, fx, src); len(got) != tc.want {
+				t.Errorf("got %v, want %d findings", findingTexts(src, got), tc.want)
+			}
+		})
+	}
+}
+
+// Every form of #[UsePolicy] names the policy that answers the model's
+// abilities, and one the server can't read keeps the ability unreported.
+func TestUnknownAbilityReadsEveryUsePolicyForm(t *testing.T) {
+	src := authCheckUses + `
+use App\Models\Article;
+function f(User $user, Article $article) {
+    $user->can('publish', $article);
+    $user->can('pubilsh', $article);
+}
+`
+	for name, tc := range map[string]struct {
+		attr string
+		want int
+	}{
+		"positional":      {"#[UsePolicy(Rules::class)]", 1},
+		"named class":     {"#[UsePolicy(class: Rules::class)]", 1},
+		"string":          {`#[UsePolicy('App\Authorization\Rules')]`, 1},
+		"fully qualified": {`#[\Illuminate\Database\Eloquent\Attributes\UsePolicy(\App\Authorization\Rules::class)]`, 1},
+		"unreadable":      {"#[UsePolicy(self::POLICY)]", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fx := authFixture{files: map[string]string{
+				"app/Models/Article.php":      "<?php\nnamespace App\\Models;\n\nuse App\\Authorization\\Rules;\nuse Illuminate\\Database\\Eloquent\\Attributes\\UsePolicy;\n\n" + tc.attr + "\nclass Article {}\n",
+				"app/Authorization/Rules.php": "<?php\nnamespace App\\Authorization;\nclass Rules {\n    public function publish($user, $article) {}\n}\n",
+			}}
+			got := checkAuthNames(t, fx, src)
+			if len(got) != tc.want {
+				t.Errorf("got %v, want %d findings (only pubilsh)", findingTexts(src, got), tc.want)
+			}
+		})
+	}
+}

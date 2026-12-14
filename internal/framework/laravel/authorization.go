@@ -79,7 +79,7 @@ type Authorization struct {
 	names             *authNames
 	// usePolicies is what each model's #[UsePolicy] attribute names, read
 	// for the index generation it was read from.
-	usePolicies      map[string]string
+	usePolicies      map[string]usePolicyResult
 	usePoliciesIndex uint64
 }
 
@@ -244,6 +244,11 @@ func (a *Authorization) UnknownAbility(name string, model ModelArg) bool {
 		if model.Class == "" {
 			return false
 		}
+		if _, unresolved := a.usePolicy(strings.TrimPrefix(model.Class, `\`)); unresolved {
+			// The model names its policy with #[UsePolicy] in a form not
+			// read: Gate asks that policy, not the guessed one.
+			return false
+		}
 		if policy := a.policyFor(names, model.Class); policy != "" {
 			if a.policyMethod(policy, name) != nil || !a.policyKnown(policy) {
 				return false
@@ -318,7 +323,7 @@ func (a *Authorization) policyFor(names *authNames, model string) string {
 	if policy, ok := names.policies[strings.ToLower(model)]; ok {
 		return policy
 	}
-	if policy := a.usePolicy(model); policy != "" {
+	if policy, _ := a.usePolicy(model); policy != "" {
 		return policy
 	}
 	for _, candidate := range guessPolicyNames(model) {
@@ -329,52 +334,69 @@ func (a *Authorization) policyFor(names *authNames, model string) string {
 	return ""
 }
 
+// usePolicyResult is what a model's #[UsePolicy] attribute names: the
+// policy's class, or unresolved when the model has the attribute but the
+// class it names can't be read.
+type usePolicyResult struct {
+	policy     string
+	unresolved bool
+}
+
 // usePolicy returns the policy a model names with #[UsePolicy], which Gate
-// checks before guessing a policy's name. It is kept for the index
+// checks before guessing a policy's name, and whether the model has the
+// attribute but its class couldn't be read. It is kept for the index
 // generation it was read from.
-func (a *Authorization) usePolicy(model string) string {
+func (a *Authorization) usePolicy(model string) (string, bool) {
 	generation := a.index.Generation()
 	a.mu.Lock()
 	if a.usePoliciesIndex != generation {
-		a.usePolicies, a.usePoliciesIndex = map[string]string{}, generation
+		a.usePolicies, a.usePoliciesIndex = map[string]usePolicyResult{}, generation
 	}
-	policy, ok := a.usePolicies[model]
+	result, ok := a.usePolicies[model]
 	a.mu.Unlock()
-	if ok {
-		return policy
+	if !ok {
+		result = a.readUsePolicy(model)
+		a.mu.Lock()
+		a.usePolicies[model] = result
+		a.mu.Unlock()
 	}
-	policy = a.readUsePolicy(model)
-	a.mu.Lock()
-	a.usePolicies[model] = policy
-	a.mu.Unlock()
-	return policy
+	return result.policy, result.unresolved
 }
 
-// readUsePolicy resolves the class a model's #[UsePolicy] attribute names
-// through the namespace block the model is declared in.
-func (a *Authorization) readUsePolicy(model string) string {
+// readUsePolicy resolves the class a model's #[UsePolicy] attribute names,
+// as UsePolicy's $class argument, by position or name: a ::class constant
+// resolved through the namespace block the model is declared in, or a
+// class name in a string.
+func (a *Authorization) readUsePolicy(model string) usePolicyResult {
 	sym := a.index.Lookup(model)
 	if sym == nil {
-		return ""
+		return usePolicyResult{}
 	}
 	attr := sym.Attribute(usePolicyAttribute)
 	if attr == nil {
-		return ""
+		return usePolicyResult{}
 	}
-	value, _ := attr.Args.Get("policy", 0)
+	unresolved := usePolicyResult{unresolved: true}
+	value, _ := attr.Args.Get("class", 0)
+	if quoted, ok := parser.StringLiteral(value); ok {
+		if name := strings.TrimPrefix(quoted, `\`); name != "" {
+			return usePolicyResult{policy: name}
+		}
+		return unresolved
+	}
 	name, ok := strings.CutSuffix(value, "::class")
 	if !ok || name == "" {
-		return ""
+		return unresolved
 	}
 	source := a.index.GetFileSource(sym.URI)
 	if source == "" {
-		return ""
+		return unresolved
 	}
 	ns := parser.ParseFileIn(source, a.grammarOf(sym.URI)).NamespaceAt(sym.Range.Start.Line, sym.Range.Start.Character)
 	if ns == nil {
-		return ""
+		return unresolved
 	}
-	return ns.ResolveClassName(name)
+	return usePolicyResult{policy: ns.ResolveClassName(name)}
 }
 
 func guessPolicyNames(model string) []string {
