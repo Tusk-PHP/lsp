@@ -86,9 +86,9 @@ Zed (as a dev extension for now), Windows, building from source and every other 
 
 **Frameworks**
 - **Laravel**: container bindings, `config()`, `env()`, routes, views, translations, Gate abilities and middleware; Eloquent chains, relations, casts and scopes; Blade views, components and Livewire.
-- **Symfony**: services from YAML, PHP config and autowiring (`#[Autowire]`, `APP_ENV`), routes, console commands and translations.
-- **Magento 2**: generated factories and proxies, and `ObjectManager::get()`.
-- **WordPress** support is on its way to [1.0.0](https://github.com/Tusk-PHP/lsp/milestone/9).
+- **Symfony**: services from YAML, PHP config and autowiring (`#[Autowire]`, `APP_ENV`), including those your bundles register (`form.factory`, `router`, …); routes, console commands and translations.
+- **Magento 2**: generated factories and proxies, `ObjectManager::get()`, and `di.xml`: preferences answer an interface's missing methods, and references find the plugins and types it wires.
+- **WordPress**: sites, plugins and themes detected on their own; `global $wpdb` and core's other globals typed; WP-CLI's API known without installing it.
 
 **In your editor and beyond**
 - **VS Code**: bundled server, runs on vscode.dev and over Remote SSH, test coverage from Pest and PHPUnit Clover reports on hover and in a Show Test Coverage command, plus Restart and Re-index.
