@@ -165,8 +165,7 @@ func main() {
 			}
 			fmt.Printf("\n=== %s on %s ===\n", spec.ID, suite.Workspace)
 			run := runServer(spec, suite, root, fileCount, opts)
-			run.Error = redact(run.Error, opts.secrets)
-			run.StderrTail = redact(run.StderrTail, opts.secrets)
+			run = redactRun(run, opts.secrets)
 			rep.Runs = append(rep.Runs, run)
 			if run.Error != "" {
 				fmt.Printf("  ! %s\n", run.Error)
@@ -313,7 +312,7 @@ func runServer(spec ServerSpec, suite Suite, root string, fileCount int, opts op
 		}
 		res := sess.Run(c, suite.Workspace, opts.warmup, opts.repeat)
 		if opts.verbose {
-			fmt.Printf("  %-6s %-42s %s\n", res.Status, res.ID, res.Detail)
+			fmt.Printf("  %-6s %-42s %s\n", res.Status, res.ID, redact(res.Detail, opts.secrets))
 		}
 		run.Cases = append(run.Cases, res)
 	}

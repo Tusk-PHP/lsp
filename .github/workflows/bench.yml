@@ -101,10 +101,24 @@ jobs:
       - name: Install the other servers
         run: bash bench/tools/install.sh
 
-      - name: Benchmark
+      # The key goes through a file only this user can read, which lspbench
+      # deletes once read: a variable on the Benchmark step would sit in the
+      # /proc/<pid>/environ of the processes that start the servers.
+      - name: Hand over the Intelephense licence
         env:
-          INTELEPHENSE_LICENCE_KEY: ${{ secrets.INTELEPHENSE_LICENCE_KEY }}
-        run: go run ./bench/lspbench -workspaces ${{ matrix.workspace }}
+          KEY: ${{ secrets.INTELEPHENSE_LICENCE_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then
+            (umask 077; printf '%s' "$KEY" > "$RUNNER_TEMP/intelephense-licence")
+          fi
+
+      - name: Benchmark
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/intelephense-licence"' EXIT
+          if [ -f "$RUNNER_TEMP/intelephense-licence" ]; then
+            export INTELEPHENSE_LICENCE_KEY_FILE="$RUNNER_TEMP/intelephense-licence"
+          fi
+          go run ./bench/lspbench -workspaces ${{ matrix.workspace }}
 
       - name: Summarise
         if: always()
