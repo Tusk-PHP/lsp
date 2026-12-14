@@ -123,3 +123,19 @@ func TestIsPluginOrTheme(t *testing.T) {
 		t.Error("a root that doesn't exist is a plugin or theme")
 	}
 }
+
+// GlobalType gives the globals core sets up their fully qualified types, and
+// nothing for one it doesn't list.
+func TestGlobalType(t *testing.T) {
+	for name, want := range map[string]string{
+		"$wpdb":            `\wpdb`,
+		"$wp_filter":       `array<string, \WP_Hook>`,
+		"$wp_version":      "string",
+		"$wp_object_cache": "",
+		"$status":          "",
+	} {
+		if got := GlobalType(name); got != want {
+			t.Errorf("GlobalType(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
