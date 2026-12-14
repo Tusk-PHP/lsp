@@ -271,13 +271,17 @@ func (ws *Bootstrapped) WalkSources(dir string, visit func(path string, info fs.
 
 func walkSources(root, dir string, exclude excludeRules, visit func(path string, info fs.FileInfo) error) {
 	// filepath.Walk doesn't follow a symbolic link it starts at, so a root
-	// opened through one would hold no files. Such a link is walked through
+	// opened through one would hold no files. Such a root is walked through
 	// to its directory, and the paths it reports keep the link, as the
-	// editor and the command line name them.
+	// editor and the command line name them. Only the root is: a linked
+	// directory inside it stays unfollowed, as it is mid-walk, so a walk
+	// never leaves the project through one.
 	start := dir
-	if info, err := os.Lstat(dir); err == nil && info.Mode()&os.ModeSymlink != 0 {
-		if target, err := filepath.EvalSymlinks(dir); err == nil {
-			start = target
+	if dir == root {
+		if info, err := os.Lstat(dir); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			if target, err := filepath.EvalSymlinks(dir); err == nil {
+				start = target
+			}
 		}
 	}
 	_ = filepath.Walk(start, func(path string, info os.FileInfo, err error) error {
