@@ -220,7 +220,7 @@ The engine stays in this module. Moving it into a module or repository of its ow
 
 - **`config`** merges `.tusk-php.json` with the client's `initializationOptions` and detects the framework (`artisan`, `bin/console`, `bin/magento`, WordPress's own files or a plugin or theme header, or `composer.json`). Every option is in [docs/configuration.md](docs/configuration.md).
 - **`composer`** reads `composer.json`, `composer.lock` and `vendor/composer/installed.json`: autoload entries, the PHP version and extensions for the builtin profile, suggested packages, and Laravel/Symfony package discovery. `cardhover`, `lockfile` and `manifest` power hover and definition inside `composer.json`.
-- **`container`**: Laravel service providers (`bind`, `singleton`, …) and framework bindings; Symfony `services.yaml`, PHP config and `#[Autowire]`.
+- **`container`**: Laravel service providers (`bind`, `singleton`, …) and framework bindings; Symfony `services.yaml`, PHP config and `#[Autowire]`, and the service config of the bundles `config/bundles.php` enables (found from their classes in the index, read below the app's own config and only in the environments each bundle is enabled in).
 - **`models`**: Eloquent attributes, casts, relations, scopes and accessors; Doctrine entities; table columns from migrations (read from tokens) or, when configured, the live database; IDE helper files.
 - **`framework/laravel`**: routes, views and the data each view receives, translations, Blade components and provider registrations (directives, components, view namespaces), and call forwarding for facades and models.
 - **`framework/symfony`**: routes, translations and console commands.

@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	frameworkmagento "github.com/Tusk-PHP/lsp/internal/framework/magento"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
@@ -19,6 +22,9 @@ type sourcePhase uint8
 
 const (
 	phaseLaravelProvider sourcePhase = iota
+	// phaseSymfonyBundle is the app's bundles' own service configuration,
+	// applied first so the app's configuration overrides it.
+	phaseSymfonyBundle
 	phaseSymfonyServicesYAML
 	phaseSymfonyServicesPHP
 	phaseSymfonyAttributeAlias
@@ -47,6 +53,8 @@ type source struct {
 func (ca *ContainerAnalyzer) Analyze() error {
 	seq := ca.seq.Add(1)
 	env, err := ca.readEnvironment()
+	bundles := ca.findBundleDirs()
+	ca.bundleDirs.Store(&bundles)
 	ca.storeAll(seq, env, ca.readAll(seq))
 	ca.loadMagentoDI()
 	return err
@@ -63,24 +71,46 @@ func (ca *ContainerAnalyzer) isDotenvFile(path string) bool {
 	return ca.framework == "symfony" && filepath.Dir(path) == filepath.Clean(ca.rootPath) && frameworksymfony.IsDotenvFile(filepath.Base(path))
 }
 
+// readAll reads and parses every file the bindings come from. A Symfony
+// app's bundles bring hundreds of service files, so they're parsed on one
+// worker per CPU.
 func (ca *ContainerAnalyzer) readAll(seq uint64) map[string]source {
-	found := make(map[string]source)
+	type file struct {
+		path  string
+		phase sourcePhase
+	}
+	var files []file
 	for _, dir := range ca.sourceDirs() {
 		filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return nil
 			}
-			phase, ok := ca.phaseOf(path)
-			if !ok {
-				return nil
+			if phase, ok := ca.phaseOf(path); ok {
+				files = append(files, file{path, phase})
 			}
-			content, err := textpos.ReadText(path)
-			if err != nil {
-				return nil
-			}
-			found[path] = source{seq: seq, parts: ca.parse(phase, path, content)}
 			return nil
 		})
+	}
+	parsed := make([]*source, len(files))
+	next := atomic.Int64{}
+	var wg sync.WaitGroup
+	for range min(runtime.GOMAXPROCS(0), len(files)) {
+		wg.Go(func() {
+			for i := int(next.Add(1) - 1); i < len(files); i = int(next.Add(1) - 1) {
+				content, err := textpos.ReadText(files[i].path)
+				if err != nil {
+					continue
+				}
+				parsed[i] = &source{seq: seq, parts: ca.parse(files[i].phase, files[i].path, content)}
+			}
+		})
+	}
+	wg.Wait()
+	found := make(map[string]source, len(files))
+	for i, src := range parsed {
+		if src != nil {
+			found[files[i].path] = *src
+		}
 	}
 	return found
 }
@@ -113,9 +143,10 @@ func (ca *ContainerAnalyzer) Update(paths ...string) error {
 	changed := make(map[string]source, len(paths))
 	var env *string
 	var errs []error
-	diChanged := false
+	diChanged, bundlesChanged := false, false
 	for _, path := range paths {
 		path = filepath.Clean(path)
+		bundlesChanged = bundlesChanged || ca.isBundlesFile(path)
 		if ca.framework == "magento" && frameworkmagento.IsDIFile(path) {
 			diChanged = true
 			continue
@@ -142,6 +173,10 @@ func (ca *ContainerAnalyzer) Update(paths ...string) error {
 	ca.store(seq, env, changed)
 	if diChanged {
 		ca.loadMagentoDI()
+	}
+	if bundlesChanged {
+		// Other bundles are enabled: read their configuration instead.
+		errs = append(errs, ca.Analyze())
 	}
 	return errors.Join(errs...)
 }
@@ -206,7 +241,16 @@ func (ca *ContainerAnalyzer) sourceDirs() []string {
 	case "laravel":
 		return []string{ca.laravelProvidersDir()}
 	case "symfony":
-		return []string{ca.symfonyConfigDir(), ca.symfonySrcDir()}
+		dirs := []string{ca.symfonyConfigDir(), ca.symfonySrcDir()}
+		if bundles := ca.bundleDirs.Load(); bundles != nil {
+			for _, b := range *bundles {
+				// A bundle in src/ is walked with src/.
+				if !within(ca.symfonySrcDir(), b.dir) {
+					dirs = append(dirs, b.dir)
+				}
+			}
+		}
+		return dirs
 	}
 	return nil
 }
@@ -249,6 +293,13 @@ func (ca *ContainerAnalyzer) phaseOf(path string) (sourcePhase, bool) {
 		}
 	case "symfony":
 		configDir := ca.symfonyConfigDir()
+		if _, ok := ca.bundleOf(path); ok {
+			switch filepath.Ext(path) {
+			case ".php", ".yaml", ".yml":
+				return phaseSymfonyBundle, true
+			}
+			return 0, false
+		}
 		switch {
 		case filepath.Dir(path) == configDir && slices.Contains(symfonyServicesYAMLFiles, filepath.Base(path)):
 			return phaseSymfonyServicesYAML, true
@@ -270,6 +321,8 @@ func (ca *ContainerAnalyzer) parse(phase sourcePhase, path, content string) []pa
 	switch phase {
 	case phaseLaravelProvider:
 		return []part{{phase: phase, contribution: ca.parseLaravelProvider(path, content)}}
+	case phaseSymfonyBundle:
+		return ca.parseBundleConfig(path, content)
 	case phaseSymfonyServicesYAML:
 		return parseSymfonyServicesYAML(path, content)
 	case phaseSymfonyServicesPHP:
@@ -321,10 +374,12 @@ func compareWalkOrder(a, b string) int {
 type bindingSet struct {
 	bindings   map[string]*ServiceBinding
 	configured map[string]bool
+	// bundled holds the ids only a bundle's configuration has defined so far.
+	bundled map[string]bool
 }
 
 func newBindingSet(defaults []ServiceBinding) *bindingSet {
-	set := &bindingSet{bindings: make(map[string]*ServiceBinding, len(defaults)), configured: make(map[string]bool)}
+	set := &bindingSet{bindings: make(map[string]*ServiceBinding, len(defaults)), configured: make(map[string]bool), bundled: make(map[string]bool)}
 	for _, b := range defaults {
 		set.bindings[b.Abstract] = &b
 	}
@@ -434,6 +489,13 @@ type serviceDefinitions []serviceDefinition
 
 func (defs serviceDefinitions) apply(set *bindingSet) {
 	for _, d := range defs {
+		if set.bundled[d.id] {
+			// The app redefines a bundle's service: it's defined here now.
+			delete(set.bundled, d.id)
+			if b := set.bindings[d.id]; b != nil {
+				b.DefinitionURI, b.Source = "", ""
+			}
+		}
 		set.define(d)
 		set.configured[d.id] = true
 	}

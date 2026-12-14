@@ -43,6 +43,10 @@ type ContainerAnalyzer struct {
 	// magentoDI is what a Magento project's di.xml files say (magento.go).
 	magentoMu sync.Mutex
 	magentoDI atomic.Pointer[frameworkmagento.DIConfig]
+
+	// bundleDirs are the configuration folders of a Symfony app's bundles
+	// (symfony_bundles.go), found on each Analyze.
+	bundleDirs atomic.Pointer[[]bundleDir]
 }
 
 func NewContainerAnalyzer(index *symbols.Index, rootPath, framework string) *ContainerAnalyzer {
