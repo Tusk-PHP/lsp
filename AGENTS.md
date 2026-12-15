@@ -87,7 +87,7 @@ above it in this list**, never from a later one:
    closures, imports), `resolve` (types, PHPDoc, generics), `source` (what is under
    the cursor).
 4. **Project context:** `config`, `composer`, `coverage`, `framework/laravel`,
-   `framework/symfony`, `framework/magento`, `framework/wordpress`, `container`, `models`, `workspace`
+   `framework/symfony`, `framework/magento`, `framework/drupal`, `framework/wordpress`, `container`, `models`, `workspace`
    (builds the index for a root: files, Composer dependencies, framework analysis).
 5. **Features:** `completion`, `hover`, `analyzer` (definition, references,
    symbols, rename, signature help), `inlayhint`, `checks` (native rules, testable

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	"github.com/Tusk-PHP/lsp/internal/framework/wordpress"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 )
@@ -475,10 +476,11 @@ func DetectFramework(rootPath string) string {
 			fileExists(filepath.Join(rootPath, "symfony.lock"))) {
 		return "symfony"
 	}
-	wordpressPackage := false
+	drupalPackage, wordpressPackage := false, false
 	composerPath := filepath.Join(rootPath, "composer.json")
 	if data, err := os.ReadFile(composerPath); err == nil {
 		var composer struct {
+			Type       string            `json:"type"`
 			Require    map[string]string `json:"require"`
 			RequireDev map[string]string `json:"require-dev"`
 		}
@@ -492,6 +494,14 @@ func DetectFramework(rootPath string) string {
 			for _, pkg := range []string{"magento/framework", "magento/product-community-edition", "magento/product-enterprise-edition"} {
 				if _, ok := composer.Require[pkg]; ok {
 					return "magento"
+				}
+			}
+			drupalPackage = slices.Contains(drupal.ComposerTypes, composer.Type)
+			for _, pkg := range drupal.ComposerPackages {
+				_, inRequire := composer.Require[pkg]
+				_, inRequireDev := composer.RequireDev[pkg]
+				if inRequire || inRequireDev {
+					drupalPackage = true
 				}
 			}
 			// The WordPress stubs are usually a development requirement.
@@ -508,8 +518,14 @@ func DetectFramework(rootPath string) string {
 	if fileExists(filepath.Join(rootPath, "bin", "magento")) && fileExists(filepath.Join(rootPath, "app", "etc", "di.xml")) {
 		return "magento"
 	}
-	// WordPress comes last: a Laravel, Symfony or Magento project that also
-	// requires a WordPress package is still detected as itself.
+	// A Drupal site, or a module, theme, profile or recipe opened on its own.
+	// It comes after Symfony: Drupal is built from Symfony components, but an
+	// app with Symfony's console and framework bundle is Symfony.
+	if drupalPackage || drupal.IsSite(rootPath) || drupal.IsExtension(rootPath) {
+		return "drupal"
+	}
+	// WordPress comes last: a Laravel, Symfony, Magento or Drupal project that
+	// also requires a WordPress package is still detected as itself.
 	if wordpressPackage || wordpress.IsSite(rootPath) || wordpress.IsPluginOrTheme(rootPath) {
 		return "wordpress"
 	}
