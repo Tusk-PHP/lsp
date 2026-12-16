@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	"github.com/Tusk-PHP/lsp/internal/php/lexer"
 	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 )
@@ -278,5 +280,19 @@ func assertSelectionChainsNest(t *testing.T, source string) {
 		if failures >= 20 {
 			t.Fatal("too many failures")
 		}
+	}
+}
+
+func TestSelectionCrossedDelimiters(t *testing.T) {
+	src := "<?php #[A({[x)}]]"
+	cursors := selectionCursors{offsets: []uint32{12}, spans: make([][]ast.Span, 1)}
+	attachLexicalSpans(src, lexer.Lex(src, token.Latest), cursors)
+	var got []string
+	for _, span := range cursors.spans[0] {
+		got = append(got, src[span.Start:span.End])
+	}
+	want := []string{"({[x)", "{[x", "{[x)}", "[x)", "[x)}]", "x)}", "[A({[x)}]]", "A({[x)}]"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %q, want %q", got, want)
 	}
 }

@@ -116,3 +116,19 @@ func TestPositionsConvertWithTheSourcesTheyAreGiven(t *testing.T) {
 		t.Errorf("got %+v, want %+v", got[0].Range, want)
 	}
 }
+
+func TestCompletionRepeatedRanges(t *testing.T) {
+	span := func(start, end int) protocol.Range {
+		return protocol.Range{Start: protocol.Position{Character: start}, End: protocol.Position{Character: end}}
+	}
+	var items []protocol.CompletionItem
+	for i, r := range []protocol.Range{{}, span(12, 13), span(12, 13), span(15, 17), span(12, 13)} {
+		items = append(items, protocol.CompletionItem{TextEdit: &protocol.TextEdit{Range: r, NewText: string(rune('a' + i))}})
+	}
+	got := copyPositions().completionsOut(copyURI, items)
+	for i, want := range []protocol.Range{{}, span(11, 12), span(11, 12), span(14, 16), span(11, 12)} {
+		if edit := got[i].TextEdit; edit.Range != want || edit.NewText != items[i].TextEdit.NewText {
+			t.Errorf("item %d: got %+v, want range %+v", i, edit, want)
+		}
+	}
+}

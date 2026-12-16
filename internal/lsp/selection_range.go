@@ -136,7 +136,9 @@ func isProseNameRune(r rune) bool {
 }
 
 func attachLexicalSpans(source string, toks []lexer.Token, cursors selectionCursors) {
-	opens := make([]lexer.Token, 0, 16)
+	// Match the nearest opener of each kind even when delimiters cross
+	// in unfinished code. An unmatched closer never scans other stacks.
+	parens, braces, brackets := make([]uint32, 0, 16), make([]uint32, 0, 16), make([]uint32, 0, 16)
 	for i := 0; i < len(toks); i++ {
 		tok := toks[i]
 		if tok.Kind == token.ConstantString {
@@ -151,37 +153,35 @@ func attachLexicalSpans(source string, toks []lexer.Token, cursors selectionCurs
 			i = end
 			continue
 		}
-		var opener token.Kind
+		var stack *[]uint32
 		switch tok.Kind {
-		case token.LeftBrace, token.LeftParen, token.LeftBracket:
-			opens = append(opens, tok)
+		case token.LeftParen:
+			parens = append(parens, tok.Start)
 			continue
-		case token.Attribute:
-			tok.Kind, tok.Start = token.LeftBracket, tok.End-1
-			opens = append(opens, tok)
+		case token.LeftBrace:
+			braces = append(braces, tok.Start)
 			continue
-		case token.RightBrace:
-			opener = token.LeftBrace
+		case token.LeftBracket, token.Attribute:
+			// For #[ the opener is the bracket alone.
+			brackets = append(brackets, tok.End-1)
+			continue
 		case token.RightParen:
-			opener = token.LeftParen
+			stack = &parens
+		case token.RightBrace:
+			stack = &braces
 		case token.RightBracket:
-			opener = token.LeftBracket
+			stack = &brackets
 		default:
 			continue
 		}
-		at := -1
-		for j := len(opens) - 1; j >= 0; j-- {
-			if opens[j].Kind == opener {
-				at = j
-				break
-			}
-		}
-		if at < 0 {
+		if len(*stack) == 0 {
 			continue
 		}
-		cursors.attach(ast.Span{Start: opens[at].Start, End: tok.End})
-		cursors.attach(ast.Span{Start: opens[at].End, End: tok.Start})
-		opens = slices.Delete(opens, at, at+1)
+		last := len(*stack) - 1
+		start := (*stack)[last]
+		*stack = (*stack)[:last]
+		cursors.attach(ast.Span{Start: start, End: tok.End})
+		cursors.attach(ast.Span{Start: start + 1, End: tok.Start})
 	}
 }
 

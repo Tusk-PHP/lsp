@@ -136,10 +136,16 @@ func (p *positions) convertTextEdits(uri string, edits []protocol.TextEdit) ([]p
 }
 
 func (p *positions) completionsOut(uri string, items []protocol.CompletionItem) []protocol.CompletionItem {
+	// Blade suggestions often replace the same text. Reuse its UTF-16 range
+	// so each suggestion does not rewind the line cursor.
+	var prev, converted protocol.Range
 	out, _ := convertEach(items, func(item *protocol.CompletionItem) bool {
 		changed := false
 		if e := item.TextEdit; e != nil {
-			if r := p.rangeOut(uri, e.Range); r != e.Range {
+			if e.Range != prev {
+				prev, converted = e.Range, p.rangeOut(uri, e.Range)
+			}
+			if r := converted; r != e.Range {
 				item.TextEdit = &protocol.TextEdit{Range: r, NewText: e.NewText}
 				changed = true
 			}

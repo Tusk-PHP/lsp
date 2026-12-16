@@ -93,7 +93,9 @@ func BenchmarkCompletionsOut(b *testing.B) {
 	for _, bc := range []struct {
 		name string
 		line string
-	}{{"ascii", "<?php $x = 1; $shop->to"}, {"non-ascii", "<?php $é = 'Größe'; $shop->to"}} {
+	}{
+		{"long-unicode", "<?php $é = '" + strings.Repeat("x", 8192) + "'; $shop->to"},
+		{"ascii", "<?php $x = 1; $shop->to"}, {"non-ascii", "<?php $é = 'Größe'; $shop->to"}} {
 		b.Run(bc.name, func(b *testing.B) {
 			col := len(bc.line)
 			fresh := func() []protocol.CompletionItem {
