@@ -34,6 +34,7 @@ type Provider struct {
 	symfonyCommands     *frameworksymfony.CommandIndex
 	symfonyTemplates    *frameworksymfony.Templates
 	symfonyForms        *frameworksymfony.FormTypes
+	symfonyBundles      *frameworksymfony.BundleCatalog
 	validation          *frameworklaravel.ValidationRules
 	// lazyDocumentation and lazyDetail leave those properties of member
 	// items to completionItem/resolve, for clients that ask for them later.
@@ -100,6 +101,12 @@ func (p *Provider) SetSymfonyTemplates(templates *frameworksymfony.Templates) {
 // the name argument of a console application's find(), get() and has().
 func (p *Provider) SetSymfonyCommands(commands *frameworksymfony.CommandIndex) {
 	p.symfonyCommands = commands
+}
+
+// SetSymfonyBundles gives completion the routes the app imports from its
+// bundles, for route names.
+func (p *Provider) SetSymfonyBundles(bundles *frameworksymfony.BundleCatalog) {
+	p.symfonyBundles = bundles
 }
 
 // sanitizeCompletions is the authoritative post-processing step applied to every
@@ -319,7 +326,7 @@ func (p *Provider) completeSymfonyRouteNames(partial, quote string) []protocol.C
 		wrap = `"`
 	}
 
-	for _, route := range frameworksymfony.DiscoverRoutes(p.index) {
+	for _, route := range frameworksymfony.DiscoverRoutes(p.index, p.symfonyBundles) {
 		if lowerPartial != "" && !strings.HasPrefix(strings.ToLower(route.Name), lowerPartial) {
 			continue
 		}

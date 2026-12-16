@@ -212,5 +212,9 @@ func (s *Server) handleInitialized(msg *jsonRPCMessage) {
 		indexWg.Wait()
 		s.workspace.ScanSymfonyCommands()
 		s.workspace.ScanSymfonyMessageHandlers()
+		s.workspace.ScanSymfonyBundles()
+		if s.routeIndex == nil {
+			_ = s.workspace.ScanRoutes()
+		}
 	})
 }

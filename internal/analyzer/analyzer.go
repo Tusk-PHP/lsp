@@ -35,6 +35,7 @@ type Analyzer struct {
 	symfonyTemplates    *frameworksymfony.Templates
 	symfonyHandlers     *frameworksymfony.MessageHandlers
 	symfonyForms        *frameworksymfony.FormTypes
+	symfonyBundles      *frameworksymfony.BundleCatalog
 	// clientCommands lists the commands the client handles itself, from the
 	// clientCommands initialization option. Code actions whose result only
 	// makes sense client-side (e.g. copying to the clipboard) are offered only
@@ -95,6 +96,12 @@ func (a *Analyzer) SetSymfonyTemplates(templates *frameworksymfony.Templates) {
 // for the name argument of a console application's find(), get() and has().
 func (a *Analyzer) SetSymfonyCommands(commands *frameworksymfony.CommandIndex) {
 	a.symfonyCommands = commands
+}
+
+// SetSymfonyBundles gives go-to-definition the routes the app imports from
+// its bundles, for route names.
+func (a *Analyzer) SetSymfonyBundles(bundles *frameworksymfony.BundleCatalog) {
+	a.symfonyBundles = bundles
 }
 
 // SetClientCommands records the commands the client says it handles itself.
@@ -363,7 +370,7 @@ func (a *Analyzer) definitionForCallArg(r *resolve.Resolver, arg ast.CallArg, fi
 
 func (a *Analyzer) symfonyCallArgDefinition(r *resolve.Resolver, arg ast.CallArg, file *parser.FileNode) *protocol.Location {
 	if frameworksymfony.IsRouteNameArg(arg) {
-		if route := frameworksymfony.FindRoute(a.index, arg.Text); route != nil {
+		if route := frameworksymfony.FindRoute(a.index, a.symfonyBundles, arg.Text); route != nil {
 			return &protocol.Location{URI: route.URI, Range: route.DeclRange}
 		}
 	}

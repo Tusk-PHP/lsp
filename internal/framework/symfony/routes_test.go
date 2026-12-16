@@ -32,7 +32,7 @@ class ProductController
 }
 `, symbols.SourceProject)
 
-	routes := DiscoverRoutes(idx)
+	routes := DiscoverRoutes(idx, nil)
 	if len(routes) != 2 {
 		t.Fatalf("expected 2 routes, got %d", len(routes))
 	}
@@ -59,11 +59,11 @@ func TestDiscoverRoutesFromYAMLConfigImports(t *testing.T) {
   prefix: /api
 
 catalog:
-  resource: routes/catalog.yaml
+  resource: routing/catalog.yaml
   prefix: /shop
   name_prefix: shop_
 `)
-	mustWriteFile(t, filepath.Join(root, "config", "routes", "catalog.yaml"), `home:
+	mustWriteFile(t, filepath.Join(root, "config", "routing", "catalog.yaml"), `home:
   path: /
 `)
 
@@ -88,7 +88,7 @@ class ProductController
 	idx := symbols.NewIndex()
 	idx.IndexFileWithSource(symbols.PathToURI(controllerPath), controllerSource, symbols.SourceProject)
 
-	routes := DiscoverRoutes(idx)
+	routes := DiscoverRoutes(idx, nil)
 	if len(routes) != 3 {
 		t.Fatalf("expected 3 routes, got %d", len(routes))
 	}
@@ -137,7 +137,7 @@ class ProductController
 	idx := symbols.NewIndex()
 	idx.IndexFileWithSource(symbols.PathToURI(controllerPath), controllerSource, symbols.SourceProject)
 
-	routes := DiscoverRoutes(idx)
+	routes := DiscoverRoutes(idx, nil)
 	if len(routes) != 2 {
 		t.Fatalf("expected 2 routes, got %d", len(routes))
 	}
@@ -191,7 +191,7 @@ class DashboardController
 	idx.IndexFileWithSource(symbols.PathToURI(kernel), "<?php\nnamespace App;\nclass Kernel {}\n", symbols.SourceProject)
 
 	got := map[string]string{}
-	for _, route := range DiscoverRoutes(idx) {
+	for _, route := range DiscoverRoutes(idx, nil) {
 		got[route.Name] = route.Path
 	}
 	if got["admin_dashboard"] != "/admin/dashboard" {
@@ -296,7 +296,7 @@ class DashboardController
 			idx.IndexFile(symbols.PathToURI(controller), source)
 		}
 		got := map[string]string{}
-		for _, route := range DiscoverRoutes(idx) {
+		for _, route := range DiscoverRoutes(idx, nil) {
 			got[route.Name] = route.Path
 		}
 		return got

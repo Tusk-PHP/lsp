@@ -65,8 +65,10 @@ type xmlImport struct {
 }
 
 // DiscoverRoutes scans indexed project PHP sources and Symfony route config
-// files, then returns named routes discovered from both sources.
-func DiscoverRoutes(index *symbols.Index) []Route {
+// files, then returns named routes discovered from both sources. Routes the
+// app imports from its bundles (`@SomeBundle/...`) come from bundles, as its
+// last Scan read them; with a nil catalog they are left out.
+func DiscoverRoutes(index *symbols.Index, bundles *BundleCatalog) []Route {
 	if index == nil {
 		return nil
 	}
@@ -78,7 +80,7 @@ func DiscoverRoutes(index *symbols.Index) []Route {
 		}
 		merged[route.Name] = route
 	}
-	for _, route := range discoverConfigRoutes(index) {
+	for _, route := range discoverConfigRoutes(index, bundles) {
 		if route.Name == "" {
 			continue
 		}
@@ -111,24 +113,6 @@ func discoverAttributeRoutes(index *symbols.Index) []Route {
 		}
 		routes = append(routes, discoverRoutesInFile(uri, source, index.GrammarOf(uri))...)
 	}
-	return routes
-}
-
-func discoverConfigRoutes(index *symbols.Index) []Route {
-	var routes []Route
-	visited := make(map[string]bool)
-
-	for _, root := range discoverSymfonyRoots(index) {
-		configDir := filepath.Join(root, "config")
-		for _, name := range []string{"routes.yaml", "routes.yml", "routes.xml"} {
-			path := filepath.Join(configDir, name)
-			if _, err := os.Stat(path); err != nil {
-				continue
-			}
-			routes = append(routes, discoverRoutesFromConfigPath(path, "", "", visited, index)...)
-		}
-	}
-
 	return routes
 }
 
@@ -174,114 +158,10 @@ func discoverSymfonyRoots(index *symbols.Index) []string {
 	return roots
 }
 
-func discoverRoutesFromConfigPath(path, pathPrefix, namePrefix string, visited map[string]bool, index *symbols.Index) []Route {
-	cleanPath := filepath.Clean(path)
-	if visited[cleanPath] {
-		return nil
-	}
-	visited[cleanPath] = true
-
-	content, err := textpos.ReadText(cleanPath)
-	if err != nil {
-		return nil
-	}
-
-	var entries []routeConfigEntry
-	switch strings.ToLower(filepath.Ext(cleanPath)) {
-	case ".yaml", ".yml":
-		entries = parseYAMLRouteConfig(cleanPath, content)
-	case ".xml":
-		entries = parseXMLRouteConfig(cleanPath, content)
-	default:
-		return nil
-	}
-
-	var routes []Route
-	baseDir := filepath.Dir(cleanPath)
-	for _, entry := range entries {
-		entryPathPrefix := joinRoutePath(pathPrefix, entry.Prefix)
-		entryNamePrefix := namePrefix + entry.NamePrefix
-
-		if entry.IsImport {
-			resourcePath := filepath.Clean(filepath.Join(baseDir, entry.Resource))
-			routes = append(routes, discoverRoutesFromResource(resourcePath, entry.Type, entryPathPrefix, entryNamePrefix, visited, index)...)
-			continue
-		}
-
-		routes = append(routes, Route{
-			Name:      entryNamePrefix + entry.Name,
-			Path:      joinRoutePath(entryPathPrefix, entry.Path),
-			URI:       entry.URI,
-			NameRange: entry.DeclRange,
-			DeclRange: entry.DeclRange,
-		})
-	}
-
-	return routes
-}
-
-func discoverRoutesFromResource(path, resourceType, pathPrefix, namePrefix string, visited map[string]bool, index *symbols.Index) []Route {
-	info, err := os.Stat(path)
-	if err != nil {
-		return nil
-	}
-
-	if info.IsDir() {
-		if resourceType != "attribute" && resourceType != "" {
-			return nil
-		}
-		return discoverRoutesFromAttributeDir(path, pathPrefix, namePrefix, index)
-	}
-
-	ext := strings.ToLower(filepath.Ext(path))
-	switch ext {
-	case ".yaml", ".yml", ".xml":
-		return discoverRoutesFromConfigPath(path, pathPrefix, namePrefix, visited, index)
-	case ".php":
-		if resourceType != "attribute" && resourceType != "" {
-			return nil
-		}
-		return discoverRoutesFromAttributeFile(path, pathPrefix, namePrefix, index)
-	default:
-		return nil
-	}
-}
-
-func discoverRoutesFromAttributeDir(root, pathPrefix, namePrefix string, index *symbols.Index) []Route {
-	var routes []Route
-	filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info == nil || info.IsDir() || filepath.Ext(path) != ".php" {
-			return nil
-		}
-		routes = append(routes, discoverRoutesFromAttributeFile(path, pathPrefix, namePrefix, index)...)
-		return nil
-	})
-	return routes
-}
-
-func discoverRoutesFromAttributeFile(path, pathPrefix, namePrefix string, index *symbols.Index) []Route {
-	source, err := textpos.ReadText(path)
-	if err != nil {
-		return nil
-	}
-
-	uri := path
-	if abs, err := filepath.Abs(path); err == nil {
-		uri = symbols.PathToURI(abs)
-	}
-
-	routes := discoverRoutesInFile(uri, source, index.GrammarOf(uri))
-	for i := range routes {
-		routes[i].Name = namePrefix + routes[i].Name
-		routes[i].Path = joinRoutePath(pathPrefix, routes[i].Path)
-	}
-	return routes
-}
-
-func FindRoute(index *symbols.Index, name string) *Route {
-	for _, route := range DiscoverRoutes(index) {
+// FindRoute returns the route named name, or nil.
+func FindRoute(index *symbols.Index, bundles *BundleCatalog, name string) *Route {
+	for _, route := range DiscoverRoutes(index, bundles) {
 		if route.Name == name {
-			route := route
 			return &route
 		}
 	}
@@ -402,10 +282,26 @@ func parseYAMLRouteConfig(uri, source string) []routeConfigEntry {
 	lines := strings.Split(source, "\n")
 	var entries []routeConfigEntry
 
+	// Routes are the top-level keys, and the keys one level inside a
+	// `when@<env>:` block, whose routes are read in every environment.
+	level, inWhen := 0, false
 	for i := 0; i < len(lines); i++ {
 		line := lines[i]
 		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") || leadingIndent(line) != 0 {
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		indent := leadingIndent(line)
+		if indent == 0 {
+			level, inWhen = 0, false
+			if key, _, ok := splitYAMLKeyValue(trimmed); ok && strings.HasPrefix(trimYAMLScalar(key), "when@") {
+				level, inWhen = -1, true
+				continue
+			}
+		} else if inWhen && level == -1 {
+			level = indent
+		}
+		if indent != level {
 			continue
 		}
 
@@ -422,10 +318,10 @@ func parseYAMLRouteConfig(uri, source string) []routeConfigEntry {
 		entry := routeConfigEntry{
 			Name:      name,
 			URI:       symbols.PathToURI(uri),
-			DeclRange: textpos.Range{Start: textpos.Position{Line: i, Character: 0}, End: textpos.Position{Line: i, Character: len(name)}},
+			DeclRange: textpos.Range{Start: textpos.Position{Line: i, Character: indent}, End: textpos.Position{Line: i, Character: indent + len(name)}},
 		}
 
-		baseIndent := leadingIndent(line)
+		baseIndent := indent
 		for j := i + 1; j < len(lines); j++ {
 			childLine := lines[j]
 			childTrimmed := strings.TrimSpace(childLine)

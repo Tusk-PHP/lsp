@@ -23,7 +23,7 @@ func loneCRProject(t *testing.T) *symbols.Index {
 
 func TestRoutesFromFilesWithLoneCRsAreOnTheirLines(t *testing.T) {
 	lines := map[string]int{}
-	for _, route := range DiscoverRoutes(loneCRProject(t)) {
+	for _, route := range DiscoverRoutes(loneCRProject(t), nil) {
 		lines[route.Name] = route.NameRange.Start.Line
 	}
 	if lines["dashboard"] != 5 || lines["home"] != 4 {

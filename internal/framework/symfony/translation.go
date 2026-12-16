@@ -2,7 +2,6 @@ package symfony
 
 import (
 	"encoding/xml"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -30,15 +29,26 @@ type TranslationContext struct {
 	Quote   string // quote character used (' or ")
 }
 
-// TranslationResolver discovers and indexes Symfony translation keys from the
-// translations/ directory. It is nil-safe throughout.
+// TranslationResolver finds Symfony translation keys: the app's own, in its
+// translations/ directory (read on each call, so edits show at once), then
+// those of the bundles it enables, from a BundleCatalog. The app's
+// translation of a key overrides a bundle's, as in Symfony. It is nil-safe
+// throughout.
 type TranslationResolver struct {
 	rootPath string
+	bundles  *BundleCatalog
 }
 
 // NewTranslationResolver creates a resolver for the given project root.
 func NewTranslationResolver(rootPath string) *TranslationResolver {
 	return &TranslationResolver{rootPath: rootPath}
+}
+
+// SetBundles makes the resolver also find the keys of the bundles' catalogues.
+func (r *TranslationResolver) SetBundles(bundles *BundleCatalog) {
+	if r != nil {
+		r.bundles = bundles
+	}
 }
 
 // Matching returns the translation keys that start with ctx.Partial,
@@ -48,17 +58,25 @@ func (r *TranslationResolver) Matching(ctx *TranslationContext) []TranslationEnt
 		return nil
 	}
 	partial := strings.ToLower(ctx.Partial)
-	var matches []TranslationEntry
-	for _, entry := range r.uniqueEntries() {
-		if ctx.Domain != "" && entry.Domain != ctx.Domain {
-			continue
-		}
-		if partial != "" && !strings.HasPrefix(strings.ToLower(entry.Key), partial) {
-			continue
-		}
-		matches = append(matches, entry)
+	matches := func(entry TranslationEntry) bool {
+		return (ctx.Domain == "" || entry.Domain == ctx.Domain) &&
+			(partial == "" || strings.HasPrefix(strings.ToLower(entry.Key), partial))
 	}
-	return matches
+	var found []TranslationEntry
+	own := r.uniqueEntries()
+	ownKeys := make(map[string]bool, len(own))
+	for _, entry := range own {
+		ownKeys[entry.Key+"\x00"+entry.Domain] = true
+		if matches(entry) {
+			found = append(found, entry)
+		}
+	}
+	for _, entry := range r.bundles.Translations() {
+		if !ownKeys[entry.Key+"\x00"+entry.Domain] && matches(entry) {
+			found = append(found, entry)
+		}
+	}
+	return found
 }
 
 // Definition returns the entry that defines key, in any domain, or nil.
@@ -77,11 +95,22 @@ func (r *TranslationResolver) DefinitionInDomain(key, domain string) *Translatio
 			return &entry
 		}
 	}
+	if entry, ok := r.bundles.Translation(key, domain); ok {
+		return &entry
+	}
 	return nil
 }
 
 func (r *TranslationResolver) uniqueEntries() []TranslationEntry {
-	entries := r.discoverEntries()
+	if r.rootPath == "" {
+		return nil
+	}
+	return uniqueTranslations(catalogueEntries(filepath.Join(r.rootPath, "translations"), false))
+}
+
+// uniqueTranslations sorts entries by key and keeps one per key and domain,
+// preferring English.
+func uniqueTranslations(entries []TranslationEntry) []TranslationEntry {
 	if len(entries) == 0 {
 		return nil
 	}
@@ -120,37 +149,6 @@ func symfonyLocaleRank(locale string) int {
 		return 0
 	}
 	return 1
-}
-
-func (r *TranslationResolver) discoverEntries() []TranslationEntry {
-	if r.rootPath == "" {
-		return nil
-	}
-
-	translationsDir := filepath.Join(r.rootPath, "translations")
-	dirEntries, err := os.ReadDir(translationsDir)
-	if err != nil {
-		return nil
-	}
-
-	var entries []TranslationEntry
-	for _, de := range dirEntries {
-		if de.IsDir() {
-			continue
-		}
-		path := filepath.Join(translationsDir, de.Name())
-		name := de.Name()
-		ext := strings.ToLower(filepath.Ext(name))
-		switch ext {
-		case ".yaml", ".yml":
-			entries = append(entries, discoverYAMLTranslationEntries(path)...)
-		case ".php":
-			entries = append(entries, discoverPHPTranslationEntries(path)...)
-		case ".xlf", ".xliff":
-			entries = append(entries, discoverXLIFFTranslationEntries(path)...)
-		}
-	}
-	return entries
 }
 
 // parseSymfonyTranslationFilename parses a Symfony translation filename into

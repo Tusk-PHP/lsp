@@ -74,8 +74,12 @@ type Bootstrapped struct {
 	// SymfonyForms knows the options of the form types; nil unless the
 	// framework is Symfony.
 	SymfonyForms *frameworksymfony.FormTypes
-	SchemaCache  *models.SchemaCache
-	Schema       *models.Schema
+	// SymfonyBundles holds where the bundles the app enables live and the
+	// routes and translations they bring; nil unless the framework is
+	// Symfony. Filled by ScanSymfonyBundles once vendor/ is indexed.
+	SymfonyBundles *frameworksymfony.BundleCatalog
+	SchemaCache    *models.SchemaCache
+	Schema         *models.Schema
 	// Views, Translations, ArrayKeys and EnvKeys read what a Laravel app
 	// names outside its classes: views, translation keys, config files and
 	// dotenv keys. Refresh forgets what they read when it changes.
@@ -130,10 +134,12 @@ func New(opts Options) *Bootstrapped {
 	var templates *frameworksymfony.Templates
 	var handlers *frameworksymfony.MessageHandlers
 	var forms *frameworksymfony.FormTypes
+	var bundles *frameworksymfony.BundleCatalog
 	if opts.Framework == "symfony" {
 		commands = frameworksymfony.NewCommandIndex(index.GrammarOf)
 		templates = frameworksymfony.NewTemplates(opts.RootPath, index)
 		handlers = frameworksymfony.NewMessageHandlers()
+		bundles = frameworksymfony.NewBundleCatalog()
 		// The index holds an open file's unsaved text.
 		forms = frameworksymfony.NewFormTypes(index, func(uri string) (string, error) {
 			if src := index.GetFileSource(uri); src != "" {
@@ -172,6 +178,7 @@ func New(opts Options) *Bootstrapped {
 		SymfonyTemplates:       templates,
 		SymfonyMessageHandlers: handlers,
 		SymfonyForms:           forms,
+		SymfonyBundles:         bundles,
 		SchemaCache:            models.NewSchemaCache(),
 		Views:                  frameworklaravel.NewViews(opts.RootPath),
 		Translations:           frameworklaravel.NewTranslationResolver(opts.RootPath),
@@ -232,6 +239,7 @@ func (ws *Bootstrapped) Load(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	ws.ScanSymfonyBundles()
 	if err := ws.ScanRoutes(); err != nil {
 		return err
 	}
@@ -451,7 +459,7 @@ func (ws *Bootstrapped) ScanRoutes() error {
 		}
 	}
 	if ws.Framework == "symfony" {
-		ws.SymfonyRoutes = frameworksymfony.DiscoverRoutes(ws.Index)
+		ws.SymfonyRoutes = frameworksymfony.DiscoverRoutes(ws.Index, ws.SymfonyBundles)
 	}
 	return nil
 }
@@ -489,6 +497,16 @@ func (ws *Bootstrapped) AnalyzeModelSchema() {
 	ws.migrationColumns = migrationColumns
 	ws.modelsAnalyzed = true
 	ws.modelMu.Unlock()
+}
+
+// ScanSymfonyBundles reads what the bundles the app enables bring: their
+// routing files and translation catalogues. It reads vendor/, so it runs once
+// the workspace and its dependencies are indexed, off any request path.
+func (ws *Bootstrapped) ScanSymfonyBundles() {
+	if ws == nil || ws.SymfonyBundles == nil {
+		return
+	}
+	ws.SymfonyBundles.Scan(ws.RootPath, ws.Index)
 }
 
 // ScanSymfonyCommands finds the console commands the project declares. It
