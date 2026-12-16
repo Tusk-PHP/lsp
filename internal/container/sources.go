@@ -229,9 +229,10 @@ func (ca *ContainerAnalyzer) WatchGlobs() []string {
 	if ca.framework != "symfony" {
 		return nil
 	}
-	globs := make([]string, len(symfonyServicesYAMLFiles))
-	for i, name := range symfonyServicesYAMLFiles {
-		globs[i] = "**/config/" + name
+	globs := make([]string, 0, 2*len(symfonyServicesYAMLFiles))
+	for _, name := range symfonyServicesYAMLFiles {
+		ext := filepath.Ext(name)
+		globs = append(globs, "**/config/"+name, "**/config/"+strings.TrimSuffix(name, ext)+"_*"+ext)
 	}
 	return append(globs, frameworksymfony.DotenvGlobs()...)
 }
@@ -278,10 +279,26 @@ func (ca *ContainerAnalyzer) symfonyConfigFileWhen(path string) when {
 	if dir != configDir {
 		return when{}
 	}
-	if env, ok := strings.CutPrefix(strings.TrimSuffix(filepath.Base(path), ".php"), "services_"); ok {
+	base := filepath.Base(path)
+	if env, ok := strings.CutPrefix(strings.TrimSuffix(base, filepath.Ext(base)), "services_"); ok {
 		return onlyIn(env)
 	}
 	return when{}
+}
+
+// isSymfonyServicesYAML reports whether path is config/services.yaml or an
+// environment's config/services_<env>.yaml (either with .yml).
+func (ca *ContainerAnalyzer) isSymfonyServicesYAML(path string) bool {
+	if filepath.Dir(path) != ca.symfonyConfigDir() {
+		return false
+	}
+	base := filepath.Base(path)
+	if slices.Contains(symfonyServicesYAMLFiles, base) {
+		return true
+	}
+	ext := filepath.Ext(base)
+	env, ok := strings.CutPrefix(strings.TrimSuffix(base, ext), "services_")
+	return ok && env != "" && (ext == ".yaml" || ext == ".yml")
 }
 
 func (ca *ContainerAnalyzer) phaseOf(path string) (sourcePhase, bool) {
@@ -301,7 +318,7 @@ func (ca *ContainerAnalyzer) phaseOf(path string) (sourcePhase, bool) {
 			return 0, false
 		}
 		switch {
-		case filepath.Dir(path) == configDir && slices.Contains(symfonyServicesYAMLFiles, filepath.Base(path)):
+		case ca.isSymfonyServicesYAML(path):
 			return phaseSymfonyServicesYAML, true
 		case php && within(configDir, path):
 			return phaseSymfonyServicesPHP, true
@@ -324,7 +341,13 @@ func (ca *ContainerAnalyzer) parse(phase sourcePhase, path, content string) []pa
 	case phaseSymfonyBundle:
 		return ca.parseBundleConfig(path, content)
 	case phaseSymfonyServicesYAML:
-		return parseSymfonyServicesYAML(path, content)
+		parts := parseSymfonyServicesYAML(path, content)
+		if fileWhen := ca.symfonyConfigFileWhen(path); !fileWhen.always() {
+			for i := range parts {
+				parts[i].when = fileWhen.and(parts[i].when)
+			}
+		}
+		return parts
 	case phaseSymfonyServicesPHP:
 		return ca.parseSymfonyPHPConfigFile(path, content)
 	default:

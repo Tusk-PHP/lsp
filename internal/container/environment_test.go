@@ -191,3 +191,152 @@ func TestChangingADotenvFileRebuildsForTheNewEnvironment(t *testing.T) {
 		t.Error("the prod alias is bound once .env.local selects prod")
 	}
 }
+
+// runInEnvironments builds the project once per environment ("" is the
+// default, dev) and checks what each service id resolves to ("" for unbound).
+func runInEnvironments(t *testing.T, files map[string]string, want map[string]map[string]string) {
+	t.Helper()
+	for env, ids := range want {
+		t.Run(cmpOr(env, "default"), func(t *testing.T) {
+			dotenv := ""
+			if env != "" {
+				dotenv = "APP_ENV=" + env + "\n"
+			}
+			ca, _ := symfonyProject(t, withEnvironment(dotenv, files))
+			for id, concrete := range ids {
+				if got := resolvedConcrete(ca, id); got != concrete {
+					t.Errorf("%s resolves to %q, want %q", id, got, concrete)
+				}
+			}
+		})
+	}
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+func TestServicesEnvYAMLAppliesInItsEnvironment(t *testing.T) {
+	runInEnvironments(t, map[string]string{
+		"config/services.yaml": "services:\n    app.mailer:\n        class: App\\Mail\\SmtpMailer\n",
+		"config/services_dev.yaml": `services:
+    App\Contract\MailerInterface: '@app.mailer'
+    app.mailer:
+        class: App\Mail\DebugMailer
+when@prod:
+    services:
+        app.never:
+            class: App\Never
+`,
+		"config/services_test.yml":          "services:\n    app.mailer:\n        class: App\\Mail\\NullMailer\n",
+		"config/packages/services_dev.yaml": "services:\n    app.package:\n        class: App\\Package\n",
+	}, map[string]map[string]string{
+		"":     {"app.mailer": `App\Mail\DebugMailer`, `App\Contract\MailerInterface`: `App\Mail\DebugMailer`, "app.never": "", "app.package": ""},
+		"prod": {"app.mailer": `App\Mail\SmtpMailer`, `App\Contract\MailerInterface`: "", "app.never": ""},
+		"test": {"app.mailer": `App\Mail\NullMailer`, `App\Contract\MailerInterface`: ""},
+	})
+}
+
+func TestPHPArrayConfigWhenKeysApplyInTheirEnvironment(t *testing.T) {
+	const services = `<?php
+namespace Symfony\Component\DependencyInjection\Loader\Configurator;
+
+use App\Contract\MailerInterface;
+use App\Mail\DebugMailer;
+
+return App::config([
+    'when@dev' => [
+        'services' => [
+            'app.mailer' => ['class' => DebugMailer::class],
+            MailerInterface::class => '@app.mailer',
+        ],
+    ],
+    'services' => [
+        '_defaults' => ['autowire' => true],
+        'App\\' => ['resource' => '../src/'],
+        'app.mailer' => ['class' => 'App\Mail\SmtpMailer', 'shared' => false],
+        'app.cache' => null,
+    ],
+    'when@test' => [
+        'services' => [
+            'app.mailer' => service('app.null_mailer'),
+        ],
+    ],
+]);
+`
+	runInEnvironments(t, map[string]string{"config/services.php": services}, map[string]map[string]string{
+		"":     {"app.mailer": `App\Mail\DebugMailer`, `App\Contract\MailerInterface`: `App\Mail\DebugMailer`, "app.cache": "app.cache"},
+		"prod": {"app.mailer": `App\Mail\SmtpMailer`, `App\Contract\MailerInterface`: "", "app.cache": "app.cache"},
+		"test": {"app.mailer": "app.null_mailer", `App\Contract\MailerInterface`: ""},
+	})
+}
+
+func TestBareArrayConfigIsRead(t *testing.T) {
+	ca, _ := symfonyProject(t, map[string]string{
+		"config/services.php": "<?php\nreturn [\n    'services' => [\n        'app.mailer' => ['alias' => 'app.smtp'],\n    ],\n    'when@prod' => ['services' => ['app.prod' => null]],\n];\n",
+	})
+	if got := resolvedConcrete(ca, "app.mailer"); got != "app.smtp" {
+		t.Errorf("app.mailer resolves to %q, want app.smtp", got)
+	}
+	if ca.LookupBinding("app.prod") != nil {
+		t.Error("app.prod is bound in dev")
+	}
+}
+
+func TestConfiguratorEnvBlocksApplyInTheirEnvironment(t *testing.T) {
+	const services = `<?php
+namespace Symfony\Component\DependencyInjection\Loader\Configurator;
+
+return function (ContainerConfigurator $container) {
+    $services = $container->services();
+    $services->set('app.mailer', 'App\Mail\SmtpMailer');
+    if ('dev' === $container->env()) {
+        $services->set('app.mailer', 'App\Mail\DebugMailer');
+        $services->alias('App\Contract\MailerInterface', 'app.mailer');
+    } elseif ($container->env() == 'test') {
+        $services->set('app.mailer', 'App\Mail\NullMailer');
+    } else {
+        $services->set('app.otherwise', 'App\Otherwise');
+    }
+    if ($container->env() !== 'prod') {
+        $services->set('app.not_prod', 'App\NotProd');
+    }
+    if (in_array($container->env(), ['dev', 'test'], true)) {
+        $services->set('app.dev_or_test', 'App\DevOrTest');
+        if (!($container->env() === 'test')) {
+            $services->set('app.nested_dev', 'App\NestedDev');
+        }
+    }
+    if ($container->env() === 'test' || $container->env() === 'prod') {
+        $services->set('app.test_or_prod', 'App\TestOrProd');
+    }
+    if ($container->env() === $container->getParameter('env')) {
+        $services->set('app.unreadable', 'App\Unreadable');
+    } else {
+        $services->set('app.after_unreadable', 'App\AfterUnreadable');
+    }
+    if (true) {
+        $services->set('app.unrelated', 'App\Unrelated');
+    }
+};
+`
+	runInEnvironments(t, map[string]string{"config/services.php": services}, map[string]map[string]string{
+		"": {
+			"app.mailer": `App\Mail\DebugMailer`, `App\Contract\MailerInterface`: `App\Mail\DebugMailer`,
+			"app.otherwise": "", "app.not_prod": `App\NotProd`, "app.dev_or_test": `App\DevOrTest`,
+			"app.nested_dev": `App\NestedDev`, "app.test_or_prod": "", "app.unreadable": "",
+			"app.after_unreadable": "", "app.unrelated": `App\Unrelated`,
+		},
+		"test": {
+			"app.mailer": `App\Mail\NullMailer`, `App\Contract\MailerInterface`: "", "app.otherwise": "",
+			"app.dev_or_test": `App\DevOrTest`, "app.nested_dev": "", "app.test_or_prod": `App\TestOrProd`,
+		},
+		"prod": {
+			"app.mailer": `App\Mail\SmtpMailer`, "app.otherwise": `App\Otherwise`, "app.not_prod": "",
+			"app.dev_or_test": "", "app.test_or_prod": `App\TestOrProd`, "app.unrelated": `App\Unrelated`,
+		},
+	})
+}
