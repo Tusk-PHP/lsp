@@ -2,6 +2,7 @@ package container
 
 import (
 	"maps"
+	"slices"
 	"testing"
 )
 
@@ -338,5 +339,84 @@ return function (ContainerConfigurator $container) {
 			"app.mailer": `App\Mail\SmtpMailer`, "app.otherwise": `App\Otherwise`, "app.not_prod": "",
 			"app.dev_or_test": "", "app.test_or_prod": `App\TestOrProd`, "app.unrelated": `App\Unrelated`,
 		},
+	})
+}
+
+func TestArrayConfigServiceOptions(t *testing.T) {
+	ca, _ := symfonyProject(t, map[string]string{
+		"config/services.php": `<?php
+return [
+    'services' => [
+        'app.unshared' => ['class' => 'App\Unshared', 'shared' => false, 'tags' => ['app.handler', ['name' => 'ignored'], 'kernel.reset']],
+        'app.shared' => ['class' => 'App\Shared', 'shared' => \true],
+        'app.unread_shared' => ['class' => 'App\Unread', 'shared' => 'yes'],
+        'app.alias' => ['alias' => '@app.shared'],
+        'app.ref' => ref('app.shared'),
+        'app.unknown_call' => factory('app.shared'),
+        0 => ['class' => 'App\NoId'],
+    ],
+];
+`,
+	})
+	unshared := ca.LookupBinding("app.unshared")
+	if unshared == nil || unshared.Singleton || !slices.Equal(unshared.Tags, []string{"app.handler", "kernel.reset"}) {
+		t.Errorf("app.unshared = %+v, want unshared with tags app.handler and kernel.reset", unshared)
+	}
+	if shared := ca.LookupBinding("app.shared"); shared == nil || !shared.Singleton {
+		t.Errorf("app.shared = %+v, want shared", shared)
+	}
+	if unread := ca.LookupBinding("app.unread_shared"); unread == nil || !unread.Singleton {
+		t.Errorf("app.unread_shared = %+v, want the default, shared", unread)
+	}
+	for id, concrete := range map[string]string{"app.alias": `App\Shared`, "app.ref": `App\Shared`, "app.unknown_call": "app.unknown_call"} {
+		if got := resolvedConcrete(ca, id); got != concrete {
+			t.Errorf("%s resolves to %q, want %q", id, got, concrete)
+		}
+	}
+}
+
+func TestConfiguratorEnvTestsThatCantBeRead(t *testing.T) {
+	const services = `<?php
+namespace Symfony\Component\DependencyInjection\Loader\Configurator;
+
+return function (ContainerConfigurator $container) {
+    $services = $container->services();
+    if (in_array($container->env(), $envs)) {
+        $services->set('app.variable_list', 'App\A');
+    }
+    if (in_array($container->env(), ['dev', ...$more])) {
+        $services->set('app.unpacked', 'App\B');
+    }
+    if (in_array($container->env(), ['dev', $other])) {
+        $services->set('app.variable_item', 'App\C');
+    }
+    if (in_array($container->env(), [])) {
+        $services->set('app.empty', 'App\D');
+    }
+    if (in_array('dev', [$container->env()])) {
+        $services->set('app.needle_not_env', 'App\E');
+    }
+    if ($container->env() === 'dev' || $container->env() !== 'prod') {
+        $services->set('app.mixed_or', 'App\F');
+    }
+    if ($container->env() !== 'test' && $container->env() !== 'prod') {
+        $services->set('app.neither', 'App\G');
+    }
+    if ($container->env() === 'test') {
+        $services->set('app.test', 'App\H');
+    } elseif ($container->env() === $other) {
+        $services->set('app.unreadable_elseif', 'App\I');
+    } elseif ($container->env() === 'dev') {
+        $services->set('app.after_unreadable', 'App\J');
+    }
+};
+`
+	runInEnvironments(t, map[string]string{"config/services.php": services}, map[string]map[string]string{
+		"": {
+			"app.variable_list": "", "app.unpacked": "", "app.variable_item": "", "app.empty": "",
+			"app.needle_not_env": "", "app.mixed_or": "", "app.neither": `App\G`, "app.test": "",
+			"app.unreadable_elseif": "", "app.after_unreadable": "",
+		},
+		"test": {"app.neither": "", "app.test": `App\H`},
 	})
 }
