@@ -2,6 +2,7 @@ package symfony
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -162,5 +163,80 @@ func TestBundleTranslations(t *testing.T) {
 	}
 	if seen["acme.shop.title"] != 1 || seen["acme.shop.cart"] != 1 || len(seen) != 2 {
 		t.Errorf("completion offers %v, want acme.shop.title and acme.shop.cart once each", seen)
+	}
+}
+
+func TestBundleRouteImportsThatDontLoad(t *testing.T) {
+	root, idx := bundleProject(t, map[string]string{
+		"config/bundles.php": "<?php\nreturn [\n    Acme\\ShopBundle\\AcmeShopBundle::class => ['all' => true],\n    Acme\\Missing\\MissingBundle::class => ['all' => true],\n];\n",
+		"config/routes/imports.yaml": `globbed:
+    resource: '@AcmeShopBundle/Resources/config/routing/*.yaml'
+unknown_bundle:
+    resource: '@MissingBundle/Resources/config/routing.yml'
+not_a_bundle_path:
+    resource: '@'
+service_loader:
+    resource: acme.route_loader
+    type: service
+typed_folder:
+    resource: '@AcmeShopBundle/Controller/'
+    type: service
+readme:
+    resource: '@AcmeShopBundle/README.md'
+`,
+		"vendor/acme/shop-bundle/Resources/config/routing/a.yaml": "acme_a:\n    path: /a\n",
+		"vendor/acme/shop-bundle/Resources/config/routing/b.yaml": "acme_b:\n    path: /b\n",
+		"vendor/acme/shop-bundle/Resources/config/routing/c.yml":  "acme_c:\n    path: /c\n",
+		"vendor/acme/shop-bundle/Controller/AdminController.php":  "<?php\nnamespace Acme\\ShopBundle\\Controller;\nuse Symfony\\Component\\Routing\\Attribute\\Route;\nclass AdminController {\n    #[Route('/x', name: 'acme_admin')]\n    public function x(): void {}\n}\n",
+		"vendor/acme/shop-bundle/README.md":                       "acme_readme:\n    path: /readme\n",
+	})
+	catalog := NewBundleCatalog()
+	catalog.Scan(root, idx)
+	var names []string
+	for _, route := range DiscoverRoutes(idx, catalog) {
+		names = append(names, route.Name)
+	}
+	if !slices.Equal(names, []string{"acme_a", "acme_b"}) {
+		t.Errorf("routes = %v, want only the two the glob matches", names)
+	}
+	if _, ok := catalog.bundleDir("MissingBundle"); ok {
+		t.Error("a bundle whose class isn't indexed has a folder")
+	}
+}
+
+func TestEmptyCatalogs(t *testing.T) {
+	var nilCatalog *BundleCatalog
+	nilCatalog.Scan("/nowhere", symbols.NewIndex())
+	if _, ok := nilCatalog.Translation("a", ""); ok || nilCatalog.Translations() != nil {
+		t.Error("a nil catalog has translations")
+	}
+	if _, ok := nilCatalog.routesOf("/a"); ok {
+		t.Error("a nil catalog has routes")
+	}
+	empty := NewBundleCatalog()
+	empty.Scan(t.TempDir(), symbols.NewIndex())
+	if _, ok := empty.Translation("a", "messages"); ok {
+		t.Error("a catalog without bundles has translations")
+	}
+}
+
+func TestUniqueTranslationsPreferEnglishThenLocaleOrder(t *testing.T) {
+	got := uniqueTranslations([]TranslationEntry{
+		{Key: "b", Domain: "messages", Locale: "fr"},
+		{Key: "a", Domain: "validators", Locale: "de"},
+		{Key: "a", Domain: "messages", Locale: "fr"},
+		{Key: "a", Domain: "messages", Locale: "en"},
+		{Key: "b", Domain: "messages", Locale: "de"},
+	})
+	want := []TranslationEntry{
+		{Key: "a", Domain: "messages", Locale: "en"},
+		{Key: "a", Domain: "validators", Locale: "de"},
+		{Key: "b", Domain: "messages", Locale: "de"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("uniqueTranslations = %v, want %v", got, want)
+	}
+	if uniqueTranslations(nil) != nil {
+		t.Error("no entries gave some")
 	}
 }
