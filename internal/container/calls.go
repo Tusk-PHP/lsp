@@ -74,12 +74,22 @@ func (ca *ContainerAnalyzer) CallType(r *resolve.Resolver, src string, file *par
 		if binding.Concrete == binding.Abstract && !ca.isClass(binding.Concrete) {
 			return resolve.ResolvedType{}, true
 		}
-		return resolve.ResolvedType{FQN: binding.Concrete}, true
+		return bindingType(binding), true
 	}
 	if ca.isClass(abstract.Name) {
 		return resolve.ResolvedType{FQN: abstract.Name}, true
 	}
 	return resolve.ResolvedType{}, false
+}
+
+// bindingType is the type a binding resolves to: its class, with its type
+// arguments.
+func bindingType(binding *ServiceBinding) resolve.ResolvedType {
+	rt := resolve.ResolvedType{FQN: binding.Concrete}
+	for _, arg := range binding.TypeArgs {
+		rt.Params = append(rt.Params, resolve.ResolvedType{FQN: arg})
+	}
+	return rt
 }
 
 func ResolvingArgs(src string, call ast.Expr) *ast.ArgList {

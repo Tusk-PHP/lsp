@@ -447,7 +447,7 @@ func TestUpdateReportsAServicesConfigItCannotRead(t *testing.T) {
 }
 
 func TestOnlySymfonyWatchesItsServicesConfig(t *testing.T) {
-	if got := NewContainerAnalyzer(symbols.NewIndex(), "/app", "symfony").WatchGlobs(); !slices.Equal(got, []string{"**/config/services.yaml", "**/config/services_*.yaml", "**/config/services.yml", "**/config/services_*.yml", "**/.env", "**/.env.*"}) {
+	if got := NewContainerAnalyzer(symbols.NewIndex(), "/app", "symfony").WatchGlobs(); !slices.Equal(got, []string{"**/config/services.yaml", "**/config/services_*.yaml", "**/config/services.yml", "**/config/services_*.yml", "**/config/packages/*.yaml", "**/config/packages/*.yml", "**/config/packages/*/*.yaml", "**/config/packages/*/*.yml", "**/.env", "**/.env.*"}) {
 		t.Errorf("symfony watches %v", got)
 	}
 	if got := NewContainerAnalyzer(symbols.NewIndex(), "/app", "laravel").WatchGlobs(); got != nil {

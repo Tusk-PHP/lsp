@@ -28,6 +28,9 @@ type ServiceBinding struct {
 	Alias         string
 	DefinitionURI string
 	Definition    textpos.Range
+	// TypeArgs are the type arguments of a generic Concrete, such as the
+	// model of a Sylius resource's repository.
+	TypeArgs []string
 }
 
 type ContainerAnalyzer struct {
@@ -54,6 +57,11 @@ type ContainerAnalyzer struct {
 
 	// templateVar types the variables a WordPress template gets (SetTemplateVar).
 	templateVar atomic.Pointer[func(r *resolve.Resolver, uri, name string) resolve.ResolvedType]
+
+	// resourceDirs are the DependencyInjection folders of the app's
+	// bundles, whose Configuration.php declares Sylius resources
+	// (sylius_resources.go), found with bundleDirs.
+	resourceDirs atomic.Pointer[[]string]
 }
 
 func NewContainerAnalyzer(index *symbols.Index, rootPath, framework string) *ContainerAnalyzer {

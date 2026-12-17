@@ -22,12 +22,15 @@ type bundleDir struct {
 }
 
 // findBundleDirs lists the configuration folders of the bundles the app
-// enables. Bundles whose class isn't indexed are skipped.
-func (ca *ContainerAnalyzer) findBundleDirs() []bundleDir {
+// enables, and their DependencyInjection folders that declare their
+// configuration (Sylius resources). Bundles whose class isn't indexed are
+// skipped.
+func (ca *ContainerAnalyzer) findBundleDirs() ([]bundleDir, []string) {
 	if ca.framework != "symfony" {
-		return nil
+		return nil, nil
 	}
 	var dirs []bundleDir
+	var classFiles []string
 	for _, b := range frameworksymfony.Bundles(ca.rootPath, ca.index.GrammarOf) {
 		sym := ca.index.Lookup(b.Class)
 		if sym == nil || !sym.Kind.IsClassLike() {
@@ -37,6 +40,7 @@ func (ca *ContainerAnalyzer) findBundleDirs() []bundleDir {
 		if err != nil {
 			continue
 		}
+		classFiles = append(classFiles, path)
 		var w when
 		if !b.All {
 			w = onlyIn(b.In...)
@@ -50,7 +54,7 @@ func (ca *ContainerAnalyzer) findBundleDirs() []bundleDir {
 			}
 		}
 	}
-	return dirs
+	return dirs, resourceDIDirs(classFiles)
 }
 
 // bundleOf is the bundle configuration folder path is in.
@@ -82,6 +86,7 @@ func (ca *ContainerAnalyzer) parseBundleConfig(path, content string) []part {
 		parts = ca.parseSymfonyPHPConfigFile(path, content)
 	} else {
 		parts = parseSymfonyServicesYAML(path, content)
+		parts = append(parts, parseResourceYAML(path, content, phaseSymfonyBundle, when{})...)
 	}
 	for i := range parts {
 		parts[i].phase = phaseSymfonyBundle

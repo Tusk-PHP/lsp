@@ -22,11 +22,17 @@ type sourcePhase uint8
 
 const (
 	phaseLaravelProvider sourcePhase = iota
+	// phaseResourceDefaults is the resources a bundle's Configuration.php
+	// declares (Sylius' ResourceBundle), which its YAML overrides.
+	phaseResourceDefaults
 	// phaseSymfonyBundle is the app's bundles' own service configuration,
 	// applied first so the app's configuration overrides it.
 	phaseSymfonyBundle
 	phaseSymfonyServicesYAML
 	phaseSymfonyServicesPHP
+	// phaseSymfonyPackages is the app's config/packages YAML, read for
+	// the resources it configures.
+	phaseSymfonyPackages
 	phaseSymfonyAttributeAlias
 	phaseSymfonyClass
 )
@@ -53,8 +59,9 @@ type source struct {
 func (ca *ContainerAnalyzer) Analyze() error {
 	seq := ca.seq.Add(1)
 	env, err := ca.readEnvironment()
-	bundles := ca.findBundleDirs()
+	bundles, resourceDirs := ca.findBundleDirs()
 	ca.bundleDirs.Store(&bundles)
+	ca.resourceDirs.Store(&resourceDirs)
 	ca.storeAll(seq, env, ca.readAll(seq))
 	ca.loadMagentoDI()
 	ca.loadMagentoLayouts()
@@ -243,6 +250,7 @@ func (ca *ContainerAnalyzer) WatchGlobs() []string {
 		ext := filepath.Ext(name)
 		globs = append(globs, "**/config/"+name, "**/config/"+strings.TrimSuffix(name, ext)+"_*"+ext)
 	}
+	globs = append(globs, "**/config/packages/*.yaml", "**/config/packages/*.yml", "**/config/packages/*/*.yaml", "**/config/packages/*/*.yml")
 	return append(globs, frameworksymfony.DotenvGlobs()...)
 }
 
@@ -257,6 +265,13 @@ func (ca *ContainerAnalyzer) sourceDirs() []string {
 				// A bundle in src/ is walked with src/.
 				if !within(ca.symfonySrcDir(), b.dir) {
 					dirs = append(dirs, b.dir)
+				}
+			}
+		}
+		if di := ca.resourceDirs.Load(); di != nil {
+			for _, dir := range *di {
+				if !within(ca.symfonySrcDir(), dir) {
+					dirs = append(dirs, dir)
 				}
 			}
 		}
@@ -319,6 +334,12 @@ func (ca *ContainerAnalyzer) phaseOf(path string) (sourcePhase, bool) {
 		}
 	case "symfony":
 		configDir := ca.symfonyConfigDir()
+		if ca.isResourceConfiguration(path) {
+			return phaseResourceDefaults, true
+		}
+		if ca.isPackageConfigYAML(path) {
+			return phaseSymfonyPackages, true
+		}
 		if _, ok := ca.bundleOf(path); ok {
 			switch filepath.Ext(path) {
 			case ".php", ".yaml", ".yml":
@@ -347,6 +368,10 @@ func (ca *ContainerAnalyzer) parse(phase sourcePhase, path, content string) []pa
 	switch phase {
 	case phaseLaravelProvider:
 		return []part{{phase: phase, contribution: ca.parseLaravelProvider(path, content)}}
+	case phaseResourceDefaults:
+		return ca.parseResourceDefaults(path, content)
+	case phaseSymfonyPackages:
+		return parseResourceYAML(path, content, phase, ca.symfonyConfigFileWhen(path))
 	case phaseSymfonyBundle:
 		return ca.parseBundleConfig(path, content)
 	case phaseSymfonyServicesYAML:
@@ -384,6 +409,7 @@ func (ca *ContainerAnalyzer) rebuild() *bindingSet {
 	for _, p := range parts {
 		p.part.contribution.apply(set)
 	}
+	set.bindResources()
 	set.resolveAliases()
 	return set
 }
@@ -408,6 +434,9 @@ type bindingSet struct {
 	configured map[string]bool
 	// bundled holds the ids only a bundle's configuration has defined so far.
 	bundled map[string]bool
+	// resources is what the configuration says about Sylius resources,
+	// bound once every source is applied (sylius_resources.go).
+	resources *resourceSet
 }
 
 func newBindingSet(defaults []ServiceBinding) *bindingSet {
