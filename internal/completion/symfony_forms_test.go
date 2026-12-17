@@ -39,6 +39,7 @@ final class ProductType {
         $builder->add('color', ColorType::class, ['pal']);
         $builder->add('shade', ColorType::class, ['palette' => 'x', ]);
         $builder->add('tone', ColorType::class, ['palette' => 'pl']);
+        $builder->add('other', \Vendor\UnindexedType::class, [$buil]);
     }
 }
 `
@@ -58,6 +59,9 @@ final class ProductType {
 	items = complete("'palette' => 'x', ")
 	if len(items) != 2 || items[0].TextEdit.NewText != "'palette' => " {
 		t.Errorf("an empty key: got %+v", items)
+	}
+	if items := complete("UnindexedType::class, [$buil"); len(items) == 0 {
+		t.Error("an array of a type whose options can't be read lost the other completions")
 	}
 	for _, it := range complete("'palette' => 'pl") {
 		if it.Label == "palette" || it.Label == "placeholder" {

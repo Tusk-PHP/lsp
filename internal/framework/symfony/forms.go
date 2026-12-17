@@ -72,7 +72,8 @@ func NewFormTypes(index *symbols.Index, read func(uri string) (string, error)) *
 	return &FormTypes{index: index, read: read, files: make(map[string]map[string]formClass)}
 }
 
-// UpdateFile forgets what uri declares after it changed.
+// UpdateFile forgets what uri declares after it changed, and the type
+// extensions found, as uri may now declare one.
 func (f *FormTypes) UpdateFile(uri string) {
 	if f == nil {
 		return
@@ -80,10 +81,8 @@ func (f *FormTypes) UpdateFile(uri string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.gen++
-	if _, ok := f.files[uri]; ok {
-		delete(f.files, uri)
-		f.extensions = nil
-	}
+	delete(f.files, uri)
+	f.extensions = nil
 }
 
 // Invalidate forgets everything, as after the installed packages changed.

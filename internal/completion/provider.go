@@ -234,7 +234,11 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 		if keyArg, ok := ctx.ArrayKeyArg(); ok {
 			receiverType := func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }
 			if formType, ok := frameworksymfony.FormOptionsArg(p.index, keyArg, receiverType, func(name string) string { return r.ResolveClassName(name, file) }); ok {
-				return sanitizeCompletions(p.completeSymfonyFormOptions(formType, keyArg, pos))
+				// A type whose options can't be read leaves the array to the
+				// other completions.
+				if items := p.completeSymfonyFormOptions(formType, keyArg, pos); len(items) > 0 {
+					return sanitizeCompletions(items)
+				}
 			}
 		}
 	}

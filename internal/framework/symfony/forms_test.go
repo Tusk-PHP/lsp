@@ -130,6 +130,29 @@ func TestFormTypeOptions(t *testing.T) {
 	if got := optionNames(forms.Options(`App\Form\ColorType`)); !strings.HasPrefix(got, "shade") || !strings.Contains(got, "constraints") {
 		t.Errorf("after Invalidate: %s", got)
 	}
+
+	// A type extension in a new file counts once that file is indexed.
+	const help = "file:///src/Form/HelpExtension.php"
+	FormFixture[help] = `<?php
+namespace App\Form;
+use Symfony\Component\Form\AbstractTypeExtension;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
+final class HelpExtension extends AbstractTypeExtension {
+    public function configureOptions($resolver): void { $resolver->setDefaults(['help_icon' => null]); }
+    public static function getExtendedTypes(): iterable { return [TextType::class]; }
+}
+`
+	defer delete(FormFixture, help)
+	text := `Symfony\Component\Form\Extension\Core\Type\TextType`
+	if strings.Contains(optionNames(forms.Options(text)), "help_icon") {
+		t.Fatal("help_icon before the extension exists")
+	}
+	idx.IndexFile(help, FormFixture[help])
+	forms.UpdateFile(help)
+	if got := optionNames(forms.Options(text)); !strings.Contains(got, "help_icon") {
+		t.Errorf("a new type extension's option is missing: %s", got)
+	}
+
 	var none *FormTypes
 	none.UpdateFile("file:///x.php")
 	none.Invalidate()

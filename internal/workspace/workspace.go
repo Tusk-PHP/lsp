@@ -134,7 +134,13 @@ func New(opts Options) *Bootstrapped {
 		commands = frameworksymfony.NewCommandIndex(index.GrammarOf)
 		templates = frameworksymfony.NewTemplates(opts.RootPath, index)
 		handlers = frameworksymfony.NewMessageHandlers()
-		forms = frameworksymfony.NewFormTypes(index, symbols.ReadURIText)
+		// The index holds an open file's unsaved text.
+		forms = frameworksymfony.NewFormTypes(index, func(uri string) (string, error) {
+			if src := index.GetFileSource(uri); src != "" {
+				return src, nil
+			}
+			return symbols.ReadURIText(uri)
+		})
 	}
 	if opts.Framework == "laravel" {
 		index.SetCallForwards(frameworklaravel.CallForwards())
