@@ -178,6 +178,9 @@ func (s *Server) handleInitialized(msg *jsonRPCMessage) {
 	})
 	s.goSafe("postIndexSettle", func() {
 		indexWg.Wait()
+		// A template list read while vendor was being indexed lacks the
+		// bundles whose classes weren't indexed yet.
+		s.workspace.SymfonyTemplates.Invalidate()
 		s.index.MarkReady()
 		close(s.indexed)
 		s.logInfo("PHP LSP: Index ready")

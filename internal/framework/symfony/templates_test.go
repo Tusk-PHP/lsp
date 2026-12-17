@@ -77,6 +77,40 @@ func TestTemplates(t *testing.T) {
 	if templates.Find("new.html.twig") == nil {
 		t.Error("a new template was not found after FilesChanged")
 	}
+
+	// An edit to a known template keeps the list; deleting one drops it.
+	base := filepath.Join(root, "templates/base.html.twig")
+	if err := os.WriteFile(filepath.Join(root, "templates/unseen.html.twig"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	templates.FilesChanged([]string{base})
+	if templates.Find("unseen.html.twig") != nil {
+		t.Error("editing a known template re-read the list")
+	}
+	if err := os.Remove(base); err != nil {
+		t.Fatal(err)
+	}
+	templates.FilesChanged([]string{base})
+	if templates.Find("base.html.twig") != nil || templates.Find("unseen.html.twig") == nil {
+		t.Error("deleting a template didn't re-read the list")
+	}
+}
+
+func TestTemplatesReadBeforeABundleIsIndexed(t *testing.T) {
+	root, full := writeTemplateProject(t)
+	idx := symbols.NewIndex()
+	templates := NewTemplates(root, idx)
+	if templates.Find("@AcmeDemo/cart/index.html.twig") != nil {
+		t.Fatal("a bundle's templates were found before it was indexed")
+	}
+	sym := full.Lookup(`Acme\DemoBundle\AcmeDemoBundle`)
+	path, _ := symbols.URIToPath(sym.URI)
+	content, _ := os.ReadFile(path)
+	idx.IndexFile(sym.URI, string(content))
+	templates.Invalidate()
+	if templates.Find("@AcmeDemo/cart/index.html.twig") == nil {
+		t.Error("Invalidate after indexing didn't pick up the bundle's templates")
+	}
 }
 
 func TestTemplateNameArg(t *testing.T) {

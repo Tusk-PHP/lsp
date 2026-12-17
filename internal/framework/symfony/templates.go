@@ -2,6 +2,7 @@ package symfony
 
 import (
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -29,11 +30,15 @@ type Templates struct {
 	rootPath string
 	index    *symbols.Index
 	set      atomic.Pointer[func() templateSet]
+	// read is the last set read, to tell an edit to a known template from a
+	// new or deleted one without reading the set again.
+	read atomic.Pointer[templateSet]
 }
 
 type templateSet struct {
 	names  []string // sorted
 	byName map[string]string
+	uris   map[string]bool
 }
 
 const (
@@ -55,23 +60,44 @@ func (t *Templates) Invalidate() {
 	if t == nil {
 		return
 	}
-	load := sync.OnceValue(t.read)
+	t.read.Store(nil)
+	load := sync.OnceValue(func() templateSet {
+		set := t.readSet()
+		t.read.Store(&set)
+		return set
+	})
 	t.set.Store(&load)
 }
 
 // FilesChanged forgets the templates read when one of paths, created,
-// changed or deleted, is a Twig file or config/bundles.php.
+// changed or deleted, is config/bundles.php or a Twig file that was created
+// or deleted. Editing a template already known keeps them.
 func (t *Templates) FilesChanged(paths []string) {
 	if t == nil {
 		return
 	}
 	bundles := filepath.Join(t.rootPath, "config", "bundles.php")
 	for _, path := range paths {
-		if strings.HasSuffix(strings.ToLower(path), twigExtension) || filepath.Clean(path) == bundles {
+		if filepath.Clean(path) == bundles {
+			t.Invalidate()
+			return
+		}
+		if strings.HasSuffix(strings.ToLower(path), twigExtension) && !t.isKnownFile(path) {
 			t.Invalidate()
 			return
 		}
 	}
+}
+
+// isKnownFile reports whether path is a template in the last set read that
+// is still there, so a change to it is an edit.
+func (t *Templates) isKnownFile(path string) bool {
+	set := t.read.Load()
+	if set == nil || !set.uris[symbols.PathToURI(path)] {
+		return false
+	}
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 func (t *Templates) loaded() templateSet {
@@ -104,8 +130,8 @@ func (t *Templates) Find(name string) *Template {
 	return &Template{Name: name, URI: uri}
 }
 
-func (t *Templates) read() templateSet {
-	set := templateSet{byName: make(map[string]string)}
+func (t *Templates) readSet() templateSet {
+	set := templateSet{byName: make(map[string]string), uris: make(map[string]bool)}
 	add := func(dir, namespace string) {
 		filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -128,8 +154,10 @@ func (t *Templates) read() templateSet {
 			if namespace != "" {
 				name = "@" + namespace + "/" + name
 			}
+			uri := symbols.PathToURI(path)
+			set.uris[uri] = true
 			if _, seen := set.byName[name]; !seen {
-				set.byName[name] = symbols.PathToURI(path)
+				set.byName[name] = uri
 				set.names = append(set.names, name)
 			}
 			return nil
