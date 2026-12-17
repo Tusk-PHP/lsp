@@ -31,12 +31,15 @@ type CallArg struct {
 	// Name is the argument's name when it is passed by name.
 	Name    string
 	InArray bool
-	Value   ArgValue
-	Partial string
-	Text    string
-	Quote   string
-	src     string
-	args    *ArgList
+	// ArrayKey is set by ArrayKeyArgAt: the cursor is on a key of the array
+	// the argument is, or where one may be typed.
+	ArrayKey bool
+	Value    ArgValue
+	Partial  string
+	Text     string
+	Quote    string
+	src      string
+	args     *ArgList
 }
 
 type StringDim struct {
@@ -117,6 +120,11 @@ func dimKeys(src string, e Expr) (Expr, []string, bool) {
 	}
 	slices.Reverse(keys)
 	return e, keys, true
+}
+
+// Source is the text of the file the call is in.
+func (a CallArg) Source() string {
+	return a.src
 }
 
 func (a CallArg) ArgCount() int {

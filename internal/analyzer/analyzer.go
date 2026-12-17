@@ -34,6 +34,7 @@ type Analyzer struct {
 	symfonyCommands     *frameworksymfony.CommandIndex
 	symfonyTemplates    *frameworksymfony.Templates
 	symfonyHandlers     *frameworksymfony.MessageHandlers
+	symfonyForms        *frameworksymfony.FormTypes
 	// clientCommands lists the commands the client handles itself, from the
 	// clientCommands initialization option. Code actions whose result only
 	// makes sense client-side (e.g. copying to the clipboard) are offered only
@@ -71,6 +72,12 @@ func (a *Analyzer) SetEnvKeys(keys *frameworklaravel.EnvKeys) {
 
 func (a *Analyzer) SetSymfonyTranslationResolver(resolver *frameworksymfony.TranslationResolver) {
 	a.symfonyTranslations = resolver
+}
+
+// SetSymfonyForms gives go-to-definition the options of the form types, so
+// an option's key leads to where the type defines it.
+func (a *Analyzer) SetSymfonyForms(forms *frameworksymfony.FormTypes) {
+	a.symfonyForms = forms
 }
 
 // SetSymfonyMessageHandlers gives go-to-implementation the Messenger
@@ -210,6 +217,9 @@ func (a *Analyzer) resolveDefinitionSymbol(r *resolve.Resolver, uri, source stri
 }
 
 func (a *Analyzer) frameworkDefinition(r *resolve.Resolver, ctx *sourcectx.CursorContext) *protocol.Location {
+	if l := a.symfonyFormOptionDefinition(r, ctx); l != nil {
+		return l
+	}
 	if arg, ok := ctx.CallArg(); ok {
 		if l := a.definitionForCallArg(r, arg, ctx.File); l != nil {
 			return l
@@ -373,6 +383,30 @@ func (a *Analyzer) symfonyCallArgDefinition(r *resolve.Resolver, arg ast.CallArg
 		return l
 	}
 	return a.symfonyTemplateDefinition(r, arg, file)
+}
+
+// symfonyFormOptionDefinition is where the form type of an options array
+// defines the option whose key the cursor is on, or nil.
+func (a *Analyzer) symfonyFormOptionDefinition(r *resolve.Resolver, ctx *sourcectx.CursorContext) *protocol.Location {
+	if a.symfonyForms == nil || a.framework != "symfony" {
+		return nil
+	}
+	arg, ok := ctx.ArrayKeyArg()
+	if !ok || arg.Value != ast.ArgString {
+		return nil
+	}
+	file := ctx.File
+	receiverType := func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }
+	formType, ok := frameworksymfony.FormOptionsArg(a.index, arg, receiverType, func(name string) string { return r.ResolveClassName(name, file) })
+	if !ok {
+		return nil
+	}
+	for _, option := range a.symfonyForms.Options(formType) {
+		if option.Name == arg.Text {
+			return &protocol.Location{URI: option.URI, Range: option.Range}
+		}
+	}
+	return nil
 }
 
 // symfonyTemplateDefinition is the Twig template a template name argument

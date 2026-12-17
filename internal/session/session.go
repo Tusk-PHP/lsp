@@ -107,6 +107,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.completion.SetSymfonyTranslationResolver(s.symfonyTranslations)
 	s.completion.SetSymfonyCommands(ws.SymfonyCommands)
 	s.completion.SetSymfonyTemplates(ws.SymfonyTemplates)
+	s.completion.SetSymfonyForms(ws.SymfonyForms)
 	if ws.Authorization != nil {
 		s.diag.Authorization, s.diag.AuthNames = ws.Authorization, s.completion
 	}
@@ -137,6 +138,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.analyzer.SetSymfonyTranslationResolver(s.symfonyTranslations)
 	s.analyzer.SetSymfonyCommands(ws.SymfonyCommands)
 	s.analyzer.SetSymfonyTemplates(ws.SymfonyTemplates)
+	s.analyzer.SetSymfonyForms(ws.SymfonyForms)
 	s.analyzer.SetSymfonyMessageHandlers(ws.SymfonyMessageHandlers)
 	s.SetConfig(cfg)
 	return s

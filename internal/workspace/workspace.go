@@ -71,8 +71,11 @@ type Bootstrapped struct {
 	// ScanSymfonyMessageHandlers, then kept current file by file: an edit
 	// re-sorts only the handlers of the messages that file handles.
 	SymfonyMessageHandlers *frameworksymfony.MessageHandlers
-	SchemaCache            *models.SchemaCache
-	Schema                 *models.Schema
+	// SymfonyForms knows the options of the form types; nil unless the
+	// framework is Symfony.
+	SymfonyForms *frameworksymfony.FormTypes
+	SchemaCache  *models.SchemaCache
+	Schema       *models.Schema
 	// Views, Translations, ArrayKeys and EnvKeys read what a Laravel app
 	// names outside its classes: views, translation keys, config files and
 	// dotenv keys. Refresh forgets what they read when it changes.
@@ -126,10 +129,12 @@ func New(opts Options) *Bootstrapped {
 	var commands *frameworksymfony.CommandIndex
 	var templates *frameworksymfony.Templates
 	var handlers *frameworksymfony.MessageHandlers
+	var forms *frameworksymfony.FormTypes
 	if opts.Framework == "symfony" {
 		commands = frameworksymfony.NewCommandIndex(index.GrammarOf)
 		templates = frameworksymfony.NewTemplates(opts.RootPath, index)
 		handlers = frameworksymfony.NewMessageHandlers()
+		forms = frameworksymfony.NewFormTypes(index, symbols.ReadURIText)
 	}
 	if opts.Framework == "laravel" {
 		index.SetCallForwards(frameworklaravel.CallForwards())
@@ -160,6 +165,7 @@ func New(opts Options) *Bootstrapped {
 		SymfonyCommands:        commands,
 		SymfonyTemplates:       templates,
 		SymfonyMessageHandlers: handlers,
+		SymfonyForms:           forms,
 		SchemaCache:            models.NewSchemaCache(),
 		Views:                  frameworklaravel.NewViews(opts.RootPath),
 		Translations:           frameworklaravel.NewTranslationResolver(opts.RootPath),
@@ -509,6 +515,7 @@ func (ws *Bootstrapped) UpdateFile(uri, source string) {
 	ws.AnalyzeModelFile(uri, source)
 	ws.SymfonyCommands.UpdateFile(uri, source)
 	ws.SymfonyMessageHandlers.UpdateFile(ws.Index, uri)
+	ws.SymfonyForms.UpdateFile(uri)
 }
 
 // AnalyzeModelFile re-runs model analysis for the models declared in one file

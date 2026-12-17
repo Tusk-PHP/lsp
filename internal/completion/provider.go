@@ -33,6 +33,7 @@ type Provider struct {
 	symfonyTranslations *frameworksymfony.TranslationResolver
 	symfonyCommands     *frameworksymfony.CommandIndex
 	symfonyTemplates    *frameworksymfony.Templates
+	symfonyForms        *frameworksymfony.FormTypes
 	validation          *frameworklaravel.ValidationRules
 	// lazyDocumentation and lazyDetail leave those properties of member
 	// items to completionItem/resolve, for clients that ask for them later.
@@ -81,6 +82,12 @@ func (p *Provider) SetEnvKeys(keys *frameworklaravel.EnvKeys) {
 
 func (p *Provider) SetSymfonyTranslationResolver(resolver *frameworksymfony.TranslationResolver) {
 	p.symfonyTranslations = resolver
+}
+
+// SetSymfonyForms gives completion the options of the form types, for the
+// keys of an options array.
+func (p *Provider) SetSymfonyForms(forms *frameworksymfony.FormTypes) {
+	p.symfonyForms = forms
 }
 
 // SetSymfonyTemplates gives completion the project's Twig templates, for
@@ -220,6 +227,14 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 		if p.symfonyTranslations != nil {
 			if txCtx, ok := frameworksymfony.TranslationKeyArg(arg); ok {
 				return sanitizeCompletions(p.completeSymfonyTranslations(txCtx))
+			}
+		}
+	}
+	if p.framework == "symfony" && p.symfonyForms != nil {
+		if keyArg, ok := ctx.ArrayKeyArg(); ok {
+			receiverType := func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }
+			if formType, ok := frameworksymfony.FormOptionsArg(p.index, keyArg, receiverType, func(name string) string { return r.ResolveClassName(name, file) }); ok {
+				return sanitizeCompletions(p.completeSymfonyFormOptions(formType, keyArg, pos))
 			}
 		}
 	}
