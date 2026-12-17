@@ -240,3 +240,43 @@ func TestUniqueTranslationsPreferEnglishThenLocaleOrder(t *testing.T) {
 		t.Error("no entries gave some")
 	}
 }
+
+// The catalog keeps the app's routes between requests until a route file
+// changes, a Scan runs or the index changes.
+func TestRoutesAreKeptUntilTheirFilesChange(t *testing.T) {
+	root, idx := bundleProject(t, map[string]string{
+		"config/routes.yaml": "home:\n    path: /\n",
+	})
+	catalog := NewBundleCatalog()
+	catalog.Scan(root, idx)
+	names := func() []string {
+		var out []string
+		for _, route := range DiscoverRoutes(idx, catalog) {
+			out = append(out, route.Name)
+		}
+		return out
+	}
+	if got := names(); !slices.Equal(got, []string{"home"}) {
+		t.Fatalf("routes = %v", got)
+	}
+	routes := filepath.Join(root, "config", "routes.yaml")
+	mustWriteFile(t, routes, "home:\n    path: /\nabout:\n    path: /about\n")
+	if got := names(); !slices.Equal(got, []string{"home"}) {
+		t.Errorf("read again before any change was reported: %v", got)
+	}
+	catalog.RouteFilesChanged([]string{filepath.Join(root, "src", "Kernel.php")})
+	if got := names(); !slices.Equal(got, []string{"home"}) {
+		t.Errorf("a PHP file outside config/ dropped the routes: %v", got)
+	}
+	catalog.RouteFilesChanged([]string{routes})
+	if got := names(); !slices.Equal(got, []string{"about", "home"}) {
+		t.Errorf("after the change, routes = %v", got)
+	}
+	controller := filepath.Join(root, "src", "Controller", "Blog.php")
+	source := "<?php\nnamespace App\\Controller;\nuse Symfony\\Component\\Routing\\Attribute\\Route;\nclass Blog {\n    #[Route('/blog', name: 'blog')]\n    public function index() {}\n}\n"
+	mustWriteFile(t, controller, source)
+	idx.IndexFile(symbols.PathToURI(controller), source)
+	if got := names(); !slices.Equal(got, []string{"about", "blog", "home"}) {
+		t.Errorf("after indexing a controller, routes = %v", got)
+	}
+}

@@ -21,10 +21,11 @@ type routeLoader struct {
 	// bundles holds the routes of bundle files already read by a Scan.
 	bundles *BundleCatalog
 	// record, while a BundleCatalog scans, collects the routes of each file
-	// or folder read from vendor/.
-	record  map[string][]Route
-	memo    map[string][]Route
-	loading map[string]bool
+	// or folder read from the app's vendor folder, vendorDir.
+	record    map[string][]Route
+	vendorDir string
+	memo      map[string][]Route
+	loading   map[string]bool
 }
 
 func newRouteLoader(index *symbols.Index, bundleDir func(string) (string, bool), bundles *BundleCatalog) *routeLoader {
@@ -68,6 +69,18 @@ func (l *routeLoader) appRoutes(root string) []Route {
 	return routes
 }
 
+// RouteWatchGlobs are the app's route config files appRoutes reads, for
+// the editor to report changes to (PHP files are watched anyway).
+func RouteWatchGlobs() []string {
+	var globs []string
+	for _, ext := range routeConfigExts {
+		if ext != ".php" {
+			globs = append(globs, "**/config/routes"+ext, "**/config/routes/*"+ext, "**/config/routes/*/*"+ext)
+		}
+	}
+	return globs
+}
+
 func routeConfigFilesIn(dir string) []string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -109,14 +122,16 @@ func (l *routeLoader) file(path string) []Route {
 	routes := l.read(path)
 	delete(l.loading, path)
 	l.memo[path] = routes
-	if l.record != nil && isVendorPath(path) {
+	if l.record != nil && l.inVendor(path) {
 		l.record[path] = routes
 	}
 	return routes
 }
 
-func isVendorPath(path string) bool {
-	return strings.Contains(filepath.ToSlash(path), "/vendor/")
+// inVendor reports whether path is inside the app's vendor folder.
+func (l *routeLoader) inVendor(path string) bool {
+	rel, err := filepath.Rel(l.vendorDir, path)
+	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func (l *routeLoader) read(path string) []Route {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/config"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
+	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -85,6 +86,9 @@ func (ws *Bootstrapped) WatchGlobs() []string {
 		globs = append(globs, "**/"+name)
 	}
 	globs = append(globs, containerGlobs...)
+	if ws.SymfonyBundles != nil {
+		globs = append(globs, frameworksymfony.RouteWatchGlobs()...)
+	}
 	return append(globs, laravelGlobs...)
 }
 
@@ -168,6 +172,9 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 		out.VendorFiles = ws.indexComposerDependencies(r.editorOwns)
 		ws.AnalyzeModels()
 		ws.ScanSymfonyMessageHandlers()
+		// The bundles' classes are indexed again: a new bundle's routes and
+		// translations are read now.
+		ws.ScanSymfonyBundles()
 	}
 	if profile {
 		ws.refreshProfile(&out)
@@ -178,8 +185,10 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 	return out, errors.Join(errs...)
 }
 
-// NamesChanged forgets the views, translation keys, package config files and
-// dotenv keys read, when paths, created, changed or deleted, can change them. Refresh
+// NamesChanged forgets the views, translation keys, package config files,
+// dotenv keys and Symfony routes read, when paths, created, changed or
+// deleted, can change them, and reads the app's bundles again when
+// config/bundles.php changed. Refresh
 // calls it; a transport calls it alone for files it learns changed without a
 // refresh, such as a file the editor saved.
 func (ws *Bootstrapped) NamesChanged(paths []string) {
@@ -187,6 +196,11 @@ func (ws *Bootstrapped) NamesChanged(paths []string) {
 	ws.Translations.FilesChanged(paths)
 	ws.EnvKeys.FilesChanged(paths)
 	ws.SymfonyTemplates.FilesChanged(paths)
+	ws.SymfonyBundles.RouteFilesChanged(paths)
+	bundlesFile := filepath.Join(ws.RootPath, "config", "bundles.php")
+	if slices.ContainsFunc(paths, func(path string) bool { return filepath.Clean(path) == bundlesFile }) {
+		ws.ScanSymfonyBundles()
+	}
 	vendorState := ws.VendorStatePaths()
 	if slices.ContainsFunc(paths, func(path string) bool { return slices.Contains(vendorState, filepath.Clean(path)) }) {
 		ws.Views.Invalidate()

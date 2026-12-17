@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
@@ -16,10 +17,26 @@ import (
 // their translation catalogues. Bundles live in vendor/, which doesn't change
 // while the server runs, so the catalog is built once the workspace is
 // indexed, off any request path, and requests only look things up in it.
-// It is safe for concurrent use and nil-safe.
+// It also keeps the app's routes between requests (DiscoverRoutes), until
+// the index or a route file changes. It is safe for concurrent use and
+// nil-safe.
 type BundleCatalog struct {
 	mu   sync.RWMutex
 	data bundleData
+	// routeEpoch counts the changes the index generation doesn't see: a
+	// Scan, and route files that aren't PHP (RouteFilesChanged).
+	routeEpoch atomic.Uint64
+	routes     routeCache
+}
+
+// routeCache is the app's routes as DiscoverRoutes last found them, at an
+// index generation and route epoch.
+type routeCache struct {
+	mu         sync.Mutex
+	valid      bool
+	generation uint64
+	epoch      uint64
+	routes     []Route
 }
 
 type bundleData struct {
@@ -51,6 +68,7 @@ func (c *BundleCatalog) Scan(root string, index *symbols.Index) {
 	if len(data.dirs) > 0 {
 		loader := newRouteLoader(index, data.bundleDir, nil)
 		loader.record = make(map[string][]Route)
+		loader.vendorDir = filepath.Join(root, "vendor")
 		loader.appRoutes(root)
 		data.routes = loader.record
 		data.translations, data.byKey = bundleTranslations(data.dirs)
@@ -58,6 +76,49 @@ func (c *BundleCatalog) Scan(root string, index *symbols.Index) {
 	c.mu.Lock()
 	c.data = data
 	c.mu.Unlock()
+	c.routeEpoch.Add(1)
+}
+
+// RouteFilesChanged drops the routes kept between requests when paths,
+// created, changed or deleted, may be route config files: YAML, XML or
+// anything under a config/ folder. PHP controllers are seen through the
+// index's generation.
+func (c *BundleCatalog) RouteFilesChanged(paths []string) {
+	if c == nil {
+		return
+	}
+	for _, path := range paths {
+		slashed := filepath.ToSlash(path)
+		if isRouteConfigFile(path) && !strings.EqualFold(filepath.Ext(path), ".php") || strings.Contains(slashed, "/config/") {
+			c.routeEpoch.Add(1)
+			return
+		}
+	}
+}
+
+// cachedRoutes returns the routes kept for the index at generation, if
+// nothing they're read from changed since. The slice is read-only.
+func (c *BundleCatalog) cachedRoutes(generation uint64) ([]Route, bool) {
+	if c == nil {
+		return nil, false
+	}
+	c.routes.mu.Lock()
+	defer c.routes.mu.Unlock()
+	if !c.routes.valid || c.routes.generation != generation || c.routes.epoch != c.routeEpoch.Load() {
+		return nil, false
+	}
+	return c.routes.routes, true
+}
+
+// keepRoutes keeps routes found at generation and epoch, read before they
+// were worked out, so a change meanwhile isn't hidden.
+func (c *BundleCatalog) keepRoutes(generation, epoch uint64, routes []Route) {
+	if c == nil {
+		return
+	}
+	c.routes.mu.Lock()
+	defer c.routes.mu.Unlock()
+	c.routes.valid, c.routes.generation, c.routes.epoch, c.routes.routes = true, generation, epoch, routes
 }
 
 func bundleDirsOf(root string, index *symbols.Index) map[string]string {

@@ -67,11 +67,27 @@ type xmlImport struct {
 // DiscoverRoutes scans indexed project PHP sources and Symfony route config
 // files, then returns named routes discovered from both sources. Routes the
 // app imports from its bundles (`@SomeBundle/...`) come from bundles, as its
-// last Scan read them; with a nil catalog they are left out.
+// last Scan read them; with a nil catalog they are left out. The catalog
+// keeps the result until the index or a route file changes, so the slice is
+// read-only.
 func DiscoverRoutes(index *symbols.Index, bundles *BundleCatalog) []Route {
 	if index == nil {
 		return nil
 	}
+	generation := index.Generation()
+	if routes, ok := bundles.cachedRoutes(generation); ok {
+		return routes
+	}
+	var epoch uint64
+	if bundles != nil {
+		epoch = bundles.routeEpoch.Load()
+	}
+	routes := discoverRoutes(index, bundles)
+	bundles.keepRoutes(generation, epoch, routes)
+	return routes
+}
+
+func discoverRoutes(index *symbols.Index, bundles *BundleCatalog) []Route {
 
 	merged := make(map[string]Route)
 	for _, route := range discoverAttributeRoutes(index) {

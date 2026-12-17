@@ -5,9 +5,12 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/config"
+	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -169,5 +172,71 @@ func TestAVendorFileGoneFromDiskAndIndexIsNotRemovedAgain(t *testing.T) {
 	}
 	if out := refreshPaths(t, ws, root, "vendor/acme/lib/src/Gone.php"); len(out.Files) != 0 {
 		t.Errorf("a second event for the deleted file changes nothing: %v", out.Files)
+	}
+}
+
+// A bundle Composer adds, or one config/bundles.php enables, brings its
+// routes without a restart.
+func TestRefreshReadsTheSymfonyBundlesAgain(t *testing.T) {
+	root := t.TempDir()
+	write := func(name, content string) {
+		t.Helper()
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bundle := func(vendor, class string) {
+		write("vendor/acme/"+vendor+"/"+class+".php", "<?php\nnamespace Acme;\nclass "+class+" {}\n")
+		write("vendor/acme/"+vendor+"/Resources/config/routing.yml", strings.ToLower(class)+"_home:\n    path: /"+vendor+"\n")
+		write("config/routes/"+vendor+".yaml", vendor+":\n    resource: '@"+class+"/Resources/config/routing.yml'\n")
+	}
+	package_ := func(vendor string) string {
+		return `{"name": "acme/` + vendor + `", "install-path": "../acme/` + vendor + `", "autoload": {"psr-4": {"Acme\\": ""}}}`
+	}
+	enable := func(classes ...string) {
+		src := "<?php\nreturn [\n"
+		for _, class := range classes {
+			src += "    Acme\\" + class + "::class => ['all' => true],\n"
+		}
+		write("config/bundles.php", src+"];\n")
+	}
+	write("composer.json", `{"name": "app/app"}`)
+	// acme/blog is installed but not enabled yet.
+	bundle("blog", "BlogBundle")
+	write("vendor/composer/installed.json", `{"packages": [`+package_("blog")+`]}`)
+	enable()
+	ws := New(Options{RootPath: root, Framework: "symfony", Config: config.DefaultConfig(), Logger: log.New(io.Discard, "", 0), BuiltinProfile: symbols.BuiltinProfile{PHPVersion: "8.3"}})
+	ws.IndexWorkspace()
+	ws.IndexComposerDependencies()
+	ws.ScanSymfonyBundles()
+	if globs := ws.WatchGlobs(); !slices.Contains(globs, "**/config/routes/*.yaml") || !slices.Contains(globs, "**/config/routes.yaml") {
+		t.Errorf("a Symfony app watches its route files: %v", globs)
+	}
+	routes := func() []string {
+		var names []string
+		for _, route := range frameworksymfony.DiscoverRoutes(ws.Index, ws.SymfonyBundles) {
+			names = append(names, route.Name)
+		}
+		return names
+	}
+
+	// composer require acme/shop, then the bundle is enabled.
+	bundle("shop", "ShopBundle")
+	write("vendor/composer/installed.json", `{"packages": [`+package_("blog")+`, `+package_("shop")+`]}`)
+	enable("ShopBundle")
+	refreshPaths(t, ws, root, "vendor/composer/installed.json", "config/bundles.php", "config/routes/shop.yaml")
+	if got := routes(); !slices.Equal(got, []string{"shopbundle_home"}) {
+		t.Errorf("after installing a bundle, routes = %v", got)
+	}
+
+	// An installed bundle is enabled on its own.
+	enable("ShopBundle", "BlogBundle")
+	refreshPaths(t, ws, root, "config/bundles.php")
+	if got := routes(); !slices.Equal(got, []string{"blogbundle_home", "shopbundle_home"}) {
+		t.Errorf("after enabling a bundle, routes = %v", got)
 	}
 }
