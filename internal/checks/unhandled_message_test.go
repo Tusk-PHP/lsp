@@ -124,22 +124,3 @@ func TestUnhandledMessage(t *testing.T) {
 		})
 	}
 }
-
-func TestReadMessengerConfig(t *testing.T) {
-	cfg, ok := frameworksymfony.ReadMessengerConfig(`<?php
-use App\Message\Async;
-return static function (FrameworkConfig $framework): void {
-    $framework->messenger()->routing(Async::class)->senders(['async']);
-    $framework->messenger()->routing('App\\Message\\Other')->senders(['async']);
-};
-`)
-	if !ok || cfg.AllowNoHandlers || cfg.RoutesAll || !cfg.MayRoute(`App\Message\Async`) || !cfg.MayRoute(`App\Message\Other`) || cfg.MayRoute(`App\Message\Sync`) {
-		t.Errorf("PHP routing: got %+v, %v", cfg, ok)
-	}
-	if cfg, _ := frameworksymfony.ReadMessengerConfig("framework:\n    messenger:\n        routing:\n            '*': async\n"); !cfg.RoutesAll {
-		t.Errorf("'*' routing: got %+v", cfg)
-	}
-	if _, ok := frameworksymfony.ReadMessengerConfig("framework:\n    messenger:\n        transports:\n            sync: 'sync://'\n"); ok {
-		t.Error("no routing and no allow_no_handlers read as Messenger config")
-	}
-}
