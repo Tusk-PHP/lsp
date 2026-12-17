@@ -30,6 +30,8 @@ function account() {
 	get_template_part('template-parts/content', 'page', array('title' => 'x'));
 	load_template(__DIR__ . '/../templates/loaded.php', false, ['n' => 1]);
 	wc_get_template('myaccount/opaque.php', $data);
+	wc_get_template('myaccount/mixed.php', array('order' => 1));
+	wc_get_template('myaccount/mixed.php', $data);
 	wc_get_template($name, array('lost' => 1));
 }
 `
@@ -87,6 +89,7 @@ func TestTemplateVariablesAreTypedFromTheirRenders(t *testing.T) {
 		{"theme/template-parts/content-page.php", "$title", ""},
 		{"plugin/templates/loaded.php", "$args", "array{n: int}"},
 		{"plugin/templates/myaccount/opaque.php", "$args", ""},
+		{"plugin/templates/myaccount/mixed.php", "$args", ""},
 		{"plugin/includes/render.php", "$count", ""},
 	}
 	for _, tc := range cases {

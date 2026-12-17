@@ -80,6 +80,7 @@ func (t *TemplateTypes) typeRenders(r *resolve.Resolver, renders []templateRende
 	files := map[string]siteFile{}
 	parts := map[string][]resolve.ResolvedType{}
 	shapes := make([]map[string]resolve.ResolvedType, 0, len(renders))
+	unreadable := false
 	for _, render := range renders {
 		f, ok := files[render.uri]
 		if !ok {
@@ -90,6 +91,7 @@ func (t *TemplateTypes) typeRenders(r *resolve.Resolver, renders []templateRende
 			files[render.uri] = f
 		}
 		if f.file == nil {
+			unreadable = true
 			continue
 		}
 		shape := make(map[string]resolve.ResolvedType, len(render.vars))
@@ -100,15 +102,17 @@ func (t *TemplateTypes) typeRenders(r *resolve.Resolver, renders []templateRende
 				parts["$"+v.key] = append(parts["$"+v.key], typ)
 			}
 		}
-		if !render.opaque {
-			shapes = append(shapes, shape)
-		}
+		unreadable = unreadable || render.opaque
+		shapes = append(shapes, shape)
 	}
 	vars := make(map[string]resolve.ResolvedType, len(parts)+1)
 	for name, types := range parts {
 		if u := resolve.MakeUnion(types, false); !u.IsEmpty() {
 			vars[name] = u
 		}
+	}
+	if unreadable {
+		shapes = nil
 	}
 	if args := argsShape(shapes); !args.IsEmpty() {
 		vars["$args"] = args

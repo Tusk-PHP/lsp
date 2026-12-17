@@ -15,11 +15,14 @@ import (
 // varMemoKey identifies a variable's value: its binding, the write that gave
 // the value, whether that write certainly holds where it's read, and whether
 // the read is on the write itself, whose value is read from its line alone.
+// Requests that know the template's variables (ResolverFor) keep their
+// answers apart from those that don't: a value assigned from one differs.
 type varMemoKey struct {
-	binding *scope.Binding
-	rebind  int // index into binding.Rebinds, or -1 for its declaration
-	holds   bool
-	onWrite bool
+	binding  *scope.Binding
+	rebind   int // index into binding.Rebinds, or -1 for its declaration
+	holds    bool
+	onWrite  bool
+	template bool
 }
 
 // maxMemoDistance keeps the cache from changing answers: variable lookups
@@ -57,6 +60,7 @@ func (r *Resolver) varMemoKeyAt(vs variableScope, varName string, lines []string
 }
 
 func (r *Resolver) varMemoGet(lines []string, key varMemoKey) (ResolvedType, bool) {
+	key.template = r.knowsTemplateVars()
 	f := r.fileOfLines(lines)
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -64,6 +68,7 @@ func (r *Resolver) varMemoGet(lines []string, key varMemoKey) (ResolvedType, boo
 }
 
 func (r *Resolver) varMemoPut(lines []string, key varMemoKey, t ResolvedType) {
+	key.template = r.knowsTemplateVars()
 	f := r.fileOfLines(lines)
 	f.mu.Lock()
 	defer f.mu.Unlock()

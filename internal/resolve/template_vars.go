@@ -10,7 +10,7 @@ import (
 // function, that nothing in the file assigns. A docblock or an assignment
 // in the template is read before this is asked, so it wins.
 func (r *Resolver) templateVarType(varName string, file *parser.FileNode, vs variableScope) ResolvedType {
-	if r.TemplateVar == nil || r.uri == "" || file == nil || file.Source != r.uriSource {
+	if !r.knowsTemplateVars() || file == nil || file.Source != r.uriSource {
 		return ResolvedType{}
 	}
 	if vs.own == nil || vs.own.Kind != scope.ScopeFile {
@@ -51,4 +51,10 @@ func (rt ResolvedType) Generalized() ResolvedType {
 // ArrayShape returns the array shape with fields.
 func ArrayShape(fields []ShapeEntry) ResolvedType {
 	return ResolvedType{FQN: "array", Fields: fields, Shape: shapeString("array", "array{", fields)}
+}
+
+// knowsTemplateVars reports whether this request can ask for the variables
+// a template is given: it knows its URI and a framework answers.
+func (r *Resolver) knowsTemplateVars() bool {
+	return r.TemplateVar != nil && r.uri != ""
 }
