@@ -12,7 +12,7 @@ import (
 )
 
 func (a *Analyzer) GetDocumentHighlights(uri, source string, pos protocol.Position) []protocol.DocumentHighlight {
-	r := a.engine.Resolver()
+	r := a.engine.ResolverFor(uri, source)
 	doc := sourcectx.IndexedDocument(a.index, uri, source)
 	ctx := doc.NameAt(pos)
 	if ctx == nil || ctx.SymbolText == "" {

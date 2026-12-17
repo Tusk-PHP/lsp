@@ -47,6 +47,15 @@ type Engine struct {
 	// while nothing has assigned to it since.
 	GlobalType func(name string) string
 
+	// TemplateVar, when set, types a variable a template file gets from
+	// whatever renders it, such as the `$order` WooCommerce's
+	// wc_get_template() extracts from its arguments: uri is the template's,
+	// name the variable's with its `$`. It is asked only about a variable
+	// read in the file's own scope that the file never assigns, and only
+	// through a Resolver started with ResolverFor, which knows the file's
+	// URI.
+	TemplateVar func(r *Resolver, uri, name string) ResolvedType
+
 	// files holds the recently used files' lines, scopes and remembered
 	// answers, since one request asks about many variables of a file.
 	files fileCache
@@ -66,6 +75,9 @@ type Resolver struct {
 	cuts   int
 	file   *fileState
 	lines  []string
+	// uri and uriSource name the file the request is on and its text, when
+	// it was started with ResolverFor.
+	uri, uriSource string
 }
 
 // NewEngine returns an Engine over index with no hooks set.
@@ -77,6 +89,13 @@ func NewEngine(index *symbols.Index) *Engine {
 // with a guard of its own.
 func (e *Engine) Resolver() *Resolver {
 	return &Resolver{Engine: e}
+}
+
+// ResolverFor starts a request on the file at uri whose text is source,
+// for answers that depend on where the file is, such as the variables a
+// template gets (TemplateVar).
+func (e *Engine) ResolverFor(uri, source string) *Resolver {
+	return &Resolver{Engine: e, uri: uri, uriSource: source}
 }
 
 // NewResolver returns a Resolver for one request over a new Engine on index,
@@ -554,6 +573,10 @@ func (r *Resolver) ResolveVariableTypeTyped(varName string, lines []string, pos 
 	rt = r.narrowVariable(varName, rt, lines, pos, file)
 	if memo && r.cuts == cutsBefore {
 		r.varMemoPut(lines, key, rt)
+	}
+	if rt.IsEmpty() {
+		// Not kept with the answers above: it depends on the file's URI.
+		rt = r.templateVarType(varName, file, vs)
 	}
 	return rt
 }

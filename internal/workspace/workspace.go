@@ -46,6 +46,9 @@ type Bootstrapped struct {
 	Authorization *frameworklaravel.Authorization
 	// ViewData indexes the data a Laravel app passes to its views.
 	ViewData *frameworklaravel.ViewData
+	// WordPressTemplates indexes the data a WordPress site, theme or plugin
+	// passes to its templates.
+	WordPressTemplates *frameworkwordpress.TemplateData
 	// ValidationExtensions are the custom validation rules a Laravel app's
 	// files and packages register.
 	ValidationExtensions *frameworklaravel.ValidationExtensions
@@ -100,8 +103,10 @@ func New(opts Options) *Bootstrapped {
 	if opts.Framework == "magento" {
 		index.SetClassGenerator(frameworkmagento.GeneratedClasses{})
 	}
+	var wpTemplates *frameworkwordpress.TemplateData
 	if opts.Framework == "wordpress" {
 		index.IndexFileWithSource(frameworkwordpress.WPCLIStubsURI, frameworkwordpress.WPCLIStubs, symbols.SourceBuiltin)
+		wpTemplates = frameworkwordpress.NewTemplateData()
 	}
 
 	var routeIndex *frameworklaravel.RouteIndex
@@ -137,6 +142,7 @@ func New(opts Options) *Bootstrapped {
 		Authorization:        authorization,
 		ValidationExtensions: validationExtensions,
 		ViewData:             viewData,
+		WordPressTemplates:   wpTemplates,
 		ValidationHelpers:    validationHelpers,
 		Aliases:              aliases,
 		SymfonyCommands:      commands,
@@ -146,6 +152,10 @@ func New(opts Options) *Bootstrapped {
 		ArrayKeys:            models.NewFrameworkArrayResolver(index, opts.RootPath, opts.Framework),
 		EnvKeys:              frameworklaravel.NewEnvKeys(opts.RootPath),
 		projectFiles:         newProjectFiles(cfg.MaxIndexFiles),
+	}
+	if wpTemplates != nil {
+		types := &frameworkwordpress.TemplateTypes{Data: wpTemplates, Index: index}
+		ws.Container.SetTemplateVar(types.VarType)
 	}
 	ws.current.Store(newSettings(cfg))
 	profile := opts.BuiltinProfile
@@ -248,6 +258,7 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 		if content, err := textpos.ReadText(path); err == nil {
 			ws.Index.IndexFileWithSource(symbols.PathToURI(path), content, symbols.SourceProject)
 			ws.ViewData.IndexFile(symbols.PathToURI(path), content)
+			ws.WordPressTemplates.IndexFile(symbols.PathToURI(path), content)
 			ws.ValidationExtensions.IndexFile(symbols.PathToURI(path), content)
 			ws.ValidationHelpers.IndexFile(symbols.PathToURI(path), content)
 		}

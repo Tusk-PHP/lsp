@@ -40,7 +40,7 @@ func (p *Provider) GetInlayHints(uri, source string, cfg *config.InlayHintsConfi
 	}
 
 	tree, file := sourcectx.IndexedTree(p.index, uri, source)
-	r := p.engine.Resolver()
+	r := p.engine.ResolverFor(uri, source)
 	offsets := ast.NewLines(source)
 	h := &hinter{
 		index:   p.index,

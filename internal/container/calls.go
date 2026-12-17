@@ -46,6 +46,9 @@ func NewEngine(index *symbols.Index, ca *ContainerAnalyzer) *resolve.Engine {
 		}
 		if ca.framework == "wordpress" {
 			e.GlobalType = wordpress.GlobalType
+			if fn := ca.templateVar.Load(); fn != nil {
+				e.TemplateVar = *fn
+			}
 		}
 	}
 	return e
@@ -145,4 +148,12 @@ func AbstractOf(r *resolve.Resolver, src string, file *parser.FileNode, e ast.Ex
 		return Abstract{}, false
 	}
 	return Abstract{Name: r.ResolveClassNameLoose(class.Bounds().Text(src), file), Class: true}, true
+}
+
+// SetTemplateVar sets what types the variables a template gets from what
+// renders it (resolve.Engine.TemplateVar), for the engines made after.
+func (ca *ContainerAnalyzer) SetTemplateVar(fn func(r *resolve.Resolver, uri, name string) resolve.ResolvedType) {
+	if ca != nil {
+		ca.templateVar.Store(&fn)
+	}
 }

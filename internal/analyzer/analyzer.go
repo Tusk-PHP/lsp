@@ -100,7 +100,7 @@ func (a *Analyzer) SetViewResolver(resolver *frameworklaravel.Views) {
 }
 
 func (a *Analyzer) FindDefinition(uri, source string, pos protocol.Position) *protocol.Location {
-	return a.resolveDefinitionSymbol(a.engine.Resolver(), uri, source, pos).loc
+	return a.resolveDefinitionSymbol(a.engine.ResolverFor(uri, source), uri, source, pos).loc
 }
 
 // declaredInSource swaps a property that has no position of its own for the
@@ -147,7 +147,7 @@ func (a *Analyzer) classKeywordFQN(word string, ctx *sourcectx.CursorContext) st
 // locale is forwarded to symbols.PHPManualURL. Empty string is fine —
 // the URL builder falls back to "en".
 func (a *Analyzer) FindDefinitionWithManual(uri, source string, pos protocol.Position, openManualEnabled bool, locale string) DefinitionResult {
-	target := a.resolveDefinitionSymbol(a.engine.Resolver(), uri, source, pos)
+	target := a.resolveDefinitionSymbol(a.engine.ResolverFor(uri, source), uri, source, pos)
 	if !openManualEnabled || target.sym == nil || !symbols.IsBuiltin(target.sym) {
 		return DefinitionResult{Location: target.loc}
 	}
@@ -160,7 +160,7 @@ func (a *Analyzer) FindDefinitionWithManual(uri, source string, pos protocol.Pos
 // (symbols.Index.Prototype); for anything else, or a member nothing above
 // declares, its definition.
 func (a *Analyzer) FindDeclaration(uri, source string, pos protocol.Position) *protocol.Location {
-	r := a.engine.Resolver()
+	r := a.engine.ResolverFor(uri, source)
 	target := a.resolveDefinitionSymbol(r, uri, source, pos)
 	if target.receiver == "" {
 		return target.loc
@@ -437,7 +437,7 @@ func singleLocation(loc *protocol.Location) []protocol.Location {
 }
 
 func (a *Analyzer) FindTypeDefinition(uri, source string, pos protocol.Position) []protocol.Location {
-	r := a.engine.Resolver()
+	r := a.engine.ResolverFor(uri, source)
 	ctx := sourcectx.Analyze(a.index, uri, source, pos)
 	if ctx == nil {
 		return nil
@@ -486,7 +486,7 @@ func (a *Analyzer) FindTypeDefinition(uri, source string, pos protocol.Position)
 }
 
 func (a *Analyzer) FindImplementation(uri, source string, pos protocol.Position) []protocol.Location {
-	r := a.engine.Resolver()
+	r := a.engine.ResolverFor(uri, source)
 	ctx := sourcectx.Analyze(a.index, uri, source, pos)
 	if ctx == nil || ctx.SymbolText == "" {
 		return nil
@@ -590,7 +590,7 @@ func (a *Analyzer) FindAllReferences(uri, source string, pos protocol.Position, 
 
 // References is FindAllReferences with the sources the locations were found in.
 func (a *Analyzer) References(uri, source string, pos protocol.Position, readDocument func(string) string) References {
-	r := a.engine.Resolver()
+	r := a.engine.ResolverFor(uri, source)
 	ctx := sourcectx.IndexedDocument(a.index, uri, source).NameAt(pos)
 	if ctx == nil || ctx.SymbolText == "" {
 		return References{}
@@ -986,7 +986,7 @@ func (a *Analyzer) GetSignatureHelp(uri, source string, pos protocol.Position) *
 	label, params := sym.Name+formatParamLabel(sym), sym.Params
 	if sym.Kind == symbols.KindClass {
 		label, params = sym.Name+"()", nil
-		if ctor := a.engine.Resolver().FindAccessedMember(sym.FQN, "__construct", resolve.CallAccess); ctor != nil {
+		if ctor := a.engine.ResolverFor(uri, source).FindAccessedMember(sym.FQN, "__construct", resolve.CallAccess); ctor != nil {
 			label, params = sym.Name+formatParams(ctor), ctor.Params
 		}
 	}
@@ -1001,7 +1001,7 @@ func (a *Analyzer) calledSymbol(uri, source string, call sourcectx.Call) *symbol
 	if call.AnonymousClass != "" {
 		return a.index.Lookup(call.AnonymousClass)
 	}
-	return a.symbolTarget(a.engine.Resolver(), uri, source, call.Callee).sym
+	return a.symbolTarget(a.engine.ResolverFor(uri, source), uri, source, call.Callee).sym
 }
 
 func activeParameter(params []symbols.ParamInfo, call sourcectx.Call) int {
@@ -1100,7 +1100,7 @@ type ReferenceVariant struct {
 // the editor to present and copy. Returns nil when the cursor is not on a
 // resolvable named symbol.
 func (a *Analyzer) CopyReference(uri, source string, pos protocol.Position) []ReferenceVariant {
-	r := a.engine.Resolver()
+	r := a.engine.ResolverFor(uri, source)
 	ctx := sourcectx.Analyze(a.index, uri, source, pos)
 	sym := a.resolveSymbolAt(r, ctx.Name(), source)
 	if sym == nil {
@@ -1197,7 +1197,7 @@ func getWordRangeAt(source string, pos protocol.Position) (string, protocol.Rang
 // PrepareRename checks if the symbol at the cursor can be renamed and returns
 // the range and current name as a placeholder.
 func (a *Analyzer) PrepareRename(uri, source string, pos protocol.Position) *protocol.PrepareRenameResult {
-	r := a.engine.Resolver()
+	r := a.engine.ResolverFor(uri, source)
 	ctx := sourcectx.Analyze(a.index, uri, source, pos)
 	if ctx == nil {
 		return nil
@@ -1294,7 +1294,7 @@ func isPrepareRenameVariableBindingSupported(binding *scope.Binding, word string
 // Rename performs a rename of the symbol at the given position.
 // readDocument is used to read file contents for files not open in the editor.
 func (a *Analyzer) Rename(uri, source string, pos protocol.Position, newName string, readDocument func(string) string) *protocol.WorkspaceEdit {
-	r := a.engine.Resolver()
+	r := a.engine.ResolverFor(uri, source)
 	ctx := sourcectx.Analyze(a.index, uri, source, pos)
 	if ctx == nil {
 		return nil

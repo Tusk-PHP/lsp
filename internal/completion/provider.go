@@ -125,7 +125,7 @@ func sanitizeCompletions(items []protocol.CompletionItem) []protocol.CompletionI
 }
 
 func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []protocol.CompletionItem {
-	r := p.engine.Resolver()
+	r := p.engine.ResolverFor(uri, source)
 	lines := r.Lines(source)
 	line := resolve.LineAt(lines, pos.Line)
 	prefix := ""

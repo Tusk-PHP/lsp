@@ -14,6 +14,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
@@ -47,6 +48,9 @@ type ContainerAnalyzer struct {
 	// bundleDirs are the configuration folders of a Symfony app's bundles
 	// (symfony_bundles.go), found on each Analyze.
 	bundleDirs atomic.Pointer[[]bundleDir]
+
+	// templateVar types the variables a WordPress template gets (SetTemplateVar).
+	templateVar atomic.Pointer[func(r *resolve.Resolver, uri, name string) resolve.ResolvedType]
 }
 
 func NewContainerAnalyzer(index *symbols.Index, rootPath, framework string) *ContainerAnalyzer {

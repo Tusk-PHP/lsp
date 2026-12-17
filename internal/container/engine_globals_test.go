@@ -3,6 +3,7 @@ package container
 import (
 	"testing"
 
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -20,4 +21,27 @@ func TestNewEngineSetsGlobalTypeForWordPress(t *testing.T) {
 	if NewEngine(idx, nil).GlobalType != nil {
 		t.Error("an engine with no container types WordPress globals")
 	}
+}
+
+// The template hook a WordPress workspace sets reaches the engines made
+// after it, and only WordPress's.
+func TestNewEngineSetsTemplateVarForWordPress(t *testing.T) {
+	idx := symbols.NewIndex()
+	hook := func(*resolve.Resolver, string, string) resolve.ResolvedType {
+		return resolve.ResolvedType{FQN: "Order"}
+	}
+	wp := NewContainerAnalyzer(idx, t.TempDir(), "wordpress")
+	if NewEngine(idx, wp).TemplateVar != nil {
+		t.Error("an engine has a template hook before one is set")
+	}
+	wp.SetTemplateVar(hook)
+	if e := NewEngine(idx, wp); e.TemplateVar == nil || e.TemplateVar(nil, "", "").FQN != "Order" {
+		t.Error("a WordPress engine doesn't get the template hook")
+	}
+	laravel := NewContainerAnalyzer(idx, t.TempDir(), "laravel")
+	laravel.SetTemplateVar(hook)
+	if NewEngine(idx, laravel).TemplateVar != nil {
+		t.Error("a Laravel engine gets the template hook")
+	}
+	(*ContainerAnalyzer)(nil).SetTemplateVar(hook)
 }
