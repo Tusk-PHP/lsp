@@ -35,7 +35,7 @@ func TestSymfonyParameterCompletion(t *testing.T) {
 
 	src := `<?php
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-class Controller {
+class Controller extends \Symfony\Bundle\FrameworkBundle\Controller\AbstractController {
     public function __construct(
         #[Autowire('%kernel.pro')] string $dir,
         #[Autowire(env: 'DATA')] string $url,
@@ -44,12 +44,17 @@ class Controller {
     public function index() {
         $this->getParameter('app.');
     }
+    public function query(\Doctrine\ORM\QueryBuilder $qb) {
+        $qb->getParameter('app.');
+    }
 }
 `
+	uri := symbols.PathToURI(filepath.Join(root, "src/Controller.php"))
+	idx.IndexFile(uri, src)
 	complete := func(anchor string) []protocol.CompletionItem {
 		i := strings.Index(src, anchor) + len(anchor)
 		pos := protocol.Position{Line: strings.Count(src[:i], "\n"), Character: i - strings.LastIndex(src[:i], "\n") - 1}
-		return p.GetCompletions(symbols.PathToURI(filepath.Join(root, "src/Controller.php")), src, pos)
+		return p.GetCompletions(uri, src, pos)
 	}
 	describe := func(items []protocol.CompletionItem) string {
 		var out []string
@@ -64,6 +69,9 @@ class Controller {
 	}
 	if got := describe(complete("getParameter('app.")); got != "app.admin_email=app.admin_email(admin@example.com) app.port=app.port(8080)" {
 		t.Errorf("getParameter: got %s", got)
+	}
+	if got := describe(complete("$qb->getParameter('app.")); strings.Contains(got, "app.admin_email") {
+		t.Errorf("a QueryBuilder's getParameter offers container parameters: %s", got)
 	}
 	if got := describe(complete("Autowire('%kernel.pro")); got != "kernel.project_dir=kernel.project_dir%(Project root directory)" {
 		t.Errorf("Autowire value: got %s", got)

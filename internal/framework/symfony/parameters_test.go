@@ -18,6 +18,8 @@ func TestParameterArg(t *testing.T) {
 	}{
 		{`$this->getParameter('app.na|me');`, "param app.name app.na "},
 		{`$container->hasParameter('|');`, "param   "},
+		{`$qb->getParameter('|');`, ""},
+		{`$unknown->getParameter('|');`, ""},
 		{`Foo::getParameter('app.|');`, ""},
 		{`$this->getParameter(|);`, ""},
 		{`$this->getParameter('a', 'app.|');`, ""},
@@ -38,6 +40,10 @@ func TestParameterArg(t *testing.T) {
 		{`#[Route('/app|')] function f() {}`, ""},
 	}
 	idx := symbols.NewIndex()
+	idx.IndexFile("file:///src/HomeController.php", `<?php
+namespace App\Controller;
+class HomeController extends \Symfony\Bundle\FrameworkBundle\Controller\AbstractController {}
+`)
 	kinds := map[ParameterKind]string{ParameterContainer: "param", ParameterEnv: "env"}
 	for _, c := range cases {
 		src := "<?php\n" + strings.Replace(c.src, "|", "", 1)
@@ -50,10 +56,17 @@ func TestParameterArg(t *testing.T) {
 		var got string
 		if ok {
 			receiverType := func(e ast.Expr) string {
-				if e.Bounds().Text(src) == "$bag" {
+				switch e.Bounds().Text(src) {
+				case "$bag":
 					return bag
+				case "$this":
+					return `App\Controller\HomeController`
+				case "$container":
+					return `Symfony\Component\DependencyInjection\ContainerInterface`
+				case "$qb":
+					return `Doctrine\ORM\QueryBuilder`
 				}
-				return "Other"
+				return ""
 			}
 			if ctx, ok := ParameterArg(idx, arg, receiverType); ok {
 				got = kinds[ctx.Kind] + " " + ctx.Name + " " + ctx.Partial + " " + ctx.Close

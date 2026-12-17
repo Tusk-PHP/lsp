@@ -43,6 +43,13 @@ const (
 	autowireValueArgName = "value"
 )
 
+// parameterOwnerFQNs are the classes and interfaces whose getParameter()
+// and hasParameter() take a parameter name.
+var parameterOwnerFQNs = []string{
+	`Symfony\Bundle\FrameworkBundle\Controller\AbstractController`,
+	`Symfony\Component\DependencyInjection\ContainerInterface`,
+}
+
 // parameterBagFQNs are the interfaces whose get() and has() take a
 // parameter name.
 var parameterBagFQNs = []string{
@@ -79,15 +86,16 @@ var KernelParameters = []KernelParameter{
 // ParameterArg recognizes a string argument that names a container
 // parameter or an environment variable:
 //
-//   - `getParameter('…')` and `hasParameter('…')`, as on AbstractController
-//     and the container;
+//   - `getParameter('…')` and `hasParameter('…')` on an AbstractController
+//     (as `$this` in a controller) or a ContainerInterface;
 //   - `get('…')` and `has('…')` on a ParameterBagInterface (or a
 //     ContainerBagInterface), whose type receiverType tells;
 //   - `param('…')` and `env('…')` in a ContainerConfigurator file;
 //   - `#[Autowire(param: '…')]`, `#[Autowire(env: '…')]`, and
 //     `#[Autowire('%…%')]` or `#[Autowire('%env(…)%')]`.
 //
-// receiverType is called only for `get` and `has`.
+// receiverType tells the receiver's type for those method calls; a receiver
+// whose type it can't tell is not taken for one.
 func ParameterArg(index *symbols.Index, arg ast.CallArg, receiverType func(ast.Expr) string) (*ParameterContext, bool) {
 	if arg.InArray || arg.Value != ast.ArgString {
 		return nil, false
@@ -109,7 +117,9 @@ func ParameterArg(index *symbols.Index, arg ast.CallArg, receiverType func(ast.E
 	case arg.Receiver != nil && !arg.Static:
 		switch arg.Method {
 		case containerGetParam, containerHasParam:
-			return plainName(ParameterContainer, arg), true
+			if receiverType != nil && isSubtypeOfAny(index, receiverType(arg.Receiver), parameterOwnerFQNs) {
+				return plainName(ParameterContainer, arg), true
+			}
 		case parameterBagGet, parameterBagHas:
 			if receiverType != nil && IsParameterBag(index, receiverType(arg.Receiver)) {
 				return plainName(ParameterContainer, arg), true
@@ -176,11 +186,15 @@ func referenceIn(arg ast.CallArg) (*ParameterContext, bool) {
 // IsParameterBag reports whether fqn is Symfony's ParameterBagInterface or
 // ContainerBagInterface, or a type that extends or implements one.
 func IsParameterBag(index *symbols.Index, fqn string) bool {
+	return isSubtypeOfAny(index, fqn, parameterBagFQNs)
+}
+
+func isSubtypeOfAny(index *symbols.Index, fqn string, supertypes []string) bool {
 	fqn = strings.TrimPrefix(fqn, `\`)
 	if fqn == "" {
 		return false
 	}
-	return slices.ContainsFunc(parameterBagFQNs, func(bag string) bool {
-		return fqn == bag || index != nil && index.IsSubtypeOf(fqn, bag)
+	return slices.ContainsFunc(supertypes, func(super string) bool {
+		return fqn == super || index != nil && index.IsSubtypeOf(fqn, super)
 	})
 }

@@ -38,7 +38,7 @@ func TestDefinitionSymfonyParameter(t *testing.T) {
 	src := `<?php
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\ParameterBag\ContainerBagInterface;
-class Mailer {
+class Mailer extends \Symfony\Bundle\FrameworkBundle\Controller\AbstractController {
     public function __construct(
         #[Autowire('%app.admin_email%')] string $from,
         #[Autowire(env: 'DATABASE_URL')] string $url,
