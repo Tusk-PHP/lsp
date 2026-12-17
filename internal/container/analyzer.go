@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 
 	frameworkmagento "github.com/Tusk-PHP/lsp/internal/framework/magento"
+	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
@@ -62,6 +63,8 @@ type ContainerAnalyzer struct {
 	// bundles, whose Configuration.php declares Sylius resources
 	// (sylius_resources.go), found with bundleDirs.
 	resourceDirs atomic.Pointer[[]string]
+	// analyzed is set once Analyze has read the configuration.
+	analyzed atomic.Bool
 }
 
 func NewContainerAnalyzer(index *symbols.Index, rootPath, framework string) *ContainerAnalyzer {
@@ -464,7 +467,11 @@ func parseSymfonyServicesYAML(path, content string) []part {
 		def := &(*defs)[current]
 
 		if inTags && strings.HasPrefix(trimmed, "-") {
-			def.tags = append(def.tags, normalizeYAMLScalar(strings.TrimSpace(strings.TrimPrefix(trimmed, "-"))))
+			item := strings.TrimSpace(strings.TrimPrefix(trimmed, "-"))
+			if t, ok := yamlHandlerTag(item, textpos.Position{Line: lineNo, Character: indent}); ok {
+				def.handlerTags = append(def.handlerTags, t)
+			}
+			def.tags = append(def.tags, normalizeYAMLScalar(item))
 			continue
 		}
 		inTags = false
@@ -487,6 +494,12 @@ func parseSymfonyServicesYAML(path, content string) []part {
 			inTags = true
 			if value != "" && value != "[]" {
 				def.tags = append(def.tags, parseInlineYAMLList(value)...)
+				if strings.Contains(value, frameworksymfony.HandlerTag) {
+					// [messenger.message_handler] has no options to read; a
+					// mapping inside the list isn't read.
+					t := handlerTag{at: textpos.Position{Line: lineNo, Character: indent}, unknown: strings.Contains(value, "{")}
+					def.handlerTags = append(def.handlerTags, t)
+				}
 			}
 		}
 	}
@@ -497,6 +510,9 @@ func parseSymfonyServicesYAML(path, content string) []part {
 		}
 		if len(s.params) > 0 {
 			parts = append(parts, part{phase: phaseSymfonyServicesYAML, when: s.when, contribution: s.params})
+		}
+		if tags := handlerTagsOf(path, s.defs); len(tags) > 0 {
+			parts = append(parts, part{phase: phaseSymfonyServicesYAML, when: s.when, contribution: tags})
 		}
 	}
 	return parts

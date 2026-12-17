@@ -28,6 +28,9 @@ const (
 	// phaseSymfonyBundle is the app's bundles' own service configuration,
 	// applied first so the app's configuration overrides it.
 	phaseSymfonyBundle
+	// phaseSymfonyPackageConfig is a YAML file under config/packages, read
+	// only for its Messenger configuration.
+	phaseSymfonyPackageConfig
 	phaseSymfonyServicesYAML
 	phaseSymfonyServicesPHP
 	// phaseSymfonyPackages is the app's config/packages YAML, read for
@@ -139,6 +142,7 @@ func (ca *ContainerAnalyzer) storeAll(seq uint64, env string, found map[string]s
 		ca.sources[path] = src
 	}
 	ca.view.Store(ca.rebuild())
+	ca.analyzed.Store(true)
 }
 
 // Update re-reads the given files after they changed on disk and replaces
@@ -251,7 +255,7 @@ func (ca *ContainerAnalyzer) WatchGlobs() []string {
 		ext := filepath.Ext(name)
 		globs = append(globs, "**/config/"+name, "**/config/"+strings.TrimSuffix(name, ext)+"_*"+ext)
 	}
-	globs = append(globs, "**/config/packages/*.yaml", "**/config/packages/*.yml", "**/config/packages/*/*.yaml", "**/config/packages/*/*.yml")
+	globs = append(globs, "**/config/packages/**/*.yaml", "**/config/packages/**/*.yml")
 	return append(globs, frameworksymfony.DotenvGlobs()...)
 }
 
@@ -353,6 +357,8 @@ func (ca *ContainerAnalyzer) phaseOf(path string) (sourcePhase, bool) {
 			return phaseSymfonyServicesYAML, true
 		case php && within(configDir, path):
 			return phaseSymfonyServicesPHP, true
+		case within(filepath.Join(configDir, "packages"), path) && (filepath.Ext(path) == ".yaml" || filepath.Ext(path) == ".yml"):
+			return phaseSymfonyPackageConfig, true
 		case php && within(ca.symfonySrcDir(), path):
 			return phaseSymfonyClass, true
 		}
@@ -366,7 +372,17 @@ func within(dir, path string) bool {
 }
 
 func (ca *ContainerAnalyzer) parse(phase sourcePhase, path, content string) []part {
+	parts := ca.parseParts(phase, path, content)
+	if ca.framework == "symfony" {
+		parts = withMessenger(path, content, phase, parts)
+	}
+	return parts
+}
+
+func (ca *ContainerAnalyzer) parseParts(phase sourcePhase, path, content string) []part {
 	switch phase {
+	case phaseSymfonyPackageConfig:
+		return nil
 	case phaseLaravelProvider:
 		return []part{{phase: phase, contribution: ca.parseLaravelProvider(path, content)}}
 	case phaseResourceDefaults:
@@ -413,6 +429,7 @@ func (ca *ContainerAnalyzer) rebuild() *bindingSet {
 	set.bindResources()
 	set.resolveAliases()
 	set.sortParameters()
+	set.resolveHandlerTags()
 	return set
 }
 
@@ -443,6 +460,12 @@ type bindingSet struct {
 	// the same sorted by name once the set is built.
 	parameters    map[string]Parameter
 	parameterList []Parameter
+	// handlerTags are the Messenger handlers tags register, once their
+	// parents are resolved from pendingTags, and messenger the Messenger
+	// configuration (messenger_tags.go).
+	pendingTags []configuredTag
+	handlerTags []frameworksymfony.ConfiguredHandler
+	messenger   frameworksymfony.MessengerConfig
 }
 
 func newBindingSet(defaults []ServiceBinding) *bindingSet {
@@ -546,6 +569,10 @@ type serviceDefinition struct {
 	alias   string
 	sharing sharing
 	tags    []string
+	// parent is the parent service a PHP definition names, and handlerTags
+	// its messenger.message_handler tags (messenger_tags.go).
+	parent      string
+	handlerTags []handlerTag
 }
 
 func (d *serviceDefinition) setAlias(target string) {

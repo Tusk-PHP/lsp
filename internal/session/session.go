@@ -110,6 +110,9 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	if ws.Authorization != nil {
 		s.diag.Authorization, s.diag.AuthNames = ws.Authorization, s.completion
 	}
+	if ws.SymfonyMessageHandlers != nil {
+		s.diag.MessageHandlers, s.diag.MessengerConfig = ws.SymfonyMessageHandlers, ws.Container
+	}
 
 	s.hover = hover.NewProvider(ws.Index, ws.Container, ws.Framework)
 	s.hover.SetLaravelAuthorization(ws.Authorization)

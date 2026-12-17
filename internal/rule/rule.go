@@ -38,6 +38,7 @@ const (
 	UnknownComponent      Code = "unknown-component"
 	UnclosedDirective     Code = "unclosed-directive"
 	UnknownValidationRule Code = "unknown-validation-rule"
+	UnhandledMessage      Code = "unhandled-message"
 )
 
 var All = []Code{
@@ -70,6 +71,7 @@ var All = []Code{
 	UnknownComponent,
 	UnclosedDirective,
 	UnknownValidationRule,
+	UnhandledMessage,
 }
 
 func ParseCode(s string) (Code, error) {

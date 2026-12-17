@@ -12,6 +12,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/config"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
+	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/strict"
@@ -43,6 +44,11 @@ type Provider struct {
 	// names a Laravel app uses. Set by the server for a Laravel app.
 	Authorization *frameworklaravel.Authorization
 	AuthNames     checks.AuthNames
+
+	// MessageHandlers and MessengerConfig check that a Symfony app's
+	// Messenger messages have a handler. Set by the server for a Symfony app.
+	MessageHandlers *frameworksymfony.MessageHandlers
+	MessengerConfig checks.MessengerConfig
 
 	Profile func() symbols.BuiltinProfile
 
@@ -179,6 +185,8 @@ func (p *Provider) ruleOptions(view *blade.Document, includedFile bool) NativeRu
 		ValidationRules:        p.ValidationRules,
 		Authorization:          p.Authorization,
 		AuthNames:              p.AuthNames,
+		MessageHandlers:        p.MessageHandlers,
+		MessengerConfig:        p.MessengerConfig,
 		BladePHP:               view != nil,
 		BladeControlFlow:       view != nil && view.LaravelControlFlow,
 		IncludedFile:           includedFile,

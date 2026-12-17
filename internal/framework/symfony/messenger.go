@@ -24,18 +24,28 @@ type MessageHandler struct {
 // classes and methods with #[AsMessageHandler], and classes implementing
 // MessageHandlerInterface. The message a handler takes is the `handles`
 // argument when it names a class fully, or the type of the handling method's
-// first parameter. Handlers registered only in service configuration (the
-// messenger.message_handler tag) aren't known.
+// first parameter. Handlers service configuration registers with the
+// messenger.message_handler tag are the container's, passed in to For.
+//
+// A handler whose message can't be told, such as one whose parameter is
+// untyped or whose `handles` is a short class name, is kept with no Message:
+// it may take any message.
 type MessageHandlers struct {
 	mu        sync.RWMutex
 	byURI     map[string][]MessageHandler
 	byMessage map[string][]MessageHandler
+	unknown   int
+	ready     bool
 }
 
 const (
 	asMessageHandlerFQN        = `Symfony\Component\Messenger\Attribute\AsMessageHandler`
+	asMessageFQN               = `Symfony\Component\Messenger\Attribute\AsMessage`
 	messageHandlerInterfaceFQN = `Symfony\Component\Messenger\Handler\MessageHandlerInterface`
-	defaultHandlerMethod       = "__invoke"
+	messageSubscriberFQN       = `Symfony\Component\Messenger\Handler\MessageSubscriberInterface`
+	// MessageBusFQN is the interface every Messenger bus implements.
+	MessageBusFQN        = `Symfony\Component\Messenger\MessageBusInterface`
+	defaultHandlerMethod = "__invoke"
 )
 
 func NewMessageHandlers() *MessageHandlers {
@@ -52,6 +62,7 @@ func DiscoverMessageHandlers(index *symbols.Index) *MessageHandlers {
 		}
 	}
 	h.rebuildLocked()
+	h.ready = true
 	return h
 }
 
@@ -62,7 +73,7 @@ func (h *MessageHandlers) ReplaceWith(other *MessageHandlers) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.byURI, h.byMessage = other.byURI, other.byMessage
+	h.byURI, h.byMessage, h.unknown, h.ready = other.byURI, other.byMessage, other.unknown, other.ready
 }
 
 // UpdateFile replaces the handlers declared in uri after it was re-indexed,
@@ -85,8 +96,19 @@ func (h *MessageHandlers) UpdateFile(index *symbols.Index, uri string) {
 	}
 	// Only the messages uri handled or handles now change.
 	touched := make(map[string]bool, len(previous)+len(found))
-	for _, handler := range slices.Concat(previous, found) {
-		touched[symbols.FoldName(handler.Message)] = true
+	for _, handler := range previous {
+		if handler.Message == "" {
+			h.unknown--
+		} else {
+			touched[symbols.FoldName(handler.Message)] = true
+		}
+	}
+	for _, handler := range found {
+		if handler.Message == "" {
+			h.unknown++
+		} else {
+			touched[symbols.FoldName(handler.Message)] = true
+		}
 	}
 	for key := range touched {
 		handlers := slices.DeleteFunc(slices.Clone(h.byMessage[key]), func(handler MessageHandler) bool { return handler.URI == uri })
@@ -106,8 +128,13 @@ func (h *MessageHandlers) UpdateFile(index *symbols.Index, uri string) {
 
 func (h *MessageHandlers) rebuildLocked() {
 	h.byMessage = make(map[string][]MessageHandler)
+	h.unknown = 0
 	for _, handlers := range h.byURI {
 		for _, handler := range handlers {
+			if handler.Message == "" {
+				h.unknown++
+				continue
+			}
 			key := symbols.FoldName(handler.Message)
 			h.byMessage[key] = append(h.byMessage[key], handler)
 		}
@@ -123,13 +150,55 @@ func sortHandlers(handlers []MessageHandler) {
 	})
 }
 
+// HandlerTag is the service tag that registers a Messenger handler in
+// service configuration.
+const HandlerTag = "messenger.message_handler"
+
+// ConfiguredHandler is a handler registered in service configuration with the
+// messenger.message_handler tag: the service's class, the `handles` and
+// `method` options, and where the tag is. Unknown is set for a tag whose
+// handler or message the configuration doesn't tell, such as one on an
+// _instanceof rule or a service whose class comes from elsewhere.
+type ConfiguredHandler struct {
+	Class   string
+	Method  string
+	Handles string
+	URI     string
+	Range   textpos.Range
+	Unknown bool
+}
+
 // For returns the handlers a message of class message is sent to: those of
 // the class itself, then those of its parents and interfaces, as Messenger's
-// HandlersLocator finds them.
-func (h *MessageHandlers) For(index *symbols.Index, message string) []MessageHandler {
+// HandlersLocator finds them. configured are the handlers service
+// configuration registers, which count too; there are as many as the
+// configuration has tags, so they are matched one by one.
+func (h *MessageHandlers) For(index *symbols.Index, message string, configured []ConfiguredHandler) []MessageHandler {
 	if h == nil || message == "" {
 		return nil
 	}
+	types, seen := messageTypes(index, message)
+	h.mu.RLock()
+	var out []MessageHandler
+	for _, t := range types {
+		out = append(out, h.byMessage[symbols.FoldName(t)]...)
+	}
+	h.mu.RUnlock()
+	for _, c := range configured {
+		for _, handler := range configuredHandlers(index, c) {
+			if handler.Message != "" && seen[symbols.FoldName(handler.Message)] && !slices.ContainsFunc(out, func(o MessageHandler) bool {
+				return o.Class == handler.Class && o.Method == handler.Method && o.Message == handler.Message
+			}) {
+				out = append(out, handler)
+			}
+		}
+	}
+	return out
+}
+
+// messageTypes are message's class and its parents and interfaces, in the
+// order Messenger looks for handlers, and the same by folded name.
+func messageTypes(index *symbols.Index, message string) ([]string, map[string]bool) {
 	types := []string{strings.TrimPrefix(message, `\`)}
 	seen := map[string]bool{symbols.FoldName(types[0]): true}
 	for i := 0; i < len(types); i++ {
@@ -140,19 +209,75 @@ func (h *MessageHandlers) For(index *symbols.Index, message string) []MessageHan
 			}
 		}
 	}
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-	var out []MessageHandler
-	for _, t := range types {
-		out = append(out, h.byMessage[symbols.FoldName(t)]...)
+	return types, seen
+}
+
+// Unhandled reports whether a message of class message surely has no
+// handler: every handler's message is known, configured included, none
+// takes it, and the Messenger configuration neither routes it to a
+// transport nor lets a bus take messages without a handler. When anything
+// can't be told, it is false.
+func (h *MessageHandlers) Unhandled(index *symbols.Index, message string, configured []ConfiguredHandler, cfg MessengerConfig) bool {
+	if h == nil || cfg.AllowNoHandlers || cfg.RoutesAll {
+		return false
 	}
-	return out
+	h.mu.RLock()
+	complete := h.ready && h.unknown == 0
+	h.mu.RUnlock()
+	if !complete {
+		return false
+	}
+	types, _ := messageTypes(index, message)
+	for _, t := range types {
+		if cfg.MayRoute(t) {
+			return false
+		}
+		if sym := index.Lookup(t); sym == nil || sym.Attribute(asMessageFQN) != nil {
+			return false // not indexed, or routed by #[AsMessage]
+		}
+	}
+	for _, c := range configured {
+		if c.Unknown || slices.ContainsFunc(configuredHandlers(index, c), func(m MessageHandler) bool { return m.Message == "" }) {
+			return false
+		}
+	}
+	return len(h.For(index, message, configured)) == 0
+}
+
+// configuredHandlers reads the messages a configured handler takes: its
+// `handles` option, or the parameter of its class's handling method. One
+// with no Message is a handler whose message can't be told.
+func configuredHandlers(index *symbols.Index, c ConfiguredHandler) []MessageHandler {
+	if c.Unknown {
+		return []MessageHandler{{URI: c.URI, Range: c.Range}}
+	}
+	method := cmp.Or(c.Method, defaultHandlerMethod)
+	if c.Handles != "" {
+		return []MessageHandler{{Message: strings.TrimPrefix(c.Handles, `\`), Class: c.Class, Method: method, URI: c.URI, Range: c.Range}}
+	}
+	cls := index.Lookup(c.Class)
+	if cls == nil {
+		return []MessageHandler{{Class: c.Class, URI: c.URI, Range: c.Range}}
+	}
+	return methodHandlers(cls, method, nil)
 }
 
 func handlersIn(index *symbols.Index, syms []*symbols.Symbol) []MessageHandler {
 	var out []MessageHandler
 	for _, cls := range syms {
-		if cls.Kind != symbols.KindClass || cls.IsAbstract {
+		if cls.Kind != symbols.KindClass {
+			continue
+		}
+		if cls.IsAbstract {
+			if declaresHandlerMethod(cls) {
+				// Its subclasses inherit the handling methods: can't tell.
+				out = append(out, MessageHandler{Class: cls.FQN, URI: cls.URI, Range: cls.Range})
+			}
+			continue
+		}
+		if implementsInterface(index, cls, messageSubscriberFQN) {
+			// getHandledMessages() says what it handles: can't tell.
+			out = append(out, MessageHandler{Class: cls.FQN, URI: cls.URI, Range: cls.Range})
 			continue
 		}
 		// #[AsMessageHandler] is repeatable: each names its own method.
@@ -164,7 +289,7 @@ func handlersIn(index *symbols.Index, syms []*symbols.Symbol) []MessageHandler {
 			}
 			out = append(out, methodHandlers(cls, method, attr)...)
 		}
-		if len(classAttrs) == 0 && implementsHandlerInterface(index, cls) {
+		if len(classAttrs) == 0 && implementsInterface(index, cls, messageHandlerInterfaceFQN) {
 			out = append(out, methodHandlers(cls, defaultHandlerMethod, nil)...)
 		}
 		for _, m := range cls.Children {
@@ -179,14 +304,20 @@ func handlersIn(index *symbols.Index, syms []*symbols.Symbol) []MessageHandler {
 	return out
 }
 
-// implementsHandlerInterface reports whether cls implements
-// MessageHandlerInterface, itself or through a parent class or interface.
-func implementsHandlerInterface(index *symbols.Index, cls *symbols.Symbol) bool {
+func declaresHandlerMethod(cls *symbols.Symbol) bool {
+	return slices.ContainsFunc(cls.Children, func(m *symbols.Symbol) bool {
+		return m.Kind == symbols.KindMethod && m.Attribute(asMessageHandlerFQN) != nil
+	})
+}
+
+// implementsInterface reports whether cls implements fqn, itself or through
+// a parent class or interface.
+func implementsInterface(index *symbols.Index, cls *symbols.Symbol, fqn string) bool {
 	if index != nil {
-		return index.IsSubtypeOf(cls.FQN, messageHandlerInterfaceFQN)
+		return index.IsSubtypeOf(cls.FQN, fqn)
 	}
 	return slices.ContainsFunc(cls.Implements, func(i string) bool {
-		return symbols.EqualFold(strings.TrimPrefix(i, `\`), messageHandlerInterfaceFQN)
+		return symbols.EqualFold(strings.TrimPrefix(i, `\`), fqn)
 	})
 }
 
@@ -200,36 +331,50 @@ func attributesOf(sym *symbols.Symbol, fqn string) []*symbols.Attribute {
 	return out
 }
 
+// methodHandlers reads what method of cls handles. A method cls doesn't
+// declare, such as an inherited one, gives a handler whose message can't be
+// told.
 func methodHandlers(cls *symbols.Symbol, method string, attr *symbols.Attribute) []MessageHandler {
 	for _, m := range cls.Children {
 		if m.Kind == symbols.KindMethod && strings.EqualFold(m.Name, method) {
 			return handlersOf(cls, m, attr)
 		}
 	}
-	return nil
+	return []MessageHandler{{Class: cls.FQN, Method: method, URI: cls.URI, Range: cls.Range}}
 }
 
 // handlersOf reads the messages method m of cls handles: the `handles`
-// argument of attr when it names a class fully, otherwise each class in the
-// type of m's first parameter.
+// argument of attr when it names a class fully or as a string, otherwise
+// each class in the type of m's first parameter. When that can't be told,
+// as for a short class name, an untyped parameter or one typed object, it
+// gives one handler with no Message.
 func handlersOf(cls, m *symbols.Symbol, attr *symbols.Attribute) []MessageHandler {
+	unknown := []MessageHandler{{Class: cls.FQN, Method: m.Name, URI: m.URI, Range: m.Range}}
 	var messages []string
 	if attr != nil {
 		if value, ok := attributeArg(attr, "handles"); ok {
 			name, isClass := strings.CutSuffix(value, "::class")
-			if !isClass || !strings.HasPrefix(name, `\`) {
-				return nil // a name the file's imports resolve: can't tell
+			if quoted, isString := attributeString(attr, "handles"); isString {
+				name, isClass = strings.ReplaceAll(quoted, `\\`, `\`), true
+			} else if !strings.HasPrefix(name, `\`) {
+				isClass = false // a name the file's imports resolve
+			}
+			if !isClass {
+				return unknown
 			}
 			messages = []string{name}
 		}
 	}
 	if messages == nil {
-		if len(m.Params) == 0 {
-			return nil
+		if len(m.Params) == 0 || m.Params[0].Type == "" {
+			return unknown
 		}
 		for _, part := range strings.Split(m.Params[0].Type, "|") {
 			part = strings.TrimPrefix(strings.TrimSpace(part), "?")
-			if part != "" && !symbols.IsPHPBuiltinType(part) && !strings.ContainsAny(part, "&()") {
+			switch {
+			case strings.ContainsAny(part, "&()"), strings.EqualFold(part, "object"), strings.EqualFold(part, "mixed"):
+				return unknown
+			case part != "" && !symbols.IsPHPBuiltinType(part):
 				messages = append(messages, part)
 			}
 		}

@@ -3,6 +3,7 @@ package diagnostics
 import (
 	"github.com/Tusk-PHP/lsp/internal/checks"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
+	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 )
 
 type NativeRulesOptions struct {
@@ -13,6 +14,8 @@ type NativeRulesOptions struct {
 	ValidationRules        *frameworklaravel.ValidationRules
 	Authorization          *frameworklaravel.Authorization
 	AuthNames              checks.AuthNames
+	MessageHandlers        *frameworksymfony.MessageHandlers
+	MessengerConfig        checks.MessengerConfig
 	BladePHP               bool
 	BladeControlFlow       bool
 	IncludedFile           bool
@@ -78,6 +81,9 @@ func SaveRules(opts NativeRulesOptions, shared *checks.Shared) []checks.Rule {
 	}
 	if opts.Authorization != nil && opts.AuthNames != nil {
 		rules = append(rules, &checks.UnknownAuthNameRule{Authorization: opts.Authorization, Names: opts.AuthNames})
+	}
+	if opts.TypeResolver != nil && opts.MessageHandlers != nil && opts.MessengerConfig != nil {
+		rules = append(rules, &checks.UnhandledMessageRule{Handlers: opts.MessageHandlers, Config: opts.MessengerConfig, TypeResolver: opts.TypeResolver})
 	}
 	return rules
 }

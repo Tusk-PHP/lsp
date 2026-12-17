@@ -4,7 +4,7 @@ Tusk PHP's built-in checks catch mistakes as you type, without running PHPStan o
 other tool. Most look at the file you're editing and answer in a few milliseconds; the
 ones that need types or your Eloquent models run when you save.
 
-They fall into six groups:
+They fall into seven groups:
 
 - **Code PHP won't run**: syntax errors, and code that parses but that PHP refuses to compile.
 - **Names that don't exist**: classes, functions, methods and properties nobody defines, and
@@ -13,6 +13,7 @@ They fall into six groups:
 - **Dead code and cleanup**: unused imports and private members, unreachable code, redundant
   types, deprecated functions.
 - **Laravel**: columns, relations, validation rules, Gate abilities and middleware that don't exist.
+- **Symfony**: Messenger messages no handler takes.
 - **Blade**: unclosed directives, and views and components that don't exist.
 
 Each check has a code. Use it to change the check's severity, turn it off or ignore one
@@ -442,6 +443,34 @@ Route::get('/admin', AdminController::class)->middleware('atuh');
 ```php
 // Fine
 Route::get('/admin', AdminController::class)->middleware('auth');
+```
+
+## Symfony
+
+### `unhandled-message`
+
+A message dispatched on a Messenger bus that no handler takes, which Messenger answers
+with a `NoHandlerForMessageException`. Handlers are classes and methods with
+`#[AsMessageHandler]`, classes implementing `MessageHandlerInterface`, and services tagged
+`messenger.message_handler`; a handler of a message's parent class or interface counts.
+It runs on save, and stays quiet when a message may be routed to a transport, when a bus
+allows messages without handlers (`allow_no_handlers`), and when any handler's message
+can't be read, such as a tag on an `_instanceof` rule. *Warning.*
+
+```php
+// Reported: no handler takes SendInvoice
+$bus->dispatch(new SendInvoice($order->id));
+```
+
+```php
+// Fine
+#[AsMessageHandler]
+final class SendInvoiceHandler
+{
+    public function __invoke(SendInvoice $message): void { /* ... */ }
+}
+
+$bus->dispatch(new SendInvoice($order->id));
 ```
 
 ## Blade

@@ -4,8 +4,10 @@ import (
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/checks"
+	"github.com/Tusk-PHP/lsp/internal/container"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
+	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/rule"
@@ -29,6 +31,8 @@ func TestEveryRuleCodeIsEmittedByARule(t *testing.T) {
 		ValidationRules:        frameworklaravel.NewValidationRules(symbols.NewIndex(), nil, nil, func(string) string { return "" }),
 		Authorization:          frameworklaravel.NewAuthorization("", symbols.NewIndex(), nil),
 		AuthNames:              stubAuthNames{},
+		MessageHandlers:        frameworksymfony.NewMessageHandlers(),
+		MessengerConfig:        container.NewContainerAnalyzer(symbols.NewIndex(), "", "symfony"),
 	}, &checks.Shared{})
 	emitted := map[rule.Code]bool{}
 	for _, r := range rules {

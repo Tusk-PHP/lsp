@@ -582,7 +582,7 @@ func (a *Analyzer) FindImplementation(uri, source string, pos protocol.Position)
 // messageHandlerLocations are the Messenger handlers a message of class or
 // interface sym is sent to.
 func (a *Analyzer) messageHandlerLocations(sym *symbols.Symbol) []protocol.Location {
-	handlers := a.symfonyHandlers.For(a.index, sym.FQN)
+	handlers := a.symfonyHandlers.For(a.index, sym.FQN, a.configuredHandlers())
 	if len(handlers) == 0 {
 		return nil
 	}
@@ -591,6 +591,11 @@ func (a *Analyzer) messageHandlerLocations(sym *symbols.Symbol) []protocol.Locat
 		locs = append(locs, protocol.Location{URI: h.URI, Range: h.Range})
 	}
 	return locs
+}
+
+func (a *Analyzer) configuredHandlers() []frameworksymfony.ConfiguredHandler {
+	tags, _ := a.container.MessageHandlerTags()
+	return tags
 }
 
 func (a *Analyzer) locationsForMemberType(r *resolve.Resolver, member *symbols.Symbol, file *parser.FileNode) []protocol.Location {

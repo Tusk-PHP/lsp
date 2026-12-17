@@ -73,11 +73,11 @@ abstract class AbstractHandler {
 		`\App\Message\Pong`:     `App\Handler\LegacyHandler::__invoke App\Handler\PingPongHandler::onPong`,
 		`App\Message\Unhandled`: ``,
 	} {
-		if got := handlerNames(h.For(idx, message)); got != want {
+		if got := handlerNames(h.For(idx, message, nil)); got != want {
 			t.Errorf("%s:\n got %s\nwant %s", message, got, want)
 		}
 	}
-	if got := h.For(idx, `App\Message\Ping`); len(got) == 0 || got[0].URI != "file:///src/Handler.php" || got[0].Range.Start.Line == 0 {
+	if got := h.For(idx, `App\Message\Ping`, nil); len(got) == 0 || got[0].URI != "file:///src/Handler.php" || got[0].Range.Start.Line == 0 {
 		t.Errorf("a handler's location: %+v", got)
 	}
 
@@ -90,15 +90,15 @@ final class UnhandledHandler {
 }
 `)
 	h.UpdateFile(idx, "file:///src/Handler.php")
-	if got := handlerNames(h.For(idx, `App\Message\Unhandled`)); got != `App\Handler\UnhandledHandler::__invoke` {
+	if got := handlerNames(h.For(idx, `App\Message\Unhandled`, nil)); got != `App\Handler\UnhandledHandler::__invoke` {
 		t.Errorf("after the file changed: %s", got)
 	}
-	if got := h.For(idx, `App\Message\Ping`); len(got) != 0 {
+	if got := h.For(idx, `App\Message\Ping`, nil); len(got) != 0 {
 		t.Errorf("the file's old handlers are still known: %s", handlerNames(got))
 	}
 	idx.RemoveFile("file:///src/Handler.php")
 	h.UpdateFile(idx, "file:///src/Handler.php")
-	if got := h.For(idx, `App\Message\Unhandled`); len(got) != 0 {
+	if got := h.For(idx, `App\Message\Unhandled`, nil); len(got) != 0 {
 		t.Errorf("a removed file's handlers are still known: %s", handlerNames(got))
 	}
 }
@@ -126,20 +126,20 @@ final class Both {
 }
 `)
 	h := DiscoverMessageHandlers(idx)
-	if got := handlerNames(h.For(idx, `App\Message\Foo`)); got != `App\Handler\Both::a App\Handler\Child::__invoke` {
+	if got := handlerNames(h.For(idx, `App\Message\Foo`, nil)); got != `App\Handler\Both::a App\Handler\Child::__invoke` {
 		t.Errorf("Foo: %s", got)
 	}
-	if got := handlerNames(h.For(idx, `App\Message\Bar`)); got != `App\Handler\Both::b` {
+	if got := handlerNames(h.For(idx, `App\Message\Bar`, nil)); got != `App\Handler\Both::b` {
 		t.Errorf("Bar: %s", got)
 	}
 
 	// Editing one file keeps the other files' handlers of the same message.
 	idx.IndexFile("file:///src/Both.php", "<?php\nnamespace App\\Handler;\nfinal class Both {}\n")
 	h.UpdateFile(idx, "file:///src/Both.php")
-	if got := handlerNames(h.For(idx, `App\Message\Foo`)); got != `App\Handler\Child::__invoke` {
+	if got := handlerNames(h.For(idx, `App\Message\Foo`, nil)); got != `App\Handler\Child::__invoke` {
 		t.Errorf("Foo after the edit: %s", got)
 	}
-	if got := h.For(idx, `App\Message\Bar`); len(got) != 0 {
+	if got := h.For(idx, `App\Message\Bar`, nil); len(got) != 0 {
 		t.Errorf("Bar after the edit: %s", handlerNames(got))
 	}
 }

@@ -60,6 +60,11 @@ func (ca *ContainerAnalyzer) parseSymfonyPHPConfigFile(path, content string) []p
 		}
 	}
 	flush()
+	// A handler tagged only in some environments counts in every one: a
+	// handler too many only keeps the no-handler warning quiet.
+	if tags := calls.phpHandlerTags(path); len(tags) > 0 {
+		parts = append(parts, part{phase: phaseSymfonyServicesPHP, when: fileWhen, contribution: tags})
+	}
 	return parts
 }
 
