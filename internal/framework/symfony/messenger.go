@@ -228,12 +228,19 @@ func (h *MessageHandlers) Unhandled(index *symbols.Index, message string, config
 		return false
 	}
 	types, _ := messageTypes(index, message)
-	for _, t := range types {
+	for i, t := range types {
 		if cfg.MayRoute(t) {
 			return false
 		}
-		if sym := index.Lookup(t); sym == nil || sym.Attribute(asMessageFQN) != nil {
+		sym := index.Lookup(t)
+		if sym == nil || sym.Attribute(asMessageFQN) != nil {
 			return false // not indexed, or routed by #[AsMessage]
+		}
+		// A bundle can register a handler in its extension's code, which
+		// isn't read: only the app's own messages, with no supertype from a
+		// dependency, are checked.
+		if sym.Source == symbols.SourceVendor || i == 0 && sym.Source != symbols.SourceProject {
+			return false
 		}
 	}
 	for _, c := range configured {

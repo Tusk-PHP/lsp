@@ -455,7 +455,9 @@ with a `NoHandlerForMessageException`. Handlers are classes and methods with
 `messenger.message_handler`; a handler of a message's parent class or interface counts.
 It runs on save, and stays quiet when a message may be routed to a transport, when a bus
 allows messages without handlers (`allow_no_handlers`), and when any handler's message
-can't be read, such as a tag on an `_instanceof` rule. *Warning.*
+can't be read, such as a tag on an `_instanceof` rule. Only the app's own messages are
+checked: a message declared in a dependency, or extending one, may have a handler a
+bundle registers in its own code. *Warning.*
 
 ```php
 // Reported: no handler takes SendInvoice

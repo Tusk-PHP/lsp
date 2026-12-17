@@ -109,4 +109,44 @@ final class Subscriber implements \Symfony\Component\Messenger\Handler\MessageSu
 	if h.Unhandled(idx, `App\Message\Unhandled`, nil, MessengerConfig{}) {
 		t.Error("reported with a message subscriber, whose messages can't be read")
 	}
+	idx.RemoveFile("file:///src/Subscriber.php")
+	h.UpdateFile(idx, "file:///src/Subscriber.php")
+	if !h.Unhandled(idx, `App\Message\Unhandled`, nil, MessengerConfig{}) {
+		t.Error("not reported once the message subscriber was removed")
+	}
+}
+
+func TestUnhandledSeesInheritedAndRepeatedHandlers(t *testing.T) {
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///src/Message.php", `<?php
+namespace App\Message;
+final class Inherited {}
+final class First {}
+final class Second {}
+final class Unhandled {}
+final class FromVendorParent extends \Vendor\Bundle\Message {}
+`)
+	idx.IndexFile("file:///src/Handler.php", `<?php
+namespace App\Handler;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+abstract class Base implements \Symfony\Component\Messenger\Handler\MessageHandlerInterface {}
+final class InheritedHandler extends Base { public function __invoke(\App\Message\Inherited $m): void {} }
+#[AsMessageHandler(handles: \App\Message\First::class, method: 'a')]
+#[AsMessageHandler(handles: \App\Message\Second::class, method: 'b')]
+final class Both { public function a($m): void {} public function b($m): void {} }
+`)
+	idx.IndexFileWithSource("file:///vendor/bundle/Message.php", "<?php\nnamespace Vendor\\Bundle;\nclass Message {}\nfinal class Update {}\n", symbols.SourceVendor)
+	h := DiscoverMessageHandlers(idx)
+	for message, want := range map[string]bool{
+		`App\Message\Inherited`:        false,
+		`App\Message\First`:            false,
+		`App\Message\Second`:           false,
+		`App\Message\Unhandled`:        true,
+		`Vendor\Bundle\Update`:         false,
+		`App\Message\FromVendorParent`: false,
+	} {
+		if got := h.Unhandled(idx, message, nil, MessengerConfig{}); got != want {
+			t.Errorf("%s: Unhandled = %v, want %v", message, got, want)
+		}
+	}
 }
