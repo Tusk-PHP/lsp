@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-17
+
+### Added
+
+- **Symfony container parameters** complete and go to their definition in `getParameter()` and `hasParameter()` on a controller or the container, a parameter bag's `get()` and `has()`, the configurator's `param()`, and `#[Autowire]` (`param:` and `'%name%'`). They're read from `config/services.yaml` (including `when@<env>`), `config/*.php` (array config and configurators, following `$container->env()` branches) and bundles' service files, and the kernel's own `kernel.*` parameters are offered too. Environment variables do the same in `env()`, `#[Autowire(env: …)]` and `'%env(NAME)%'`, going to the `.env` file that sets them.
+- **Twig template names** complete and go to the template file in a Symfony controller's `render()`, `renderView()`, `renderBlock()`, `renderBlockView()` and `stream()`, in Twig's `render()`, `display()`, `load()` and `resolveTemplate()`, in `TemplatedEmail`'s `htmlTemplate()` and `textTemplate()`, and in `#[Template]`. They cover the app's `templates/` and every enabled bundle's templates under its `@Namespace`, with the app's overrides in `templates/bundles/` winning.
+- **Symfony form options** complete in `add()`, `createForm()`, `createFormBuilder()` and the form factory's `create…()` calls, including the options a type's parents and type extensions define. Go to definition on an option key opens where the type defines it.
+- **Symfony Messenger handlers:** go to implementation on a message class, or on its name in `new`, lists the handlers it is sent to: `#[AsMessageHandler]` classes and methods, `MessageHandlerInterface` classes, services tagged `messenger.message_handler`, and handlers of the message's parent classes and interfaces.
+- **`unhandled-message` diagnostic** (warning, on save): a message dispatched on a Symfony Messenger bus that no handler takes. It stays quiet for messages that may be routed to a transport, for buses with `allow_no_handlers`, and whenever a handler's message can't be read. Only the app's own messages are checked, since a bundle can register a handler in its own code.
+- **Symfony routes and translations from bundles:** route names and translation keys that bundles in `vendor/` define complete and go to their definition. Routes are read from `config/routes/` and its environment folders, `@Bundle/...` imports, `when@<env>` blocks and PHP routing files.
+- **Symfony environment config:** services in `config/services_<env>.yaml`, in the `when@<env>` keys of PHP array config, and inside `if ($container->env() === '<env>')` blocks are bound in that environment, so `$container->get()` and autowired arguments of those types get their type.
+- **Sylius resources:** the services Sylius' ResourceBundle generates for each resource (`sylius.repository.…`, `sylius.factory.…`, `sylius.manager.…`, `sylius.controller.…`) are known to the container, with repositories and factories typed by the resource's model, so `$container->get('sylius.repository.promotion')->find($id)` is a `Promotion`. Go to definition on the id opens the resource's configuration.
+- **WordPress template variables** are typed from the calls that render the template: `wc_get_template()`, `wc_get_template_html()`, `load_template()` and `get_template_part()`. Hover, completion and go to definition work on `$order` in WooCommerce's email templates and on `$args` in theme template parts. A `@var` docblock in the template still wins.
+- **Magento 2 `$block`** in a template is typed as the block class the layout XML renders it with (`<block>`, `<referenceBlock>`, `setTemplate` and a `template` argument, theme overrides, and virtual types from `di.xml`), so templates work without a `@var $block` docblock. A template several blocks render gets all of them.
+- **Drupal detection:** framework auto-detection recognises a Drupal site (core in its web root, or Drupal core or Drupal CMS required through Composer) and a module, theme or profile opened on its own. `framework` also accepts `drupal`.
+
+### Changed
+
+- Completion answers faster on long lines with non-ASCII text, and Expand Selection stays fast in unfinished code with many unbalanced brackets.
+
 ## [0.20.0] - 2026-12-14
 
 Thanks to [@stubbedev](https://github.com/stubbedev), who contributed most of Laravel's new support in this release, and to [@ChinesePrince07](https://github.com/ChinesePrince07) and [@chenxiaokeng666-prog](https://github.com/chenxiaokeng666-prog) for their first contributions.

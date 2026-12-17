@@ -86,9 +86,10 @@ Zed (as a dev extension for now), Windows, building from source and every other 
 
 **Frameworks**
 - **Laravel**: container bindings, `config()`, `env()`, routes, views, translations, Gate abilities and middleware; Eloquent chains, relations, casts and scopes; Blade views, components and Livewire.
-- **Symfony**: services from YAML, PHP config and autowiring (`#[Autowire]`, `APP_ENV`), including those your bundles register (`form.factory`, `router`, …) and the ids Sylius' ResourceBundle generates (`sylius.repository.promotion`, …); routes, console commands and translations.
+- **Symfony**: services from YAML, PHP config and autowiring (`#[Autowire]`, `APP_ENV`), including those your bundles register (`form.factory`, `router`, …) and the ids Sylius' ResourceBundle generates (`sylius.repository.promotion`, …); container parameters and `.env` keys; routes and translations, your bundles' included; Twig template names, form type options and Messenger handlers, with dispatched messages no handler takes reported; console commands.
 - **Magento 2**: generated factories and proxies, `ObjectManager::get()`, and `di.xml`: preferences answer an interface's missing methods, and references find the plugins and types it wires; `$block` in a template is the block class layout XML renders it with.
 - **WordPress**: sites, plugins and themes detected on their own; `global $wpdb` and core's other globals typed; a template's variables typed from the `wc_get_template()`, `load_template()` and `get_template_part()` calls that render it; WP-CLI's API known without installing it.
+- **Drupal**: sites, and modules, themes and profiles opened on their own, detected; deeper support follows in the next releases.
 
 **In your editor and beyond**
 - **VS Code**: bundled server, runs on vscode.dev and over Remote SSH, test coverage from Pest and PHPUnit Clover reports on hover and in a Show Test Coverage command, plus Restart and Re-index.
