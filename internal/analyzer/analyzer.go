@@ -201,6 +201,10 @@ func (a *Analyzer) frameworkDefinition(r *resolve.Resolver, ctx *sourcectx.Curso
 		if l := a.definitionForCallArg(r, arg, ctx.File); l != nil {
 			return l
 		}
+	} else if arg, ok := ctx.AttributeArg(); ok && a.framework == "symfony" {
+		if l := a.symfonyParameterDefinition(r, arg, ctx.File); l != nil {
+			return l
+		}
 	}
 	if a.container != nil {
 		if l := a.definitionForContainerArg(r, ctx, false); l != nil {
@@ -348,6 +352,25 @@ func (a *Analyzer) symfonyCallArgDefinition(r *resolve.Resolver, arg ast.CallArg
 			return symfonyTranslationLocation(a.symfonyTranslations.DefinitionInDomain(ctx.Key, ctx.Domain))
 		}
 		return symfonyTranslationLocation(a.symfonyTranslations.Definition(ctx.Key))
+	}
+	return a.symfonyParameterDefinition(r, arg, file)
+}
+
+// symfonyParameterDefinition is where the container parameter or env key a
+// parameter argument names is defined, or nil.
+func (a *Analyzer) symfonyParameterDefinition(r *resolve.Resolver, arg ast.CallArg, file *parser.FileNode) *protocol.Location {
+	if arg.Value != ast.ArgString {
+		return nil
+	}
+	ctx, ok := frameworksymfony.ParameterArg(a.index, arg, func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) })
+	if !ok || ctx.Name == "" {
+		return nil
+	}
+	if ctx.Kind == frameworksymfony.ParameterEnv {
+		return envKeyLocation(a.envKeys.Definition(ctx.Name))
+	}
+	if param := a.container.Parameter(ctx.Name); param != nil {
+		return &protocol.Location{URI: param.DefinitionURI, Range: param.Definition}
 	}
 	return nil
 }

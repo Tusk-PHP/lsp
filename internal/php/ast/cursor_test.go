@@ -286,3 +286,23 @@ func TestCallArgOf(t *testing.T) {
 		t.Error("a name is no call")
 	}
 }
+
+func TestAttributeArg(t *testing.T) {
+	tree, src, off := cursorTree(t, `#[\Symfony\Autowire(value: 'x', param: 'app.|')] function f() {}`)
+	arg, ok := ast.AttributeArgAt(tree, src, off)
+	if !ok || !arg.Attribute || arg.Class != `Symfony\Autowire` || arg.Index != 1 || arg.Name != "param" || arg.Partial != "app." || arg.Call != nil {
+		t.Errorf("got %+v, %v", arg, ok)
+	}
+	tree, src, off = cursorTree(t, `#[Autowire(new Expression('a|'))] function f() {}`)
+	if _, ok := ast.AttributeArgAt(tree, src, off); ok {
+		t.Error("a call inside the attribute's arguments was read as the attribute's argument")
+	}
+	tree, src, off = cursorTree(t, `#[Autowire('x')] function f() { g('|'); }`)
+	if _, ok := ast.AttributeArgAt(tree, src, off); ok {
+		t.Error("a call outside the attribute was read as its argument")
+	}
+	tree, src, off = cursorTree(t, `f(1, name: '|');`)
+	if arg, ok := ast.CallArgAt(tree, src, off); !ok || arg.Name != "name" || arg.Attribute {
+		t.Errorf("named call argument: got %+v, %v", arg, ok)
+	}
+}

@@ -216,6 +216,17 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 			}
 		}
 	}
+	if p.framework == "symfony" {
+		parameterArg, ok := arg, inArg
+		if !ok {
+			parameterArg, ok = ctx.AttributeArg()
+		}
+		if ok {
+			if paramCtx, ok := frameworksymfony.ParameterArg(p.index, parameterArg, func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }); ok {
+				return sanitizeCompletions(p.completeSymfonyParameters(paramCtx, pos))
+			}
+		}
+	}
 	if inArg && isContainerArg(arg, source) {
 		return sanitizeCompletions(p.completeContainerResolve(source, arg.Partial, arg.Quote, file, rk))
 	}

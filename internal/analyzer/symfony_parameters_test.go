@@ -1,0 +1,78 @@
+package analyzer
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Tusk-PHP/lsp/internal/container"
+	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
+	"github.com/Tusk-PHP/lsp/internal/protocol"
+	"github.com/Tusk-PHP/lsp/internal/symbols"
+)
+
+func TestDefinitionSymfonyParameter(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, content string) string {
+		path := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return symbols.PathToURI(path)
+	}
+	envURI := write(".env", "APP_ENV=dev\nDATABASE_URL=postgres://db/app\n")
+	servicesURI := write("config/services.yaml", "parameters:\n    app.admin_email: admin@example.com\n")
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///vendor/bag.php", "<?php\nnamespace Symfony\\Component\\DependencyInjection\\ParameterBag;\ninterface ContainerBagInterface {}\n")
+	ca := container.NewContainerAnalyzer(idx, root, "symfony")
+	if err := ca.Analyze(); err != nil {
+		t.Fatal(err)
+	}
+	a := NewAnalyzer(idx, ca)
+	a.SetEnvKeys(frameworklaravel.NewEnvKeys(root))
+
+	src := `<?php
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\ParameterBag\ContainerBagInterface;
+class Mailer {
+    public function __construct(
+        #[Autowire('%app.admin_email%')] string $from,
+        #[Autowire(env: 'DATABASE_URL')] string $url,
+        #[Autowire('%env(resolve:DATABASE_URL)%')] string $resolved,
+        private ContainerBagInterface $params,
+    ) {}
+    public function send() {
+        $this->getParameter('app.admin_email');
+        $this->params->get('app.admin_email');
+        $this->getParameter('app.unknown');
+    }
+}
+`
+	at := func(anchor string) protocol.Position {
+		i := strings.Index(src, anchor) + len(anchor) - 2
+		return protocol.Position{Line: strings.Count(src[:i], "\n"), Character: i - strings.LastIndex(src[:i], "\n") - 1}
+	}
+	uri := symbols.PathToURI(filepath.Join(root, "src/Mailer.php"))
+	idx.IndexFile(uri, src)
+	for anchor, want := range map[string]struct {
+		uri  string
+		line int
+	}{
+		"Autowire('%app.admin_email":          {servicesURI, 1},
+		"env: 'DATABASE_URL":                  {envURI, 1},
+		"resolve:DATABASE_URL":                {envURI, 1},
+		"getParameter('app.admin_email":       {servicesURI, 1},
+		"$this->params->get('app.admin_email": {servicesURI, 1},
+	} {
+		if loc := a.FindDefinition(uri, src, at(anchor)); loc == nil || loc.URI != want.uri || loc.Range.Start.Line != want.line {
+			t.Errorf("%s: got %+v, want %s line %d", anchor, loc, want.uri, want.line)
+		}
+	}
+	if loc := a.FindDefinition(uri, src, at("getParameter('app.unknown")); loc != nil {
+		t.Errorf("an undefined parameter went to %+v", loc)
+	}
+}

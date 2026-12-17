@@ -412,6 +412,7 @@ func (ca *ContainerAnalyzer) rebuild() *bindingSet {
 	}
 	set.bindResources()
 	set.resolveAliases()
+	set.sortParameters()
 	return set
 }
 
@@ -438,10 +439,14 @@ type bindingSet struct {
 	// resources is what the configuration says about Sylius resources,
 	// bound once every source is applied (sylius_resources.go).
 	resources *resourceSet
+	// parameters are the container parameters by name, and parameterList
+	// the same sorted by name once the set is built.
+	parameters    map[string]Parameter
+	parameterList []Parameter
 }
 
 func newBindingSet(defaults []ServiceBinding) *bindingSet {
-	set := &bindingSet{bindings: make(map[string]*ServiceBinding, len(defaults)), configured: make(map[string]bool), bundled: make(map[string]bool)}
+	set := &bindingSet{bindings: make(map[string]*ServiceBinding, len(defaults)), configured: make(map[string]bool), bundled: make(map[string]bool), parameters: make(map[string]Parameter)}
 	for _, b := range defaults {
 		set.bindings[b.Abstract] = &b
 	}

@@ -24,14 +24,19 @@ type CallArg struct {
 	Receiver Expr
 	Static   bool
 	New      bool
-	Index    int
-	InArray  bool
-	Value    ArgValue
-	Partial  string
-	Text     string
-	Quote    string
-	src      string
-	args     *ArgList
+	// Attribute is set for an argument of an attribute, whose name Class
+	// holds as written; Call is nil then.
+	Attribute bool
+	Index     int
+	// Name is the argument's name when it is passed by name.
+	Name    string
+	InArray bool
+	Value   ArgValue
+	Partial string
+	Text    string
+	Quote   string
+	src     string
+	args    *ArgList
 }
 
 type StringDim struct {
@@ -51,6 +56,31 @@ type cursor struct {
 
 func CallArgAt(tree *File, src string, off uint32) (CallArg, bool) {
 	return cursor{src: src, off: off, grammar: tree.Version}.callArg(tree)
+}
+
+// AttributeArgAt reads the argument of the attribute at offset off, as
+// CallArgAt reads a call's. It reports false when a call inside the
+// attribute's arguments holds off: CallArgAt reads that one.
+func AttributeArgAt(tree *File, src string, off uint32) (CallArg, bool) {
+	cur := cursor{src: src, off: off, grammar: tree.Version}
+	var attr *Attribute
+	cur.visit(tree, func(n Node) {
+		if a, ok := n.(*Attribute); ok && a.Args != nil && cur.inBrackets(a.Args.Start, a.Args.End, a.Args.Unclosed) {
+			attr = a
+		}
+	})
+	if attr == nil || attr.Name == nil {
+		return CallArg{}, false
+	}
+	if call, _ := cur.call(attr); call != nil {
+		return CallArg{}, false
+	}
+	out, ok := cur.argOf(nil, attr.Args)
+	if !ok {
+		return CallArg{}, false
+	}
+	out.Attribute, out.Class = true, strings.TrimPrefix(attr.Name.Bounds().Text(src), `\`)
+	return out, true
 }
 
 func StringDimAt(tree *File, src string, off uint32) (StringDim, bool) {
@@ -155,10 +185,10 @@ func argList(n Node) *ArgList {
 	return nil
 }
 
-func (cur cursor) call(tree *File) (Expr, *ArgList) {
+func (cur cursor) call(root Node) (Expr, *ArgList) {
 	var call Expr
 	var args *ArgList
-	cur.visit(tree, func(n Node) {
+	cur.visit(root, func(n Node) {
 		if list := argList(n); list != nil && cur.inBrackets(list.Start, list.End, list.Unclosed) {
 			call, args = n.(Expr), list
 		}
@@ -197,7 +227,11 @@ func (cur cursor) argOf(call Expr, args *ArgList) (CallArg, bool) {
 	cur.callee(call, &out)
 	var value Expr
 	if slot != nil {
-		value = slot.(*Arg).Value
+		arg := slot.(*Arg)
+		value = arg.Value
+		if arg.Name != nil {
+			out.Name = arg.Name.Bounds().Text(cur.src)
+		}
 	}
 	if array, ok := value.(*Array); ok && cur.inBrackets(array.Start, array.End, array.Unclosed) {
 		out.InArray = true

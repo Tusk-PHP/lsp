@@ -27,29 +27,37 @@ func (ca *ContainerAnalyzer) parseSymfonyPHPConfigFile(path, content string) []p
 	var (
 		parts   []part
 		defs    serviceDefinitions
+		params  parameterDefinitions
 		current []int
 	)
 	flush := func() {
-		if len(defs) == 0 {
-			return
-		}
 		w := fileWhen
 		for _, i := range current {
 			w = w.and(branches[i].when)
 		}
-		parts = append(parts, part{phase: phaseSymfonyServicesPHP, when: w, contribution: defs})
-		defs = nil
+		if len(defs) > 0 {
+			parts = append(parts, part{phase: phaseSymfonyServicesPHP, when: w, contribution: defs})
+		}
+		if len(params) > 0 {
+			parts = append(parts, part{phase: phaseSymfonyServicesPHP, when: w, contribution: params})
+		}
+		defs, params = nil, nil
 	}
 	for _, call := range calls.named("set", "alias") {
-		def, ok := calls.serviceCall(path, call, parameterBags)
-		if !ok {
+		param, isParam := calls.parameterSet(path, call, parameterBags)
+		def, isDef := calls.serviceCall(path, call, parameterBags)
+		if !isParam && !isDef {
 			continue
 		}
 		if around := branchesAround(branches, call.at); !slices.Equal(around, current) {
 			flush()
 			current = around
 		}
-		defs = append(defs, def)
+		if isParam {
+			params = append(params, param)
+		} else {
+			defs = append(defs, def)
+		}
 	}
 	flush()
 	return parts
@@ -107,18 +115,26 @@ func returnedValue(stmts []ast.Stmt) (ast.Expr, bool) {
 	return nil, false
 }
 
-// arrayConfigParts reads the services of an array config: its services key,
-// then each when@<env> key's services, bound only in that environment.
+// arrayConfigParts reads the services and parameters of an array config: its
+// services and parameters keys, then each when@<env> key's, bound only in that
+// environment.
 func (c configCalls) arrayConfigParts(path string, config *ast.Array, fileWhen when) []part {
 	var parts []part
-	add := func(services ast.Expr, w when) {
-		if defs := c.arrayServices(path, services); len(defs) > 0 {
-			parts = append(parts, part{phase: phaseSymfonyServicesPHP, when: w, contribution: defs})
+	add := func(key string, value ast.Expr, w when) {
+		switch key {
+		case "services":
+			if defs := c.arrayServices(path, value); len(defs) > 0 {
+				parts = append(parts, part{phase: phaseSymfonyServicesPHP, when: w, contribution: defs})
+			}
+		case "parameters":
+			if params := c.arrayParameters(path, value); len(params) > 0 {
+				parts = append(parts, part{phase: phaseSymfonyServicesPHP, when: w, contribution: params})
+			}
 		}
 	}
 	for _, item := range config.Items {
-		if key, ok := c.itemKey(item); ok && key == "services" {
-			add(item.Value, fileWhen)
+		if key, ok := c.itemKey(item); ok {
+			add(key, item.Value, fileWhen)
 		}
 	}
 	for _, item := range config.Items {
@@ -135,8 +151,8 @@ func (c configCalls) arrayConfigParts(path string, config *ast.Array, fileWhen w
 			continue
 		}
 		for _, sub := range block.Items {
-			if key, ok := c.itemKey(sub); ok && key == "services" {
-				add(sub.Value, fileWhen.and(onlyIn(env)))
+			if key, ok := c.itemKey(sub); ok {
+				add(key, sub.Value, fileWhen.and(onlyIn(env)))
 			}
 		}
 	}

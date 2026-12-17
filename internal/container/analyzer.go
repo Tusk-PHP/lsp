@@ -369,19 +369,23 @@ var symfonyDefaults = []ServiceBinding{
 
 func parseSymfonyServicesYAML(path, content string) []part {
 	type section struct {
-		when when
-		defs serviceDefinitions
+		when   when
+		defs   serviceDefinitions
+		params parameterDefinitions
 	}
 	var (
-		sections       = []section{{}}
-		at             = 0
-		childIndent    = -1
-		inServices     bool
-		servicesIndent = -1
-		serviceIndent  = -1
-		current        = -1
-		currentIndent  int
-		inTags         bool
+		sections         = []section{{}}
+		at               = 0
+		childIndent      = -1
+		inServices       bool
+		servicesIndent   = -1
+		serviceIndent    = -1
+		current          = -1
+		currentIndent    int
+		inTags           bool
+		inParameters     bool
+		parametersIndent = -1
+		parameterIndent  = -1
 	)
 	for lineNo, line := range strings.Split(content, "\n") {
 		trimmed := strings.TrimSpace(line)
@@ -397,6 +401,20 @@ func parseSymfonyServicesYAML(path, content string) []part {
 			inTags = false
 			serviceIndent = -1
 		}
+		if inParameters && indent <= parametersIndent {
+			inParameters, parameterIndent = false, -1
+		}
+		if inParameters {
+			if isMapping && (parameterIndent == -1 || indent == parameterIndent) {
+				parameterIndent = indent
+				name := normalizeYAMLScalar(key)
+				if name != "" {
+					value := yamlParameterValue(yamlMappingValue(trimmed))
+					sections[at].params = append(sections[at].params, newParameter(path, name, value, textpos.Position{Line: lineNo, Character: indent}, len(key)))
+				}
+			}
+			continue
+		}
 		if !inServices {
 			switch {
 			case !isMapping:
@@ -410,9 +428,12 @@ func parseSymfonyServicesYAML(path, content string) []part {
 					continue
 				}
 				inServices, servicesIndent = key == "services", 0
+				inParameters, parametersIndent = key == "parameters", 0
 			case at != 0 && (childIndent == -1 || indent == childIndent):
 				childIndent = indent
-				inServices, servicesIndent = normalizeYAMLScalar(key) == "services", indent
+				key = normalizeYAMLScalar(key)
+				inServices, servicesIndent = key == "services", indent
+				inParameters, parametersIndent = key == "parameters", indent
 			}
 			continue
 		}
@@ -473,6 +494,9 @@ func parseSymfonyServicesYAML(path, content string) []part {
 	for _, s := range sections {
 		if len(s.defs) > 0 {
 			parts = append(parts, part{phase: phaseSymfonyServicesYAML, when: s.when, contribution: s.defs})
+		}
+		if len(s.params) > 0 {
+			parts = append(parts, part{phase: phaseSymfonyServicesYAML, when: s.when, contribution: s.params})
 		}
 	}
 	return parts
