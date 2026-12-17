@@ -22,6 +22,9 @@ type DIConfig struct {
 	preferences map[string][]string
 	// mentions maps a lower-cased class name to where di.xml names it.
 	mentions map[string][]Mention
+	// virtualTypes maps a lower-cased virtual type's name to the type it
+	// is made from, which may be another virtual type.
+	virtualTypes map[string]string
 }
 
 // Mention is where a di.xml file names a class: Line and Col (a byte
@@ -100,6 +103,24 @@ func (c *DIConfig) Preferences(fqn string) []string {
 	return c.preferences[strings.ToLower(strings.TrimPrefix(fqn, `\`))]
 }
 
+// ConcreteType is the class a virtual type is made from, following virtual
+// types made from other virtual types; name itself when it isn't a virtual
+// type.
+func (c *DIConfig) ConcreteType(name string) string {
+	name = strings.TrimPrefix(name, `\`)
+	if c == nil {
+		return name
+	}
+	for range 16 {
+		next, ok := c.virtualTypes[strings.ToLower(name)]
+		if !ok {
+			return name
+		}
+		name = next
+	}
+	return name
+}
+
 // Mentions returns where the di.xml files name a class.
 func (c *DIConfig) Mentions(fqn string) []Mention {
 	if c == nil {
@@ -114,16 +135,17 @@ type rankedPreference struct {
 }
 
 type diBuilder struct {
-	preferences map[string][]rankedPreference
-	mentions    map[string][]Mention
+	preferences  map[string][]rankedPreference
+	mentions     map[string][]Mention
+	virtualTypes map[string]string
 }
 
 func newDIBuilder() *diBuilder {
-	return &diBuilder{preferences: map[string][]rankedPreference{}, mentions: map[string][]Mention{}}
+	return &diBuilder{preferences: map[string][]rankedPreference{}, mentions: map[string][]Mention{}, virtualTypes: map[string]string{}}
 }
 
 func (b *diBuilder) config() *DIConfig {
-	c := &DIConfig{preferences: make(map[string][]string, len(b.preferences)), mentions: b.mentions}
+	c := &DIConfig{preferences: make(map[string][]string, len(b.preferences)), mentions: b.mentions, virtualTypes: b.virtualTypes}
 	for key, prefs := range b.preferences {
 		sort.SliceStable(prefs, func(i, j int) bool { return prefs[i].rank < prefs[j].rank })
 		var classes []string
@@ -207,6 +229,14 @@ func (b *diBuilder) add(path string, rank int, content string) {
 			case "plugin", "virtualType":
 				if name, at := value("type"); at >= 0 {
 					mention(name, at)
+				}
+				if t.Name.Local == "virtualType" {
+					name, _ := value("name")
+					typeName, _ := value("type")
+					name, typeName = strings.TrimPrefix(strings.TrimSpace(name), `\`), strings.TrimPrefix(strings.TrimSpace(typeName), `\`)
+					if name != "" && typeName != "" {
+						b.virtualTypes[strings.ToLower(name)] = typeName
+					}
 				}
 			case "argument", "item":
 				if kind, _ := value("type"); kind == "object" {

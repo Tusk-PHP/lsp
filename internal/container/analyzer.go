@@ -44,6 +44,9 @@ type ContainerAnalyzer struct {
 	// magentoDI is what a Magento project's di.xml files say (magento.go).
 	magentoMu sync.Mutex
 	magentoDI atomic.Pointer[frameworkmagento.DIConfig]
+	// magentoLayouts is what its layout XML says about templates
+	// (magento_layouts.go), loaded under magentoMu too.
+	magentoLayouts atomic.Pointer[frameworkmagento.Layouts]
 
 	// bundleDirs are the configuration folders of a Symfony app's bundles
 	// (symfony_bundles.go), found on each Analyze.

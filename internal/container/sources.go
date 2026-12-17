@@ -57,6 +57,7 @@ func (ca *ContainerAnalyzer) Analyze() error {
 	ca.bundleDirs.Store(&bundles)
 	ca.storeAll(seq, env, ca.readAll(seq))
 	ca.loadMagentoDI()
+	ca.loadMagentoLayouts()
 	return err
 }
 
@@ -143,12 +144,16 @@ func (ca *ContainerAnalyzer) Update(paths ...string) error {
 	changed := make(map[string]source, len(paths))
 	var env *string
 	var errs []error
-	diChanged, bundlesChanged := false, false
+	diChanged, layoutsChanged, bundlesChanged := false, false, false
 	for _, path := range paths {
 		path = filepath.Clean(path)
 		bundlesChanged = bundlesChanged || ca.isBundlesFile(path)
 		if ca.framework == "magento" && frameworkmagento.IsDIFile(path) {
 			diChanged = true
+			continue
+		}
+		if ca.framework == "magento" && frameworkmagento.IsLayoutFile(path) {
+			layoutsChanged = true
 			continue
 		}
 		if env == nil && ca.isDotenvFile(path) {
@@ -173,6 +178,9 @@ func (ca *ContainerAnalyzer) Update(paths ...string) error {
 	ca.store(seq, env, changed)
 	if diChanged {
 		ca.loadMagentoDI()
+	}
+	if layoutsChanged {
+		ca.loadMagentoLayouts()
 	}
 	if bundlesChanged {
 		// Other bundles are enabled: read their configuration instead.
@@ -221,10 +229,11 @@ func (ca *ContainerAnalyzer) setEnvironment(seq uint64, env string) {
 
 // WatchGlobs returns the file watcher globs for sources the editor's PHP
 // globs don't cover: a Symfony project's services YAML files and the dotenv
-// files its environment is read from.
+// files its environment is read from, and a Magento project's di.xml, layout
+// XML and module declarations.
 func (ca *ContainerAnalyzer) WatchGlobs() []string {
 	if ca.framework == "magento" {
-		return []string{"**/etc/di.xml", "**/etc/*/di.xml"}
+		return append([]string{"**/etc/di.xml", "**/etc/*/di.xml"}, frameworkmagento.LayoutWatchGlobs()...)
 	}
 	if ca.framework != "symfony" {
 		return nil

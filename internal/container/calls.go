@@ -43,6 +43,7 @@ func NewEngine(index *symbols.Index, ca *ContainerAnalyzer) *resolve.Engine {
 		e.ContainerCall = ca.CallType
 		if ca.framework == "magento" {
 			e.Preferences = ca.preferences
+			e.TemplateVar = ca.magentoTemplateVar
 		}
 		if ca.framework == "wordpress" {
 			e.GlobalType = wordpress.GlobalType

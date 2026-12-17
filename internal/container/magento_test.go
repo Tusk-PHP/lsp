@@ -52,7 +52,7 @@ func TestMagentoDI(t *testing.T) {
 	if got := e.Preferences(`App\RequestInterface`); !reflect.DeepEqual(got, []string{`App\Https`}) {
 		t.Errorf("preferences after di.xml changed = %v", got)
 	}
-	if got := ca.WatchGlobs(); !reflect.DeepEqual(got, []string{"**/etc/di.xml", "**/etc/*/di.xml"}) {
+	if got := ca.WatchGlobs(); !reflect.DeepEqual(got, []string{"**/etc/di.xml", "**/etc/*/di.xml", "**/layout/*.xml", "**/etc/module.xml"}) {
 		t.Errorf("watch globs = %v", got)
 	}
 
