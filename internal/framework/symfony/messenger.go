@@ -1,6 +1,7 @@
 package symfony
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"sync"
@@ -73,7 +74,8 @@ func (h *MessageHandlers) UpdateFile(index *symbols.Index, uri string) {
 	found := handlersIn(index, index.GetFileSymbols(uri))
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(found) == 0 && len(h.byURI[uri]) == 0 {
+	previous := h.byURI[uri]
+	if len(found) == 0 && len(previous) == 0 {
 		return
 	}
 	if len(found) == 0 {
@@ -81,7 +83,25 @@ func (h *MessageHandlers) UpdateFile(index *symbols.Index, uri string) {
 	} else {
 		h.byURI[uri] = found
 	}
-	h.rebuildLocked()
+	// Only the messages uri handled or handles now change.
+	touched := make(map[string]bool, len(previous)+len(found))
+	for _, handler := range slices.Concat(previous, found) {
+		touched[symbols.FoldName(handler.Message)] = true
+	}
+	for key := range touched {
+		handlers := slices.DeleteFunc(slices.Clone(h.byMessage[key]), func(handler MessageHandler) bool { return handler.URI == uri })
+		for _, handler := range found {
+			if symbols.FoldName(handler.Message) == key {
+				handlers = append(handlers, handler)
+			}
+		}
+		if len(handlers) == 0 {
+			delete(h.byMessage, key)
+			continue
+		}
+		sortHandlers(handlers)
+		h.byMessage[key] = handlers
+	}
 }
 
 func (h *MessageHandlers) rebuildLocked() {
@@ -93,10 +113,14 @@ func (h *MessageHandlers) rebuildLocked() {
 		}
 	}
 	for _, handlers := range h.byMessage {
-		slices.SortFunc(handlers, func(a, b MessageHandler) int {
-			return strings.Compare(a.Class+"::"+a.Method, b.Class+"::"+b.Method)
-		})
+		sortHandlers(handlers)
 	}
+}
+
+func sortHandlers(handlers []MessageHandler) {
+	slices.SortFunc(handlers, func(a, b MessageHandler) int {
+		return cmp.Or(strings.Compare(a.Class, b.Class), strings.Compare(a.Method, b.Method))
+	})
 }
 
 // For returns the handlers a message of class message is sent to: those of
@@ -131,20 +155,23 @@ func handlersIn(index *symbols.Index, syms []*symbols.Symbol) []MessageHandler {
 		if cls.Kind != symbols.KindClass || cls.IsAbstract {
 			continue
 		}
-		if attr := cls.Attribute(asMessageHandlerFQN); attr != nil {
+		// #[AsMessageHandler] is repeatable: each names its own method.
+		classAttrs := attributesOf(cls, asMessageHandlerFQN)
+		for _, attr := range classAttrs {
 			method := defaultHandlerMethod
 			if name, ok := attributeString(attr, "method"); ok {
 				method = name
 			}
 			out = append(out, methodHandlers(cls, method, attr)...)
-		} else if implementsHandlerInterface(index, cls) {
+		}
+		if len(classAttrs) == 0 && implementsHandlerInterface(index, cls) {
 			out = append(out, methodHandlers(cls, defaultHandlerMethod, nil)...)
 		}
 		for _, m := range cls.Children {
 			if m.Kind != symbols.KindMethod {
 				continue
 			}
-			if attr := m.Attribute(asMessageHandlerFQN); attr != nil {
+			for _, attr := range attributesOf(m, asMessageHandlerFQN) {
 				out = append(out, handlersOf(cls, m, attr)...)
 			}
 		}
@@ -152,11 +179,25 @@ func handlersIn(index *symbols.Index, syms []*symbols.Symbol) []MessageHandler {
 	return out
 }
 
+// implementsHandlerInterface reports whether cls implements
+// MessageHandlerInterface, itself or through a parent class or interface.
 func implementsHandlerInterface(index *symbols.Index, cls *symbols.Symbol) bool {
+	if index != nil {
+		return index.IsSubtypeOf(cls.FQN, messageHandlerInterfaceFQN)
+	}
 	return slices.ContainsFunc(cls.Implements, func(i string) bool {
-		return symbols.EqualFold(strings.TrimPrefix(i, `\`), messageHandlerInterfaceFQN) ||
-			index != nil && index.IsSubtypeOf(i, messageHandlerInterfaceFQN)
+		return symbols.EqualFold(strings.TrimPrefix(i, `\`), messageHandlerInterfaceFQN)
 	})
+}
+
+func attributesOf(sym *symbols.Symbol, fqn string) []*symbols.Attribute {
+	var out []*symbols.Attribute
+	for i := range sym.Attributes {
+		if symbols.EqualFold(sym.Attributes[i].FQN, fqn) {
+			out = append(out, &sym.Attributes[i])
+		}
+	}
+	return out
 }
 
 func methodHandlers(cls *symbols.Symbol, method string, attr *symbols.Attribute) []MessageHandler {

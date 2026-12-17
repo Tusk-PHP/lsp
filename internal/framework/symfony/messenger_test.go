@@ -102,3 +102,44 @@ final class UnhandledHandler {
 		t.Errorf("a removed file's handlers are still known: %s", handlerNames(got))
 	}
 }
+
+func TestMessageHandlersInheritedAndRepeated(t *testing.T) {
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///src/Base.php", `<?php
+namespace App\Handler;
+abstract class Base implements \Symfony\Component\Messenger\Handler\MessageHandlerInterface {}
+`)
+	idx.IndexFile("file:///src/Child.php", `<?php
+namespace App\Handler;
+final class Child extends Base {
+    public function __invoke(\App\Message\Foo $message): void {}
+}
+`)
+	idx.IndexFile("file:///src/Both.php", `<?php
+namespace App\Handler;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+#[AsMessageHandler(handles: \App\Message\Foo::class, method: 'a')]
+#[AsMessageHandler(handles: \App\Message\Bar::class, method: 'b')]
+final class Both {
+    public function a($m): void {}
+    public function b($m): void {}
+}
+`)
+	h := DiscoverMessageHandlers(idx)
+	if got := handlerNames(h.For(idx, `App\Message\Foo`)); got != `App\Handler\Both::a App\Handler\Child::__invoke` {
+		t.Errorf("Foo: %s", got)
+	}
+	if got := handlerNames(h.For(idx, `App\Message\Bar`)); got != `App\Handler\Both::b` {
+		t.Errorf("Bar: %s", got)
+	}
+
+	// Editing one file keeps the other files' handlers of the same message.
+	idx.IndexFile("file:///src/Both.php", "<?php\nnamespace App\\Handler;\nfinal class Both {}\n")
+	h.UpdateFile(idx, "file:///src/Both.php")
+	if got := handlerNames(h.For(idx, `App\Message\Foo`)); got != `App\Handler\Child::__invoke` {
+		t.Errorf("Foo after the edit: %s", got)
+	}
+	if got := h.For(idx, `App\Message\Bar`); len(got) != 0 {
+		t.Errorf("Bar after the edit: %s", handlerNames(got))
+	}
+}

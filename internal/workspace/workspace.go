@@ -68,7 +68,8 @@ type Bootstrapped struct {
 	SymfonyTemplates *frameworksymfony.Templates
 	// SymfonyMessageHandlers are the Messenger handlers the indexed code
 	// declares; nil unless the framework is Symfony. Filled by
-	// ScanSymfonyMessageHandlers, then kept current file by file.
+	// ScanSymfonyMessageHandlers, then kept current file by file: an edit
+	// re-sorts only the handlers of the messages that file handles.
 	SymfonyMessageHandlers *frameworksymfony.MessageHandlers
 	SchemaCache            *models.SchemaCache
 	Schema                 *models.Schema
