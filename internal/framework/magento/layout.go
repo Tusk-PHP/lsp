@@ -2,7 +2,6 @@ package magento
 
 import (
 	"encoding/xml"
-	"io"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -265,7 +264,7 @@ func (b *layoutBuilder) add(area, content string) {
 	}
 	for {
 		tok, err := d.RawToken()
-		if err == io.EOF || err != nil {
+		if err != nil {
 			return
 		}
 		switch t := tok.(type) {
