@@ -171,6 +171,7 @@ func (ca *ContainerAnalyzer) Update(paths ...string) error {
 			env = &read
 			continue
 		}
+		path = ca.resourceConfigurationOf(path)
 		phase, ok := ca.phaseOf(path)
 		if !ok {
 			continue
@@ -475,6 +476,7 @@ func (set *bindingSet) resolveAliases() {
 	for binding, target := range resolved {
 		binding.Concrete = target.Concrete
 		binding.Singleton = target.Singleton
+		binding.TypeArgs = target.TypeArgs
 	}
 }
 

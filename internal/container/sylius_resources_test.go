@@ -3,6 +3,7 @@ package container
 import (
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -212,6 +213,8 @@ func TestSyliusResourceIDsBindOnlyWhatTheyKnow(t *testing.T) {
 // A repository fetched by id is typed with its model, so what it finds is.
 func TestSyliusRepositoryFromTheContainerIsTyped(t *testing.T) {
 	root, idx := syliusApp(t)
+	// Aliases of a resource id keep its model.
+	writeProjectFile(t, root, "config/services.yaml", "services:\n    shop.controller.author:\n        class: App\\Controller\\AuthorController\n    app.reviews:\n        alias: app.repository.review\n    app.reviews_short: '@app.repository.review'\n")
 	idx.IndexFile("file:///Doctrine.php", "<?php\nnamespace Doctrine\\ORM;\n/** @template T of object */\nclass EntityRepository { /** @return ?T */ public function find($id) {} }\n")
 	idx.IndexFile("file:///Sylius.php", "<?php\nnamespace Sylius\\Bundle\\ResourceBundle\\Doctrine\\ORM;\nclass EntityRepository extends \\Doctrine\\ORM\\EntityRepository {}\n")
 	idx.IndexFile("file:///App.php", "<?php\nnamespace App\\Entity;\nclass Review {}\n")
@@ -220,10 +223,38 @@ func TestSyliusRepositoryFromTheContainerIsTyped(t *testing.T) {
 	if err := ca.Analyze(); err != nil {
 		t.Fatal(err)
 	}
+	for _, id := range []string{"app.reviews", "app.reviews_short"} {
+		if b := ca.LookupBinding(id); b == nil || !slices.Equal(b.TypeArgs, []string{`App\Entity\Review`}) {
+			t.Errorf("%s keeps the model: %+v", id, b)
+		}
+	}
 	e := NewEngine(idx, ca)
-	src := "<?php\nfunction f(\\Psr\\Container\\ContainerInterface $c) {\n$review = $c->get('app.repository.review')->find(1);\n$review;\n}\n"
-	got := e.Resolver().ResolveVariableTypeTyped("$review", resolve.SplitLines(src), textpos.Position{Line: 3, Character: 1}, parser.ParseFile(src, token.Latest)).FullString()
-	if got != `?App\Entity\Review` {
-		t.Errorf("$review = %q", got)
+	for _, id := range []string{"app.repository.review", "app.reviews", "app.reviews_short"} {
+		src := "<?php\nfunction f(\\Psr\\Container\\ContainerInterface $c) {\n$review = $c->get('" + id + "')->find(1);\n$review;\n}\n"
+		got := e.Resolver().ResolveVariableTypeTyped("$review", resolve.SplitLines(src), textpos.Position{Line: 3, Character: 1}, parser.ParseFile(src, token.Latest)).FullString()
+		if got != `?App\Entity\Review` {
+			t.Errorf("%s: $review = %q", id, got)
+		}
+	}
+}
+
+// A bundle's *Extension.php names its application: a change there rebinds
+// the resources under the new name.
+func TestSyliusResourceIDsFollowTheExtension(t *testing.T) {
+	root, idx := syliusApp(t)
+	ca := NewContainerAnalyzer(idx, root, "symfony")
+	if err := ca.Analyze(); err != nil {
+		t.Fatal(err)
+	}
+	ext := writeProjectFile(t, root, "vendor/shop/bundle/DependencyInjection/ShopExtension.php", `<?php
+final class ShopExtension { public function load(array $configs, $container) {
+    $this->registerResources('store', $config['driver'], $config['resources'], $container);
+} }
+`)
+	if err := ca.Update(ext); err != nil {
+		t.Fatal(err)
+	}
+	if ca.LookupBinding("store.repository.author") == nil || ca.LookupBinding("shop.repository.author") != nil {
+		t.Errorf("the resources keep the old application name")
 	}
 }

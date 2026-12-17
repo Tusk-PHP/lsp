@@ -44,6 +44,20 @@ func resourceDIDirs(bundleClassFiles []string) []string {
 	return dirs
 }
 
+// resourceConfigurationOf is the Configuration.php next to an enabled
+// bundle's *Extension.php, whose application name its resources take, or
+// path itself.
+func (ca *ContainerAnalyzer) resourceConfigurationOf(path string) string {
+	if !strings.HasSuffix(path, "Extension.php") {
+		return path
+	}
+	configuration := filepath.Join(filepath.Dir(path), "Configuration.php")
+	if !ca.isResourceConfiguration(configuration) {
+		return path
+	}
+	return configuration
+}
+
 // isResourceConfiguration reports whether path is the Configuration.php of
 // an enabled bundle's DependencyInjection folder.
 func (ca *ContainerAnalyzer) isResourceConfiguration(path string) bool {
