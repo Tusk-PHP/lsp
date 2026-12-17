@@ -32,6 +32,7 @@ type Provider struct {
 	envKeys             *frameworklaravel.EnvKeys
 	symfonyTranslations *frameworksymfony.TranslationResolver
 	symfonyCommands     *frameworksymfony.CommandIndex
+	symfonyTemplates    *frameworksymfony.Templates
 	validation          *frameworklaravel.ValidationRules
 	// lazyDocumentation and lazyDetail leave those properties of member
 	// items to completionItem/resolve, for clients that ask for them later.
@@ -80,6 +81,12 @@ func (p *Provider) SetEnvKeys(keys *frameworklaravel.EnvKeys) {
 
 func (p *Provider) SetSymfonyTranslationResolver(resolver *frameworksymfony.TranslationResolver) {
 	p.symfonyTranslations = resolver
+}
+
+// SetSymfonyTemplates gives completion the project's Twig templates, for
+// the names render() and #[Template] take.
+func (p *Provider) SetSymfonyTemplates(templates *frameworksymfony.Templates) {
+	p.symfonyTemplates = templates
 }
 
 // SetSymfonyCommands gives completion the project's console commands, for
@@ -222,8 +229,13 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 			parameterArg, ok = ctx.AttributeArg()
 		}
 		if ok {
-			if paramCtx, ok := frameworksymfony.ParameterArg(p.index, parameterArg, func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }); ok {
+			receiverType := func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }
+			if paramCtx, ok := frameworksymfony.ParameterArg(p.index, parameterArg, receiverType); ok {
 				return sanitizeCompletions(p.completeSymfonyParameters(paramCtx, pos))
+			}
+			if p.symfonyTemplates != nil &&
+				frameworksymfony.TemplateNameArg(p.index, parameterArg, receiverType, func(name string) string { return r.ResolveClassName(name, file) }) {
+				return sanitizeCompletions(p.completeSymfonyTemplates(parameterArg.Partial, pos))
 			}
 		}
 	}

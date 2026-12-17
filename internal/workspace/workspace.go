@@ -63,8 +63,11 @@ type Bootstrapped struct {
 	// framework is Symfony. Filled by ScanSymfonyCommands, then kept current
 	// file by file with UpdateFile.
 	SymfonyCommands *frameworksymfony.CommandIndex
-	SchemaCache     *models.SchemaCache
-	Schema          *models.Schema
+	// SymfonyTemplates are the project's Twig templates; nil unless the
+	// framework is Symfony.
+	SymfonyTemplates *frameworksymfony.Templates
+	SchemaCache      *models.SchemaCache
+	Schema           *models.Schema
 	// Views, Translations, ArrayKeys and EnvKeys read what a Laravel app
 	// names outside its classes: views, translation keys, config files and
 	// dotenv keys. Refresh forgets what they read when it changes.
@@ -116,8 +119,10 @@ func New(opts Options) *Bootstrapped {
 	var validationExtensions *frameworklaravel.ValidationExtensions
 	var validationHelpers *frameworklaravel.ValidationHelpers
 	var commands *frameworksymfony.CommandIndex
+	var templates *frameworksymfony.Templates
 	if opts.Framework == "symfony" {
 		commands = frameworksymfony.NewCommandIndex(index.GrammarOf)
+		templates = frameworksymfony.NewTemplates(opts.RootPath, index)
 	}
 	if opts.Framework == "laravel" {
 		index.SetCallForwards(frameworklaravel.CallForwards())
@@ -146,6 +151,7 @@ func New(opts Options) *Bootstrapped {
 		ValidationHelpers:    validationHelpers,
 		Aliases:              aliases,
 		SymfonyCommands:      commands,
+		SymfonyTemplates:     templates,
 		SchemaCache:          models.NewSchemaCache(),
 		Views:                frameworklaravel.NewViews(opts.RootPath),
 		Translations:         frameworklaravel.NewTranslationResolver(opts.RootPath),

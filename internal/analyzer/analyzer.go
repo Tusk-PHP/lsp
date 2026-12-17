@@ -32,6 +32,7 @@ type Analyzer struct {
 	envKeys             *frameworklaravel.EnvKeys
 	symfonyTranslations *frameworksymfony.TranslationResolver
 	symfonyCommands     *frameworksymfony.CommandIndex
+	symfonyTemplates    *frameworksymfony.Templates
 	// clientCommands lists the commands the client handles itself, from the
 	// clientCommands initialization option. Code actions whose result only
 	// makes sense client-side (e.g. copying to the clipboard) are offered only
@@ -69,6 +70,11 @@ func (a *Analyzer) SetEnvKeys(keys *frameworklaravel.EnvKeys) {
 
 func (a *Analyzer) SetSymfonyTranslationResolver(resolver *frameworksymfony.TranslationResolver) {
 	a.symfonyTranslations = resolver
+}
+
+// SetSymfonyTemplates gives go-to-definition the project's Twig templates.
+func (a *Analyzer) SetSymfonyTemplates(templates *frameworksymfony.Templates) {
+	a.symfonyTemplates = templates
 }
 
 // SetSymfonyCommands gives go-to-definition the project's console commands,
@@ -203,6 +209,9 @@ func (a *Analyzer) frameworkDefinition(r *resolve.Resolver, ctx *sourcectx.Curso
 		}
 	} else if arg, ok := ctx.AttributeArg(); ok && a.framework == "symfony" {
 		if l := a.symfonyParameterDefinition(r, arg, ctx.File); l != nil {
+			return l
+		}
+		if l := a.symfonyTemplateDefinition(r, arg, ctx.File); l != nil {
 			return l
 		}
 	}
@@ -353,7 +362,26 @@ func (a *Analyzer) symfonyCallArgDefinition(r *resolve.Resolver, arg ast.CallArg
 		}
 		return symfonyTranslationLocation(a.symfonyTranslations.Definition(ctx.Key))
 	}
-	return a.symfonyParameterDefinition(r, arg, file)
+	if l := a.symfonyParameterDefinition(r, arg, file); l != nil {
+		return l
+	}
+	return a.symfonyTemplateDefinition(r, arg, file)
+}
+
+// symfonyTemplateDefinition is the Twig template a template name argument
+// names, or nil.
+func (a *Analyzer) symfonyTemplateDefinition(r *resolve.Resolver, arg ast.CallArg, file *parser.FileNode) *protocol.Location {
+	if a.symfonyTemplates == nil {
+		return nil
+	}
+	receiverType := func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }
+	if !frameworksymfony.TemplateNameArg(a.index, arg, receiverType, func(name string) string { return r.ResolveClassName(name, file) }) {
+		return nil
+	}
+	if template := a.symfonyTemplates.Find(arg.Text); template != nil {
+		return &protocol.Location{URI: template.URI}
+	}
+	return nil
 }
 
 // symfonyParameterDefinition is where the container parameter or env key a

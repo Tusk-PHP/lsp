@@ -1,0 +1,223 @@
+package symfony
+
+import (
+	"io/fs"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	"github.com/Tusk-PHP/lsp/internal/symbols"
+)
+
+// Template is a Twig template a Symfony app can render: Name as render()
+// takes it, such as `product/show.html.twig` or `@SyliusShop/cart/index.html.twig`,
+// and the file it is.
+type Template struct {
+	Name string
+	URI  string
+}
+
+// Templates lists the Twig templates of a Symfony app: templates/, and each
+// enabled bundle's templates under its `@Namespace`, which the app overrides
+// in templates/bundles/<Bundle>/. What it reads is kept until FilesChanged
+// reports a change that can add or remove a template, or Invalidate.
+type Templates struct {
+	rootPath string
+	index    *symbols.Index
+	set      atomic.Pointer[func() templateSet]
+}
+
+type templateSet struct {
+	names  []string // sorted
+	byName map[string]string
+}
+
+const (
+	templatesDir      = "templates"
+	twigExtension     = ".twig"
+	bundleSuffix      = "Bundle"
+	bundleOverrideDir = "bundles"
+)
+
+func NewTemplates(rootPath string, index *symbols.Index) *Templates {
+	t := &Templates{rootPath: rootPath, index: index}
+	t.Invalidate()
+	return t
+}
+
+// Invalidate forgets the templates read, after the installed packages
+// changed.
+func (t *Templates) Invalidate() {
+	if t == nil {
+		return
+	}
+	load := sync.OnceValue(t.read)
+	t.set.Store(&load)
+}
+
+// FilesChanged forgets the templates read when one of paths, created,
+// changed or deleted, is a Twig file or config/bundles.php.
+func (t *Templates) FilesChanged(paths []string) {
+	if t == nil {
+		return
+	}
+	bundles := filepath.Join(t.rootPath, "config", "bundles.php")
+	for _, path := range paths {
+		if strings.HasSuffix(strings.ToLower(path), twigExtension) || filepath.Clean(path) == bundles {
+			t.Invalidate()
+			return
+		}
+	}
+}
+
+func (t *Templates) loaded() templateSet {
+	return (*t.set.Load())()
+}
+
+// Matching returns the templates whose name starts with prefix, sorted by
+// name.
+func (t *Templates) Matching(prefix string) []Template {
+	if t == nil {
+		return nil
+	}
+	set := t.loaded()
+	var matches []Template
+	for i := sort.SearchStrings(set.names, prefix); i < len(set.names) && strings.HasPrefix(set.names[i], prefix); i++ {
+		matches = append(matches, Template{Name: set.names[i], URI: set.byName[set.names[i]]})
+	}
+	return matches
+}
+
+// Find returns the template named name, or nil.
+func (t *Templates) Find(name string) *Template {
+	if t == nil || name == "" {
+		return nil
+	}
+	uri, ok := t.loaded().byName[name]
+	if !ok {
+		return nil
+	}
+	return &Template{Name: name, URI: uri}
+}
+
+func (t *Templates) read() templateSet {
+	set := templateSet{byName: make(map[string]string)}
+	add := func(dir, namespace string) {
+		filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if d.IsDir() {
+				if namespace == "" && path == filepath.Join(dir, bundleOverrideDir) {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if !strings.HasSuffix(d.Name(), twigExtension) {
+				return nil
+			}
+			rel, err := filepath.Rel(dir, path)
+			if err != nil {
+				return nil
+			}
+			name := filepath.ToSlash(rel)
+			if namespace != "" {
+				name = "@" + namespace + "/" + name
+			}
+			if _, seen := set.byName[name]; !seen {
+				set.byName[name] = symbols.PathToURI(path)
+				set.names = append(set.names, name)
+			}
+			return nil
+		})
+	}
+	appTemplates := filepath.Join(t.rootPath, templatesDir)
+	add(appTemplates, "")
+	if t.index == nil {
+		sort.Strings(set.names)
+		return set
+	}
+	for _, b := range Bundles(t.rootPath, t.index.GrammarOf) {
+		name := ast.LastSegment(b.Class)
+		namespace := strings.TrimSuffix(name, bundleSuffix)
+		add(filepath.Join(appTemplates, bundleOverrideDir, name), namespace)
+		for _, dir := range t.bundleTemplateDirs(b.Class) {
+			add(dir, namespace)
+		}
+	}
+	sort.Strings(set.names)
+	return set
+}
+
+// bundleTemplateDirs are where the bundle class keeps its templates:
+// templates/ and Resources/views/ in the bundle's directory, which is the
+// one above src/ for a bundle whose class is in src/.
+func (t *Templates) bundleTemplateDirs(class string) []string {
+	if t.index == nil {
+		return nil
+	}
+	sym := t.index.Lookup(class)
+	if sym == nil || !sym.Kind.IsClassLike() {
+		return nil
+	}
+	path, err := symbols.URIToPath(sym.URI)
+	if err != nil {
+		return nil
+	}
+	dir := filepath.Dir(path)
+	dirs := []string{filepath.Join(dir, templatesDir), filepath.Join(dir, "Resources", "views")}
+	if filepath.Base(dir) == "src" {
+		parent := filepath.Dir(dir)
+		dirs = append(dirs, filepath.Join(parent, templatesDir), filepath.Join(parent, "Resources", "views"))
+	}
+	return dirs
+}
+
+// Template names are the first argument of these methods, on a receiver of
+// one of these types or a subtype.
+var templateNameMethods = map[string][]string{
+	`Symfony\Bundle\FrameworkBundle\Controller\AbstractController`: {"render", "renderView", "renderBlock", "renderBlockView", "stream"},
+	`Twig\Environment`:                        {"render", "display", "load", "resolveTemplate"},
+	`Symfony\Bridge\Twig\Mime\TemplatedEmail`: {"htmlTemplate", "textTemplate"},
+}
+
+const templateAttribute = `Symfony\Bridge\Twig\Attribute\Template`
+
+// TemplateNameArg reports whether arg is a Twig template name string: the first
+// argument of a controller's render(), renderView(), renderBlock(),
+// renderBlockView() or stream(), of Twig's Environment render(), display(),
+// load() or resolveTemplate(), of a TemplatedEmail's htmlTemplate() or
+// textTemplate(), or of #[Template]. receiverType tells a method call's
+// receiver type; resolveClass the attribute's class as written.
+func TemplateNameArg(index *symbols.Index, arg ast.CallArg, receiverType func(ast.Expr) string, resolveClass func(string) string) bool {
+	if arg.InArray || arg.Value != ast.ArgString {
+		return false
+	}
+	if arg.Attribute {
+		return (arg.Index == 0 && arg.Name == "" || arg.Name == "template") &&
+			resolveClass != nil && strings.EqualFold(strings.TrimPrefix(resolveClass(arg.Class), `\`), templateAttribute)
+	}
+	if arg.Index != 0 || arg.Name != "" || arg.Receiver == nil || arg.Static || receiverType == nil {
+		return false
+	}
+	var owners []string
+	for owner, methods := range templateNameMethods {
+		if slices.Contains(methods, arg.Method) {
+			owners = append(owners, owner)
+		}
+	}
+	if len(owners) == 0 {
+		return false
+	}
+	fqn := strings.TrimPrefix(receiverType(arg.Receiver), `\`)
+	if fqn == "" {
+		return false
+	}
+	return slices.ContainsFunc(owners, func(owner string) bool {
+		return fqn == owner || index != nil && index.IsSubtypeOf(fqn, owner)
+	})
+}

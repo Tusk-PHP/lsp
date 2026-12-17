@@ -185,9 +185,11 @@ func (ws *Bootstrapped) NamesChanged(paths []string) {
 	ws.Views.FilesChanged(paths)
 	ws.Translations.FilesChanged(paths)
 	ws.EnvKeys.FilesChanged(paths)
+	ws.SymfonyTemplates.FilesChanged(paths)
 	vendorState := ws.VendorStatePaths()
 	if slices.ContainsFunc(paths, func(path string) bool { return slices.Contains(vendorState, filepath.Clean(path)) }) {
 		ws.Views.Invalidate()
+		ws.SymfonyTemplates.Invalidate()
 		ws.ArrayKeys.InvalidateVendorConfigs()
 	}
 }
