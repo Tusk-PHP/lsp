@@ -19,6 +19,7 @@ func TestParameterArg(t *testing.T) {
 		{`$this->getParameter('app.na|me');`, "param app.name app.na "},
 		{`$container->hasParameter('|');`, "param   "},
 		{`Foo::getParameter('app.|');`, ""},
+		{`$this->getParameter(|);`, ""},
 		{`$this->getParameter('a', 'app.|');`, ""},
 		{`$bag->get('kernel.|');`, "param kernel. kernel. "},
 		{`$other->get('kernel.|');`, ""},

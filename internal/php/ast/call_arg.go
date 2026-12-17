@@ -79,7 +79,7 @@ func AttributeArgAt(tree *File, src string, off uint32) (CallArg, bool) {
 	if !ok {
 		return CallArg{}, false
 	}
-	out.Attribute, out.Class = true, strings.TrimPrefix(attr.Name.Bounds().Text(src), `\`)
+	out.Attribute, out.Class = true, attr.Name.Bounds().Text(src)
 	return out, true
 }
 

@@ -290,7 +290,7 @@ func TestCallArgOf(t *testing.T) {
 func TestAttributeArg(t *testing.T) {
 	tree, src, off := cursorTree(t, `#[\Symfony\Autowire(value: 'x', param: 'app.|')] function f() {}`)
 	arg, ok := ast.AttributeArgAt(tree, src, off)
-	if !ok || !arg.Attribute || arg.Class != `Symfony\Autowire` || arg.Index != 1 || arg.Name != "param" || arg.Partial != "app." || arg.Call != nil {
+	if !ok || !arg.Attribute || arg.Class != `\Symfony\Autowire` || arg.Index != 1 || arg.Name != "param" || arg.Partial != "app." || arg.Call != nil {
 		t.Errorf("got %+v, %v", arg, ok)
 	}
 	tree, src, off = cursorTree(t, `#[Autowire(new Expression('a|'))] function f() {}`)

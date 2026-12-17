@@ -89,7 +89,7 @@ var KernelParameters = []KernelParameter{
 //
 // receiverType is called only for `get` and `has`.
 func ParameterArg(index *symbols.Index, arg ast.CallArg, receiverType func(ast.Expr) string) (*ParameterContext, bool) {
-	if arg.InArray || arg.Value == ast.ArgName {
+	if arg.InArray || arg.Value != ast.ArgString {
 		return nil, false
 	}
 	if arg.Attribute {
