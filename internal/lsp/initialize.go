@@ -211,5 +211,6 @@ func (s *Server) handleInitialized(msg *jsonRPCMessage) {
 	s.goSafe("symfonyCommands", func() {
 		indexWg.Wait()
 		s.workspace.ScanSymfonyCommands()
+		s.workspace.ScanSymfonyMessageHandlers()
 	})
 }

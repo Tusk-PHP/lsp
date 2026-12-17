@@ -60,6 +60,7 @@ func (ws *Bootstrapped) forgetProjectFile(uri string) {
 	ws.WordPressTemplates.IndexFile(uri, "")
 	ws.ValidationHelpers.IndexFile(uri, "")
 	ws.SymfonyCommands.UpdateFile(uri, "")
+	ws.SymfonyMessageHandlers.UpdateFile(ws.Index, uri)
 	if ws.RouteIndex != nil {
 		ws.RouteIndex.RemoveFile(uri)
 	}

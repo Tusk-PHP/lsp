@@ -33,6 +33,7 @@ type Analyzer struct {
 	symfonyTranslations *frameworksymfony.TranslationResolver
 	symfonyCommands     *frameworksymfony.CommandIndex
 	symfonyTemplates    *frameworksymfony.Templates
+	symfonyHandlers     *frameworksymfony.MessageHandlers
 	// clientCommands lists the commands the client handles itself, from the
 	// clientCommands initialization option. Code actions whose result only
 	// makes sense client-side (e.g. copying to the clipboard) are offered only
@@ -70,6 +71,12 @@ func (a *Analyzer) SetEnvKeys(keys *frameworklaravel.EnvKeys) {
 
 func (a *Analyzer) SetSymfonyTranslationResolver(resolver *frameworksymfony.TranslationResolver) {
 	a.symfonyTranslations = resolver
+}
+
+// SetSymfonyMessageHandlers gives go-to-implementation the Messenger
+// handlers, so a message class leads to the handlers it is sent to.
+func (a *Analyzer) SetSymfonyMessageHandlers(handlers *frameworksymfony.MessageHandlers) {
+	a.symfonyHandlers = handlers
 }
 
 // SetSymfonyTemplates gives go-to-definition the project's Twig templates.
@@ -550,11 +557,12 @@ func (a *Analyzer) FindImplementation(uri, source string, pos protocol.Position)
 
 	switch sym.Kind {
 	case symbols.KindInterface:
-		return a.findTypeImplementations(sym)
+		return append(a.findTypeImplementations(sym), a.messageHandlerLocations(sym)...)
 	case symbols.KindClass:
 		if sym.IsAbstract {
-			return a.findAbstractClassImplementations(sym)
+			return append(a.findAbstractClassImplementations(sym), a.messageHandlerLocations(sym)...)
 		}
+		return a.messageHandlerLocations(sym)
 	case symbols.KindMethod:
 		parent := a.index.Lookup(sym.ParentFQN)
 		if parent == nil {
@@ -569,6 +577,20 @@ func (a *Analyzer) FindImplementation(uri, source string, pos protocol.Position)
 	}
 
 	return nil
+}
+
+// messageHandlerLocations are the Messenger handlers a message of class or
+// interface sym is sent to.
+func (a *Analyzer) messageHandlerLocations(sym *symbols.Symbol) []protocol.Location {
+	handlers := a.symfonyHandlers.For(a.index, sym.FQN)
+	if len(handlers) == 0 {
+		return nil
+	}
+	locs := make([]protocol.Location, 0, len(handlers))
+	for _, h := range handlers {
+		locs = append(locs, protocol.Location{URI: h.URI, Range: h.Range})
+	}
+	return locs
 }
 
 func (a *Analyzer) locationsForMemberType(r *resolve.Resolver, member *symbols.Symbol, file *parser.FileNode) []protocol.Location {

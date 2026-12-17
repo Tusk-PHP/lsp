@@ -167,6 +167,7 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 	if out.Vendor {
 		out.VendorFiles = ws.indexComposerDependencies(r.editorOwns)
 		ws.AnalyzeModels()
+		ws.ScanSymfonyMessageHandlers()
 	}
 	if profile {
 		ws.refreshProfile(&out)

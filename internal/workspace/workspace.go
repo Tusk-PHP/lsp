@@ -66,8 +66,12 @@ type Bootstrapped struct {
 	// SymfonyTemplates are the project's Twig templates; nil unless the
 	// framework is Symfony.
 	SymfonyTemplates *frameworksymfony.Templates
-	SchemaCache      *models.SchemaCache
-	Schema           *models.Schema
+	// SymfonyMessageHandlers are the Messenger handlers the indexed code
+	// declares; nil unless the framework is Symfony. Filled by
+	// ScanSymfonyMessageHandlers, then kept current file by file.
+	SymfonyMessageHandlers *frameworksymfony.MessageHandlers
+	SchemaCache            *models.SchemaCache
+	Schema                 *models.Schema
 	// Views, Translations, ArrayKeys and EnvKeys read what a Laravel app
 	// names outside its classes: views, translation keys, config files and
 	// dotenv keys. Refresh forgets what they read when it changes.
@@ -120,9 +124,11 @@ func New(opts Options) *Bootstrapped {
 	var validationHelpers *frameworklaravel.ValidationHelpers
 	var commands *frameworksymfony.CommandIndex
 	var templates *frameworksymfony.Templates
+	var handlers *frameworksymfony.MessageHandlers
 	if opts.Framework == "symfony" {
 		commands = frameworksymfony.NewCommandIndex(index.GrammarOf)
 		templates = frameworksymfony.NewTemplates(opts.RootPath, index)
+		handlers = frameworksymfony.NewMessageHandlers()
 	}
 	if opts.Framework == "laravel" {
 		index.SetCallForwards(frameworklaravel.CallForwards())
@@ -138,26 +144,27 @@ func New(opts Options) *Bootstrapped {
 	}
 
 	ws := &Bootstrapped{
-		RootPath:             opts.RootPath,
-		Framework:            opts.Framework,
-		Logger:               opts.Logger,
-		Index:                index,
-		Container:            container.NewContainerAnalyzer(index, opts.RootPath, opts.Framework),
-		RouteIndex:           routeIndex,
-		Authorization:        authorization,
-		ValidationExtensions: validationExtensions,
-		ViewData:             viewData,
-		WordPressTemplates:   wpTemplates,
-		ValidationHelpers:    validationHelpers,
-		Aliases:              aliases,
-		SymfonyCommands:      commands,
-		SymfonyTemplates:     templates,
-		SchemaCache:          models.NewSchemaCache(),
-		Views:                frameworklaravel.NewViews(opts.RootPath),
-		Translations:         frameworklaravel.NewTranslationResolver(opts.RootPath),
-		ArrayKeys:            models.NewFrameworkArrayResolver(index, opts.RootPath, opts.Framework),
-		EnvKeys:              frameworklaravel.NewEnvKeys(opts.RootPath),
-		projectFiles:         newProjectFiles(cfg.MaxIndexFiles),
+		RootPath:               opts.RootPath,
+		Framework:              opts.Framework,
+		Logger:                 opts.Logger,
+		Index:                  index,
+		Container:              container.NewContainerAnalyzer(index, opts.RootPath, opts.Framework),
+		RouteIndex:             routeIndex,
+		Authorization:          authorization,
+		ValidationExtensions:   validationExtensions,
+		ViewData:               viewData,
+		WordPressTemplates:     wpTemplates,
+		ValidationHelpers:      validationHelpers,
+		Aliases:                aliases,
+		SymfonyCommands:        commands,
+		SymfonyTemplates:       templates,
+		SymfonyMessageHandlers: handlers,
+		SchemaCache:            models.NewSchemaCache(),
+		Views:                  frameworklaravel.NewViews(opts.RootPath),
+		Translations:           frameworklaravel.NewTranslationResolver(opts.RootPath),
+		ArrayKeys:              models.NewFrameworkArrayResolver(index, opts.RootPath, opts.Framework),
+		EnvKeys:                frameworklaravel.NewEnvKeys(opts.RootPath),
+		projectFiles:           newProjectFiles(cfg.MaxIndexFiles),
 	}
 	if wpTemplates != nil {
 		types := &frameworkwordpress.TemplateTypes{Data: wpTemplates, Index: index}
@@ -221,6 +228,7 @@ func (ws *Bootstrapped) Load(ctx context.Context) error {
 	}
 	ws.AnalyzeModels()
 	ws.ScanSymfonyCommands()
+	ws.ScanSymfonyMessageHandlers()
 	ws.Index.WarmSearchIndexes()
 	ws.Index.MarkReady()
 	return nil
@@ -480,15 +488,26 @@ func (ws *Bootstrapped) ScanSymfonyCommands() {
 	ws.SymfonyCommands.ReplaceWith(frameworksymfony.DiscoverCommands(ws.Index))
 }
 
+// ScanSymfonyMessageHandlers finds the Messenger handlers in everything
+// indexed, the app's and its dependencies'. It reads the index only, so it
+// runs once indexing is done.
+func (ws *Bootstrapped) ScanSymfonyMessageHandlers() {
+	if ws == nil || ws.SymfonyMessageHandlers == nil {
+		return
+	}
+	ws.SymfonyMessageHandlers.ReplaceWith(frameworksymfony.DiscoverMessageHandlers(ws.Index))
+}
+
 // UpdateFile keeps what the workspace derives file by file current after
-// uri was re-indexed with source: the models it declares and its console
-// commands. Its work grows with the file only.
+// uri was re-indexed with source: the models it declares, its console
+// commands and its Messenger handlers. Its work grows with the file only.
 func (ws *Bootstrapped) UpdateFile(uri, source string) {
 	if ws == nil {
 		return
 	}
 	ws.AnalyzeModelFile(uri, source)
 	ws.SymfonyCommands.UpdateFile(uri, source)
+	ws.SymfonyMessageHandlers.UpdateFile(ws.Index, uri)
 }
 
 // AnalyzeModelFile re-runs model analysis for the models declared in one file

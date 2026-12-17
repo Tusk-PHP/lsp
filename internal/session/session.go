@@ -134,6 +134,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.analyzer.SetSymfonyTranslationResolver(s.symfonyTranslations)
 	s.analyzer.SetSymfonyCommands(ws.SymfonyCommands)
 	s.analyzer.SetSymfonyTemplates(ws.SymfonyTemplates)
+	s.analyzer.SetSymfonyMessageHandlers(ws.SymfonyMessageHandlers)
 	s.SetConfig(cfg)
 	return s
 }
