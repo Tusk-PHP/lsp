@@ -84,6 +84,7 @@ func TestIsExtensionInfo(t *testing.T) {
 		{"type only nested", "name: Foo\ndependencies:\n  type: module\ncore_version_requirement: ^11\n", false},
 		{"commented out", "name: Foo\n# type: module\ncore_version_requirement: ^11\n", false},
 		{"CRLF", "name: Foo\r\ntype: module\r\ncore_version_requirement: ^11\r\n", true},
+		{"unquoted values with comments", "name: Foo\ntype: module # a module\ncore_version_requirement: ^11 # Drupal 11\n", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -106,5 +107,24 @@ func TestIsExtensionReadsTheTopLevelOnly(t *testing.T) {
 	})
 	if IsExtension(root) {
 		t.Error("an .info.yml in a subfolder made the root an extension")
+	}
+}
+
+// A module opened on its own is an extension; a site with core in its web root
+// is a site, and an empty folder is neither.
+func TestIsExtensionAndIsSite(t *testing.T) {
+	module := writeTree(t, map[string]string{
+		"foo.info.yml": "name: Foo\ntype: module\ncore_version_requirement: ^11\n",
+	})
+	if !IsExtension(module) {
+		t.Error("a top-level foo.info.yml didn't make the root an extension")
+	}
+	site := writeTree(t, map[string]string{"web/core/lib/Drupal.php": "<?php\n"})
+	if !IsSite(site) {
+		t.Error("core in web/ didn't make the root a site")
+	}
+	empty := t.TempDir()
+	if IsSite(empty) || IsExtension(empty) {
+		t.Error("an empty folder was taken for Drupal")
 	}
 }
