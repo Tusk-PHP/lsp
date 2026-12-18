@@ -1,4 +1,4 @@
-.PHONY: build install test clean dev cross-build wasm vendor-hash conformance conformance-pr bench bench-install bench-self field-run field-baseline field-baseline-update filament-workspace reference-apps bench-reference
+.PHONY: build install test clean dev cross-build wasm vendor-hash conformance conformance-pr bench bench-install bench-self field-run field-baseline field-baseline-update filament-workspace reference-apps bench-reference pgo
 
 VERSION ?= 0.21.0
 BINARY  := tusk-php
@@ -77,3 +77,8 @@ REFERENCE_APPS := filament,sylius,woocommerce,mageos
 
 bench-reference: build
 	go run ./bench/lspbench -servers tusk-php -workspaces $(or $(WORKSPACES),$(REFERENCE_APPS)) -passmarks bench/passmarks.json
+
+# Re-record cmd/tusk-php/default.pgo, the CPU profile every build of
+# ./cmd/tusk-php is optimised with, from lspbench over the reference apps.
+pgo:
+	WORKSPACES=$(or $(WORKSPACES),$(REFERENCE_APPS)) bash scripts/pgo-profile.sh

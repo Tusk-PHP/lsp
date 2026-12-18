@@ -217,6 +217,22 @@ Cases are tagged by the PHP syntax and the framework feature they exercise
 and the report adds a table of correctness per tag across all workspaces, so
 a gap reads the same whichever app it shows up in.
 
+## Profile-guided optimisation
+
+Every build of `./cmd/tusk-php` (`make build`, `make wasm`, `scripts/build.sh`,
+a plain `go build`) is optimised with `cmd/tusk-php/default.pgo`, a CPU profile
+of the server under this bench: Go picks it up by itself. `make pgo` records it
+again. It builds the server with `-tags pgoprofile`, which makes it write CPU
+profiles into `TUSK_PHP_CPUPROFILE_DIR` while it runs, runs every case of the
+reference apps (indexing at startup, then the requests), and merges the
+profiles into `default.pgo`. `WORKSPACES=sylius` and `REPEAT=20` narrow or
+weight the run.
+
+Refresh it before each release (CONTRIBUTING.md lists it in the release steps),
+so the profile follows the code. A stale profile only loses some of the gain:
+Go ignores the functions it no longer finds. To compare, build once with
+`go build -pgo=off` and run the bench against both.
+
 ## Adding a case
 
 Cases live in `bench/suite/*.json`. A caret is an anchor string plus a rune

@@ -256,10 +256,11 @@ Choose the version from the changes, following [SemVer](https://semver.org/) whi
 
 **When you release:**
 
-1. Write the release's `CHANGELOG.md` section ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)) from the release notes of the milestone's merged PRs, in one commit, under the version and date. Only maintainers edit `CHANGELOG.md`, and only at this step. Commit it before pushing the tag: the release workflow reads that version's section of `CHANGELOG.md` for the GitHub Release notes.
-2. Check that CI, conformance and the field baselines are green on `main`.
-3. Push the tag (see [Release Process](#release-process)).
-4. Close the milestone, after moving any of its PRs and issues still open to the next milestone (open it if it doesn't exist yet).
+1. Refresh the profile release builds are optimised with: `make pgo` (needs `make reference-apps`), then commit `cmd/tusk-php/default.pgo` on its own, as `chore: refresh default.pgo`. It runs the bench over the reference apps and takes about a minute; see [bench/README.md › Profile-guided optimisation](bench/README.md#profile-guided-optimisation).
+2. Write the release's `CHANGELOG.md` section ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)) from the release notes of the milestone's merged PRs, in one commit, under the version and date. Only maintainers edit `CHANGELOG.md`, and only at this step. Commit it before pushing the tag: the release workflow reads that version's section of `CHANGELOG.md` for the GitHub Release notes.
+3. Check that CI, conformance and the field baselines are green on `main`.
+4. Push the tag (see [Release Process](#release-process)).
+5. Close the milestone, after moving any of its PRs and issues still open to the next milestone (open it if it doesn't exist yet).
 
 ## License
 
