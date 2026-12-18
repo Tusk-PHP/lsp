@@ -11,33 +11,40 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
-// GetFileNamespace returns the FQN of the primary class/interface/enum in a file,
-// or the namespace if no named type exists.
+// GetFileNamespace returns the FQN of the primary type in a file (see
+// primaryTypeName), or the namespace if no named type exists.
 func (a *Analyzer) GetFileNamespace(uri, source string) string {
 	file := sourcectx.IndexedFile(a.index, uri, source)
 	if file == nil {
 		return ""
 	}
-	ns := file.Namespace
-	for _, cls := range file.Classes {
-		if ns != "" {
-			return ns + "\\" + cls.Name
-		}
-		return cls.Name
+	name := primaryTypeName(file)
+	if name == "" {
+		return file.Namespace
 	}
-	for _, iface := range file.Interfaces {
-		if ns != "" {
-			return ns + "\\" + iface.Name
-		}
-		return iface.Name
+	if file.Namespace == "" {
+		return name
 	}
-	for _, en := range file.Enums {
-		if ns != "" {
-			return ns + "\\" + en.Name
-		}
-		return en.Name
+	return file.Namespace + "\\" + name
+}
+
+// primaryTypeName returns the name of a file's primary type: its first class,
+// else its first interface, enum or trait, in that order. It is "" when the
+// file declares none.
+func primaryTypeName(file *parser.FileNode) string {
+	if len(file.Classes) > 0 {
+		return file.Classes[0].Name
 	}
-	return ns
+	if len(file.Interfaces) > 0 {
+		return file.Interfaces[0].Name
+	}
+	if len(file.Enums) > 0 {
+		return file.Enums[0].Name
+	}
+	if len(file.Traits) > 0 {
+		return file.Traits[0].Name
+	}
+	return ""
 }
 
 // MoveToNamespace moves the primary type in a file to a new namespace, updating
@@ -51,30 +58,7 @@ func (a *Analyzer) MoveToNamespace(uri, source, targetNS string, autoloadEntries
 
 	oldNS := file.Namespace
 
-	// Find the primary type name
-	typeName := ""
-	for _, cls := range file.Classes {
-		typeName = cls.Name
-		break
-	}
-	if typeName == "" {
-		for _, iface := range file.Interfaces {
-			typeName = iface.Name
-			break
-		}
-	}
-	if typeName == "" {
-		for _, en := range file.Enums {
-			typeName = en.Name
-			break
-		}
-	}
-	if typeName == "" {
-		for _, tr := range file.Traits {
-			typeName = tr.Name
-			break
-		}
-	}
+	typeName := primaryTypeName(file)
 	if typeName == "" || oldNS == "" {
 		return nil
 	}

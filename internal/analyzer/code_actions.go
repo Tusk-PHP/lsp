@@ -40,23 +40,7 @@ func (a *Analyzer) GetCodeActions(uri, source string, params protocol.CodeAction
 
 	// Offer "Copy Namespace" for any position
 	ns := file.Namespace
-	primaryClass := ""
-	for _, cls := range file.Classes {
-		primaryClass = cls.Name
-		break
-	}
-	if primaryClass == "" {
-		for _, iface := range file.Interfaces {
-			primaryClass = iface.Name
-			break
-		}
-	}
-	if primaryClass == "" {
-		for _, en := range file.Enums {
-			primaryClass = en.Name
-			break
-		}
-	}
+	primaryClass := primaryTypeName(file)
 
 	fqn := ns
 	if primaryClass != "" {

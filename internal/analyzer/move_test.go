@@ -484,11 +484,31 @@ func TestMoveToNamespaceCodeActionOnEachKindOfTypeDeclaration(t *testing.T) {
 	}
 }
 
-func TestGetFileNamespaceOfAnEnumFile(t *testing.T) {
+func TestMoveToNamespaceCodeActionOnATraitOnlyFile(t *testing.T) {
+	source := "<?php\n\nnamespace App\\Billing;\n\ntrait Billable {}\n"
+	uri := "file:///app/Billing/Billable.php"
+	a, _ := setupRenameAnalyzer(map[string]string{uri: source})
+	actions := a.GetCodeActions(uri, source, protocol.CodeActionParams{
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri},
+		Range:        protocol.Range{Start: protocol.Position{Line: 4}, End: protocol.Position{Line: 4}},
+	})
+	var move, copyNS bool
+	for _, action := range actions {
+		move = move || action.Kind == protocol.CodeActionRefactorMove
+		copyNS = copyNS || action.Title == "Copy Namespace: App\\Billing\\Billable"
+	}
+	if !move || !copyNS {
+		t.Errorf("actions = %v, want move to namespace and copy namespace of the trait", actionTitles(actions))
+	}
+}
+
+func TestGetFileNamespaceOfEachKindOfType(t *testing.T) {
 	cases := map[string]string{
 		"<?php\nnamespace App\\Billing;\nenum Status { case Paid; }\n": `App\Billing\Status`,
 		"<?php\nenum Status { case Paid; }\n":                          "Status",
 		"<?php\ninterface Payable {}\n":                                "Payable",
+		"<?php\nnamespace App\\Billing;\ntrait Billable {}\n":          `App\Billing\Billable`,
+		"<?php\ntrait Billable {}\n":                                   "Billable",
 	}
 	for source, want := range cases {
 		a, _ := setupRenameAnalyzer(map[string]string{"file:///Status.php": source})
