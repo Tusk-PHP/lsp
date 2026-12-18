@@ -58,6 +58,11 @@ func (ws *Bootstrapped) VendorStatePaths() []string {
 	return ws.rootPaths(indexing.VendorStateFiles)
 }
 
+// InstalledPackagesPath is the path of indexing.InstalledPackagesFile.
+func (ws *Bootstrapped) InstalledPackagesPath() string {
+	return filepath.Join(ws.RootPath, filepath.FromSlash(indexing.InstalledPackagesFile))
+}
+
 func (ws *Bootstrapped) rootPaths(names []string) []string {
 	paths := make([]string, len(names))
 	for i, name := range names {
@@ -93,7 +98,7 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 	manifest := filepath.Join(ws.RootPath, indexing.ComposerManifest)
 	configPath := ws.ConfigPath()
 	composerState := ws.ComposerStatePaths()
-	vendorState := ws.VendorStatePaths()
+	installed := ws.InstalledPackagesPath()
 	paths := make([]string, len(r.Paths))
 	profile := r.Profile
 	for i, path := range r.Paths {
@@ -116,7 +121,7 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 		case path == configPath:
 		case slices.Contains(composerState, path):
 			out.Composer = true
-			out.Vendor = out.Vendor || slices.Contains(vendorState, path)
+			out.Vendor = out.Vendor || path == installed
 		default:
 			found, err := ws.sourcesAt(path)
 			if err != nil {
@@ -141,6 +146,10 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 			continue
 		}
 		uri := symbols.PathToURI(path)
+		if out.Vendor && ws.IsVendorFile(uri) {
+			// Indexed again below with the rest of the dependencies.
+			continue
+		}
 		changed, dependents, err := ws.refreshFile(path, uri)
 		castDependents = append(castDependents, dependents...)
 		if err != nil {
@@ -164,7 +173,7 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 		}
 	}
 	if out.Vendor {
-		out.VendorFiles = ws.indexComposerDependencies(r.editorOwns, nil)
+		out.VendorFiles = ws.indexComposerDependenciesCached(r.editorOwns)
 		ws.AnalyzeModels()
 		ws.ScanSymfonyMessageHandlers()
 		// The bundles' classes are indexed again: a new bundle's routes and

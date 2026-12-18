@@ -153,14 +153,14 @@ func TestVendorCacheIndexRejectsBadEntries(t *testing.T) {
 		"path past end":   {9, 'a'},
 		"no varint":       {0x80},
 		"short entry":     {1, 'a', 2},
-		"no checksum":     {1, 'a', 2, 2, 0, 2, 2, 1},
-		"payload too far": {1, 'a', 2, 2, 0, 2, 0xfe, 0x7f, 0, 0, 0, 0},
+		"no checksum":     {1, 'a', 2, 2, 2, 0, 2, 2, 1},
+		"payload too far": {1, 'a', 2, 2, 2, 0, 2, 0xfe, 0x7f, 0, 0, 0, 0},
 	} {
 		if _, err := parseCacheIndex(index, 10); err == nil {
 			t.Errorf("%s: parsed", name)
 		}
 	}
-	if entries, err := parseCacheIndex([]byte{1, 'a', 2, 4, 3, 2, 4, 1, 2, 3, 4}, 10); err != nil || entries["a"] != (cacheEntry{stamp: Stamp{Size: 1, ModTime: 2}, flags: 3, offset: 1, length: 2, sum: 0x04030201}) {
+	if entries, err := parseCacheIndex([]byte{1, 'a', 2, 4, 6, 3, 2, 4, 1, 2, 3, 4}, 10); err != nil || entries["a"] != (cacheEntry{stamp: Stamp{Size: 1, ModTime: 2, Change: 3}, flags: 3, offset: 1, length: 2, sum: 0x04030201}) {
 		t.Errorf("a good entry: %+v, %v", entries, err)
 	}
 }

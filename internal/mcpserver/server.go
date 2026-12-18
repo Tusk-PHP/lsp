@@ -247,7 +247,7 @@ func (s *Service) rebuildLocked(ctx context.Context) (ReindexOutput, error) {
 		RootPath:       s.RootPath,
 		Framework:      s.Framework,
 		Config:         cfg,
-		Logger:         newStdLogger(nil),
+		Logger:         newStdLogger(s.logger),
 		BuiltinProfile: profile,
 		VendorCacheDir: s.vendorCacheDir,
 	})

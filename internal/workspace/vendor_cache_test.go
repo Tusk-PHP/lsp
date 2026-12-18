@@ -5,6 +5,9 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -75,6 +78,32 @@ func indexVendorWithCache(t *testing.T, root, cacheDir, framework string) *Boots
 	return ws
 }
 
+// indexVendorCounting indexes the project's packages with the cache in
+// cacheDir and returns how many files were read back from it.
+func indexVendorCounting(t *testing.T, root, cacheDir string) (*Bootstrapped, int) {
+	t.Helper()
+	var logged strings.Builder
+	ws := New(Options{RootPath: root, Framework: "none", Config: config.DefaultConfig(), Logger: log.New(&logged, "", 0),
+		BuiltinProfile: symbols.BuiltinProfile{PHPVersion: "8.3"}, VendorCacheDir: cacheDir})
+	ws.IndexComposerDependencies()
+	return ws, cachedCount(t, logged.String())
+}
+
+// cachedCount reads how many files the last vendor indexing in logged read
+// back from the cache.
+func cachedCount(t *testing.T, logged string) int {
+	t.Helper()
+	matches := regexp.MustCompile(`\((\d+) read back from the cache\)`).FindAllStringSubmatch(logged, -1)
+	if len(matches) == 0 {
+		t.Fatalf("no vendor indexing logged: %q", logged)
+	}
+	n, err := strconv.Atoi(matches[len(matches)-1][1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
 func cacheFiles(t *testing.T, dir string) []string {
 	t.Helper()
 	matches, err := filepath.Glob(filepath.Join(dir, "*"))
@@ -86,9 +115,9 @@ func cacheFiles(t *testing.T, dir string) []string {
 
 func TestVendorCacheReadsBackFilesThatHaveNotChanged(t *testing.T) {
 	root, cacheDir := vendorCacheProject(t, nil), t.TempDir()
-	first := indexVendorWithCache(t, root, cacheDir, "none")
-	if first.Index.Lookup(`Acme\Widget::spin`) == nil {
-		t.Fatal("the first run indexes the package")
+	first, cached := indexVendorCounting(t, root, cacheDir)
+	if first.Index.Lookup(`Acme\Widget::spin`) == nil || cached != 0 {
+		t.Fatalf("the first run parses the package, read back %d", cached)
 	}
 	files := cacheFiles(t, cacheDir)
 	if len(files) != 1 {
@@ -99,11 +128,9 @@ func TestVendorCacheReadsBackFilesThatHaveNotChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Same size, same time: only a run that reads the cache still sees spin.
-	rewriteKeepingStamp(t, filepath.Join(root, "vendor/acme/lib/src/Widget.php"), "spin", "turn")
-	second := indexVendorWithCache(t, root, cacheDir, "none")
-	if second.Index.Lookup(`Acme\Widget::spin`) == nil || second.Index.Lookup(`Acme\Widget::turn`) != nil {
-		t.Error("a file whose size and time haven't changed is read back from the cache")
+	second, cached := indexVendorCounting(t, root, cacheDir)
+	if cached != 1 || second.Index.Lookup(`Acme\Widget::spin`) == nil {
+		t.Errorf("a file that hasn't changed is read back from the cache: read back %d", cached)
 	}
 	if !second.Index.MayMention(symbols.PathToURI(filepath.Join(root, "vendor/acme/lib/src/Widget.php")), "spin") {
 		t.Error("a file read back keeps its word filter")
@@ -124,25 +151,47 @@ func TestVendorCacheParsesAFileThatChanged(t *testing.T) {
 	widget := filepath.Join(root, "vendor/acme/lib/src/Widget.php")
 	writeFiles(t, root, map[string]string{"vendor/acme/lib/src/Widget.php": "<?php\nnamespace Acme;\nclass Widget { public function whirl(): int { return 1; } }\n"})
 	age(t, widget)
-	second := indexVendorWithCache(t, root, cacheDir, "none")
-	if second.Index.Lookup(`Acme\Widget::whirl`) == nil || second.Index.Lookup(`Acme\Widget::spin`) != nil {
-		t.Error("a file that changed since it was cached is parsed again")
+	second, cached := indexVendorCounting(t, root, cacheDir)
+	if cached != 0 || second.Index.Lookup(`Acme\Widget::whirl`) == nil || second.Index.Lookup(`Acme\Widget::spin`) != nil {
+		t.Errorf("a file that changed since it was cached is parsed again: read back %d", cached)
 	}
-	// The cache was written again with the new text.
-	rewriteKeepingStamp(t, widget, "whirl", "twirl")
-	third := indexVendorWithCache(t, root, cacheDir, "none")
-	if third.Index.Lookup(`Acme\Widget::whirl`) == nil {
-		t.Error("the cache holds the file as it was parsed last")
+	third, cached := indexVendorCounting(t, root, cacheDir)
+	if cached != 1 || third.Index.Lookup(`Acme\Widget::whirl`) == nil {
+		t.Errorf("the cache holds the file as it was parsed last: read back %d", cached)
 	}
 }
 
-func TestVendorCacheStartsOverWhenComposerChanges(t *testing.T) {
+func TestVendorCacheParsesAFileRewrittenWithTheSameSizeAndTime(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("change times are read on Unix systems only")
+	}
+	root, cacheDir := vendorCacheProject(t, nil), t.TempDir()
+	indexVendorWithCache(t, root, cacheDir, "none")
+
+	// Composer extracts a package with the archive's times: only the change
+	// time tells the new file from the old one.
+	time.Sleep(20 * time.Millisecond)
+	rewriteKeepingStamp(t, filepath.Join(root, "vendor/acme/lib/src/Widget.php"), "spin", "turn")
+	second, cached := indexVendorCounting(t, root, cacheDir)
+	if cached != 0 || second.Index.Lookup(`Acme\Widget::turn`) == nil {
+		t.Errorf("a file written again with the same size and time is parsed again: read back %d", cached)
+	}
+}
+
+func TestVendorCacheOutlivesAComposerChange(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("without change times the cache starts over when Composer's state changes")
+	}
 	for _, state := range []string{"composer.lock", "vendor/composer/installed.json"} {
 		t.Run(state, func(t *testing.T) {
-			root, cacheDir := vendorCacheProject(t, nil), t.TempDir()
+			root, cacheDir := vendorCacheProject(t, map[string]string{
+				"vendor/acme/lib/src/Gear.php": "<?php\nnamespace Acme;\nclass Gear {}\n",
+			}), t.TempDir()
 			indexVendorWithCache(t, root, cacheDir, "none")
 
-			rewriteKeepingStamp(t, filepath.Join(root, "vendor/acme/lib/src/Widget.php"), "spin", "turn")
+			time.Sleep(20 * time.Millisecond)
+			writeFiles(t, root, map[string]string{"vendor/acme/lib/src/Gear.php": "<?php\nnamespace Acme;\nclass Cog {}\n"})
+			age(t, filepath.Join(root, "vendor/acme/lib/src/Gear.php"))
 			path := filepath.Join(root, state)
 			data, err := os.ReadFile(path)
 			if err != nil {
@@ -151,9 +200,9 @@ func TestVendorCacheStartsOverWhenComposerChanges(t *testing.T) {
 			if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			second := indexVendorWithCache(t, root, cacheDir, "none")
-			if second.Index.Lookup(`Acme\Widget::turn`) == nil {
-				t.Errorf("a change to %s parses every package file again", state)
+			second, cached := indexVendorCounting(t, root, cacheDir)
+			if cached != 1 || second.Index.Lookup(`Acme\Cog`) == nil || second.Index.Lookup(`Acme\Widget`) == nil {
+				t.Errorf("after a change to %s only the package files that changed are parsed: read back %d", state, cached)
 			}
 		})
 	}
@@ -180,14 +229,12 @@ func TestVendorCacheFallsBackWhenItIsCorrupt(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			rewriteKeepingStamp(t, filepath.Join(root, "vendor/acme/lib/src/Widget.php"), "spin", "turn")
-			second := indexVendorWithCache(t, root, cacheDir, "none")
-			if second.Index.Lookup(`Acme\Widget::turn`) == nil {
-				t.Error("a cache that doesn't read back cleanly is parsed over")
+			second, cached := indexVendorCounting(t, root, cacheDir)
+			if cached != 0 || second.Index.Lookup(`Acme\Widget::spin`) == nil {
+				t.Errorf("a cache that doesn't read back cleanly is parsed over: read back %d", cached)
 			}
-			third := indexVendorWithCache(t, root, cacheDir, "none")
-			if third.Index.Lookup(`Acme\Widget::turn`) == nil {
-				t.Error("the damaged cache is written again")
+			if _, cached := indexVendorCounting(t, root, cacheDir); cached != 1 {
+				t.Errorf("the damaged cache is written again: read back %d", cached)
 			}
 		})
 	}

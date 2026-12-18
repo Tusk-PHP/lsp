@@ -20,12 +20,13 @@ import (
 // instead of parsed. There is one cache file per workspace in a directory the
 // caller chooses (UserCacheDir for the server).
 //
-// A stored file is used only when its size and modification time are those
-// it was stored with, and the whole cache only when its key matches: the
-// cache format, the executable that wrote it (so a new build of the parser or
-// the index never reads an older one's output), the Composer lock and
-// installed packages, and whatever the caller adds, such as the PHP grammars
-// the files are parsed with. Anything unreadable, from a truncated file to a
+// A stored file is used only when its Stamp is the one it was stored with,
+// and the whole cache only when its key matches: the cache format, the
+// executable that wrote it (so a new build of the parser or the index never
+// reads an older one's output), on systems without change times the Composer
+// lock and installed packages, and whatever the caller adds, such as the PHP
+// grammars the files are parsed with. So after composer update only the files
+// of the packages it installed or updated are parsed. Anything unreadable, from a truncated file to a
 // payload whose checksum doesn't match, counts as not stored.
 //
 // The cache is written to a temporary file renamed over the old one once
@@ -43,11 +44,14 @@ type VendorCache struct {
 	done  chan error
 }
 
-// Stamp is a file's size and modification time, which say whether it changed
-// since it was stored.
+// Stamp is a file's size, modification time and, where the system has one,
+// inode change time, which say whether it changed since it was stored.
+// Composer extracts packages with the archive's modification times, so the
+// change time is what tells an updated package's file from the old one.
 type Stamp struct {
 	Size    int64
 	ModTime int64
+	Change  int64
 }
 
 // CachedFile is a file the cache holds with the stamp asked for.
@@ -74,7 +78,7 @@ type cacheItem struct {
 
 // vendorCacheFormat names the layout of the cache file; change it when the
 // layout changes.
-const vendorCacheFormat = "tusk-php vendor cache 1\n"
+const vendorCacheFormat = "tusk-php vendor cache 2\n"
 
 // vendorCacheMaxAge is how long a cache file nobody used stays: one for a
 // workspace no longer opened is removed when another one is written.
@@ -106,10 +110,8 @@ func OpenVendorCache(dir, root string, key ...string) *VendorCache {
 	}
 	write(exe)
 	write(root)
-	for _, name := range VendorStateFiles {
-		state, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
-		sum := sha256.Sum256(state)
-		write(string(sum[:]))
+	for _, k := range composerStateKey(root) {
+		write(k)
 	}
 	for _, k := range key {
 		write(k)
@@ -149,7 +151,7 @@ func StampOf(path string) (Stamp, bool) {
 	if err != nil || time.Since(info.ModTime()) < recentlyModified {
 		return Stamp{}, false
 	}
-	return Stamp{Size: info.Size(), ModTime: info.ModTime().UnixNano()}, true
+	return Stamp{Size: info.Size(), ModTime: info.ModTime().UnixNano(), Change: changeTime(info)}, true
 }
 
 // Lookup returns the file at path as stored with stamp, or nil.
@@ -304,6 +306,7 @@ func (out *cacheWriter) add(c *VendorCache, item cacheItem) error {
 	out.index = append(out.index, item.path...)
 	out.index = binary.AppendVarint(out.index, e.stamp.Size)
 	out.index = binary.AppendVarint(out.index, e.stamp.ModTime)
+	out.index = binary.AppendVarint(out.index, e.stamp.Change)
 	out.index = append(out.index, e.flags)
 	out.index = binary.AppendVarint(out.index, out.offset)
 	out.index = binary.AppendVarint(out.index, int64(len(payload)))
@@ -402,7 +405,7 @@ func parseCacheIndex(index []byte, payloadEnd int64) (map[string]cacheEntry, err
 		path := string(r.data[:n])
 		r.data = r.data[n:]
 		var e cacheEntry
-		e.stamp.Size, e.stamp.ModTime = r.varint(), r.varint()
+		e.stamp.Size, e.stamp.ModTime, e.stamp.Change = r.varint(), r.varint(), r.varint()
 		e.flags = r.byte()
 		e.offset, e.length = r.varint(), r.varint()
 		e.sum = r.uint32()

@@ -5,9 +5,11 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/config"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
@@ -238,5 +240,44 @@ func TestRefreshReadsTheSymfonyBundlesAgain(t *testing.T) {
 	refreshPaths(t, ws, root, "config/bundles.php")
 	if got := routes(); !slices.Equal(got, []string{"blogbundle_home", "shopbundle_home"}) {
 		t.Errorf("after enabling a bundle, routes = %v", got)
+	}
+}
+
+func TestRefreshAfterComposerLockAloneLeavesTheVendorFiles(t *testing.T) {
+	root := vendorCacheProject(t, nil)
+	ws := indexVendorWithCache(t, root, "", "none")
+	// composer update writes composer.lock before it installs anything.
+	if out := refreshPaths(t, ws, root, "composer.lock"); !out.Composer || out.Vendor {
+		t.Errorf("composer.lock rereads Composer's state without indexing the packages again: %+v", out)
+	}
+}
+
+func TestRefreshAfterComposerUpdateParsesOnlyThePackagesItChanged(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("without change times the cache starts over when Composer's state changes")
+	}
+	root, cacheDir := vendorCacheProject(t, map[string]string{
+		"vendor/acme/lib/src/Gear.php": "<?php\nnamespace Acme;\nclass Gear {}\n",
+	}), t.TempDir()
+	var logged strings.Builder
+	ws := New(Options{RootPath: root, Framework: "none", Config: config.DefaultConfig(), Logger: log.New(&logged, "", 0),
+		BuiltinProfile: symbols.BuiltinProfile{PHPVersion: "8.3"}, VendorCacheDir: cacheDir})
+	ws.IndexComposerDependencies()
+
+	time.Sleep(20 * time.Millisecond)
+	writeFiles(t, root, map[string]string{"vendor/acme/lib/src/Gear.php": "<?php\nnamespace Acme;\nclass Cog {}\n"})
+	age(t, filepath.Join(root, "vendor/acme/lib/src/Gear.php"))
+	out := refreshPaths(t, ws, root, "vendor/acme/lib/src/Gear.php", "composer.lock", "vendor/composer/installed.json")
+	if !out.Vendor || out.VendorFiles != 2 {
+		t.Fatalf("installed.json indexes the packages again: %+v", out)
+	}
+	if cached := cachedCount(t, logged.String()); cached != 1 {
+		t.Errorf("only the file composer update changed is parsed, read back %d of 2", cached)
+	}
+	if slices.Contains(out.Files, symbols.PathToURI(filepath.Join(root, "vendor/acme/lib/src/Gear.php"))) {
+		t.Error("a package file changed with installed.json is indexed once, with the packages")
+	}
+	if ws.Index.Lookup(`Acme\Cog`) == nil || ws.Index.Lookup(`Acme\Gear`) != nil {
+		t.Error("the updated file is indexed")
 	}
 }

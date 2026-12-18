@@ -348,8 +348,15 @@ func (ws *Bootstrapped) IndexComposerDependencies() int {
 	if ws == nil {
 		return 0
 	}
+	return ws.indexComposerDependenciesCached(func(string) bool { return false })
+}
+
+// indexComposerDependenciesCached is indexComposerDependencies with the
+// vendor cache: after a Composer change only the files of the packages it
+// installed or updated are parsed.
+func (ws *Bootstrapped) indexComposerDependenciesCached(editorOwns func(path string) bool) int {
 	cache := indexing.OpenVendorCache(ws.vendorCacheDir, ws.RootPath, ws.Framework, ws.Index.Grammars().String())
-	count := ws.indexComposerDependencies(func(string) bool { return false }, cache)
+	count := ws.indexComposerDependencies(editorOwns, cache)
 	if err := cache.Close(); err != nil {
 		ws.logf("vendor cache: %v", err)
 	}
@@ -367,6 +374,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 	}
 
 	vendorFiles := map[string]struct{}{}
+	cached := 0
 	indexing.InOrder(indexing.Workers(), func(submit func(func() func())) {
 		indexVendorFile := func(path string) {
 			uri := symbols.PathToURI(path)
@@ -386,6 +394,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 					if commit := ws.readCachedVendorFile(cache, path, uri, stamp); commit != nil {
 						return func() {
 							commit()
+							cached++
 							vendorFiles[uri] = struct{}{}
 						}
 					}
@@ -446,7 +455,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 		}
 	}
 
-	ws.logf("Indexed %d vendor PHP files from Composer dependencies, removed %d that are no longer installed", len(vendorFiles), removed)
+	ws.logf("Indexed %d vendor PHP files from Composer dependencies (%d read back from the cache), removed %d that are no longer installed", len(vendorFiles), cached, removed)
 	return len(vendorFiles)
 }
 

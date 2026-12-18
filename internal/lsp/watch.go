@@ -14,12 +14,20 @@ import (
 
 const watchedFilesDelay = 200 * time.Millisecond
 
+// vendorFilesDelay is how long changes to Composer's dependencies wait for
+// the next change: Composer replaces a package's files over seconds and
+// writes installed.json last, which indexes them all again at once. A vendor
+// file changed by hand is indexed again after it.
+const vendorFilesDelay = 2 * time.Second
+
 type watchedFiles struct {
-	mu      sync.Mutex
-	paths   map[string]struct{}
-	config  bool
-	timer   *time.Timer
-	refresh sync.Mutex
+	mu        sync.Mutex
+	paths     map[string]struct{}
+	config    bool
+	vendor    bool
+	installed bool
+	timer     *time.Timer
+	refresh   sync.Mutex
 }
 
 func (s *Server) watchFiles() {
@@ -47,8 +55,9 @@ func (s *Server) handleDidChangeWatchedFiles(msg *jsonRPCMessage) {
 		return
 	}
 	configPath := s.workspace.ConfigPath()
+	installedPath := s.workspace.InstalledPackagesPath()
 	paths := make([]string, 0, len(params.Changes))
-	configChanged := false
+	configChanged, vendor, installed := false, false, false
 	for _, change := range params.Changes {
 		path, err := symbols.URIToPath(change.URI)
 		if err != nil {
@@ -58,9 +67,11 @@ func (s *Server) handleDidChangeWatchedFiles(msg *jsonRPCMessage) {
 			configChanged = true
 			continue
 		}
+		installed = installed || filepath.Clean(path) == installedPath
+		vendor = vendor || s.workspace.IsVendorFile(change.URI)
 		paths = append(paths, path)
 	}
-	s.queueRefresh(paths, configChanged)
+	s.queueRefreshOf(paths, configChanged, vendor, installed)
 }
 
 func (s *Server) handleDidChangeConfiguration(msg *jsonRPCMessage) {
@@ -85,6 +96,13 @@ func (s *Server) handleDidChangeConfiguration(msg *jsonRPCMessage) {
 }
 
 func (s *Server) queueRefresh(paths []string, configChanged bool) {
+	s.queueRefreshOf(paths, configChanged, false, false)
+}
+
+// queueRefreshOf queues paths to index again, once no change came for the
+// delay: vendorFilesDelay while vendor files changed and installed.json
+// didn't, so a Composer run is indexed once, when it is done.
+func (s *Server) queueRefreshOf(paths []string, configChanged, vendor, installed bool) {
 	w := &s.watch
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -95,10 +113,16 @@ func (s *Server) queueRefresh(paths []string, configChanged bool) {
 		w.paths[path] = struct{}{}
 	}
 	w.config = w.config || configChanged
+	w.vendor = w.vendor || vendor
+	w.installed = w.installed || installed
+	delay := watchedFilesDelay
+	if w.vendor && !w.installed {
+		delay = vendorFilesDelay
+	}
 	if w.timer != nil {
 		w.timer.Stop()
 	}
-	w.timer = time.AfterFunc(watchedFilesDelay, func() {
+	w.timer = time.AfterFunc(delay, func() {
 		s.goSafe("workspace.Refresh", s.refreshWorkspace)
 	})
 }
@@ -112,7 +136,7 @@ func (s *Server) takeRefresh() ([]string, bool) {
 		paths = append(paths, path)
 	}
 	configChanged := w.config
-	w.paths, w.config = nil, false
+	w.paths, w.config, w.vendor, w.installed = nil, false, false, false
 	return paths, configChanged
 }
 

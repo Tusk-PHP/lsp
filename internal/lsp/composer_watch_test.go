@@ -151,3 +151,40 @@ func TestASavedVendorFileClosedInTheEditorIsAVendorFileAgain(t *testing.T) {
 		return class != nil && class.Source == symbols.SourceVendor
 	})
 }
+
+func TestVendorFileChangesWaitForComposerToFinish(t *testing.T) {
+	h, root := startComposerProject(t)
+	waitForLog(t, h, "PHP LSP: Indexed 3 vendor files")
+	index := h.server.index
+	changed := func(names ...string) {
+		changes := make([]map[string]interface{}, len(names))
+		for i, name := range names {
+			changes[i] = map[string]interface{}{"uri": symbols.PathToURI(filepath.Join(root, name)), "type": 2}
+		}
+		h.notify("workspace/didChangeWatchedFiles", map[string]interface{}{"changes": changes})
+	}
+
+	// Composer replaces a package's files, then writes installed.json.
+	writeProjectFiles(t, root, map[string]string{"vendor/acme/lib/src/Factory.php": "<?php\nnamespace Acme;\nclass Factory { public function make() {} }\n"})
+	changed("vendor/acme/lib/src/Factory.php")
+	time.Sleep(3 * watchedFilesDelay)
+	if index.Lookup(`Acme\Factory::make`) != nil {
+		t.Error("a package file Composer replaced waits for the rest of its run")
+	}
+	changed("vendor/composer/installed.json")
+	waitForLog(t, h, "PHP LSP: Re-indexed 3 vendor files after a Composer change")
+	if index.Lookup(`Acme\Factory::make`) == nil {
+		t.Error("installed.json indexes the replaced file with the packages")
+	}
+
+	// A package file edited by hand is indexed again once it is quiet.
+	writeProjectFiles(t, root, map[string]string{"vendor/acme/lib/src/Widget.php": "<?php\nnamespace Acme;\nclass Widget { public function spin() {} }\n"})
+	changed("vendor/acme/lib/src/Widget.php")
+	deadline := time.Now().Add(vendorFilesDelay + 5*time.Second)
+	for index.Lookup(`Acme\Widget::spin`) == nil {
+		if time.Now().After(deadline) {
+			t.Fatal("a vendor file edited by hand is indexed again")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
