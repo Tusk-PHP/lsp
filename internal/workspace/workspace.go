@@ -274,29 +274,40 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 	current := ws.current.Load()
 	ws.projectFiles.begin()
 	var ideHelperFiles []string
-	complete := walkScope(ws.RootPath, current.exclude, ws.projectFiles.admit, func(path string) {
-		// Blade views declare no symbols; only their place is kept, for
-		// references and rename, and their PHP is read when it's needed.
-		if IsBlade(path) {
-			ws.Index.AddTemplateFile(symbols.PathToURI(path))
-			if ws.ViewData != nil {
-				if content, err := textpos.ReadText(path); err == nil {
-					ws.ViewData.IndexFile(symbols.PathToURI(path), content)
-				}
+	var complete bool
+	inOrder(indexWorkers(), func(submit func(func() func())) {
+		complete = walkScope(ws.RootPath, current.exclude, ws.projectFiles.admit, func(path string) {
+			uri := symbols.PathToURI(path)
+			// Blade views declare no symbols; only their place is kept, for
+			// references and rename, and their PHP is read when it's needed.
+			if IsBlade(path) {
+				submit(func() func() {
+					if ws.ViewData != nil {
+						if content, err := textpos.ReadText(path); err == nil {
+							ws.ViewData.IndexFile(uri, content)
+						}
+					}
+					return func() { ws.Index.AddTemplateFile(uri) }
+				})
+				return
 			}
-			return
-		}
-		if IsIDEHelperFile(path) {
-			ideHelperFiles = append(ideHelperFiles, path)
-			return
-		}
-		if content, err := textpos.ReadText(path); err == nil {
-			ws.Index.IndexFileWithSource(symbols.PathToURI(path), content, symbols.SourceProject)
-			ws.ViewData.IndexFile(symbols.PathToURI(path), content)
-			ws.WordPressTemplates.IndexFile(symbols.PathToURI(path), content)
-			ws.ValidationExtensions.IndexFile(symbols.PathToURI(path), content)
-			ws.ValidationHelpers.IndexFile(symbols.PathToURI(path), content)
-		}
+			if IsIDEHelperFile(path) {
+				ideHelperFiles = append(ideHelperFiles, path)
+				return
+			}
+			submit(func() func() {
+				content, err := textpos.ReadText(path)
+				if err != nil {
+					return nil
+				}
+				prepared := ws.Index.PrepareFile(uri, content, symbols.SourceProject)
+				ws.ViewData.IndexFile(uri, content)
+				ws.WordPressTemplates.IndexFile(uri, content)
+				ws.ValidationExtensions.IndexFile(uri, content)
+				ws.ValidationHelpers.IndexFile(uri, content)
+				return func() { ws.Index.CommitFile(prepared) }
+			})
+		})
 	})
 	ws.ValidationExtensions.SetTruncated(!complete)
 	if !complete {
@@ -373,41 +384,56 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 	}
 
 	vendorFiles := map[string]struct{}{}
-	indexVendorFile := func(path string) {
-		uri := symbols.PathToURI(path)
-		if editorOwns(path) {
-			vendorFiles[uri] = struct{}{}
-			return
-		}
-		content, err := textpos.ReadText(path)
-		if err != nil {
-			return
-		}
-		ws.Index.IndexFileWithSource(uri, content, symbols.SourceVendor)
-		ws.ValidationExtensions.IndexFile(uri, content)
-		vendorFiles[uri] = struct{}{}
-	}
-	for _, entry := range ws.autoload() {
-		switch {
-		case entry.IsFile && entry.IsVendor:
-			indexVendorFile(entry.Path)
-		case entry.IsFile && editorOwns(entry.Path):
-		case entry.IsFile:
-			if content, err := textpos.ReadText(entry.Path); err == nil {
-				uri := symbols.PathToURI(entry.Path)
-				ws.Index.IndexFileWithSource(uri, content, symbols.SourceProject)
-				ws.ValidationExtensions.IndexFile(uri, content)
-				ws.ValidationHelpers.IndexFile(uri, content)
+	inOrder(indexWorkers(), func(submit func(func() func())) {
+		indexVendorFile := func(path string) {
+			uri := symbols.PathToURI(path)
+			if editorOwns(path) {
+				submit(func() func() {
+					return func() { vendorFiles[uri] = struct{}{} }
+				})
+				return
 			}
-		case entry.IsVendor:
-			_ = filepath.WalkDir(entry.Path, func(path string, d fs.DirEntry, err error) error {
-				if err == nil && !d.IsDir() && strings.HasSuffix(path, ".php") {
-					indexVendorFile(path)
+			submit(func() func() {
+				content, err := textpos.ReadText(path)
+				if err != nil {
+					return nil
 				}
-				return nil
+				prepared := ws.Index.PrepareFile(uri, content, symbols.SourceVendor)
+				ws.ValidationExtensions.IndexFile(uri, content)
+				return func() {
+					ws.Index.CommitFile(prepared)
+					vendorFiles[uri] = struct{}{}
+				}
 			})
 		}
-	}
+		for _, entry := range ws.autoload() {
+			switch {
+			case entry.IsFile && entry.IsVendor:
+				indexVendorFile(entry.Path)
+			case entry.IsFile && editorOwns(entry.Path):
+			case entry.IsFile:
+				path := entry.Path
+				submit(func() func() {
+					content, err := textpos.ReadText(path)
+					if err != nil {
+						return nil
+					}
+					uri := symbols.PathToURI(path)
+					prepared := ws.Index.PrepareFile(uri, content, symbols.SourceProject)
+					ws.ValidationExtensions.IndexFile(uri, content)
+					ws.ValidationHelpers.IndexFile(uri, content)
+					return func() { ws.Index.CommitFile(prepared) }
+				})
+			case entry.IsVendor:
+				_ = filepath.WalkDir(entry.Path, func(path string, d fs.DirEntry, err error) error {
+					if err == nil && !d.IsDir() && strings.HasSuffix(path, ".php") {
+						indexVendorFile(path)
+					}
+					return nil
+				})
+			}
+		}
+	})
 	removed := ws.Index.RemoveVendorFilesExcept(vendorFiles)
 	if previous := ws.vendorFiles.Swap(&vendorFiles); previous != nil {
 		for uri := range *previous {

@@ -393,22 +393,62 @@ func (d diskSource) sameText(other diskSource) bool {
 }
 
 func (idx *Index) IndexFileWithSource(uri string, source string, src SymbolSource) {
+	idx.CommitFile(idx.PrepareFile(uri, source, src))
+}
+
+// PreparedFile is a file parsed and turned into declarations, ready for
+// CommitFile to put in the index.
+type PreparedFile struct {
+	uri     string
+	indexed indexedText
+	disk    diskSource
+	decls   []*Symbol
+	// parse is kept for the files whose parse the index keeps (not
+	// vendor files).
+	parse indexedParse
+}
+
+// PrepareFile parses source and builds the declarations it holds without
+// changing the index, so several goroutines may prepare files at once. It
+// returns nil when uri is indexed with this text already or source can't be
+// read as PHP; CommitFile does nothing with nil.
+func (idx *Index) PrepareFile(uri string, source string, src SymbolSource) *PreparedFile {
 	indexed, disk := idx.entryFor(source, src)
 	grammars, already := idx.indexedAlready(uri, indexed, disk)
 	if already {
-		return
+		return nil
 	}
 	tree := parser.ParseTreeIn(source, grammars)
 	file := parser.FileNodeOf(source, tree)
 	if file == nil {
-		return
+		return nil
 	}
 	decls := declarationsOf(uri, source, file, &indexed, &disk)
+	p := &PreparedFile{uri: uri, indexed: indexed, disk: disk, decls: decls}
+	if src != SourceVendor {
+		p.parse = indexedParse{uri: uri, text: source, tree: tree, file: file}
+	}
+	return p
+}
+
+// CommitFile replaces the index's entries for a prepared file. Files
+// committed in the same order as IndexFileWithSource would index them end
+// up the same, duplicate declarations included: a file committed again with
+// the text it is indexed with already is left as it is, as
+// IndexFileWithSource leaves it, even when both were prepared before either
+// was committed.
+func (idx *Index) CommitFile(p *PreparedFile) {
+	if p == nil {
+		return
+	}
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
-	idx.replaceFileLocked(uri, indexed, disk, decls)
-	if src != SourceVendor {
-		idx.parses.put(indexedParse{uri: uri, text: source, tree: tree, file: file})
+	if _, already := idx.indexedAlreadyLocked(p.uri, p.indexed, p.disk); already {
+		return
+	}
+	idx.replaceFileLocked(p.uri, p.indexed, p.disk, p.decls)
+	if p.indexed.from != SourceVendor {
+		idx.parses.put(p.parse)
 	}
 }
 
@@ -449,6 +489,10 @@ func (idx *Index) replaceFileLocked(uri string, indexed indexedText, disk diskSo
 func (idx *Index) indexedAlready(uri string, indexed indexedText, disk diskSource) (phpparser.GrammarRange, bool) {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
+	return idx.indexedAlreadyLocked(uri, indexed, disk)
+}
+
+func (idx *Index) indexedAlreadyLocked(uri string, indexed indexedText, disk diskSource) (phpparser.GrammarRange, bool) {
 	grammars := idx.grammarsForLocked(indexed.from)
 	if indexed.from == SourceVendor {
 		previous, ok := idx.diskSources[uri]
