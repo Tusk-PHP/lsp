@@ -57,6 +57,28 @@ func TestWordFilterFalsePositivesStayNearOnePercent(t *testing.T) {
 	}
 }
 
+func TestWordFilterOfAnUnusuallyLargeFileIsBuiltButItsScratchIsNotKept(t *testing.T) {
+	words := make([]string, maxPooledWordHashes+1000)
+	for i := range words {
+		words[i] = fmt.Sprintf("word%d", i)
+	}
+	filter := newWordFilter(strings.Join(words, " "))
+	if want := (len(words)*wordFilterBitsPerWord + 7) / 8; len(filter) != want {
+		t.Fatalf("filter of %d words takes %d bytes, want %d", len(words), len(filter), want)
+	}
+	for _, word := range []string{words[0], words[len(words)/2], words[len(words)-1]} {
+		if !filter.mayContain(word) {
+			t.Errorf("filter misses %q", word)
+		}
+	}
+	for range 8 {
+		scratch := filterScratches.Get().(*filterScratch)
+		if cap(scratch.hashes) > maxPooledWordHashes {
+			t.Fatalf("pool kept scratch of %d hashes, limit %d", cap(scratch.hashes), maxPooledWordHashes)
+		}
+	}
+}
+
 func BenchmarkNewWordFilter(b *testing.B) {
 	var src strings.Builder
 	src.WriteString("<?php\nnamespace Vendor\\Package;\n\nclass Service\n{\n")
