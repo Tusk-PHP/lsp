@@ -134,7 +134,7 @@ Other clients can use the same data. When the server advertises `experimental.tu
 
 ## Memory
 
-The server keeps its garbage collector tighter than Go's default (`GOGC=50` instead of `100`), which lowers its peak memory by a fifth to a quarter for a little more CPU while indexing. To tune it yourself, set either of Go's own environment variables for the server process; when one is set, the server leaves the collector alone:
+On machines with more than two CPUs, the server keeps its garbage collector tighter than Go's default (`GOGC=50` instead of `100`), which lowers its peak memory by a fifth to a quarter for a little more CPU while indexing. With two CPUs or fewer it keeps Go's default, so startup doesn't slow down. Once indexing finishes, it hands the memory it no longer needs back to the system. To tune it yourself, set either of Go's own environment variables for the server process; when one is set, the server leaves the collector alone:
 
 - `GOGC` sets how far the heap may grow past what is live before the next collection: higher uses more memory and less CPU, `GOGC=100` is Go's default.
 - `GOMEMLIMIT` (for example `GOMEMLIMIT=1GiB`) asks Go to collect harder as the process nears that size. It is a soft limit: set below what the project's index needs, the server keeps working but indexes and answers more slowly.
