@@ -33,12 +33,24 @@ const ContractVersion = 1
 
 const reindexTool = "tusk_reindex"
 
+// Options configures New.
+type Options struct {
+	// RootPath is the workspace root; empty is the working directory.
+	RootPath string
+	// VendorCacheDir is where the index of the Composer dependencies is kept
+	// between runs (indexing.UserCacheDir for the command); empty keeps none.
+	VendorCacheDir string
+	// Logger receives the server's log; nil discards it.
+	Logger *slog.Logger
+}
+
 type Service struct {
-	RootPath      string
-	Framework     string
-	logger        *slog.Logger
-	profileSource atomic.Pointer[string]
-	disk          diskState
+	RootPath       string
+	Framework      string
+	logger         *slog.Logger
+	vendorCacheDir string
+	profileSource  atomic.Pointer[string]
+	disk           diskState
 
 	// Workspace is kept for tests and compatibility, but serving reads go
 	// through runtime() so reindex can atomically swap the full immutable state.
@@ -83,7 +95,8 @@ type ReindexOutput struct {
 
 const rangeUnits = " Ranges are zero-based; a character counts UTF-8 bytes from the start of the line."
 
-func New(ctx context.Context, rootPath string, logger *slog.Logger) (*Service, error) {
+func New(ctx context.Context, opts Options) (*Service, error) {
+	rootPath, logger := opts.RootPath, opts.Logger
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
 	}
@@ -109,6 +122,7 @@ func New(ctx context.Context, rootPath string, logger *slog.Logger) (*Service, e
 		Config:         cfg,
 		Logger:         newStdLogger(logger),
 		BuiltinProfile: profile,
+		VendorCacheDir: opts.VendorCacheDir,
 	})
 	if err != nil {
 		return nil, err
@@ -118,6 +132,7 @@ func New(ctx context.Context, rootPath string, logger *slog.Logger) (*Service, e
 		RootPath:          rootPath,
 		Framework:         framework,
 		logger:            logger,
+		vendorCacheDir:    opts.VendorCacheDir,
 		Workspace:         ws,
 		projectSummaryURI: "tusk://project/summary",
 		dbSchemaURI:       "tusk://db/schema/compact",
@@ -234,6 +249,7 @@ func (s *Service) rebuildLocked(ctx context.Context) (ReindexOutput, error) {
 		Config:         cfg,
 		Logger:         newStdLogger(nil),
 		BuiltinProfile: profile,
+		VendorCacheDir: s.vendorCacheDir,
 	})
 	if err != nil {
 		return ReindexOutput{}, err

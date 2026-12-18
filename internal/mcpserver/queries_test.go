@@ -30,7 +30,7 @@ func newProjectSvc(t *testing.T, files map[string]string) *Service {
 			t.Fatal(err)
 		}
 	}
-	svc, err := New(context.Background(), root, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	svc, err := New(context.Background(), Options{RootPath: root, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}

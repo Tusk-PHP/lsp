@@ -18,7 +18,7 @@ func TestNewStopsWhenTheContextIsCancelled(t *testing.T) {
 	writeProject(t, root, map[string]string{".tusk-php.json": plainProjectConfig, "app/Order.php": "<?php\nclass Order {}\n"})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := New(ctx, root, slog.New(slog.NewTextHandler(io.Discard, nil))); !errors.Is(err, context.Canceled) {
+	if _, err := New(ctx, Options{RootPath: root, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}); !errors.Is(err, context.Canceled) {
 		t.Errorf("a cancelled start returns the context's error, got %v", err)
 	}
 }

@@ -42,7 +42,7 @@ func sharedLaravelSvc(t *testing.T) *Service {
 	sharedLaravelOnce.Do(func() {
 		_, file, _, _ := runtime.Caller(0)
 		root := filepath.Join(filepath.Dir(file), "..", "..", "testdata", "laravel")
-		sharedLaravelSvc_, sharedLaravelErr = New(context.Background(), root, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		sharedLaravelSvc_, sharedLaravelErr = New(context.Background(), Options{RootPath: root, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	})
 	if sharedLaravelErr != nil {
 		t.Fatalf("shared laravel workspace: %v", sharedLaravelErr)
@@ -55,7 +55,7 @@ func sharedSymfonySvc(t *testing.T) *Service {
 	sharedSymfonyOnce.Do(func() {
 		_, file, _, _ := runtime.Caller(0)
 		root := filepath.Join(filepath.Dir(file), "..", "..", "testdata", "symfony")
-		sharedSymfonySvc_, sharedSymfonyErr = New(context.Background(), root, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		sharedSymfonySvc_, sharedSymfonyErr = New(context.Background(), Options{RootPath: root, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	})
 	if sharedSymfonyErr != nil {
 		t.Fatalf("shared symfony workspace: %v", sharedSymfonyErr)
@@ -199,7 +199,7 @@ func TestDescribeTableTool(t *testing.T) {
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	svc, err := New(context.Background(), root, logger)
+	svc, err := New(context.Background(), Options{RootPath: root, Logger: logger})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -342,7 +342,7 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	svc, err := New(context.Background(), root, logger)
+	svc, err := New(context.Background(), Options{RootPath: root, Logger: logger})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -408,7 +408,7 @@ class Example {
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	svc, err := New(context.Background(), root, logger)
+	svc, err := New(context.Background(), Options{RootPath: root, Logger: logger})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -488,7 +488,7 @@ class Hidden {}
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	svc, err := New(context.Background(), root, logger)
+	svc, err := New(context.Background(), Options{RootPath: root, Logger: logger})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -596,7 +596,7 @@ Schema::create('users', function (Blueprint $table) {
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	svc, err := New(context.Background(), root, logger)
+	svc, err := New(context.Background(), Options{RootPath: root, Logger: logger})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -632,7 +632,7 @@ func TestReindexToolRebuildsWorkspace(t *testing.T) {
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	svc, err := New(context.Background(), root, logger)
+	svc, err := New(context.Background(), Options{RootPath: root, Logger: logger})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -730,7 +730,7 @@ func TestConcurrentReadsRemainStableDuringReindex(t *testing.T) {
 
 	ctx := context.Background()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	svc, err := New(ctx, root, logger)
+	svc, err := New(ctx, Options{RootPath: root, Logger: logger})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}

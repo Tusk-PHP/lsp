@@ -19,7 +19,7 @@ func TestProjectDiagnosticsRunSaveRules(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "src", "Service.php"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	svc, err := New(context.Background(), root, nil)
+	svc, err := New(context.Background(), Options{RootPath: root})
 	if err != nil {
 		t.Fatal(err)
 	}

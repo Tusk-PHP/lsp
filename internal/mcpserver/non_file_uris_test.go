@@ -11,7 +11,7 @@ import (
 )
 
 func TestReferencesToASymbolThatIsNotDeclaredInAFileAreAnError(t *testing.T) {
-	svc, err := New(context.Background(), t.TempDir(), nil)
+	svc, err := New(context.Background(), Options{RootPath: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}

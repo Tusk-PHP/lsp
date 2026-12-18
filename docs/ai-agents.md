@@ -4,7 +4,7 @@ Back to the [README](../README.md).
 
 `tusk-php mcp` exposes the project's indexed intelligence — symbols, native diagnostics, container bindings, live database schema, and framework routes/models — to AI coding agents over the [Model Context Protocol](https://modelcontextprotocol.io). It is a subcommand of the same `tusk-php` binary the editor already uses; there is no separate binary or extra download.
 
-There's nothing to launch manually. The agent spawns `tusk-php mcp` itself over **stdio** using the command and arguments in your config, and shuts it down when it disconnects. It indexes the project at `--root` (defaults to the current working directory).
+There's nothing to launch manually. The agent spawns `tusk-php mcp` itself over **stdio** using the command and arguments in your config, and shuts it down when it disconnects. It indexes the project at `--root` (defaults to the current working directory). Like the language server, it keeps the index of the project's Composer dependencies on disk between runs, so a restart reads back the `vendor` files that haven't changed instead of parsing them again; `--cache-dir <dir>` keeps it somewhere else and `--cache-dir=` keeps none ([details](command-line.md#the-language-server)).
 
 ## Claude Code
 

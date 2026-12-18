@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/mcpserver"
 )
 
@@ -29,9 +30,11 @@ func runMCP(args []string) {
 	var (
 		showVersion bool
 		rootPath    string
+		cacheDir    string
 	)
 	fs.BoolVar(&showVersion, "version", false, "show version")
 	fs.StringVar(&rootPath, "root", "", "workspace root path (defaults to cwd)")
+	fs.StringVar(&cacheDir, "cache-dir", indexing.UserCacheDir(), "Where to keep the index of Composer dependencies between runs (empty keeps none)")
 	_ = fs.Parse(args)
 
 	if showVersion {
@@ -40,7 +43,7 @@ func runMCP(args []string) {
 	}
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	svc, err := mcpserver.New(context.Background(), rootPath, logger)
+	svc, err := mcpserver.New(context.Background(), mcpserver.Options{RootPath: rootPath, VendorCacheDir: cacheDir, Logger: logger})
 	if err != nil {
 		logger.Error("failed to initialize MCP server", "error", err)
 		os.Exit(1)
@@ -61,13 +64,15 @@ func runMCPDump(args []string) {
 	var (
 		rootPath string
 		outDir   string
+		cacheDir string
 	)
 	fs.StringVar(&rootPath, "root", "", "workspace root path (defaults to cwd)")
+	fs.StringVar(&cacheDir, "cache-dir", indexing.UserCacheDir(), "Where to keep the index of Composer dependencies between runs (empty keeps none)")
 	fs.StringVar(&outDir, "out", filepath.Join(".tusk", "ai-context"), "output directory for context pack files")
 	_ = fs.Parse(args)
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	svc, err := mcpserver.New(context.Background(), rootPath, logger)
+	svc, err := mcpserver.New(context.Background(), mcpserver.Options{RootPath: rootPath, VendorCacheDir: cacheDir, Logger: logger})
 	if err != nil {
 		logger.Error("failed to initialize MCP dump", "error", err)
 		os.Exit(1)
