@@ -144,16 +144,3 @@ class Post extends Model {
 		t.Errorf("published before ( = %+v, want the bare name", sc)
 	}
 }
-
-func TestExtractClassBefore(t *testing.T) {
-	for _, tc := range []struct{ prefix, op, want string }{
-		{`$x = \App\User::`, "::", `\App\User`},
-		{"User ::", "::", "User"},
-		{"Foo::", "::", "Foo"},
-		{"no operator", "::", ""},
-	} {
-		if got := extractClassBefore(tc.prefix, tc.op); got != tc.want {
-			t.Errorf("extractClassBefore(%q) = %q, want %q", tc.prefix, got, tc.want)
-		}
-	}
-}

@@ -10,11 +10,6 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
-// getWordRangeAt returns the word at the cursor and its exact range in the document.
-func getWordRangeAt(source string, pos protocol.Position) (string, protocol.Range) {
-	return sourcectx.WordAt(source, pos)
-}
-
 // PrepareRename checks if the symbol at the cursor can be renamed and returns
 // the range and current name as a placeholder.
 func (a *Analyzer) PrepareRename(uri, source string, pos protocol.Position) *protocol.PrepareRenameResult {
@@ -208,38 +203,4 @@ func (a *Analyzer) renameSymbol(r *resolve.Resolver, sym *symbols.Symbol, newNam
 	}
 
 	return &protocol.WorkspaceEdit{Changes: changes}
-}
-
-// findWordEdits finds all occurrences of `word` on `line` that appear as complete
-// identifiers (not part of a longer word) and returns TextEdits to replace them.
-func findWordEdits(line string, lineNum int, oldWord, newWord string) []protocol.TextEdit {
-	var edits []protocol.TextEdit
-	offset := 0
-	for {
-		idx := strings.Index(line[offset:], oldWord)
-		if idx < 0 {
-			break
-		}
-		col := offset + idx
-		end := col + len(oldWord)
-		// Check word boundary before
-		if col > 0 && (resolve.IsWordChar(line[col-1]) || line[col-1] == '$') {
-			offset = end
-			continue
-		}
-		// Check word boundary after
-		if end < len(line) && resolve.IsWordChar(line[end]) {
-			offset = end
-			continue
-		}
-		edits = append(edits, protocol.TextEdit{
-			Range: protocol.Range{
-				Start: protocol.Position{Line: lineNum, Character: col},
-				End:   protocol.Position{Line: lineNum, Character: end},
-			},
-			NewText: newWord,
-		})
-		offset = end
-	}
-	return edits
 }

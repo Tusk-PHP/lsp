@@ -185,21 +185,6 @@ func (p *Provider) completeStaticAccess(r *resolve.Resolver, source string, pos 
 	return items
 }
 
-func extractClassBefore(prefix, op string) string {
-	idx := strings.LastIndex(prefix, op)
-	if idx < 0 {
-		return ""
-	}
-	before := strings.TrimSpace(prefix[:idx])
-	for i := len(before) - 1; i >= 0; i-- {
-		ch := before[i]
-		if !(ch >= 'a' && ch <= 'z') && !(ch >= 'A' && ch <= 'Z') && !(ch >= '0' && ch <= '9') && ch != '_' && ch != '\\' {
-			return before[i+1:]
-		}
-	}
-	return before
-}
-
 // scopeItem is the completion item for a model's local scope, called by its
 // scope name (active for scopeActive) on the model or its query builder.
 func (p *Provider) scopeItem(sc resolve.Scope, parenAfterCursor bool) protocol.CompletionItem {
