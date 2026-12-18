@@ -165,13 +165,10 @@ func (a *Analyzer) findSymbolOccurrences(r *resolve.Resolver, sym *symbols.Symbo
 	locs := target.declarations()
 	sources := make(map[string]string)
 	uris := slices.DeleteFunc(a.index.GetAllFileURIs(), func(u string) bool { return strings.HasPrefix(u, "builtin://") })
-	for i, src := range a.mentioningSources(uris, sym, readDocument) {
-		if src == "" {
-			continue
-		}
-		if found := locationsIn(uris[i], a.occurrencesInDocument(r, target, sourcectx.NewDocument(uris[i], src, a.index.GrammarOf(uris[i])), src)); len(found) > 0 {
-			locs = append(locs, found...)
-			sources[uris[i]] = src
+	for _, found := range a.occurrencesInFiles(r, uris, target, readDocument) {
+		if len(found.locs) > 0 {
+			locs = append(locs, found.locs...)
+			sources[found.locs[0].URI] = found.source
 		}
 	}
 	locs = append(locs, a.templateOccurrences(r, target, readDocument, uri, source)...)
@@ -186,31 +183,41 @@ type References struct {
 	Sources   map[string]string
 }
 
-// mentioningSources reads each file of uris and keeps its source when a token
-// in it may name sym, "" otherwise. Reading and lexing are independent per
-// file, so they run on one worker per CPU, each lexing into one buffer: most
-// files the word filter lets through don't mention sym, and their tokens
-// aren't kept.
-func (a *Analyzer) mentioningSources(uris []string, sym *symbols.Symbol, readDocument func(string) string) []string {
-	sources := make([]string, len(uris))
+// fileOccurrences are the locations of a symbol found in one file, with
+// the file's source.
+type fileOccurrences struct {
+	locs   []protocol.Location
+	source string
+}
+
+// occurrencesInFiles finds target's occurrences in each file of uris. Each
+// file is read, filtered and checked on its own, so they run on one worker
+// per CPU, each with its own fork of r and lexing
+// into one buffer: most files the word filter lets through don't mention
+// target, and their tokens aren't kept.
+func (a *Analyzer) occurrencesInFiles(r *resolve.Resolver, uris []string, target referenceTarget, readDocument func(string) string) []fileOccurrences {
+	found := make([]fileOccurrences, len(uris))
 	next := atomic.Int64{}
 	var wg sync.WaitGroup
 	for range min(runtime.GOMAXPROCS(0), len(uris)) {
 		wg.Go(func() {
+			r := r.Fork()
 			var buf []lexer.Token
 			for i := int(next.Add(1) - 1); i < len(uris); i = int(next.Add(1) - 1) {
-				src := a.sourceOf(uris[i], sym, readDocument)
-				if !mayMention(src, sym) {
+				src := a.sourceOf(uris[i], target.sym, readDocument)
+				if !mayMention(src, target.sym) {
 					continue
 				}
-				if buf = lexer.AppendLexSource(buf[:0], src, token.Latest); mentionedIn(src, buf, sym) {
-					sources[i] = src
+				if buf = lexer.AppendLexSource(buf[:0], src, token.Latest); !mentionedIn(src, buf, target.sym) {
+					continue
 				}
+				doc := sourcectx.NewDocument(uris[i], src, a.index.GrammarOf(uris[i]))
+				found[i] = fileOccurrences{locs: locationsIn(uris[i], a.occurrencesInDocument(r, target, doc, src)), source: src}
 			}
 		})
 	}
 	wg.Wait()
-	return sources
+	return found
 }
 
 // sourceOf is the open document's text, else the index's source unless the

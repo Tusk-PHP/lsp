@@ -98,6 +98,12 @@ func (e *Engine) ResolverFor(uri, source string) *Resolver {
 	return &Resolver{Engine: e, uri: uri, uriSource: source}
 }
 
+// Fork starts a Resolver for another goroutine of r's request: on the
+// same engine and file as r, with a guard of its own.
+func (r *Resolver) Fork() *Resolver {
+	return &Resolver{Engine: r.Engine, uri: r.uri, uriSource: r.uriSource}
+}
+
 // NewResolver returns a Resolver for one request over a new Engine on index,
 // for callers that resolve once and keep no caches.
 func NewResolver(index *symbols.Index) *Resolver {
