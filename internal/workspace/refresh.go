@@ -164,7 +164,7 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 		}
 	}
 	if out.Vendor {
-		out.VendorFiles = ws.indexComposerDependencies(r.editorOwns)
+		out.VendorFiles = ws.indexComposerDependencies(r.editorOwns, nil)
 		ws.AnalyzeModels()
 		ws.ScanSymfonyMessageHandlers()
 		// The bundles' classes are indexed again: a new bundle's routes and

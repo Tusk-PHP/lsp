@@ -2,6 +2,18 @@
 
 Back to the [README](../README.md).
 
+## The language server
+
+`tusk-php --stdio` is what editors run. It keeps the index of the project's
+Composer dependencies on disk, so reopening a project reads back the `vendor`
+files that haven't changed instead of parsing them again. The cache is one file
+per project under the user cache directory (`~/Library/Caches/tusk-php/vendor`
+on macOS, `~/.cache/tusk-php/vendor` on Linux, `%LocalAppData%\tusk-php\vendor`
+on Windows). It starts over when the server is updated or a Composer install
+changes `composer.lock` or `vendor/composer/installed.json`, and a project's
+file that nobody opened for 30 days is removed. `--cache-dir <dir>` keeps it
+somewhere else, and `--cache-dir=` keeps none.
+
 ## `tusk-php check`
 
 Reports the diagnostics your editor shows, for a whole project or the paths you

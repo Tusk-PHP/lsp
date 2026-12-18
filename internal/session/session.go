@@ -36,6 +36,8 @@ type Options struct {
 	// output (PHPStan, Pint) and the failures of native rules. Nil discards
 	// them.
 	Logger *log.Logger
+	// VendorCacheDir is workspace.Options.VendorCacheDir, for Open.
+	VendorCacheDir string
 }
 
 func (o Options) logger() *log.Logger {
@@ -163,6 +165,7 @@ func Open(ctx context.Context, root string, opts Options) (*Session, error) {
 		Config:         project.Config,
 		Logger:         opts.logger(),
 		BuiltinProfile: project.Profile,
+		VendorCacheDir: opts.VendorCacheDir,
 	})
 	if err != nil {
 		return nil, err

@@ -15,6 +15,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/deps"
 	"github.com/Tusk-PHP/lsp/internal/graph"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/introspect"
 	"github.com/Tusk-PHP/lsp/internal/lsp"
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -35,6 +36,7 @@ var (
 	stdioMode  = flag.Bool("stdio", false, "Use stdio transport")
 	strictMode = flag.Bool("strict", false, "Strict mode: re-panic after recovering (also enabled via TUSK_STRICT env var)")
 	parseFile  = flag.String("parse", "", "Parse a PHP file and print its declarations as JSON, then exit")
+	cacheDir   = flag.String("cache-dir", indexing.UserCacheDir(), "Where to keep the index of Composer dependencies between runs (empty keeps none)")
 )
 
 // parseOutput is what -parse prints: the declarations the index reads from a
@@ -115,6 +117,7 @@ func main() {
 	lsp.ServerVersion = version
 	server := lsp.NewServer(serverStdin(), os.Stdout, logger)
 	server.SetStrict(strict.Enabled())
+	server.SetVendorCacheDir(*cacheDir)
 	if err := server.Run(); err != nil {
 		logger.Fatalf("Server error: %v", err)
 	}
@@ -168,6 +171,7 @@ func buildWorkspace(root string, logger *log.Logger) (*workspace.Bootstrapped, s
 		Config:         cfg,
 		Logger:         logger,
 		BuiltinProfile: profile,
+		VendorCacheDir: indexing.UserCacheDir(),
 	})
 	if err != nil {
 		return nil, framework, fmt.Errorf("building workspace: %w", err)

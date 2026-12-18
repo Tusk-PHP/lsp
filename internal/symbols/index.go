@@ -1,7 +1,6 @@
 package symbols
 
 import (
-	"hash/maphash"
 	"maps"
 	"slices"
 	"sort"
@@ -165,7 +164,6 @@ type Index struct {
 	fileSource           map[string]indexedText
 	diskSources          map[string]diskSource
 	parses               indexedParses
-	textSeed             maphash.Seed
 	ready                atomic.Bool // true once project + vendor indexing has completed at least once
 	generator            atomic.Pointer[classGeneratorHolder]
 	loader               atomic.Pointer[classLoaderHolder]
@@ -226,7 +224,6 @@ func NewIndexFor(grammars phpparser.GrammarRange) *Index {
 		traitUsersMap:        make(map[string][]string),
 		fileSource:           make(map[string]indexedText),
 		diskSources:          make(map[string]diskSource),
-		textSeed:             maphash.MakeSeed(),
 		generatedURIs:        make(map[string]bool),
 		generatedFrom:        make(map[string][]string),
 		files:                fileTree{windows: hostWindows},
@@ -368,6 +365,17 @@ type diskSource struct {
 	clean   bool
 }
 
+// textDigest is a vendor file's FNV-1a hash. It is the same in every run, as
+// the vendor cache stores it.
+func textDigest(source string) uint64 {
+	h := uint64(14695981039346656037)
+	for i := 0; i < len(source); i++ {
+		h ^= uint64(source[i])
+		h *= 1099511628211
+	}
+	return h
+}
+
 func (d diskSource) sameText(other diskSource) bool {
 	return d.size == other.size && d.digest == other.digest
 }
@@ -436,7 +444,7 @@ func (idx *Index) entryFor(source string, src SymbolSource) (indexedText, diskSo
 	indexed := indexedText{text: source, from: src}
 	var disk diskSource
 	if src == SourceVendor {
-		disk = diskSource{size: len(source), digest: maphash.String(idx.textSeed, source)}
+		disk = diskSource{size: len(source), digest: textDigest(source)}
 	}
 	return indexed, disk
 }

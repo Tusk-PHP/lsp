@@ -29,12 +29,17 @@ type Options struct {
 	Config         *config.Config
 	Logger         *log.Logger
 	BuiltinProfile symbols.BuiltinProfile
+	// VendorCacheDir is where the index of the Composer dependencies is kept
+	// between runs (indexing.UserCacheDir for the server); empty keeps none.
+	VendorCacheDir string
 }
 
 type Bootstrapped struct {
 	RootPath  string
 	Framework string
 	Logger    *log.Logger
+	// vendorCacheDir is Options.VendorCacheDir.
+	vendorCacheDir string
 
 	current atomic.Pointer[settings]
 
@@ -164,6 +169,7 @@ func New(opts Options) *Bootstrapped {
 	ws := &Bootstrapped{
 		RootPath:               opts.RootPath,
 		Framework:              opts.Framework,
+		vendorCacheDir:         opts.VendorCacheDir,
 		Logger:                 opts.Logger,
 		Index:                  index,
 		Container:              container.NewContainerAnalyzer(index, opts.RootPath, opts.Framework),
@@ -334,14 +340,27 @@ func (ws *Bootstrapped) excludedDir(path string) bool {
 	return ws.current.Load().exclude.ExcludesDir(ws.RootPath, path)
 }
 
+// IndexComposerDependencies indexes the project's Composer dependencies,
+// reading back from the vendor cache, when there is one, the files that
+// haven't changed since it was written, and writing it again afterwards if
+// they differ from what it holds.
 func (ws *Bootstrapped) IndexComposerDependencies() int {
 	if ws == nil {
 		return 0
 	}
-	return ws.indexComposerDependencies(func(string) bool { return false })
+	cache := indexing.OpenVendorCache(ws.vendorCacheDir, ws.RootPath, ws.Framework, ws.Index.Grammars().String())
+	count := ws.indexComposerDependencies(func(string) bool { return false }, cache)
+	if err := cache.Close(); err != nil {
+		ws.logf("vendor cache: %v", err)
+	}
+	return count
 }
 
-func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) bool) int {
+// mayRegisterValidation flags a file in the vendor cache whose source may
+// register Laravel validation rules: it is read again when it is read back.
+const mayRegisterValidation = 1
+
+func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) bool, cache *indexing.VendorCache) int {
 
 	if ws.Aliases != nil {
 		ws.Aliases.Load()
@@ -358,15 +377,38 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 				return
 			}
 			submit(func() func() {
+				var stamp indexing.Stamp
+				cacheable := false
+				if cache != nil {
+					stamp, cacheable = indexing.StampOf(path)
+				}
+				if cacheable {
+					if commit := ws.readCachedVendorFile(cache, path, uri, stamp); commit != nil {
+						return func() {
+							commit()
+							vendorFiles[uri] = struct{}{}
+						}
+					}
+				}
 				content, err := textpos.ReadText(path)
 				if err != nil {
 					return nil
 				}
 				prepared := ws.Index.PrepareFile(uri, content, symbols.SourceVendor)
-				ws.ValidationExtensions.IndexFile(uri, content)
+				var flags byte
+				if ws.ValidationExtensions.IndexFile(uri, content) {
+					flags |= mayRegisterValidation
+				}
+				var payload []byte
+				if cacheable && int64(len(content)) == stamp.Size {
+					payload, cacheable = symbols.EncodePrepared(prepared)
+				}
 				return func() {
 					ws.Index.CommitFile(prepared)
 					vendorFiles[uri] = struct{}{}
+					if cacheable {
+						cache.Add(path, stamp, flags, payload)
+					}
 				}
 			})
 		}
@@ -407,6 +449,30 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 
 	ws.logf("Indexed %d vendor PHP files from Composer dependencies, removed %d that are no longer installed", len(vendorFiles), removed)
 	return len(vendorFiles)
+}
+
+// readCachedVendorFile reads the file at path back from cache when it holds
+// it with stamp, and returns what commits it, or nil.
+func (ws *Bootstrapped) readCachedVendorFile(cache *indexing.VendorCache, path, uri string, stamp indexing.Stamp) func() {
+	cached := cache.Lookup(path, stamp)
+	if cached == nil {
+		return nil
+	}
+	prepared, err := symbols.DecodePrepared(uri, cached.Payload)
+	if err != nil {
+		return nil
+	}
+	if cached.Flags&mayRegisterValidation != 0 && ws.ValidationExtensions != nil {
+		content, err := textpos.ReadText(path)
+		if err != nil {
+			return nil
+		}
+		ws.ValidationExtensions.IndexFile(uri, content)
+	}
+	return func() {
+		ws.Index.CommitFile(prepared)
+		cache.Hit(path)
+	}
 }
 
 // IsVendorFile reports whether uri is one of the files the last

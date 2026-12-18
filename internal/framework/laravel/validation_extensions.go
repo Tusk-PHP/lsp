@@ -73,20 +73,21 @@ func NewValidationExtensions(grammarOf func(uri string) phpparser.GrammarRange) 
 }
 
 // IndexFile reads the rules a file registers; an empty source removes the
-// file's.
-func (e *ValidationExtensions) IndexFile(uri, source string) {
+// file's. It reports whether the source may register rules: a file whose
+// source doesn't needn't be read again to know it registers none.
+func (e *ValidationExtensions) IndexFile(uri, source string) (mayRegister bool) {
 	if e == nil {
-		return
+		return false
 	}
 	var found fileExtensions
 	if source != "" {
-		found = validationExtensionsIn(uri, source, e.grammarOf(uri))
+		found, mayRegister = validationExtensionsIn(uri, source, e.grammarOf(uri))
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	old, had := e.files[uri]
 	if had && old.equal(found) || !had && found.empty() {
-		return
+		return mayRegister
 	}
 	if old.unread {
 		e.unread--
@@ -100,6 +101,7 @@ func (e *ValidationExtensions) IndexFile(uri, source string) {
 		e.files[uri] = found
 	}
 	e.version++
+	return mayRegister
 }
 
 // SetTruncated records whether the workspace walk stopped at its file
@@ -150,13 +152,13 @@ func (e *ValidationExtensions) snapshot() extensionSnapshot {
 	return s
 }
 
-func validationExtensionsIn(uri, src string, grammars phpparser.GrammarRange) fileExtensions {
+func validationExtensionsIn(uri, src string, grammars phpparser.GrammarRange) (fileExtensions, bool) {
 	if !namesValidatorExtension(src, grammars.Newest()) {
-		return fileExtensions{}
+		return fileExtensions{}, false
 	}
 	s := extensionScan{uri: uri, src: src, starts: lineStarts(src), names: fileNames{uses: map[string]string{}}}
 	s.walk(grammars.Parse(src), validatorScope{vars: map[string]bool{}})
-	return s.found
+	return s.found, true
 }
 
 type extensionScan struct {

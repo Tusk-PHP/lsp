@@ -46,6 +46,7 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 		Config:         cfg,
 		Logger:         s.logger,
 		BuiltinProfile: profile,
+		VendorCacheDir: s.vendorCacheDir,
 	})
 	s.index = s.workspace.Index
 	s.container = s.workspace.Container

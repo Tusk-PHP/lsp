@@ -82,6 +82,9 @@ type Server struct {
 	shutdown     bool
 	strict       bool      // when true, recovered panics are re-raised after logging
 	exitFunc     func(int) // called by the "exit" notification handler; defaults to os.Exit
+	// vendorCacheDir is where the workspace keeps the index of its Composer
+	// dependencies between runs; see SetVendorCacheDir.
+	vendorCacheDir string
 
 	clientSupportsShowDocument bool
 	clientWatchesFiles         bool
@@ -116,6 +119,14 @@ func NewServer(reader io.Reader, writer io.Writer, logger *log.Logger) *Server {
 
 func (s *Server) config() *config.Config {
 	return s.cfg.Load()
+}
+
+// SetVendorCacheDir sets where the index of the workspace's Composer
+// dependencies is kept between runs, so that a restart reads back the files
+// that haven't changed instead of parsing them. Empty, the default, keeps
+// none. Call it before Run.
+func (s *Server) SetVendorCacheDir(dir string) {
+	s.vendorCacheDir = dir
 }
 
 // SetStrict enables or disables strict panic mode.
