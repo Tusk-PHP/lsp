@@ -4,9 +4,11 @@ import (
 	"encoding/xml"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -194,21 +196,37 @@ var doctrinePluralRelations = map[string]bool{
 
 // AnalyzeDoctrineEntities scans all classes that have ORM\Entity attributes
 // and injects virtual members for columns, relations, and repository magic methods.
+// Files are read and parsed on the indexing worker pool; the members are
+// injected on the caller, one file at a time, in URI order.
 func AnalyzeDoctrineEntities(index *symbols.Index, rootPath string) {
 	uris := index.GetAllFileURIs()
-	for _, uri := range uris {
-		content, err := symbols.ReadURIText(uri)
-		if err != nil {
-			continue
+	slices.Sort(uris)
+	indexing.InOrder(indexing.Workers(), func(submit func(func() func())) {
+		for _, uri := range uris {
+			submit(func() func() {
+				content, err := symbols.ReadURIText(uri)
+				if err != nil {
+					return nil
+				}
+				entities := doctrineEntitiesIn(content, index.GrammarOf(uri))
+				if len(entities) == 0 {
+					return nil
+				}
+				return func() { injectDoctrineEntities(index, rootPath, entities) }
+			})
 		}
-		analyzeDoctrineSource(index, rootPath, uri, content)
-	}
+	})
 }
 
 // analyzeDoctrineSource injects the members of the Doctrine entities declared
 // in source, one file's text.
 func analyzeDoctrineSource(index *symbols.Index, rootPath, uri, source string) {
-	for _, entity := range doctrineEntitiesIn(source, index.GrammarOf(uri)) {
+	injectDoctrineEntities(index, rootPath, doctrineEntitiesIn(source, index.GrammarOf(uri)))
+}
+
+// injectDoctrineEntities injects the members of entities, read from one file.
+func injectDoctrineEntities(index *symbols.Index, rootPath string, entities []doctrineEntity) {
+	for _, entity := range entities {
 		sym := index.Lookup(entity.fqn)
 		if sym == nil {
 			continue

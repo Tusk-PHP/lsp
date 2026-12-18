@@ -1,9 +1,11 @@
 package models
 
 import (
+	"slices"
 	"strings"
 
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
@@ -31,15 +33,29 @@ var eloquentStaticForwards = []struct {
 type CastDependencies map[string][]string
 
 // AnalyzeEloquentModels scans all classes extending Eloquent Model and injects
-// virtual properties for relations, accessors and attribute casts.
+// virtual properties for relations, accessors and attribute casts. Model
+// files are read and parsed on the indexing worker pool; the members are
+// injected on the caller, one model at a time, in class name order.
 func AnalyzeEloquentModels(index *symbols.Index, rootPath string) CastDependencies {
 	dependencies := CastDependencies{}
-	for _, model := range index.GetDescendants(frameworklaravel.EloquentModel) {
-		injectEloquentStaticMethods(index, model)
-		if classes := analyzeModel(index, model); len(classes) > 0 {
-			dependencies[model.URI] = append(dependencies[model.URI], classes...)
+	descendants := index.GetDescendants(frameworklaravel.EloquentModel)
+	slices.SortFunc(descendants, func(a, b *symbols.Symbol) int { return strings.Compare(a.FQN, b.FQN) })
+	indexing.InOrder(indexing.Workers(), func(submit func(func() func())) {
+		for _, model := range descendants {
+			submit(func() func() {
+				source, ok := readModelSource(index, model)
+				return func() {
+					injectEloquentStaticMethods(index, model)
+					if !ok {
+						return
+					}
+					if classes := analyzeModelSource(index, model, source); len(classes) > 0 {
+						dependencies[model.URI] = append(dependencies[model.URI], classes...)
+					}
+				}
+			})
 		}
-	}
+	})
 	return dependencies
 }
 
@@ -73,12 +89,14 @@ func injectEloquentStaticMethods(index *symbols.Index, model *symbols.Symbol) {
 	}
 }
 
-func analyzeModel(index *symbols.Index, model *symbols.Symbol) []string {
+// readModelSource reads and parses the file that declares model. It touches
+// no index state, so it runs on an indexing worker.
+func readModelSource(index *symbols.Index, model *symbols.Symbol) (modelSource, bool) {
 	content, err := symbols.ReadURIText(model.URI)
 	if err != nil {
-		return nil
+		return modelSource{}, false
 	}
-	return analyzeModelSource(index, model, newModelSource(content, index.GrammarOf(model.URI)))
+	return newModelSource(content, index.GrammarOf(model.URI)), true
 }
 
 type modelSource struct {

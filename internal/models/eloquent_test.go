@@ -380,7 +380,9 @@ class Author extends Model
 	if got := extractEloquentRelations(&symbols.Symbol{FQN: `App\Models\Author`, URI: symbols.PathToURI(filepath.Join(dir, "gone.php"))}, phpparser.OnlyGrammar(token.Latest)); got != nil {
 		t.Errorf("a missing file: %v", got)
 	}
-	analyzeModel(idx, &symbols.Symbol{FQN: `App\Models\Author`, URI: symbols.PathToURI(filepath.Join(dir, "gone.php"))})
+	if _, ok := readModelSource(idx, &symbols.Symbol{FQN: `App\Models\Author`, URI: symbols.PathToURI(filepath.Join(dir, "gone.php"))}); ok {
+		t.Error("read a model from a missing file")
+	}
 }
 
 func TestModelSourceOfAFileThatDidNotParseHasNoClass(t *testing.T) {
