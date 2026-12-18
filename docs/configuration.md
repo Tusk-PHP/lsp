@@ -131,3 +131,12 @@ Other clients can use the same data. When the server advertises `experimental.tu
 - `tusk/coverageReport` takes no params and returns `{ path, generated, files: [{ uri, stale, coveredLines, executableLines, coveredMethods, methods }] }`, or `null` with no report. Only files on this machine are listed.
 - `tusk/fileCoverage` takes `{ textDocument: { uri } }` and returns `{ uri, stale, lines: [{ line, hits }], methods: [{ name, line, endLine, hits, covered, executable }] }`, or `null` when the file isn't in the report. Lines are 0-based, `endLine` is the method's last executable line, and anything not listed is unknown rather than untested.
 - `tusk/coverageChanged` is a notification with no params, sent when a report appears, changes or goes away. Set the `coverageNotifications` initialization option to `true` to get it.
+
+## Memory
+
+The server keeps its garbage collector tighter than Go's default (`GOGC=50` instead of `100`), which lowers its peak memory by a fifth to a quarter for a little more CPU while indexing. To tune it yourself, set either of Go's own environment variables for the server process; when one is set, the server leaves the collector alone:
+
+- `GOGC` sets how far the heap may grow past what is live before the next collection: higher uses more memory and less CPU, `GOGC=100` is Go's default.
+- `GOMEMLIMIT` (for example `GOMEMLIMIT=1GiB`) asks Go to collect harder as the process nears that size. It is a soft limit: set below what the project's index needs, the server keeps working but indexes and answers more slowly.
+
+The same applies to `tusk-php mcp` and `tusk-php check`.
