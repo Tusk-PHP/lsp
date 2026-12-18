@@ -94,7 +94,7 @@ _None open._
 - **Fix:** Move the rule to the shared tokens; that needs the rule's `Check` to receive them.
 
 ### L41 — `laravel_model_schema` re-derives all project relations per single-model call
-- **Where:** `internal/mcpserver/server.go` (`laravelModelSchema` handler); `internal/models/relations.go` (`ModelRelations`).
+- **Where:** `internal/mcpserver/laravel.go` (`laravelModelSchema` handler); `internal/models/relations.go` (`ModelRelations`).
 - **What:** The handler calls `models.ModelRelations` over the whole project and then filters to the requested model FQN — O(all project relations) per single-model query. Accepted per the graph-cli-removal plan ("revisit only if it shows up in profiling"); not a correctness issue.
 - **Fix:** Add a per-model relation derivation (filter during iteration, or index relations by `SourceModel`) if profiling shows it matters.
 
