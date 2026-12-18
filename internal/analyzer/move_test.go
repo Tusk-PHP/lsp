@@ -1,11 +1,14 @@
 package analyzer
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
+	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
 func TestMoveToNamespaceUpdatesDeclaration(t *testing.T) {
@@ -336,6 +339,161 @@ class User {
 	for _, action := range actions {
 		if action.Kind == "refactor.move" {
 			t.Error("should NOT offer 'refactor.move' on property line")
+		}
+	}
+}
+
+func TestMoveToNamespaceMovesTheFilesInterfaceEnumOrTrait(t *testing.T) {
+	cases := []struct {
+		name string
+		decl string
+	}{
+		{"Payable", "interface Payable {}"},
+		{"Status", "enum Status { case Paid; }"},
+		{"Loggable", "trait Loggable {}"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			typeURI := "file:///app/Billing/" + c.name + ".php"
+			useURI := "file:///app/Http/Checkout.php"
+			sources := map[string]string{
+				typeURI: "<?php\n\nnamespace App\\Billing;\n\n" + c.decl + "\n",
+				useURI:  "<?php\n\nnamespace App\\Http;\n\nuse App\\Billing\\" + c.name + ";\n\nclass Checkout {}\n",
+			}
+			a, reader := setupRenameAnalyzer(sources)
+
+			edit := a.MoveToNamespace(typeURI, sources[typeURI], `App\Payments`, nil, reader)
+			if edit == nil {
+				t.Fatal("expected a WorkspaceEdit")
+			}
+			own := edit.Changes[typeURI]
+			if len(own) != 1 || own[0].NewText != `App\Payments` || own[0].Range.Start.Line != 2 {
+				t.Errorf("namespace edit = %+v, want App\\Payments on line 2", own)
+			}
+			imports := edit.Changes[useURI]
+			if len(imports) != 1 || imports[0].NewText != `App\Payments\`+c.name || imports[0].Range.Start.Line != 4 {
+				t.Errorf("import edit = %+v, want App\\Payments\\%s on line 4", imports, c.name)
+			}
+		})
+	}
+}
+
+func TestMoveToNamespaceNeedsANamespacedType(t *testing.T) {
+	cases := map[string]string{
+		"global class":   "<?php\nclass User {}\n",
+		"functions only": "<?php\nnamespace App\\Helpers;\nfunction slugify() {}\n",
+	}
+	for name, source := range cases {
+		t.Run(name, func(t *testing.T) {
+			a, reader := setupRenameAnalyzer(map[string]string{"file:///app/file.php": source})
+			if edit := a.MoveToNamespace("file:///app/file.php", source, `App\Domain`, nil, reader); edit != nil {
+				t.Errorf("expected no edit, got %+v", edit.Changes)
+			}
+		})
+	}
+}
+
+func TestMoveToNamespaceLeavesLongerNamesAlone(t *testing.T) {
+	sources := map[string]string{
+		"file:///app/Http/Controllers/CategoryController.php": `<?php
+
+namespace App\Http\Controllers;
+
+class CategoryController {}
+`,
+		"file:///routes/web.php": `<?php
+
+use App\Http\Controllers;
+
+$a = [Controllers\CategoryController::class, \App\Http\Controllers\CategoryController::class];
+$b = [MyControllers\CategoryController::class, Controllers\CategoryControllerTest::class];
+$c = \App\Http\Controllers\CategoryControllers::class;
+`,
+	}
+	a, reader := setupRenameAnalyzer(sources)
+
+	edit := a.MoveToNamespace(
+		"file:///app/Http/Controllers/CategoryController.php",
+		sources["file:///app/Http/Controllers/CategoryController.php"],
+		`App\Http\Controllers\Api`,
+		nil,
+		reader,
+	)
+	if edit == nil {
+		t.Fatal("expected a WorkspaceEdit")
+	}
+	web := edit.Changes["file:///routes/web.php"]
+	if len(web) != 2 {
+		t.Fatalf("web.php edits = %+v, want only the two references on line 4", web)
+	}
+	for _, e := range web {
+		if e.Range.Start.Line != 4 {
+			t.Errorf("edit %+v touches a longer name on another line", e)
+		}
+	}
+	if web[0].NewText != `\App\Http\Controllers\Api\CategoryController` || web[1].NewText != `Controllers\Api\CategoryController` {
+		t.Errorf("web.php edits = %q, %q", web[0].NewText, web[1].NewText)
+	}
+}
+
+func TestMoveToNamespaceReadsOtherFilesFromDiskWithoutAReader(t *testing.T) {
+	dir := t.TempDir()
+	userPath := filepath.Join(dir, "User.php")
+	controllerPath := filepath.Join(dir, "UserController.php")
+	userSource := "<?php\n\nnamespace App\\Models;\n\nclass User {}\n"
+	controllerSource := "<?php\n\nnamespace App\\Http;\n\nuse App\\Models\\User;\n\nclass UserController {}\n"
+	for path, src := range map[string]string{userPath: userSource, controllerPath: controllerSource} {
+		if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	userURI, controllerURI := symbols.PathToURI(userPath), symbols.PathToURI(controllerPath)
+	a, _ := setupRenameAnalyzer(map[string]string{userURI: userSource, controllerURI: controllerSource, "file:///gone/Missing.php": "<?php\nclass Missing {}\n"})
+
+	edit := a.MoveToNamespace(userURI, userSource, `App\Domain`, nil, nil)
+	if edit == nil {
+		t.Fatal("expected a WorkspaceEdit")
+	}
+	imports := edit.Changes[controllerURI]
+	if len(imports) != 1 || imports[0].NewText != `App\Domain\User` {
+		t.Errorf("import edit read from disk = %+v, want App\\Domain\\User", imports)
+	}
+	if _, ok := edit.Changes["file:///gone/Missing.php"]; ok {
+		t.Error("a file that can't be read should get no edits")
+	}
+}
+
+func TestMoveToNamespaceCodeActionOnEachKindOfTypeDeclaration(t *testing.T) {
+	for _, decl := range []string{"interface Payable {}", "enum Status { case Paid; }"} {
+		t.Run(decl, func(t *testing.T) {
+			source := "<?php\n\nnamespace App\\Billing;\n\n" + decl + "\n"
+			a, _ := setupRenameAnalyzer(map[string]string{"file:///app/Billing/Type.php": source})
+			actions := a.GetCodeActions("file:///app/Billing/Type.php", source, protocol.CodeActionParams{
+				TextDocument: protocol.TextDocumentIdentifier{URI: "file:///app/Billing/Type.php"},
+				Range:        protocol.Range{Start: protocol.Position{Line: 4}, End: protocol.Position{Line: 4}},
+			})
+			var move, copyNS bool
+			for _, action := range actions {
+				move = move || action.Kind == protocol.CodeActionRefactorMove
+				copyNS = copyNS || strings.HasPrefix(action.Title, "Copy Namespace: App\\Billing")
+			}
+			if !move || !copyNS {
+				t.Errorf("actions = %v, want move to namespace and copy namespace", actionTitles(actions))
+			}
+		})
+	}
+}
+
+func TestGetFileNamespaceOfAnEnumFile(t *testing.T) {
+	cases := map[string]string{
+		"<?php\nnamespace App\\Billing;\nenum Status { case Paid; }\n": `App\Billing\Status`,
+		"<?php\nenum Status { case Paid; }\n":                          "Status",
+		"<?php\ninterface Payable {}\n":                                "Payable",
+	}
+	for source, want := range cases {
+		a, _ := setupRenameAnalyzer(map[string]string{"file:///Status.php": source})
+		if got := a.GetFileNamespace("file:///Status.php", source); got != want {
+			t.Errorf("GetFileNamespace() = %q, want %q", got, want)
 		}
 	}
 }

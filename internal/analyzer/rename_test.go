@@ -552,3 +552,138 @@ func TestGetFileNamespace(t *testing.T) {
 		})
 	}
 }
+
+func TestPrepareRenamePropertyAccessOffersTheBareName(t *testing.T) {
+	source := `<?php
+namespace App;
+class Counter {
+    public int $total = 0;
+    public function bump(): void {
+        $this->total++;
+    }
+}
+`
+	a, _ := setupRenameAnalyzer(map[string]string{"file:///Counter.php": source})
+
+	result := a.PrepareRename("file:///Counter.php", source, positionOf(t, source, "total++"))
+	if result == nil {
+		t.Fatal("expected ->total to be renamable")
+	}
+	if result.Placeholder != "total" {
+		t.Errorf("placeholder = %q, want total (no $ on an access)", result.Placeholder)
+	}
+}
+
+func TestPrepareRenameAcceptsDeclarationsOfAFileNotInTheIndex(t *testing.T) {
+	source := `<?php
+class Ghost {
+    public function haunt() {}
+}
+interface Spirit {}
+enum Mood { case Calm; }
+function spook() {}
+`
+	a, _ := setupRenameAnalyzer(nil)
+
+	for _, name := range []string{"Ghost", "haunt", "Spirit", "Mood", "spook"} {
+		t.Run(name, func(t *testing.T) {
+			pos := positionOf(t, source, name)
+			result := a.PrepareRename("file:///unindexed.php", source, pos)
+			if result == nil {
+				t.Fatalf("expected %s, declared in the file, to be renamable", name)
+			}
+			if result.Placeholder != name {
+				t.Errorf("placeholder = %q, want %q", result.Placeholder, name)
+			}
+			if result.Range.Start != pos || result.Range.End.Character != pos.Character+len(name) {
+				t.Errorf("range = %+v, want the word %s at %+v", result.Range, name, pos)
+			}
+		})
+	}
+}
+
+func TestPrepareRenameRejectsUnknownNamesAndUnresolvedMembers(t *testing.T) {
+	source := `<?php
+function run($thing) {
+    Unknown::create();
+    $thing->missing();
+    undefined_function();
+}
+`
+	a, _ := setupRenameAnalyzer(map[string]string{"file:///run.php": source})
+
+	for _, needle := range []string{"Unknown", "missing", "undefined_function"} {
+		if got := a.PrepareRename("file:///run.php", source, positionOf(t, source, needle)); got != nil {
+			t.Errorf("%s: expected no rename, got %+v", needle, got)
+		}
+	}
+	if got := a.PrepareRename("file:///run.php", source, protocol.Position{Line: 40, Character: 0}); got != nil {
+		t.Errorf("past the end of the file: expected no rename, got %+v", got)
+	}
+}
+
+func TestRenameReturnsNothingWithoutASymbol(t *testing.T) {
+	source := `<?php
+function run() {
+    echo $missing;
+    undefined_function();
+}
+`
+	a, reader := setupRenameAnalyzer(map[string]string{"file:///run.php": source})
+
+	cases := map[string]protocol.Position{
+		"past the end of the file": {Line: 40, Character: 0},
+		"whitespace":               {Line: 1, Character: 16},
+		"unbound variable":         positionOf(t, source, "$missing"),
+		"unknown function":         positionOf(t, source, "undefined_function"),
+	}
+	for name, pos := range cases {
+		if edit := a.Rename("file:///run.php", source, pos, "renamed", reader); edit != nil {
+			t.Errorf("%s: expected no edit, got %+v", name, edit.Changes)
+		}
+	}
+}
+
+func TestFindWordEditsReplacesWholeIdentifiersOnly(t *testing.T) {
+	line := `$user = new User(); $users = UserRepo::find(User::class); $User; User`
+	edits := findWordEdits(line, 3, "User", "Member")
+
+	var cols []int
+	for _, e := range edits {
+		if e.NewText != "Member" || e.Range.Start.Line != 3 || e.Range.End.Line != 3 {
+			t.Fatalf("unexpected edit %+v", e)
+		}
+		if got := line[e.Range.Start.Character:e.Range.End.Character]; got != "User" {
+			t.Fatalf("edit covers %q, want User", got)
+		}
+		cols = append(cols, e.Range.Start.Character)
+	}
+	want := []int{
+		strings.Index(line, "User("),
+		strings.Index(line, "User::class"),
+		strings.LastIndex(line, "User"),
+	}
+	if len(cols) != len(want) {
+		t.Fatalf("edit columns = %v, want %v", cols, want)
+	}
+	for i := range want {
+		if cols[i] != want[i] {
+			t.Fatalf("edit columns = %v, want %v", cols, want)
+		}
+	}
+
+	if edits := findWordEdits("no match here", 0, "User", "Member"); edits != nil {
+		t.Errorf("expected no edits, got %+v", edits)
+	}
+}
+
+func TestGetWordRangeAtReturnsTheWordUnderTheCursor(t *testing.T) {
+	source := "<?php\n$total = compute_total();\n"
+	word, rng := getWordRangeAt(source, protocol.Position{Line: 1, Character: 12})
+	if word != "compute_total" {
+		t.Fatalf("word = %q, want compute_total", word)
+	}
+	if rng.Start.Character != 9 || rng.End.Character != 22 || rng.Start.Line != 1 {
+		t.Errorf("range = %+v, want line 1 columns 9-22", rng)
+	}
+}
