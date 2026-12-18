@@ -4,7 +4,10 @@ LSP `textDocument/completion` provider.
 
 ## Entry points
 
-- `Provider.Complete()` in `provider.go` — main entry. Detects cursor context (`->`, `::`, `$`, `new`, `use`, function call, attribute, etc.) and dispatches.
+- `Provider.GetCompletions()` in `provider.go` — main entry. Detects cursor context (`->`, `::`, `$`, `new`, `use`, function call, attribute, etc.) and dispatches.
+- `members.go` — `->` and `::` member completion.
+- `names.go` — class, function, constant and namespace names (`new`, `use`, attributes, global scope).
+- `items.go` — completion item details and documentation, and `ResolveCompletionItem`.
 - `autoimport.go` — inserts missing `use` statements via additional text edits.
 
 ## Specialized completion sources
@@ -16,6 +19,7 @@ Each file is a focused context with its own tests:
 - `config.go` — Laravel config keys.
 - `container.go` — `app()`, `resolve()`, `$this->app->make()` argument completion driven by `internal/container/`.
 - `laravel_routes.go` — route name completion (`route('...')`).
+- `laravel_views.go` — view names; `symfony_names.go` — Symfony route and console command names.
 - (Views/translations live under `internal/framework/laravel/` and are consumed here.)
 
 ## Conventions
