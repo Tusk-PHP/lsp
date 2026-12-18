@@ -7,6 +7,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/php/lexer"
 	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
+	"github.com/Tusk-PHP/lsp/internal/scope"
 	sourcectx "github.com/Tusk-PHP/lsp/internal/source"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
@@ -196,4 +197,51 @@ func highlightKind(rng protocol.Range, decls []protocol.Range, cursor protocol.P
 	default:
 		return protocol.DocumentHighlightKindRead
 	}
+}
+
+func deduplicateHighlights(highlights []protocol.DocumentHighlight) []protocol.DocumentHighlight {
+	type key struct {
+		sLine int
+		sChar int
+		eLine int
+		eChar int
+	}
+	seen := make(map[key]bool, len(highlights))
+	var result []protocol.DocumentHighlight
+	for _, highlight := range highlights {
+		k := key{
+			sLine: highlight.Range.Start.Line,
+			sChar: highlight.Range.Start.Character,
+			eLine: highlight.Range.End.Line,
+			eChar: highlight.Range.End.Character,
+		}
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		result = append(result, highlight)
+	}
+	return result
+}
+
+func highlightVariableOccurrences(source string, pos protocol.Position, varName string) []protocol.DocumentHighlight {
+	doc := scope.Collect(source)
+	binding := doc.BindingAt(pos)
+	if binding == nil || binding.Name != varName {
+		return nil
+	}
+	occurrences := doc.Occurrences(binding)
+	highlights := make([]protocol.DocumentHighlight, 0, len(occurrences))
+	for _, occurrence := range occurrences {
+		kind := protocol.DocumentHighlightKindRead
+		if sameRange(occurrence.Range, binding.Decl) {
+			kind = protocol.DocumentHighlightKindWrite
+		}
+		highlights = append(highlights, protocol.DocumentHighlight{Range: occurrence.Range, Kind: kind})
+	}
+	return deduplicateHighlights(highlights)
+}
+
+func sameRange(a, b protocol.Range) bool {
+	return a.Start == b.Start && a.End == b.End
 }

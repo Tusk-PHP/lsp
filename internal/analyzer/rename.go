@@ -1,0 +1,245 @@
+package analyzer
+
+import (
+	"strings"
+
+	"github.com/Tusk-PHP/lsp/internal/protocol"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
+	"github.com/Tusk-PHP/lsp/internal/scope"
+	sourcectx "github.com/Tusk-PHP/lsp/internal/source"
+	"github.com/Tusk-PHP/lsp/internal/symbols"
+)
+
+// getWordRangeAt returns the word at the cursor and its exact range in the document.
+func getWordRangeAt(source string, pos protocol.Position) (string, protocol.Range) {
+	return sourcectx.WordAt(source, pos)
+}
+
+// PrepareRename checks if the symbol at the cursor can be renamed and returns
+// the range and current name as a placeholder.
+func (a *Analyzer) PrepareRename(uri, source string, pos protocol.Position) *protocol.PrepareRenameResult {
+	r := a.engine.ResolverFor(uri, source)
+	ctx := sourcectx.Analyze(a.index, uri, source, pos)
+	if ctx == nil {
+		return nil
+	}
+	word, wordRange := ctx.SymbolText, ctx.WordRange
+	if word == "" || word == "$this" {
+		return nil
+	}
+
+	file := ctx.File
+
+	if a.mayBeLocalVariable(ctx.Name()) && isPrepareRenameVariableBindingSupported(scope.Collect(source).BindingAt(pos), word) {
+		return &protocol.PrepareRenameResult{Range: wordRange, Placeholder: word}
+	}
+
+	sym := a.resolveSymbolAt(r, ctx.Name(), source)
+
+	if sym != nil && !a.referenceTargetOf(sym).renamable() {
+		return nil
+	}
+
+	// If resolved as a known symbol, allow rename
+	if sym != nil {
+		// For properties, show the placeholder with the appropriate form
+		placeholder := word
+		if sym.Kind == symbols.KindProperty && !strings.HasPrefix(word, "$") {
+			// Cursor is on ->prop access, show just the bare name
+			placeholder = strings.TrimPrefix(sym.Name, "$")
+		}
+		return &protocol.PrepareRenameResult{Range: wordRange, Placeholder: placeholder}
+	}
+
+	if strings.HasPrefix(word, "$") {
+		return nil
+	}
+
+	// Check for member access context (method/property on -> or ::).
+	// If we reach here with an access kind set, the receiver was unresolvable;
+	// return nil rather than allowing a rename that could affect wrong symbols.
+	if ctx.AccessKind != sourcectx.AccessNone || ctx.FunctionCall {
+		return nil
+	}
+
+	// Allow rename for identifiers declared in the current file's AST
+	if file != nil {
+		for _, cls := range file.Classes {
+			if cls.Name == word {
+				return &protocol.PrepareRenameResult{Range: wordRange, Placeholder: word}
+			}
+			for _, m := range cls.Methods {
+				if m.Name == word {
+					return &protocol.PrepareRenameResult{Range: wordRange, Placeholder: word}
+				}
+			}
+		}
+		for _, fn := range file.Functions {
+			if fn.Name == word {
+				return &protocol.PrepareRenameResult{Range: wordRange, Placeholder: word}
+			}
+		}
+		for _, iface := range file.Interfaces {
+			if iface.Name == word {
+				return &protocol.PrepareRenameResult{Range: wordRange, Placeholder: word}
+			}
+		}
+		for _, en := range file.Enums {
+			if en.Name == word {
+				return &protocol.PrepareRenameResult{Range: wordRange, Placeholder: word}
+			}
+		}
+	}
+
+	return nil
+}
+
+func isPrepareRenameVariableBindingSupported(binding *scope.Binding, word string) bool {
+	if binding == nil || binding.Name != word {
+		return false
+	}
+	switch binding.Kind {
+	case scope.BindingVariable,
+		scope.BindingParameter,
+		scope.BindingForeachKey,
+		scope.BindingForeachValue,
+		scope.BindingCatch,
+		scope.BindingDestructure,
+		scope.BindingClosureUse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Rename performs a rename of the symbol at the given position.
+// readDocument is used to read file contents for files not open in the editor.
+func (a *Analyzer) Rename(uri, source string, pos protocol.Position, newName string, readDocument func(string) string) *protocol.WorkspaceEdit {
+	r := a.engine.ResolverFor(uri, source)
+	ctx := sourcectx.Analyze(a.index, uri, source, pos)
+	if ctx == nil {
+		return nil
+	}
+	word := ctx.SymbolText
+	if word == "" || word == "$this" {
+		return nil
+	}
+
+	if a.mayBeLocalVariable(ctx.Name()) {
+		if edit := a.renameVariable(uri, source, pos, word, newName, readDocument); edit != nil {
+			return edit
+		}
+	}
+
+	sym := a.resolveSymbolAt(r, ctx.Name(), source)
+	if sym != nil {
+		if !a.referenceTargetOf(sym).renamable() {
+			return nil
+		}
+		return a.renameSymbol(r, sym, newName, readDocument, uri, source)
+	}
+
+	return nil
+}
+
+// renameVariable renames a variable within its enclosing function scope, and
+// a function's or method's parameter in the named arguments that pass it.
+func (a *Analyzer) renameVariable(uri, source string, pos protocol.Position, oldName, newName string, readDocument func(string) string) *protocol.WorkspaceEdit {
+	if !strings.HasPrefix(newName, "$") {
+		newName = "$" + newName
+	}
+	doc := scope.Collect(source)
+	binding := doc.BindingAt(pos)
+	if binding == nil || binding.Name != oldName {
+		return nil
+	}
+
+	var edits []protocol.TextEdit
+	for _, occurrence := range doc.Occurrences(binding) {
+		edits = append(edits, protocol.TextEdit{Range: occurrence.Range, NewText: occurrence.Spelling(newName)})
+	}
+
+	if len(edits) == 0 {
+		return nil
+	}
+	changes := map[string][]protocol.TextEdit{uri: edits}
+	if owner := a.parameterOwner(uri, binding); owner != nil {
+		mergeEdits(changes, a.namedArgumentEdits(owner, oldName, newName, readDocument, uri, source))
+	}
+	return &protocol.WorkspaceEdit{Changes: changes}
+}
+
+// renameSymbol renames a class, method, property, function, interface, enum, or trait
+// across the entire workspace by finding all occurrences and generating TextEdits.
+func (a *Analyzer) renameSymbol(r *resolve.Resolver, sym *symbols.Symbol, newName string, readDocument func(string) string, uri, source string) *protocol.WorkspaceEdit {
+	locs := a.findSymbolOccurrences(r, sym, readDocument, uri, source).Locations
+	if len(locs) == 0 {
+		return nil
+	}
+
+	// Determine the replacement text based on what each location represents
+	isProperty := sym.Kind == symbols.KindProperty
+	bareName := strings.TrimPrefix(sym.Name, "$")
+	newBare := strings.TrimPrefix(newName, "$")
+
+	changes := make(map[string][]protocol.TextEdit)
+	for _, loc := range locs {
+		replaceText := newName
+		if isProperty {
+			// Check if this location is a $prop declaration or ->prop access
+			locLen := loc.Range.End.Character - loc.Range.Start.Character
+			if locLen == len(bareName) {
+				// Access form (->prop) — use bare name
+				replaceText = newBare
+			} else {
+				// Declaration form ($prop) — use $name
+				if !strings.HasPrefix(newName, "$") {
+					replaceText = "$" + newName
+				}
+			}
+		}
+		changes[loc.URI] = append(changes[loc.URI], protocol.TextEdit{
+			Range:   loc.Range,
+			NewText: replaceText,
+		})
+	}
+	if ctor := a.promotedParameterOwner(sym, uri, source); ctor != nil {
+		mergeEdits(changes, a.namedArgumentEdits(ctor, sym.Name, newName, readDocument, uri, source))
+	}
+
+	return &protocol.WorkspaceEdit{Changes: changes}
+}
+
+// findWordEdits finds all occurrences of `word` on `line` that appear as complete
+// identifiers (not part of a longer word) and returns TextEdits to replace them.
+func findWordEdits(line string, lineNum int, oldWord, newWord string) []protocol.TextEdit {
+	var edits []protocol.TextEdit
+	offset := 0
+	for {
+		idx := strings.Index(line[offset:], oldWord)
+		if idx < 0 {
+			break
+		}
+		col := offset + idx
+		end := col + len(oldWord)
+		// Check word boundary before
+		if col > 0 && (resolve.IsWordChar(line[col-1]) || line[col-1] == '$') {
+			offset = end
+			continue
+		}
+		// Check word boundary after
+		if end < len(line) && resolve.IsWordChar(line[end]) {
+			offset = end
+			continue
+		}
+		edits = append(edits, protocol.TextEdit{
+			Range: protocol.Range{
+				Start: protocol.Position{Line: lineNum, Character: col},
+				End:   protocol.Position{Line: lineNum, Character: end},
+			},
+			NewText: newWord,
+		})
+		offset = end
+	}
+	return edits
+}
