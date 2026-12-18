@@ -16,11 +16,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/session"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
-	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
 
 // finding is one diagnostic in a checked file, with a path relative to the
@@ -217,7 +217,7 @@ func checkTargets(root string, args []string, indexed []string) ([]string, error
 				return nil, fmt.Errorf("%s: %w", arg, err)
 			case info.IsDir():
 				add(under(m)...)
-			case workspace.IsPHPSource(m), workspace.IsBlade(m):
+			case indexing.IsPHPSource(m), indexing.IsBlade(m):
 				add(m)
 			}
 		}

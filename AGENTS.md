@@ -87,8 +87,13 @@ above it in this list**, never from a later one:
    closures, imports), `resolve` (types, PHPDoc, generics), `source` (what is under
    the cursor).
 4. **Project context:** `config`, `composer`, `coverage`, `framework/laravel`,
-   `framework/symfony`, `framework/magento`, `framework/drupal`, `framework/wordpress`, `container`, `models`, `workspace`
-   (builds the index for a root: files, Composer dependencies, framework analysis).
+   `framework/symfony`, `framework/magento`, `framework/drupal`, `framework/wordpress`, `container`, `models`,
+   `indexing` (which files are indexed and how they're read: PHP sources,
+   `excludePaths`, the `maxIndexFiles` budget, the vendor file set, the files
+   whose change re-indexes the Composer dependencies, and the worker pool that
+   reads and parses files in parallel and commits them in order), `workspace`
+   (builds the index for a root through `indexing`: files, Composer
+   dependencies, framework analysis).
 5. **Features:** `completion`, `hover`, `analyzer` (definition, references,
    symbols, rename, signature help), `inlayhint`, `checks` (native rules, testable
    without LSP types), `diagnostics` (runs `checks`, plus PHPStan and Pint),
@@ -141,8 +146,11 @@ What each piece owns once it exists:
   runs on an immutable snapshot and its result is dropped if a newer version
   arrived meanwhile. It also converts columns between the byte offsets the core
   uses and the position encoding negotiated with the client (UTF-8 or UTF-16).
-- **`indexing`** owns scheduling and invalidation; `symbols` keeps the data and the
-  queries.
+- **`indexing`** owns what is indexed and how: which files are PHP sources,
+  the walk and `excludePaths`, the `maxIndexFiles` budget, the vendor file set,
+  what a watched-file change re-indexes, and the pool that reads and parses
+  files in parallel and commits them in walk order. `workspace` runs the passes
+  and keeps framework state in step; `symbols` keeps the data and the queries.
 - **`lsp`** owns the single output writer and request scheduling (bounded workers,
   `$/cancelRequest`, interactive requests before background work).
 - **Framework knowledge** lives under `framework/<name>/`, never inside generic

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -18,6 +17,7 @@ import (
 	frameworkmagento "github.com/Tusk-PHP/lsp/internal/framework/magento"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	frameworkwordpress "github.com/Tusk-PHP/lsp/internal/framework/wordpress"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/models"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
@@ -94,8 +94,8 @@ type Bootstrapped struct {
 	autoloadMu      sync.Mutex
 	autoloadRead    bool
 	autoloadEntries []composer.AutoloadEntry
-	projectFiles    *projectFiles
-	vendorFiles     atomic.Pointer[map[string]struct{}]
+	projectFiles    *indexing.Budget
+	vendorFiles     indexing.VendorFiles
 
 	// modelMu guards what model analysis read, for re-analysing one file
 	// later: Schema once AnalyzeModels has set it, and the following.
@@ -184,7 +184,7 @@ func New(opts Options) *Bootstrapped {
 		Translations:           frameworklaravel.NewTranslationResolver(opts.RootPath),
 		ArrayKeys:              models.NewFrameworkArrayResolver(index, opts.RootPath, opts.Framework),
 		EnvKeys:                frameworklaravel.NewEnvKeys(opts.RootPath),
-		projectFiles:           newProjectFiles(cfg.MaxIndexFiles),
+		projectFiles:           indexing.NewBudget(cfg.MaxIndexFiles),
 	}
 	if wpTemplates != nil {
 		types := &frameworkwordpress.TemplateTypes{Data: wpTemplates, Index: index}
@@ -198,11 +198,11 @@ func New(opts Options) *Bootstrapped {
 
 type settings struct {
 	config  *config.Config
-	exclude excludeRules
+	exclude indexing.Exclude
 }
 
 func newSettings(cfg *config.Config) *settings {
-	return &settings{config: cfg, exclude: newExcludeRules(cfg.ExcludePaths)}
+	return &settings{config: cfg, exclude: indexing.NewExclude(cfg.ExcludePaths)}
 }
 
 func (ws *Bootstrapped) Config() *config.Config {
@@ -272,15 +272,15 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 	ws.logf("Indexing workspace: %s", ws.RootPath)
 
 	current := ws.current.Load()
-	ws.projectFiles.begin()
+	ws.projectFiles.Begin()
 	var ideHelperFiles []string
 	var complete bool
-	inOrder(indexWorkers(), func(submit func(func() func())) {
-		complete = walkScope(ws.RootPath, current.exclude, ws.projectFiles.admit, func(path string) {
+	indexing.InOrder(indexing.Workers(), func(submit func(func() func())) {
+		complete = indexing.WalkScope(ws.RootPath, current.exclude, ws.projectFiles.Admit, func(path string) {
 			uri := symbols.PathToURI(path)
 			// Blade views declare no symbols; only their place is kept, for
 			// references and rename, and their PHP is read when it's needed.
-			if IsBlade(path) {
+			if indexing.IsBlade(path) {
 				submit(func() func() {
 					if ws.ViewData != nil {
 						if content, err := textpos.ReadText(path); err == nil {
@@ -291,7 +291,7 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 				})
 				return
 			}
-			if IsIDEHelperFile(path) {
+			if indexing.IsIDEHelperFile(path) {
 				ideHelperFiles = append(ideHelperFiles, path)
 				return
 			}
@@ -321,53 +321,17 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 		}
 	}
 
-	count := ws.projectFiles.finish()
+	count := ws.projectFiles.Finish()
 	ws.logf("Indexed %d PHP files", count)
 	return IndexedFiles{Count: count, Truncated: !complete}
 }
 
 func (ws *Bootstrapped) WalkSources(dir string, visit func(path string, info fs.FileInfo) error) {
-	walkSources(ws.RootPath, dir, ws.current.Load().exclude, visit)
-}
-
-func walkSources(root, dir string, exclude excludeRules, visit func(path string, info fs.FileInfo) error) {
-	// filepath.Walk doesn't follow a symbolic link it starts at, so a root
-	// opened through one would hold no files. Such a root is walked through
-	// to its directory, and the paths it reports keep the link, as the
-	// editor and the command line name them. Only the root is: a linked
-	// directory inside it stays unfollowed, as it is mid-walk, so a walk
-	// never leaves the project through one.
-	start := dir
-	if dir == root {
-		if info, err := os.Lstat(dir); err == nil && info.Mode()&os.ModeSymlink != 0 {
-			if target, err := filepath.EvalSymlinks(dir); err == nil {
-				start = target
-			}
-		}
-	}
-	_ = filepath.Walk(start, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return nil
-		}
-		if start != dir {
-			// Every path the walk reports starts with start.
-			path = dir + path[len(start):]
-		}
-		if info.IsDir() {
-			if exclude.excludesDir(root, path) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !IsPHPSource(path) {
-			return nil
-		}
-		return visit(path, info)
-	})
+	indexing.WalkSources(ws.RootPath, dir, ws.current.Load().exclude, visit)
 }
 
 func (ws *Bootstrapped) excludedDir(path string) bool {
-	return ws.current.Load().exclude.excludesDir(ws.RootPath, path)
+	return ws.current.Load().exclude.ExcludesDir(ws.RootPath, path)
 }
 
 func (ws *Bootstrapped) IndexComposerDependencies() int {
@@ -384,7 +348,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 	}
 
 	vendorFiles := map[string]struct{}{}
-	inOrder(indexWorkers(), func(submit func(func() func())) {
+	indexing.InOrder(indexing.Workers(), func(submit func(func() func())) {
 		indexVendorFile := func(path string) {
 			uri := symbols.PathToURI(path)
 			if editorOwns(path) {
@@ -435,11 +399,9 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 		}
 	})
 	removed := ws.Index.RemoveVendorFilesExcept(vendorFiles)
-	if previous := ws.vendorFiles.Swap(&vendorFiles); previous != nil {
-		for uri := range *previous {
-			if _, kept := vendorFiles[uri]; !kept {
-				ws.ValidationExtensions.IndexFile(uri, "")
-			}
+	for uri := range ws.vendorFiles.Replace(vendorFiles) {
+		if _, kept := vendorFiles[uri]; !kept {
+			ws.ValidationExtensions.IndexFile(uri, "")
 		}
 	}
 
@@ -451,12 +413,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 // IndexComposerDependencies indexed from the project's Composer
 // dependencies.
 func (ws *Bootstrapped) IsVendorFile(uri string) bool {
-	files := ws.vendorFiles.Load()
-	if files == nil {
-		return false
-	}
-	_, vendor := (*files)[uri]
-	return vendor
+	return ws.vendorFiles.Has(uri)
 }
 
 // ScanAuthorization reads a Laravel app's Gate abilities and middleware
@@ -467,7 +424,7 @@ func (ws *Bootstrapped) ScanAuthorization() {
 	}
 	var files []string
 	ws.WalkSources(ws.RootPath, func(path string, _ fs.FileInfo) error {
-		if IsPHPSource(path) && !IsBlade(path) {
+		if indexing.IsPHPSource(path) && !indexing.IsBlade(path) {
 			files = append(files, path)
 		}
 		return nil
@@ -596,11 +553,6 @@ func (ws *Bootstrapped) SchemaIsLive() bool {
 	ws.modelMu.RLock()
 	defer ws.modelMu.RUnlock()
 	return ws.Schema != nil && ws.Schema.Source == models.SchemaSourceLive
-}
-
-func IsIDEHelperFile(path string) bool {
-	base := filepath.Base(path)
-	return base == "_ide_helper_models.php" || base == "_ide_helper.php"
 }
 
 func (ws *Bootstrapped) logf(format string, args ...any) {

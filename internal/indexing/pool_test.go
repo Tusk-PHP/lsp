@@ -1,4 +1,4 @@
-package workspace
+package indexing
 
 import (
 	"slices"
@@ -10,7 +10,7 @@ import (
 func TestInOrderCommitsInSubmitOrder(t *testing.T) {
 	for _, workers := range []int{1, 2, 8} {
 		var committed []int
-		inOrder(workers, func(submit func(func() func())) {
+		InOrder(workers, func(submit func(func() func())) {
 			for i := range 200 {
 				submit(func() func() {
 					// Later files finish first, so commits arrive out of order.
@@ -42,7 +42,7 @@ func TestInOrderBoundsFilesInFlight(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 		close(release)
 	}()
-	inOrder(workers, func(submit func(func() func())) {
+	InOrder(workers, func(submit func(func() func())) {
 		for range 100 {
 			n := running.Add(1)
 			for p := peak.Load(); n > p && !peak.CompareAndSwap(p, n); p = peak.Load() {
@@ -97,7 +97,7 @@ func TestInOrderRaisesPanicsOnTheCaller(t *testing.T) {
 					t.Errorf("recovered %v, want boom", r)
 				}
 			}()
-			inOrder(4, tc.walk)
+			InOrder(4, tc.walk)
 		})
 	}
 }

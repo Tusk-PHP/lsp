@@ -3,8 +3,8 @@ package lsp
 import (
 	"github.com/Tusk-PHP/lsp/internal/analyzer"
 	"github.com/Tusk-PHP/lsp/internal/composer/cardhover"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
-	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
 
 type completionParams struct {
@@ -22,7 +22,7 @@ func (s *Server) handleCompletion(msg *jsonRPCMessage) {
 	uri := params.TextDocument.URI
 	p := s.positions()
 	pos := p.posIn(uri, params.Position)
-	if workspace.IsBlade(uri) {
+	if indexing.IsBlade(uri) {
 		if items, ok := s.bladeCompletion(uri, pos); ok {
 			s.sendResponse(msg.ID, p.completionsOut(uri, items))
 			return
@@ -145,7 +145,7 @@ func (s *Server) handleCodeAction(msg *jsonRPCMessage) {
 	p := s.positionsOf(uri, source)
 	params.Range = p.rangeIn(uri, params.Range)
 	params.Context.Diagnostics = p.diagnosticsIn(uri, params.Context.Diagnostics)
-	if workspace.IsBlade(uri) {
+	if indexing.IsBlade(uri) {
 		s.sendResponse(msg.ID, p.codeActionsOut(uri, analyzer.BladeIgnoreDiagnosticActions(uri, source, params, s.bladeCustom())))
 		return
 	}

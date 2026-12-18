@@ -3,8 +3,8 @@ package lsp
 import (
 	"os"
 
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
-	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
 
 func (s *Server) handleDocumentLink(msg *jsonRPCMessage) {
@@ -13,7 +13,7 @@ func (s *Server) handleDocumentLink(msg *jsonRPCMessage) {
 		return
 	}
 	uri := params.TextDocument.URI
-	if workspace.IsBlade(uri) {
+	if indexing.IsBlade(uri) {
 		s.sendResponse(msg.ID, []protocol.DocumentLink{})
 		return
 	}

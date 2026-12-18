@@ -6,8 +6,8 @@ import (
 
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
-	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
 
 // Requests on a Blade view run on its virtual PHP: the position is moved into
@@ -80,7 +80,7 @@ type bladeRequest struct {
 // to say.
 func (s *Server) phpRequest(uri string, pos protocol.Position) (bladeRequest, bool) {
 	source := s.getDocument(uri)
-	if !workspace.IsBlade(uri) {
+	if !indexing.IsBlade(uri) {
 		return bladeRequest{uri: uri, source: source, pos: pos}, true
 	}
 	in := s.viewVars(uri)
@@ -99,7 +99,7 @@ func (s *Server) phpRequest(uri string, pos protocol.Position) (bladeRequest, bo
 // phpDocument prepares a whole-document request, such as inlay hints.
 func (s *Server) phpDocument(uri string) bladeRequest {
 	source := s.getDocument(uri)
-	if !workspace.IsBlade(uri) {
+	if !indexing.IsBlade(uri) {
 		return bladeRequest{uri: uri, source: source}
 	}
 	in := s.viewVars(uri)

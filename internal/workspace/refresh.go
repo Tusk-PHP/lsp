@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 
 	"github.com/Tusk-PHP/lsp/internal/config"
@@ -49,18 +50,12 @@ func (e *ConfigError) Unwrap() error {
 	return e.Err
 }
 
-const composerManifest = "composer.json"
-
-var vendorStateFiles = []string{"composer.lock", "vendor/composer/installed.json"}
-
-var composerStateFiles = append([]string{composerManifest}, vendorStateFiles...)
-
 func (ws *Bootstrapped) ComposerStatePaths() []string {
-	return ws.rootPaths(composerStateFiles)
+	return ws.rootPaths(indexing.ComposerStateFiles)
 }
 
 func (ws *Bootstrapped) VendorStatePaths() []string {
-	return ws.rootPaths(vendorStateFiles)
+	return ws.rootPaths(indexing.VendorStateFiles)
 }
 
 func (ws *Bootstrapped) rootPaths(names []string) []string {
@@ -78,11 +73,11 @@ func (ws *Bootstrapped) ConfigPath() string {
 func (ws *Bootstrapped) WatchGlobs() []string {
 	containerGlobs := ws.Container.WatchGlobs()
 	laravelGlobs := frameworklaravel.WatchGlobs()
-	globs := make([]string, 0, len(phpSourceExtensions)+len(composerStateFiles)+1+len(containerGlobs)+len(laravelGlobs))
-	for _, ext := range phpSourceExtensions {
+	globs := make([]string, 0, len(indexing.SourceExtensions)+len(indexing.ComposerStateFiles)+1+len(containerGlobs)+len(laravelGlobs))
+	for _, ext := range indexing.SourceExtensions {
 		globs = append(globs, "**/*"+ext)
 	}
-	for _, name := range append(slices.Clone(composerStateFiles), config.FileName) {
+	for _, name := range append(slices.Clone(indexing.ComposerStateFiles), config.FileName) {
 		globs = append(globs, "**/"+name)
 	}
 	globs = append(globs, containerGlobs...)
@@ -95,7 +90,7 @@ func (ws *Bootstrapped) WatchGlobs() []string {
 func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 	var out Refreshed
 	var errs []error
-	manifest := filepath.Join(ws.RootPath, composerManifest)
+	manifest := filepath.Join(ws.RootPath, indexing.ComposerManifest)
 	configPath := ws.ConfigPath()
 	composerState := ws.ComposerStatePaths()
 	vendorState := ws.VendorStatePaths()
@@ -213,7 +208,7 @@ func (ws *Bootstrapped) NamesChanged(paths []string) {
 func (ws *Bootstrapped) applyConfig(cfg *config.Config, editorOwns func(path string) bool, out *Refreshed) error {
 	next := newSettings(cfg)
 	out.Config = cfg
-	if old := ws.current.Swap(next); scopeChanged(old.config, next.config) {
+	if old := ws.current.Swap(next); indexing.ScopeChanged(old.config, next.config) {
 		return ws.rescope(old, next, editorOwns, out)
 	}
 	return nil
@@ -231,7 +226,7 @@ func (r Refresh) editorOwns(path string) bool {
 }
 
 func (ws *Bootstrapped) sourcesAt(path string) ([]string, error) {
-	if IsPHPSource(path) {
+	if indexing.IsPHPSource(path) {
 		if !ws.walkerReaches(path) && !ws.IsVendorFile(symbols.PathToURI(path)) {
 			return nil, nil
 		}
@@ -275,7 +270,7 @@ func (ws *Bootstrapped) refreshFile(path, uri string) (changed bool, castDepende
 		}
 		castDependents = ws.RemoveFile(uri)
 		if !vendor {
-			ws.projectFiles.release(path)
+			ws.projectFiles.Release(path)
 		}
 		return true, castDependents, nil
 	}
@@ -288,7 +283,7 @@ func (ws *Bootstrapped) refreshFile(path, uri string) (changed bool, castDepende
 		ws.forgetProjectFile(uri)
 		return true, nil, nil
 	}
-	if !ws.Index.HasFile(uri) && !ws.projectFiles.admitCreated(path) {
+	if !ws.Index.HasFile(uri) && !ws.projectFiles.AdmitCreated(path) {
 		ws.ValidationExtensions.SetTruncated(true)
 		return false, nil, nil
 	}

@@ -1,15 +1,20 @@
-package workspace
+package indexing
 
-import "strings"
+import (
+	"path/filepath"
+	"strings"
+)
 
-// IsPHPSource reports whether a path or URI is PHP source the server reads:
+// SourceExtensions are the extensions of the PHP sources the server reads:
 // `.php` files and `.phtml` templates (Magento, Zend Framework and others keep
-// their views in .phtml). Matching ignores case.
-var phpSourceExtensions = []string{".php", ".phtml"}
+// their views in .phtml).
+var SourceExtensions = []string{".php", ".phtml"}
 
+// IsPHPSource reports whether a path or URI is PHP source the server reads,
+// by its extension (one of SourceExtensions). Matching ignores case.
 func IsPHPSource(path string) bool {
 	lower := strings.ToLower(path)
-	for _, ext := range phpSourceExtensions {
+	for _, ext := range SourceExtensions {
 		if strings.HasSuffix(lower, ext) {
 			return true
 		}
@@ -29,4 +34,12 @@ func IsTemplate(path string) bool {
 // PHP is read through a virtual document, and it declares no symbols.
 func IsBlade(path string) bool {
 	return strings.HasSuffix(strings.ToLower(path), ".blade.php")
+}
+
+// IsIDEHelperFile reports whether path is a file Laravel IDE Helper
+// generates. Its declarations only add to the real classes, so it is indexed
+// after every other project file.
+func IsIDEHelperFile(path string) bool {
+	base := filepath.Base(path)
+	return base == "_ide_helper_models.php" || base == "_ide_helper.php"
 }

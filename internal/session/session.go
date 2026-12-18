@@ -20,6 +20,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/hover"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/inlayhint"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/workspace"
@@ -238,13 +239,13 @@ func (s *Session) NativeFindings(uri, source string) []checks.Finding {
 func (s *Session) SourceFiles() []string {
 	var paths []string
 	for _, uri := range s.ws.Index.GetAllFileURIs() {
-		if path, err := symbols.URIToPath(uri); err == nil && workspace.IsPHPSource(path) {
+		if path, err := symbols.URIToPath(uri); err == nil && indexing.IsPHPSource(path) {
 			paths = append(paths, path)
 		}
 	}
 	// Blade views declare no symbols, but they are checked like the rest.
 	for _, uri := range s.ws.Index.TemplateFileURIs() {
-		if path, err := symbols.URIToPath(uri); err == nil && workspace.IsBlade(path) {
+		if path, err := symbols.URIToPath(uri); err == nil && indexing.IsBlade(path) {
 			paths = append(paths, path)
 		}
 	}

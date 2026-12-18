@@ -6,11 +6,11 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/session"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
-	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
 
 type DiagnosticsInput struct {
@@ -42,7 +42,7 @@ func (s *Service) projectDiagnostics(path string) (DiagnosticsOutput, error) {
 		if !filepath.IsAbs(absPath) {
 			absPath = filepath.Join(s.RootPath, relPath)
 		}
-		if !workspace.IsPHPSource(absPath) {
+		if !indexing.IsPHPSource(absPath) {
 			continue
 		}
 		data, err := textpos.ReadText(absPath)

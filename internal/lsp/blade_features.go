@@ -5,9 +5,9 @@ import (
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
-	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
 
 // Requests about Blade itself (directives, and the views, sections and stacks
@@ -60,7 +60,7 @@ func (s *Server) bladeCompletion(uri string, pos protocol.Position) ([]protocol.
 }
 
 func (s *Server) bladeHover(uri string, pos protocol.Position) (*protocol.Hover, bool) {
-	if s.session == nil || !workspace.IsBlade(uri) {
+	if s.session == nil || !indexing.IsBlade(uri) {
 		return nil, false
 	}
 	src := s.getDocument(uri)
@@ -78,7 +78,7 @@ func (s *Server) bladeHover(uri string, pos protocol.Position) (*protocol.Hover,
 }
 
 func (s *Server) bladeDefinition(uri string, pos protocol.Position) ([]protocol.Location, bool) {
-	if s.session == nil || !workspace.IsBlade(uri) {
+	if s.session == nil || !indexing.IsBlade(uri) {
 		return nil, false
 	}
 	src := s.getDocument(uri)

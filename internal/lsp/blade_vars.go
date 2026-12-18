@@ -5,10 +5,10 @@ import (
 
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
-	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
 
 // A Blade view's variables are those passed to it: by the PHP that renders
@@ -18,7 +18,7 @@ import (
 
 // viewVars returns what the Blade view at uri receives, typed.
 func (s *Server) viewVars(uri string) frameworklaravel.TypedInputs {
-	if s.session == nil || !workspace.IsBlade(uri) {
+	if s.session == nil || !indexing.IsBlade(uri) {
 		return frameworklaravel.TypedInputs{}
 	}
 	return s.session.ViewTypes().For(uri)

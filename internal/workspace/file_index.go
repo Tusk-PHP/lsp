@@ -1,6 +1,9 @@
 package workspace
 
-import "github.com/Tusk-PHP/lsp/internal/symbols"
+import (
+	"github.com/Tusk-PHP/lsp/internal/indexing"
+	"github.com/Tusk-PHP/lsp/internal/symbols"
+)
 
 // IndexFile indexes uri's new text source and re-analyses what it declares.
 // castDependents are the other model files whose attribute cast types were
@@ -8,13 +11,13 @@ import "github.com/Tusk-PHP/lsp/internal/symbols"
 // RefreshModels, in the background.
 func (ws *Bootstrapped) IndexFile(uri, source string) (castDependents []string) {
 	ws.ViewData.IndexFile(uri, source)
-	if IsBlade(uri) {
+	if indexing.IsBlade(uri) {
 		ws.Index.AddTemplateFile(uri)
 		return nil
 	}
 	tracked := false
 	var before []string
-	if path, err := symbols.URIToPath(uri); err == nil && IsIDEHelperFile(path) {
+	if path, err := symbols.URIToPath(uri); err == nil && indexing.IsIDEHelperFile(path) {
 		ws.Index.IndexIDEHelperFile(uri, source)
 	} else {
 		tracked = ws.castDependents.tracking()
@@ -31,7 +34,7 @@ func (ws *Bootstrapped) IndexFile(uri, source string) (castDependents []string) 
 }
 
 func (ws *Bootstrapped) updateFromTree(uri, source string) {
-	if path, err := symbols.URIToPath(uri); err != nil || !IsIDEHelperFile(path) {
+	if path, err := symbols.URIToPath(uri); err != nil || !indexing.IsIDEHelperFile(path) {
 		ws.UpdateFile(uri, source)
 		ws.ValidationExtensions.IndexFile(uri, source)
 		ws.ValidationHelpers.IndexFile(uri, source)

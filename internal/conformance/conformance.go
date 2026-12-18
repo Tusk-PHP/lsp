@@ -14,6 +14,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/completion"
 	"github.com/Tusk-PHP/lsp/internal/container"
 	"github.com/Tusk-PHP/lsp/internal/hover"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/php/lexer"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
@@ -103,7 +104,7 @@ func collectCorpus() ([]corpusEntry, error) {
 				}
 				return nil
 			}
-			if !strings.HasSuffix(path, ".php") || workspace.IsBlade(path) {
+			if !strings.HasSuffix(path, ".php") || indexing.IsBlade(path) {
 				return nil
 			}
 			if seen[path] {

@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/php/lexer"
 	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
@@ -15,7 +16,6 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/scope"
 	sourcectx "github.com/Tusk-PHP/lsp/internal/source"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
-	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
 
 func (a *Analyzer) FindReferences(uri, source string, pos protocol.Position) []protocol.Location {
@@ -292,7 +292,7 @@ func locationsIn(uri string, ranges []protocol.Range) []protocol.Location {
 
 func (a *Analyzer) templateOccurrences(r *resolve.Resolver, target referenceTarget, readDocument func(string) string, uri, source string) []protocol.Location {
 	templates := a.index.TemplateFileURIs()
-	if workspace.IsBlade(uri) {
+	if indexing.IsBlade(uri) {
 		locs := locationsIn(uri, a.occurrencesIn(r, target, uri, source))
 		templates = slices.DeleteFunc(templates, func(t string) bool { return t == uri })
 		return append(locs, a.otherTemplateOccurrences(r, target, readDocument, templates)...)

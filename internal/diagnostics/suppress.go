@@ -6,8 +6,8 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/checks"
 	"github.com/Tusk-PHP/lsp/internal/config"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
-	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
 
 func (p *Provider) dropSuppressed(cfg *config.Config, uri, source string, shared *checks.Shared, diags []Diagnostic) []Diagnostic {
@@ -30,7 +30,7 @@ func (p *Provider) dropSuppressed(cfg *config.Config, uri, source string, shared
 }
 
 func (p *Provider) sourceSuppressions(uri, source string, shared *checks.Shared) checks.Suppressions {
-	if workspace.IsBlade(uri) {
+	if indexing.IsBlade(uri) {
 		return bladeSuppressions(source, p.bladeCustom())
 	}
 	return checks.PHPSuppressions(source, shared)

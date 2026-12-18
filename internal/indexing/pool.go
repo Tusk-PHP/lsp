@@ -1,18 +1,18 @@
-package workspace
+package indexing
 
 import (
 	"runtime"
 	"sync"
 )
 
-// indexWorkers is how many goroutines read and parse files at once while
+// Workers is how many goroutines read and parse files at once while
 // indexing. Reading many small files is bound by the file system as much as
 // by the CPU, and more than about eight readers made it slower again.
-func indexWorkers() int {
+func Workers() int {
 	return min(runtime.GOMAXPROCS(0), 8)
 }
 
-// inOrder runs work submitted by walk on a few goroutines and the commits
+// InOrder runs work submitted by walk on a few goroutines and the commits
 // that work returns on the calling goroutine, in the order walk submitted
 // it. A work function reads and parses one file and must touch no state its
 // commit doesn't own; a commit puts the result in the index. At most a few
@@ -22,7 +22,7 @@ func indexWorkers() int {
 //
 // A panic in work or in a commit reaches the caller, after every worker has
 // stopped, as it would if the files were indexed one at a time.
-func inOrder(workers int, walk func(submit func(work func() (commit func())))) {
+func InOrder(workers int, walk func(submit func(work func() (commit func())))) {
 	if workers <= 1 {
 		walk(func(work func() func()) {
 			if commit := work(); commit != nil {

@@ -13,12 +13,12 @@ import (
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/strict"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
-	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
 
 type Provider struct {
@@ -138,7 +138,7 @@ func (p *Provider) analyze(uri, source string, withSaveRules bool) []Diagnostic 
 	cfg := p.settings.Load().cfg
 	var diags []Diagnostic
 	shared := &checks.Shared{}
-	if workspace.IsBlade(uri) {
+	if indexing.IsBlade(uri) {
 		// A Blade view is checked through the PHP it contains, and only what
 		// is found in that PHP is reported, at its place in the view.
 		in := p.ViewTypes.For(uri)
@@ -146,7 +146,7 @@ func (p *Provider) analyze(uri, source string, withSaveRules bool) []Diagnostic 
 		diags = toTemplate(doc, p.analyzeNative(cfg, uri, doc.PHP, shared, doc, !in.Complete))
 		diags = append(diags, p.analyzeBlade(cfg, source)...)
 	} else {
-		diags = p.analyzeNative(cfg, uri, source, shared, nil, workspace.IsTemplate(uri))
+		diags = p.analyzeNative(cfg, uri, source, shared, nil, indexing.IsTemplate(uri))
 	}
 	p.mu.RLock()
 	if cached, ok := p.toolResults[uri]; ok {
@@ -311,7 +311,7 @@ func (p *Provider) storeSavedLocked(uri, source string, diags []Diagnostic, unde
 // saveDiagnostics runs the rules that wait for a save.
 func (p *Provider) saveDiagnostics(cfg *config.Config, uri, source string, shared *checks.Shared) []Diagnostic {
 	var doc *blade.Document
-	if workspace.IsBlade(uri) {
+	if indexing.IsBlade(uri) {
 		doc = blade.CompileWith(source, blade.CompileOptions{Vars: p.ViewTypes.For(uri).BladeVars(), Custom: p.bladeCustom()})
 		source = doc.PHP
 	}

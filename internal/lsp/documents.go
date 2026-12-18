@@ -3,12 +3,12 @@ package lsp
 import (
 	"errors"
 
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 
 	"github.com/Tusk-PHP/lsp/internal/document"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
-	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
 
 func (s *Server) handleDidOpen(msg *jsonRPCMessage) {
@@ -94,7 +94,7 @@ func (s *Server) documentChanged(doc document.Snapshot) {
 // documents — composer.json, tsconfig.json, etc. — can be opened
 // without polluting the symbol index or generating diagnostics.
 func isPHPDocument(uri string) bool {
-	return workspace.IsPHPSource(uri)
+	return indexing.IsPHPSource(uri)
 }
 
 func (s *Server) handleDidClose(msg *jsonRPCMessage) {
@@ -160,7 +160,7 @@ func (s *Server) handleDidSave(msg *jsonRPCMessage) {
 		s.goSafe("diagnostics.RunTools", func() {
 			// PHPStan and Pint run on .php files only: Pint would reformat a
 			// template, and PHPStan doesn't analyse .phtml unless configured to.
-			if filePath, err := symbols.URIToPath(uri); err == nil && !workspace.IsTemplate(uri) && !s.analysis.RunTools(uri, filePath) {
+			if filePath, err := symbols.URIToPath(uri); err == nil && !indexing.IsTemplate(uri) && !s.analysis.RunTools(uri, filePath) {
 				return
 			}
 			doc, open := s.docs.Get(uri)
