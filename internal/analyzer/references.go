@@ -12,10 +12,146 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
+	"github.com/Tusk-PHP/lsp/internal/scope"
 	sourcectx "github.com/Tusk-PHP/lsp/internal/source"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
+
+func (a *Analyzer) FindReferences(uri, source string, pos protocol.Position) []protocol.Location {
+	return a.FindAllReferences(uri, source, pos, nil)
+}
+
+// FindAllReferences finds all occurrences of the symbol at the cursor across
+// the workspace. readDocument is used to read file contents; if nil, falls back
+// to reading from the index's stored file URIs via disk.
+func (a *Analyzer) FindAllReferences(uri, source string, pos protocol.Position, readDocument func(string) string) []protocol.Location {
+	return a.References(uri, source, pos, readDocument).Locations
+}
+
+// References is FindAllReferences with the sources the locations were found in.
+func (a *Analyzer) References(uri, source string, pos protocol.Position, readDocument func(string) string) References {
+	r := a.engine.ResolverFor(uri, source)
+	ctx := sourcectx.IndexedDocument(a.index, uri, source).NameAt(pos)
+	if ctx == nil || ctx.SymbolText == "" {
+		return References{}
+	}
+	if a.mayBeLocalVariable(ctx) {
+		if locs := a.findVariableReferences(uri, source, pos, ctx.SymbolText); locs != nil {
+			return References{Locations: locs}
+		}
+	}
+	sym := a.resolveSymbolAt(r, ctx, source)
+	if sym == nil || symbols.IsBuiltin(sym) {
+		return References{}
+	}
+	refs := a.findSymbolOccurrences(r, sym, readDocument, uri, source)
+	refs.Locations = append(refs.Locations, a.diMentions(sym)...)
+	return refs
+}
+
+// resolveSymbolAtCursor resolves the word at cursor to a Symbol, handling
+// member access chains, use imports, and namespace resolution.
+func (a *Analyzer) resolveSymbolAt(r *resolve.Resolver, ctx *sourcectx.NameContext, source string) *symbols.Symbol {
+	if ctx == nil || ctx.SymbolText == "" {
+		return nil
+	}
+	if ctx.Callback != nil {
+		_, method := callbackMethod(r, ctx)
+		return method
+	}
+	word, file, pos := ctx.SymbolText, ctx.File, ctx.Position
+	if file != nil {
+		if owner, trait, method, ok := file.TraitRuleMethodAt(pos.Line, pos.Character); ok {
+			if trait != "" {
+				trait = r.ResolveClassName(trait, file)
+			}
+			return a.index.TraitRuleMethod(owner, trait, method)
+		}
+	}
+
+	// Check for member access context (->method or ::method).
+	// W1 guard: if we're in an access chain but can't resolve the receiver or
+	// the member, return nil — do not fall through to name-based lookups that
+	// would match unrelated symbols across the project.
+	if ctx.AccessKind != sourcectx.AccessNone {
+		owner := r.ReceiverTypeAt(source, pos, file)
+		if owner.BaseFQN() == "" {
+			return nil
+		}
+		return r.AccessedMemberOn(owner, word, ctx.MemberAccess())
+	}
+	if ctx.FunctionCall {
+		return r.CalledFunction(word, file.NamespaceAt(pos.Line, pos.Character))
+	}
+
+	if member := a.index.MemberDeclaredAt(ctx.URI, pos, word); member != nil {
+		return member
+	}
+
+	// Check if it's a class property declaration ($name on a property line)
+	if strings.HasPrefix(word, "$") {
+		bare := strings.TrimPrefix(word, "$")
+		classFQN := resolve.FindEnclosingClass(file, pos)
+		if classFQN != "" {
+			if sym := a.index.Lookup(classFQN + "::" + word); sym != nil {
+				return sym
+			}
+			if sym := a.index.Lookup(classFQN + "::" + bare); sym != nil && sym.Kind == symbols.KindProperty {
+				return sym
+			}
+		}
+	}
+
+	// Check if we're on a member declaration inside the enclosing type.
+	if ctx.EnclosingFQN != "" {
+		if sym := a.index.Lookup(ctx.EnclosingFQN + "::" + word); sym != nil {
+			return sym
+		}
+		if strings.HasPrefix(word, "$") {
+			if sym := a.index.Lookup(ctx.EnclosingFQN + "::" + strings.TrimPrefix(word, "$")); sym != nil {
+				return sym
+			}
+		} else if alias := a.traitAliasIn(ctx.EnclosingFQN, word); alias != nil {
+			return alias
+		}
+	}
+
+	// Try resolving as a class/interface/enum/trait name
+	if sym := a.index.Lookup(r.ResolveClassName(word, file)); sym != nil {
+		return sym
+	}
+
+	// Try direct lookup
+	if sym := a.index.Lookup(word); sym != nil {
+		return sym
+	}
+
+	return a.index.LookupStandalone(word, ctx.EnclosingFQN)
+}
+
+func (a *Analyzer) traitAliasIn(classFQN, name string) *symbols.Symbol {
+	for _, member := range a.index.TraitMembers(classFQN) {
+		if member.AliasOf != nil && strings.EqualFold(member.Name, name) {
+			return member
+		}
+	}
+	return nil
+}
+
+// findVariableReferences finds all occurrences of a variable within its enclosing function scope.
+func (a *Analyzer) findVariableReferences(uri, source string, pos protocol.Position, varName string) []protocol.Location {
+	doc := scope.Collect(source)
+	binding := doc.BindingAt(pos)
+	if binding == nil || binding.Name != varName {
+		return nil
+	}
+	var locs []protocol.Location
+	for _, occurrence := range doc.Occurrences(binding) {
+		locs = append(locs, protocol.Location{URI: uri, Range: occurrence.Range})
+	}
+	return locs
+}
 
 // findSymbolOccurrences finds the references to sym, and to the members of
 // its family (symbols.MemberFamily), in every indexed file and in the PHP of

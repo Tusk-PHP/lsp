@@ -215,3 +215,69 @@ class Notifier {
 		t.Fatalf("send() on what the container makes goes to Mailer::send, got %+v", loc)
 	}
 }
+
+func TestImplementationSkipsAbstractAndConcreteMembers(t *testing.T) {
+	source := `<?php
+namespace App;
+interface Shape { public function area(): float; }
+abstract class Polygon implements Shape { abstract public function area(): float; }
+class Square extends Polygon { public function area(): float { return 1.0; } }
+class Circle implements Shape { public function area(): float { return 2.0; } }
+`
+	uri := "file:///shapes.php"
+	a, _ := setupRenameAnalyzer(map[string]string{uri: source})
+
+	locs := a.FindImplementation(uri, source, positionOf(t, source, "area(): float; }\nabstract"))
+	lines := map[int]bool{}
+	for _, l := range locs {
+		lines[l.Range.Start.Line] = true
+	}
+	if len(locs) != 2 || !lines[4] || !lines[5] {
+		t.Errorf("Shape::area implementations = %+v, want Square's and Circle's, not the abstract Polygon's", locs)
+	}
+
+	if got := a.FindImplementation(uri, source, positionOf(t, source, "area(): float { return 2.0")); got != nil {
+		t.Errorf("a concrete class's method has no implementations, got %+v", got)
+	}
+	if got := a.FindImplementation(uri, source, protocol.Position{Line: 0, Character: 5}); got != nil {
+		t.Errorf("nothing under the cursor, got %+v", got)
+	}
+	unknown := "<?php\nUnknownThing::run();\n"
+	if got := a.FindImplementation("file:///unknown.php", unknown, positionOf(t, unknown, "UnknownThing")); got != nil {
+		t.Errorf("an unknown class has no implementations, got %+v", got)
+	}
+}
+
+func TestTypeDefinitionOfNamesAndMembers(t *testing.T) {
+	source := `<?php
+namespace App;
+enum Status { case Paid; }
+class Invoice {
+    const PREFIX = 'INV';
+    public function status(): Status { return Status::Paid; }
+}
+function run(Invoice $invoice, $unknown) {
+    $invoice->status();
+    $unknown->status();
+    echo Invoice::PREFIX;
+}
+`
+	uri := "file:///invoice.php"
+	a, _ := setupRenameAnalyzer(map[string]string{uri: source})
+
+	for needle, line := range map[string]int{"Status::Paid": 2, "Invoice $invoice": 3} {
+		locs := a.FindTypeDefinition(uri, source, positionOf(t, source, needle))
+		if len(locs) != 1 || locs[0].URI != uri || locs[0].Range.Start.Line != line {
+			t.Errorf("%s: type definition = %+v, want line %d", needle, locs, line)
+		}
+	}
+	if locs := a.FindTypeDefinition(uri, source, positionOf(t, source, "status();\n    $unknown")); len(locs) != 1 || locs[0].Range.Start.Line != 2 {
+		t.Errorf("$invoice->status(): type definition = %+v, want the Status enum", locs)
+	}
+	// An unresolved receiver and a class constant have no type to go to.
+	for _, needle := range []string{"status();\n    echo", "PREFIX;"} {
+		if locs := a.FindTypeDefinition(uri, source, positionOf(t, source, needle)); locs != nil {
+			t.Errorf("%q: expected no type definition, got %+v", needle, locs)
+		}
+	}
+}
