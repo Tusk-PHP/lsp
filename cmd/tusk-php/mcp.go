@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 
 	"github.com/Tusk-PHP/lsp/internal/mcpserver"
 )
@@ -44,6 +45,9 @@ func runMCP(args []string) {
 		logger.Error("failed to initialize MCP server", "error", err)
 		os.Exit(1)
 	}
+	// Building the index allocates several times what it keeps: hand the
+	// difference back to the operating system now rather than gradually.
+	debug.FreeOSMemory()
 	if err := svc.Run(context.Background()); err != nil {
 		logger.Error("MCP server stopped with error", "error", err)
 		os.Exit(1)
