@@ -464,11 +464,12 @@ func (idx *Index) entryFor(source string, src SymbolSource) (indexedText, diskSo
 func declarationsOf(uri, source string, file *parser.FileNode, indexed *indexedText, disk *diskSource) []*Symbol {
 	indexed.grammar, disk.grammar = file.Grammar, file.Grammar
 	indexed.clean, disk.clean = file.Clean, file.Clean
+	decls := fileDeclarations(uri, file)
 	if indexed.from == SourceVendor {
-		file.Detach()
+		detach(decls)
 		disk.words = newWordFilter(source)
 	}
-	return fileDeclarations(uri, file)
+	return decls
 }
 
 func (idx *Index) replaceFileLocked(uri string, indexed indexedText, disk diskSource, decls []*Symbol) {
