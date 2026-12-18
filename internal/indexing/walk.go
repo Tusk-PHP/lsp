@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 
 	"github.com/Tusk-PHP/lsp/internal/config"
 )
@@ -83,4 +84,124 @@ func Scope(root string, exclude Exclude, limit int) (paths []string, counted int
 // files are indexed.
 func ScopeChanged(old, cfg *config.Config) bool {
 	return old.MaxIndexFiles != cfg.MaxIndexFiles || !slices.Equal(old.ExcludePaths, cfg.ExcludePaths)
+}
+
+// WalkFiles calls visit for every entry under root that isn't a directory,
+// in the order filepath.WalkDir would, and like it follows no symbolic link,
+// root included. Directories are listed on up to workers goroutines ahead of
+// the visit, so a walk over many small directories (a vendor tree) isn't
+// held up by one read of a directory at a time; visit still runs on the
+// caller, one entry at a time. A directory that can't be read is skipped,
+// keeping whatever entries it gave.
+func WalkFiles(root string, workers int, visit func(path string, d fs.DirEntry)) {
+	if workers <= 1 {
+		_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				visit(path, d)
+			}
+			return nil
+		})
+		return
+	}
+	info, err := os.Lstat(root)
+	if err != nil {
+		return
+	}
+	if !info.IsDir() {
+		visit(root, fs.FileInfoToDirEntry(info))
+		return
+	}
+
+	l := &lister{}
+	l.ready = sync.NewCond(&l.mu)
+	for range workers {
+		go l.work()
+	}
+	defer l.stop()
+
+	top := &listing{path: root, done: make(chan struct{})}
+	l.push([]*listing{top})
+	var walk func(dir *listing)
+	walk = func(dir *listing) {
+		<-dir.done
+		for i, entry := range dir.entries {
+			if sub := dir.subdirs[i]; sub != nil {
+				walk(sub)
+				dir.subdirs[i] = nil
+				continue
+			}
+			visit(filepath.Join(dir.path, entry.Name()), entry)
+		}
+	}
+	walk(top)
+}
+
+// A listing is one directory of a WalkFiles walk: its entries, sorted by
+// name, and for each entry that is a directory the listing of it. done is
+// closed once they are filled in.
+type listing struct {
+	path    string
+	entries []fs.DirEntry
+	subdirs []*listing
+	done    chan struct{}
+}
+
+// A lister lists the directories queued on it on a few goroutines. Queued
+// directories are taken last in, first out, and a directory's
+// subdirectories are queued with the first on top, so listing runs ahead of
+// a walk in the order the walk reaches them.
+type lister struct {
+	mu      sync.Mutex
+	ready   *sync.Cond
+	queue   []*listing
+	stopped bool
+}
+
+func (l *lister) push(dirs []*listing) {
+	l.mu.Lock()
+	for i := len(dirs) - 1; i >= 0; i-- {
+		l.queue = append(l.queue, dirs[i])
+	}
+	l.mu.Unlock()
+	l.ready.Broadcast()
+}
+
+func (l *lister) stop() {
+	l.mu.Lock()
+	l.stopped = true
+	l.queue = nil
+	l.mu.Unlock()
+	l.ready.Broadcast()
+}
+
+func (l *lister) work() {
+	for {
+		l.mu.Lock()
+		for len(l.queue) == 0 && !l.stopped {
+			l.ready.Wait()
+		}
+		if l.stopped {
+			l.mu.Unlock()
+			return
+		}
+		dir := l.queue[len(l.queue)-1]
+		l.queue[len(l.queue)-1] = nil
+		l.queue = l.queue[:len(l.queue)-1]
+		l.mu.Unlock()
+
+		dir.entries, _ = os.ReadDir(dir.path)
+		dir.subdirs = make([]*listing, len(dir.entries))
+		var subdirs []*listing
+		for i, entry := range dir.entries {
+			if entry.IsDir() {
+				sub := &listing{path: filepath.Join(dir.path, entry.Name()), done: make(chan struct{})}
+				dir.subdirs[i] = sub
+				subdirs = append(subdirs, sub)
+			}
+		}
+		close(dir.done)
+		if len(subdirs) > 0 {
+			l.push(subdirs)
+		}
+	}
 }

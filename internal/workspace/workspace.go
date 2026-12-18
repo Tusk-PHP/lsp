@@ -431,11 +431,10 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 					return func() { ws.Index.CommitFile(prepared) }
 				})
 			case entry.IsVendor:
-				_ = filepath.WalkDir(entry.Path, func(path string, d fs.DirEntry, err error) error {
-					if err == nil && !d.IsDir() && strings.HasSuffix(path, ".php") {
+				indexing.WalkFiles(entry.Path, indexing.Workers(), func(path string, _ fs.DirEntry) {
+					if strings.HasSuffix(path, ".php") {
 						indexVendorFile(path)
 					}
-					return nil
 				})
 			}
 		}
