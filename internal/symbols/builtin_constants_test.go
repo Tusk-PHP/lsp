@@ -17,10 +17,10 @@ func TestPHPsGlobalConstantsAreBuiltinSymbols(t *testing.T) {
 	if eol == nil || eol.Kind != KindConstant || eol.Source != SourceBuiltin || eol.Type != "string" {
 		t.Fatalf("PHP_EOL: %+v", eol)
 	}
-	if eol.Value != "" {
-		t.Errorf("PHP_EOL's value depends on the platform, so none is given: %q", eol.Value)
+	if eol.Value() != "" {
+		t.Errorf("PHP_EOL's value depends on the platform, so none is given: %q", eol.Value())
 	}
-	if max := idx.Lookup("PHP_INT_MAX"); max == nil || max.Type != "int" || max.Value != "9223372036854775807" {
+	if max := idx.Lookup("PHP_INT_MAX"); max == nil || max.Type != "int" || max.Value() != "9223372036854775807" {
 		t.Errorf("PHP_INT_MAX: %+v", max)
 	}
 	if got := idx.LookupByName("PHP_EOL"); len(got) != 1 {
@@ -50,7 +50,7 @@ func TestBuiltinConstantsFollowThePHPVersion(t *testing.T) {
 
 func TestNamespacedBuiltinConstants(t *testing.T) {
 	sym := builtinIndex("8.4").Lookup(`Dom\INDEX_SIZE_ERR`)
-	if sym == nil || sym.Name != "INDEX_SIZE_ERR" || sym.Value != "1" {
+	if sym == nil || sym.Name != "INDEX_SIZE_ERR" || sym.Value() != "1" {
 		t.Fatalf(`Dom\INDEX_SIZE_ERR: %+v`, sym)
 	}
 	if builtinIndex("8.3").Lookup(`Dom\INDEX_SIZE_ERR`) != nil {
@@ -65,7 +65,7 @@ func TestOnlyPECLExtensionConstantsNeedTheExtension(t *testing.T) {
 	if builtinIndex("8.4", "brotli").Lookup("BROTLI_COMPRESS_LEVEL_DEFAULT") == nil {
 		t.Error("BROTLI_COMPRESS_LEVEL_DEFAULT is present with ext-brotli")
 	}
-	if sym := builtinIndex("8.4").Lookup("IMG_PNG"); sym == nil || sym.Value != "4" {
+	if sym := builtinIndex("8.4").Lookup("IMG_PNG"); sym == nil || sym.Value() != "4" {
 		t.Errorf("gd ships with PHP's source, so IMG_PNG needs no extension in the profile: %+v", sym)
 	}
 	if builtinIndex("8.4").Lookup("CURLOPT_URL") == nil {
@@ -76,7 +76,7 @@ func TestOnlyPECLExtensionConstantsNeedTheExtension(t *testing.T) {
 func TestABuiltinConstantWhoseTypeChangedHasEveryType(t *testing.T) {
 	for _, name := range []string{"PHP_DEBUG", "PHP_ZTS"} {
 		sym := builtinIndex("8.4").Lookup(name)
-		if sym == nil || sym.Type != "bool|int" || sym.Value != "" {
+		if sym == nil || sym.Type != "bool|int" || sym.Value() != "" {
 			t.Errorf("%s is an int before PHP 8.4 and a bool since, and its value depends on the build: %+v", name, sym)
 		}
 	}
@@ -145,11 +145,11 @@ func TestReplacingBuiltinsLooksConstantsUpForTheNewProfile(t *testing.T) {
 func TestABuiltinConstantWhoseValueDiffersBetweenPlatformsHasNone(t *testing.T) {
 	idx := builtinIndex("8.4")
 	for _, name := range []string{"AF_INET6", "SIGBUS", "LC_ALL", "ICONV_IMPL"} {
-		if sym := idx.Lookup(name); sym == nil || sym.Type == "" || sym.Value != "" {
+		if sym := idx.Lookup(name); sym == nil || sym.Type == "" || sym.Value() != "" {
 			t.Errorf("%s differs between Linux, macOS and Windows, so it keeps its type and has no value: %+v", name, sym)
 		}
 	}
-	if sym := idx.Lookup("SIGKILL"); sym == nil || sym.Value != "9" {
+	if sym := idx.Lookup("SIGKILL"); sym == nil || sym.Value() != "9" {
 		t.Errorf("SIGKILL is 9 wherever pcntl exists; Windows has no pcntl, which doesn't make it disagree: %+v", sym)
 	}
 }

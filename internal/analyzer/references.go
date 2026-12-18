@@ -132,7 +132,7 @@ func (a *Analyzer) resolveSymbolAt(r *resolve.Resolver, ctx *sourcectx.NameConte
 
 func (a *Analyzer) traitAliasIn(classFQN, name string) *symbols.Symbol {
 	for _, member := range a.index.TraitMembers(classFQN) {
-		if member.AliasOf != nil && strings.EqualFold(member.Name, name) {
+		if member.AliasOf() != nil && strings.EqualFold(member.Name, name) {
 			return member
 		}
 	}

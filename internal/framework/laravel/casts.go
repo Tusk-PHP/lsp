@@ -112,7 +112,7 @@ func (t *castTyping) classCastType(class string, args []string, depth int) resol
 	if sym.Kind == symbols.KindEnum {
 		return resolve.ResolvedType{FQN: class}
 	}
-	if castUsing := method(t.r.Index, class, "castUsing"); castUsing != nil && castUsing.IsStatic {
+	if castUsing := method(t.r.Index, class, "castUsing"); castUsing != nil && castUsing.IsStatic() {
 		return t.casterType(castUsing, args, depth)
 	}
 	if t.r.Index.IsSubtypeOf(class, castsInboundInterface) {

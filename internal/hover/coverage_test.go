@@ -160,7 +160,7 @@ func TestFormatHoverMethod(t *testing.T) {
 		FQN:        "App\\Service::handle",
 		Kind:       symbols.KindMethod,
 		ParentFQN:  "App\\Service",
-		Visibility: "public",
+		Visibility: symbols.VisibilityPublic,
 		ReturnType: "string",
 		Params:     []symbols.ParamInfo{{Name: "$name", Type: "string"}},
 		DocComment: "/** Handle the request. */",
@@ -181,7 +181,7 @@ func TestFormatHoverProperty(t *testing.T) {
 		FQN:        "App\\Service::$name",
 		Kind:       symbols.KindProperty,
 		ParentFQN:  "App\\Service",
-		Visibility: "public",
+		Visibility: symbols.VisibilityPublic,
 		Type:       "string",
 	}
 	content := p.formatHover(sym)
@@ -196,11 +196,11 @@ func TestFormatHoverProperty(t *testing.T) {
 func TestFormatHoverClass(t *testing.T) {
 	p := setupCoverageHover()
 	sym := &symbols.Symbol{
-		Name:    "Service",
-		FQN:     "App\\Service",
-		Kind:    symbols.KindClass,
-		Extends: "Illuminate\\Database\\Eloquent\\Model",
+		Name: "Service",
+		FQN:  "App\\Service",
+		Kind: symbols.KindClass,
 	}
+	sym.SetExtends("Illuminate\\Database\\Eloquent\\Model")
 	content := p.formatHover(sym)
 	if !strings.Contains(content, "Service") {
 		t.Errorf("expected class name, got: %s", content)
@@ -210,9 +210,9 @@ func TestFormatHoverClass(t *testing.T) {
 func TestFormatHoverAttributesWithArguments(t *testing.T) {
 	p := setupCoverageHover()
 	sym := &symbols.Symbol{
-		Name: "$id", FQN: "App\\Service::$id", Kind: symbols.KindProperty, ParentFQN: "App\\Service", Visibility: "public", Type: "int",
-		Attributes: []symbols.Attribute{{Name: "ORM\\Column", Args: parser.AttributeArgs{{Value: "'id'"}, {Name: "type", Value: "'integer'"}}}, {Name: "ORM\\Id"}},
+		Name: "$id", FQN: "App\\Service::$id", Kind: symbols.KindProperty, ParentFQN: "App\\Service", Visibility: symbols.VisibilityPublic, Type: "int",
 	}
+	sym.SetAttributes([]symbols.Attribute{{Name: "ORM\\Column", Args: parser.AttributeArgs{{Value: "'id'"}, {Name: "type", Value: "'integer'"}}}, {Name: "ORM\\Id"}})
 	if content := p.formatHover(sym); !strings.Contains(content, "#[ORM\\Column('id', type: 'integer')]\n#[ORM\\Id]\n") {
 		t.Errorf("got %s", content)
 	}

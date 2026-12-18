@@ -136,22 +136,22 @@ func WithoutAlias(name string) string {
 }
 
 func IsRelationProperty(m *symbols.Symbol) bool {
-	return m.Kind == symbols.KindProperty && m.IsVirtual && strings.HasSuffix(m.DocComment, RelationDocSuffix)
+	return m.Kind == symbols.KindProperty && m.IsVirtual() && strings.HasSuffix(m.DocComment, RelationDocSuffix)
 }
 
 func IsColumnProperty(m *symbols.Symbol) bool {
 	if m.Kind != symbols.KindProperty {
 		return false
 	}
-	return !m.IsVirtual || !strings.HasSuffix(m.DocComment, RelationDocSuffix) && !strings.HasPrefix(m.DocComment, AccessorDocPrefix)
+	return !m.IsVirtual() || !strings.HasSuffix(m.DocComment, RelationDocSuffix) && !strings.HasPrefix(m.DocComment, AccessorDocPrefix)
 }
 
 func IsDBColumnProperty(m *symbols.Symbol) bool {
-	return m.Kind == symbols.KindProperty && m.IsVirtual && IsColumnProperty(m)
+	return m.Kind == symbols.KindProperty && m.IsVirtual() && IsColumnProperty(m)
 }
 
 func IsLiveDBColumnProperty(m *symbols.Symbol) bool {
-	return m.Kind == symbols.KindProperty && m.IsVirtual && strings.HasPrefix(m.DocComment, DatabaseColumnDoc)
+	return m.Kind == symbols.KindProperty && m.IsVirtual() && strings.HasPrefix(m.DocComment, DatabaseColumnDoc)
 }
 
 // RelatedModel returns the model a relation of model points to: the item

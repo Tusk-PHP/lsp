@@ -12,7 +12,7 @@ type traitAlias struct {
 	trait      string
 	method     string
 	alias      string
-	visibility string
+	visibility Visibility
 	final      bool
 }
 
@@ -35,7 +35,7 @@ func newTraitRules(owner string, adaptations parser.TraitAdaptations, resolve fu
 	}
 	rules.aliases = make([]traitAlias, 0, len(adaptations.Aliases))
 	for _, a := range adaptations.Aliases {
-		alias := traitAlias{method: a.Method, alias: a.Alias, visibility: a.Visibility, final: a.Final}
+		alias := traitAlias{method: a.Method, alias: a.Alias, visibility: VisibilityOf(a.Visibility), final: a.Final}
 		if a.Trait != "" {
 			alias.trait = resolve(a.Trait)
 		}
@@ -46,7 +46,7 @@ func newTraitRules(owner string, adaptations parser.TraitAdaptations, resolve fu
 
 func (idx *Index) traitRulesLocked(fqn string) *traitRules {
 	if sym := idx.symbols[fqn]; sym != nil {
-		return sym.traitRules
+		return sym.traitRules()
 	}
 	return nil
 }
@@ -86,29 +86,30 @@ func (r *traitRules) aliasOf(a traitAlias, method *Symbol) *Symbol {
 	renamed.Name = a.alias
 	renamed.FQN = r.owner + "::" + a.alias
 	renamed.ParentFQN = r.owner
-	renamed.AliasOf = method
+	renamed.SetAliasOf(method)
 	return &renamed
 }
 
 func (a traitAlias) modified(method *Symbol) *Symbol {
 	visibility := method.Visibility
-	if a.visibility != "" {
+	if a.visibility != VisibilityNone {
 		visibility = a.visibility
 	}
-	final := method.IsFinal || a.final
-	if visibility == method.Visibility && final == method.IsFinal {
+	final := method.IsFinal() || a.final
+	if visibility == method.Visibility && final == method.IsFinal() {
 		return method
 	}
 	copied := *method
-	copied.Visibility, copied.IsFinal = visibility, final
+	copied.Visibility = visibility
+	copied.Flags.Set(FlagFinal, final)
 	return &copied
 }
 
 func (idx *Index) traitAliasLocked(owner *Symbol, name string) (traitAlias, *Symbol) {
-	if owner.traitRules == nil {
+	if owner.traitRules() == nil {
 		return traitAlias{}, nil
 	}
-	for _, a := range owner.traitRules.aliases {
+	for _, a := range owner.traitRules().aliases {
 		if !EqualFold(a.alias, name) {
 			continue
 		}

@@ -68,7 +68,7 @@ $b = new class extends Dep {};
 				}
 			}
 			for fqn, extends := range map[string]string{`A\Foo`: `X\Dep`, `B\Bar`: `B\Dep`} {
-				if sym := idx.Lookup(fqn); sym == nil || sym.Extends != extends {
+				if sym := idx.Lookup(fqn); sym == nil || sym.Extends() != extends {
 					t.Errorf("%s extends %+v, want %q: imports hold only in their own namespace", fqn, sym, extends)
 				}
 			}
@@ -81,7 +81,7 @@ $b = new class extends Dep {};
 			anonymous := map[string]string{}
 			for _, sym := range idx.fileSymbols["file:///multi.php"] {
 				if sym.Kind == KindClass && sym.Name == "class@anonymous" {
-					anonymous[namespaceForFQN(sym.FQN)] = sym.Extends
+					anonymous[namespaceForFQN(sym.FQN)] = sym.Extends()
 				}
 			}
 			if anonymous["A"] != `X\Dep` || anonymous["B"] != `B\Dep` || len(anonymous) != 2 {
@@ -109,7 +109,7 @@ const CG = 1;
 			t.Errorf("Lookup(%q) = %+v, want a symbol of kind %v", fqn, sym, kind)
 		}
 	}
-	if sym := idx.Lookup("G"); sym == nil || sym.Extends != `X\Dep` {
+	if sym := idx.Lookup("G"); sym == nil || sym.Extends() != `X\Dep` {
 		t.Errorf("G = %+v, want it to extend X\\Dep through the global block's import", sym)
 	}
 }
@@ -134,7 +134,7 @@ class Invoice {
 }
 }
 `)
-	if sym := idx.Lookup(`App\Models\User::$id`); sym == nil || !sym.IsVirtual {
+	if sym := idx.Lookup(`App\Models\User::$id`); sym == nil || !sym.IsVirtual() {
 		t.Errorf("App\\Models\\User::$id = %+v, want the helper's virtual property", sym)
 	}
 	if sym := idx.Lookup(`App\Billing\Invoice::$total`); sym == nil || sym.Type != `Money\Money` {

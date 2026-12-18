@@ -280,7 +280,7 @@ func Document(in Input) *Dump {
 
 		for _, m := range members {
 			entry := buildMemberEntry(m)
-			if m.IsVirtual {
+			if m.IsVirtual() {
 				sec.InferredMembers = append(sec.InferredMembers, entry)
 			} else {
 				sec.DeclaredMembers = append(sec.DeclaredMembers, entry)
@@ -352,12 +352,12 @@ func buildSymbolSection(sym *symbols.Symbol, idx *symbols.Index) *SymbolSection 
 		Line: sym.Range.Start.Line,
 	}
 
-	if sym.Extends != "" {
-		ref := resolveRef(sym.Extends, idx)
+	if sym.Extends() != "" {
+		ref := resolveRef(sym.Extends(), idx)
 		sec.Extends = &ref
 	}
 
-	for _, impl := range sym.Implements {
+	for _, impl := range sym.Implements() {
 		sec.Implements = append(sec.Implements, resolveRef(impl, idx))
 	}
 
@@ -395,12 +395,12 @@ func buildMemberEntry(sym *symbols.Symbol) MemberEntry {
 		ReturnType: sym.ReturnType,
 		DocComment: sym.DocComment,
 		Line:       sym.Range.Start.Line,
-		IsVirtual:  sym.IsVirtual,
+		IsVirtual:  sym.IsVirtual(),
 	}
 	for _, p := range sym.Params {
 		e.Params = append(e.Params, formatParam(p))
 	}
-	if sym.IsVirtual {
+	if sym.IsVirtual() {
 		e.FidelityNote = collectionFidelityNote(sym)
 	}
 	return e
@@ -457,16 +457,16 @@ func buildReferenceEdges(primary *symbols.Symbol, members []*symbols.Symbol, idx
 	}
 
 	// Extends and implements edges from the symbol.
-	if primary.Extends != "" {
-		addEdge(RefEdgeExtends, primary.Extends, "")
+	if primary.Extends() != "" {
+		addEdge(RefEdgeExtends, primary.Extends(), "")
 	}
-	for _, impl := range primary.Implements {
+	for _, impl := range primary.Implements() {
 		addEdge(RefEdgeImplements, impl, "")
 	}
 
 	// Member-level edges.
 	for _, m := range members {
-		if m.IsVirtual {
+		if m.IsVirtual() {
 			continue // virtual members are display-only, not structural edges
 		}
 		switch m.Kind {

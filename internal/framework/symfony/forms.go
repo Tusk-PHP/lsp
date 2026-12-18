@@ -153,7 +153,7 @@ func (f *FormTypes) classChain(fqn string) []formClass {
 			break
 		}
 		chain = append(chain, f.file(sym.URI)[symbols.FoldName(sym.FQN)])
-		c = strings.TrimPrefix(sym.Extends, `\`)
+		c = strings.TrimPrefix(sym.Extends(), `\`)
 	}
 	return chain
 }
@@ -170,7 +170,7 @@ func (f *FormTypes) extensionsByType() map[string][]string {
 	extensions = make(map[string][]string)
 	for _, ext := range f.index.Implementations(formExtensionFQN) {
 		sym := f.index.Lookup(ext)
-		if sym == nil || sym.Kind != symbols.KindClass || sym.IsAbstract {
+		if sym == nil || sym.Kind != symbols.KindClass || sym.IsAbstract() {
 			continue
 		}
 		for _, c := range f.classChain(ext) {

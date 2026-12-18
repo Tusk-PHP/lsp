@@ -100,8 +100,8 @@ func TestAliasesResolveInGlobalNamespace(t *testing.T) {
 			t.Errorf("alias %s not resolved", alias)
 			continue
 		}
-		if sym.Extends != target {
-			t.Errorf("alias %s extends %q, want %q", alias, sym.Extends, target)
+		if sym.Extends() != target {
+			t.Errorf("alias %s extends %q, want %q", alias, sym.Extends(), target)
 		}
 	}
 	// Go to definition leads to the class the alias stands for.

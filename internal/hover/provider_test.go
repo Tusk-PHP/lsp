@@ -581,8 +581,8 @@ func TestHoverShowsAPreviewOfAHugeConstantValue(t *testing.T) {
 	if sym == nil {
 		t.Fatal("expected constant to be indexed")
 	}
-	if !strings.HasSuffix(sym.Value, "'ext4999'=>['type/sub4999',\"it's {$i}\"],]") {
-		t.Fatalf("the stored value must stay complete, ends with %q", sym.Value[max(0, len(sym.Value)-60):])
+	if !strings.HasSuffix(sym.Value(), "'ext4999'=>['type/sub4999',\"it's {$i}\"],]") {
+		t.Fatalf("the stored value must stay complete, ends with %q", sym.Value()[max(0, len(sym.Value())-60):])
 	}
 	content := p.formatHover(sym)
 	want := "const MAP = ['ext0'=>['type/sub0',\"it's {$i}\"],'ext1'=>['type/sub1',\"it's {$i}\"],'ext2'=>['type/sub2',\"it's {$i}\"],'ext3'=>['type/sub3',\"it's {$i}\"],'ext4'=>['type/sub4',…]]"

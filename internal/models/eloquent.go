@@ -64,11 +64,10 @@ func injectEloquentStaticMethods(index *symbols.Index, model *symbols.Symbol) {
 			FQN:        model.FQN + "::" + m.name,
 			Kind:       symbols.KindMethod,
 			URI:        model.URI,
-			Visibility: "public",
-			IsStatic:   true,
+			Visibility: symbols.VisibilityPublic,
+			Flags:      symbols.FlagStatic | symbols.FlagVirtual,
 			ReturnType: retType,
 			Params:     m.params,
-			IsVirtual:  true,
 			DocComment: "Eloquent query builder method",
 		})
 	}
@@ -262,9 +261,9 @@ func analyzeModelSource(index *symbols.Index, model *symbols.Symbol, source mode
 				FQN:        model.FQN + "::" + propName,
 				Kind:       symbols.KindProperty,
 				URI:        model.URI,
-				Visibility: "public",
+				Visibility: symbols.VisibilityPublic,
 				Type:       source.resolve(retType),
-				IsVirtual:  true,
+				Flags:      symbols.FlagVirtual,
 				DocComment: frameworklaravel.AccessorDocPrefix + method.Name + "()",
 				Range:      methodNameRange(method),
 			})
@@ -277,9 +276,9 @@ func analyzeModelSource(index *symbols.Index, model *symbols.Symbol, source mode
 				FQN:        model.FQN + "::" + propName,
 				Kind:       symbols.KindProperty,
 				URI:        model.URI,
-				Visibility: "public",
+				Visibility: symbols.VisibilityPublic,
 				Type:       source.attributeType(method, decls[method.Name]),
-				IsVirtual:  true,
+				Flags:      symbols.FlagVirtual,
 				DocComment: frameworklaravel.AccessorDocPrefix + method.Name + "()",
 				Range:      methodNameRange(method),
 			})
@@ -309,14 +308,13 @@ func injectModelCollection(index *symbols.Index, model *symbols.Symbol, source m
 		FQN:        model.FQN + "::" + modelCollectionFactory,
 		Kind:       symbols.KindMethod,
 		URI:        model.URI,
-		Visibility: "public",
+		Visibility: symbols.VisibilityPublic,
 		ReturnType: class,
 		Params:     []symbols.ParamInfo{{Name: "$models", Type: "array", DefaultValue: "[]"}},
-		IsVirtual:  true,
+		Flags:      symbols.FlagVirtual | symbols.FlagOwnClassOnly,
 		// Laravel reads #[CollectedBy] off static::class only, so a subclass
 		// gets Eloquent's own collection unless it says otherwise.
-		OwnClassOnly: true,
-		DocComment:   "Collection from #[CollectedBy]",
+		DocComment: "Collection from #[CollectedBy]",
 	})
 }
 
@@ -401,9 +399,9 @@ func injectRelation(index *symbols.Index, model *symbols.Symbol, methodName stri
 		FQN:        model.FQN + "::" + propName,
 		Kind:       symbols.KindProperty,
 		URI:        model.URI,
-		Visibility: "public",
+		Visibility: symbols.VisibilityPublic,
 		Type:       propType,
-		IsVirtual:  true,
+		Flags:      symbols.FlagVirtual,
 		DocComment: relation.kind + frameworklaravel.RelationDocSuffix,
 		Range:      methodRange,
 	})

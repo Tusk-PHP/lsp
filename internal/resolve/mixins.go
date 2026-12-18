@@ -28,7 +28,7 @@ func (r *Resolver) MixinTypes(rt ResolvedType) []ResolvedType {
 			continue
 		}
 		subst := r.classSubst(cls, rt.FQN, rt.Params)
-		subst = r.fillUnbound(subst, sym.Templates, cls, nil)
+		subst = r.fillUnbound(subst, sym.Templates(), cls, nil)
 		env := typeEnv{subst: subst, static: rt, owner: cls}
 		for _, m := range doc.Mixins {
 			if t := r.applyEnv(r.parseType(m), env); !t.IsEmpty() && t.FQN != "mixed" && !IsBuiltinTypeName(t.FQN) {

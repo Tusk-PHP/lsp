@@ -185,7 +185,7 @@ func (r *Resolver) scopeConvention(rt ResolvedType) (symbols.ScopeConvention, st
 // isScope reports whether m is a scope method by the convention: an instance
 // method named with the prefix, or one with the scope attribute.
 func isScope(m *symbols.Symbol, conv symbols.ScopeConvention, byPrefix bool) bool {
-	if m == nil || m.Kind != symbols.KindMethod || m.IsStatic {
+	if m == nil || m.Kind != symbols.KindMethod || m.IsStatic() {
 		return false
 	}
 	if byPrefix {

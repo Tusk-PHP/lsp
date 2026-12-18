@@ -14,7 +14,7 @@ func builtinShape(idx *Index) []string {
 		if sym.Source != SourceBuiltin {
 			continue
 		}
-		out = append(out, fmt.Sprintf("%s %d %s %d %s %v %v", fqn, sym.Kind, sym.ReturnType, len(sym.Children), sym.Extends, sym.Implements, idx.inheritanceMap[fqn]))
+		out = append(out, fmt.Sprintf("%s %d %s %d %s %v %v", fqn, sym.Kind, sym.ReturnType, len(sym.Children), sym.Extends(), sym.Implements(), idx.inheritanceMap[fqn]))
 	}
 	slices.Sort(out)
 	return out

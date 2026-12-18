@@ -40,7 +40,7 @@ func assertDocMethodParams(t *testing.T, idx *Index) {
 	if fill == nil {
 		t.Fatal("expected the virtual method fill")
 	}
-	if !fill.IsStatic {
+	if !fill.IsStatic() {
 		t.Error("fill should be static")
 	}
 	want := []ParamInfo{

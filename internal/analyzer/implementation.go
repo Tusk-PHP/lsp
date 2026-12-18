@@ -24,7 +24,7 @@ func (a *Analyzer) FindImplementation(uri, source string, pos protocol.Position)
 	case symbols.KindInterface:
 		return append(a.findTypeImplementations(sym), a.messageHandlerLocations(sym)...)
 	case symbols.KindClass:
-		if sym.IsAbstract {
+		if sym.IsAbstract() {
 			return append(a.findAbstractClassImplementations(sym), a.messageHandlerLocations(sym)...)
 		}
 		return a.messageHandlerLocations(sym)
@@ -36,7 +36,7 @@ func (a *Analyzer) FindImplementation(uri, source string, pos protocol.Position)
 		switch {
 		case parent.Kind == symbols.KindInterface:
 			return a.findMemberImplementations(r, sym, a.index.GetImplementors(parent.FQN))
-		case parent.Kind == symbols.KindClass && parent.IsAbstract && sym.IsAbstract:
+		case parent.Kind == symbols.KindClass && parent.IsAbstract() && sym.IsAbstract():
 			return a.findMemberImplementations(r, sym, a.index.GetDescendants(parent.FQN))
 		}
 	}
@@ -74,11 +74,11 @@ func (a *Analyzer) findAbstractClassImplementations(sym *symbols.Symbol) []proto
 func (a *Analyzer) findMemberImplementations(r *resolve.Resolver, sym *symbols.Symbol, owners []*symbols.Symbol) []protocol.Location {
 	var locs []protocol.Location
 	for _, owner := range owners {
-		if owner == nil || (owner.Kind != symbols.KindClass && owner.Kind != symbols.KindEnum) || owner.IsAbstract {
+		if owner == nil || (owner.Kind != symbols.KindClass && owner.Kind != symbols.KindEnum) || owner.IsAbstract() {
 			continue
 		}
 		member := r.FindMember(owner.FQN, sym.Name)
-		if member == nil || member.IsAbstract {
+		if member == nil || member.IsAbstract() {
 			continue
 		}
 		if loc := symbolLocation(member); loc != nil {
@@ -94,7 +94,7 @@ func (a *Analyzer) classSymbolsToLocations(classes []*symbols.Symbol, concreteOn
 		if classSym == nil || (classSym.Kind != symbols.KindClass && classSym.Kind != symbols.KindEnum) {
 			continue
 		}
-		if concreteOnly && classSym.IsAbstract {
+		if concreteOnly && classSym.IsAbstract() {
 			continue
 		}
 		if loc := symbolLocation(classSym); loc != nil {

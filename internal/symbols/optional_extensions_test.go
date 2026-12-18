@@ -140,7 +140,7 @@ func TestOptionalExtensionAPICoverage(t *testing.T) {
 		})
 	}
 	for _, name := range []string{"ImagickException", "ImagickDrawException", "ImagickPixelException", "ImagickPixelIteratorException", "ImagickKernelException", "RedisException", "RedisClusterException", "MemcachedException"} {
-		if sym := idx.Lookup(name); sym == nil || sym.Kind != KindClass || sym.Extends == "" {
+		if sym := idx.Lookup(name); sym == nil || sym.Kind != KindClass || sym.Extends() == "" {
 			t.Errorf("missing exception class/inheritance: %s", name)
 		}
 	}

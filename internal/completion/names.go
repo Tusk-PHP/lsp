@@ -310,8 +310,8 @@ func unqualifiedReach(fqn string, file *parser.FileNode) (constantReach, bool) {
 
 func constantItem(sym *symbols.Symbol, label string, rk nameRanker) protocol.CompletionItem {
 	detail := sym.Type
-	if sym.Value != "" {
-		detail = sym.Value
+	if sym.Value() != "" {
+		detail = sym.Value()
 	}
 	return protocol.CompletionItem{Label: label, Kind: protocol.CompletionItemKindConstant, Detail: detail, SortText: rk.key(sym, label)}
 }

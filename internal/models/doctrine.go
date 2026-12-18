@@ -302,10 +302,10 @@ func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN strin
 			FQN:        repoFQN + "::" + bm.name,
 			Kind:       symbols.KindMethod,
 			URI:        repoSym.URI,
-			Visibility: "public",
+			Visibility: symbols.VisibilityPublic,
 			ReturnType: bm.returnType,
 			Params:     bm.params,
-			IsVirtual:  true,
+			Flags:      symbols.FlagVirtual,
 			DocComment: "EntityRepository method",
 		})
 	}
@@ -325,10 +325,10 @@ func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN strin
 			FQN:        repoFQN + "::findBy" + ucName,
 			Kind:       symbols.KindMethod,
 			URI:        repoSym.URI,
-			Visibility: "public",
+			Visibility: symbols.VisibilityPublic,
 			ReturnType: "array",
 			Params:     []symbols.ParamInfo{{Name: "$value", Type: m.Type}},
-			IsVirtual:  true,
+			Flags:      symbols.FlagVirtual,
 			DocComment: "Magic finder for " + colName,
 		})
 
@@ -338,10 +338,10 @@ func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN strin
 			FQN:        repoFQN + "::findOneBy" + ucName,
 			Kind:       symbols.KindMethod,
 			URI:        repoSym.URI,
-			Visibility: "public",
+			Visibility: symbols.VisibilityPublic,
 			ReturnType: "?" + entityFQN,
 			Params:     []symbols.ParamInfo{{Name: "$value", Type: m.Type}},
-			IsVirtual:  true,
+			Flags:      symbols.FlagVirtual,
 			DocComment: "Magic finder for " + colName,
 		})
 
@@ -351,10 +351,10 @@ func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN strin
 			FQN:        repoFQN + "::countBy" + ucName,
 			Kind:       symbols.KindMethod,
 			URI:        repoSym.URI,
-			Visibility: "public",
+			Visibility: symbols.VisibilityPublic,
 			ReturnType: "int",
 			Params:     []symbols.ParamInfo{{Name: "$value", Type: m.Type}},
-			IsVirtual:  true,
+			Flags:      symbols.FlagVirtual,
 			DocComment: "Magic counter for " + colName,
 		})
 	}
@@ -476,10 +476,9 @@ func mapDoctrineXMLProperty(index *symbols.Index, entitySym *symbols.Symbol, fie
 		FQN:        entitySym.FQN + "::" + propName,
 		Kind:       symbols.KindProperty,
 		URI:        entitySym.URI,
-		Visibility: "private",
+		Visibility: symbols.VisibilityPrivate,
 		Type:       phpType,
-		IsVirtual:  true,
-		IsReadonly: readonly,
+		Flags:      symbols.FlagVirtual | symbols.FlagIf(symbols.FlagReadonly, readonly),
 		DocComment: doc,
 	})
 }

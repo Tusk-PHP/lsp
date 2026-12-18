@@ -180,7 +180,7 @@ func TestReparseForGrammarsKeepsAnIDEHelperFileAHelper(t *testing.T) {
 	if user := idx.Lookup("User"); user == nil || user.URI != model {
 		t.Errorf("User = %+v, want the model's declaration", user)
 	}
-	if email := idx.Lookup("User::$email"); email == nil || !email.IsVirtual || email.URI != helper {
+	if email := idx.Lookup("User::$email"); email == nil || !email.IsVirtual() || email.URI != helper {
 		t.Errorf("User::$email = %+v, want the helper's virtual property", email)
 	}
 }

@@ -18,7 +18,7 @@ func TestReplaceBuiltinsKeepsAPolyfilledInterfaceOutOfTheBuiltin(t *testing.T) {
 	}
 	builtin := defs[1]
 	if slices.ContainsFunc(builtin.Children, func(c *Symbol) bool { return c.Name == "polyOnly" }) ||
-		slices.Contains(builtin.Implements, "PolyBase") || builtin.DocComment == "/** Polyfilled. */" {
+		slices.Contains(builtin.Implements(), "PolyBase") || builtin.DocComment == "/** Polyfilled. */" {
 		t.Errorf("the builtin Stringable takes nothing from the polyfill: %+v", builtin)
 	}
 
@@ -27,7 +27,7 @@ func TestReplaceBuiltinsKeepsAPolyfilledInterfaceOutOfTheBuiltin(t *testing.T) {
 	if sym == nil || sym.Source != SourceBuiltin || idx.Lookup("Stringable::__toString") == nil {
 		t.Fatalf("with the polyfill gone the builtin Stringable is back with its members: %+v", sym)
 	}
-	if idx.Lookup("Stringable::polyOnly") != nil || slices.Contains(sym.Implements, "PolyBase") ||
+	if idx.Lookup("Stringable::polyOnly") != nil || slices.Contains(sym.Implements(), "PolyBase") ||
 		idx.IsSubtypeOf("Stringable", "PolyBase") || slices.Contains(idx.Implementations("PolyBase"), "Stringable") {
 		t.Errorf("nothing of the polyfill stays behind: %+v", sym)
 	}

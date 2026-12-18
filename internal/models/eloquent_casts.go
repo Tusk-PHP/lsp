@@ -65,9 +65,9 @@ func injectCasts(index *symbols.Index, model *symbols.Symbol, source modelSource
 			FQN:        fqn,
 			Kind:       symbols.KindProperty,
 			URI:        model.URI,
-			Visibility: "public",
+			Visibility: symbols.VisibilityPublic,
 			Type:       phpType,
-			IsVirtual:  true,
+			Flags:      symbols.FlagVirtual,
 			DocComment: castDoc + source.text(item.Value),
 			Range:      spanRange(lines, item.Key.Bounds()),
 		})
@@ -76,13 +76,13 @@ func injectCasts(index *symbols.Index, model *symbols.Symbol, source modelSource
 }
 
 func isCastProperty(sym *symbols.Symbol) bool {
-	return sym.IsVirtual && strings.HasPrefix(sym.DocComment, castDoc)
+	return sym.IsVirtual() && strings.HasPrefix(sym.DocComment, castDoc)
 }
 
 // isColumnProperty reports whether sym is a property a database column gave
 // the model, read from the database or from migrations.
 func isColumnProperty(sym *symbols.Symbol) bool {
-	return sym.IsVirtual && sym.Kind == symbols.KindProperty &&
+	return sym.IsVirtual() && sym.Kind == symbols.KindProperty &&
 		(strings.HasPrefix(sym.DocComment, frameworklaravel.DatabaseColumnDoc) || strings.HasPrefix(sym.DocComment, migrationDoc))
 }
 

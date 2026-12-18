@@ -124,7 +124,7 @@ class Profile extends Model {}
 		if sym == nil {
 			t.Fatal("expected virtual property '$posts'")
 		}
-		if !sym.IsVirtual {
+		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual")
 		}
 		if sym.Type != "Illuminate\\Database\\Eloquent\\Collection<int, App\\Models\\Post>" {
@@ -137,7 +137,7 @@ class Profile extends Model {}
 		if sym == nil {
 			t.Fatal("expected virtual property '$team'")
 		}
-		if !sym.IsVirtual {
+		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual")
 		}
 		if sym.Type != "?App\\Models\\Team" {
@@ -160,7 +160,7 @@ class Profile extends Model {}
 		if sym == nil {
 			t.Fatal("expected real property '$email'")
 		}
-		if sym.IsVirtual {
+		if sym.IsVirtual() {
 			t.Error("real property should not be virtual")
 		}
 	})
@@ -192,7 +192,7 @@ class User extends Model {
 		if sym == nil {
 			t.Fatal("expected virtual property '$full_name'")
 		}
-		if !sym.IsVirtual {
+		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual")
 		}
 		if sym.Type != "string" {
@@ -238,7 +238,7 @@ class User extends Model {
 		if sym == nil {
 			t.Fatal("expected virtual property '$fullName'")
 		}
-		if !sym.IsVirtual {
+		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual")
 		}
 	})

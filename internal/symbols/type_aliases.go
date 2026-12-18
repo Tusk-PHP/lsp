@@ -18,7 +18,7 @@ func indexTypeAliases(owner *Symbol, doc *parser.DocBlock, resolve func(string) 
 				continue
 			}
 			ensureTypeAliasMap(owner)
-			owner.TypeAliases[name] = TypeAlias{
+			owner.TypeAliases()[name] = TypeAlias{
 				Name: name,
 				Type: resolveDocAliasType(typeExpr, resolve),
 			}
@@ -32,7 +32,7 @@ func indexTypeAliases(owner *Symbol, doc *parser.DocBlock, resolve func(string) 
 				continue
 			}
 			ensureTypeAliasMap(owner)
-			owner.TypeAliases[localName] = TypeAlias{
+			owner.TypeAliases()[localName] = TypeAlias{
 				Name: localName,
 				Import: &ImportedTypeAlias{
 					FromFQN:    fromFQN,
@@ -44,8 +44,8 @@ func indexTypeAliases(owner *Symbol, doc *parser.DocBlock, resolve func(string) 
 }
 
 func ensureTypeAliasMap(owner *Symbol) {
-	if owner.TypeAliases == nil {
-		owner.TypeAliases = make(map[string]TypeAlias)
+	if owner.TypeAliases() == nil {
+		owner.SetTypeAliases(make(map[string]TypeAlias))
 	}
 }
 

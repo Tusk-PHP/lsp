@@ -121,7 +121,7 @@ func checkModelVersion(t *testing.T, idx *Index, class, methods int) {
 		if m.ParentFQN != fqn {
 			continue
 		}
-		if m.IsVirtual {
+		if m.IsVirtual() {
 			virtual++
 		}
 		if m.Kind == KindMethod && strings.HasPrefix(m.Name, "method") {
@@ -164,13 +164,13 @@ class User {
 	}
 	var got []string
 	for _, c := range user.Children {
-		got = append(got, fmt.Sprintf("%s virtual=%t", c.Name, c.IsVirtual))
+		got = append(got, fmt.Sprintf("%s virtual=%t", c.Name, c.IsVirtual()))
 	}
 	want := []string{"$email virtual=false", "save virtual=false", "$age virtual=true", "touch virtual=true"}
 	if !slices.Equal(got, want) {
 		t.Errorf("children = %q; want %q", got, want)
 	}
-	if save := idx.Lookup(`App\User::save`); save == nil || save.IsVirtual || save.ReturnType != "bool" {
+	if save := idx.Lookup(`App\User::save`); save == nil || save.IsVirtual() || save.ReturnType != "bool" {
 		t.Errorf(`App\User::save = %+v; want the declared method`, save)
 	}
 }

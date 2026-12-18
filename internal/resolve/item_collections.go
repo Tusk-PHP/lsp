@@ -30,7 +30,7 @@ func (r *Resolver) builtCollection(item, factory, base string) string {
 		if m.Kind != symbols.KindMethod {
 			continue
 		}
-		if m.OwnClassOnly && !strings.EqualFold(m.ParentFQN, item) {
+		if m.OwnClassOnly() && !strings.EqualFold(m.ParentFQN, item) {
 			// Built for its own class only: an ancestor's doesn't count.
 			continue
 		}

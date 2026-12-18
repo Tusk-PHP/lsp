@@ -574,7 +574,7 @@ func (r *Resolver) newExpressionType(className string, args []CallArg, ctx ExprC
 	}
 	params := r.paramPatterns(ctor, parser.ParseDocBlock(ctor.DocComment))
 	site := r.callSite(args, ctx)
-	bound := r.bindCallTemplates(params, site, nil, ctor.ParentFQN, ctx.File, templateGroup{tmpls, fqn}, templateGroup{ctor.Templates, ctor.ParentFQN})
+	bound := r.bindCallTemplates(params, site, nil, ctor.ParentFQN, ctx.File, templateGroup{tmpls, fqn}, templateGroup{ctor.Templates(), ctor.ParentFQN})
 	if len(bound) == 0 {
 		// A constructor without types for its templates, given an array: its
 		// keys and values are the class's arguments, in order.

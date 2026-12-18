@@ -82,7 +82,7 @@ class OrderItem extends Model {}
 		Kind:       symbols.KindProperty,
 		URI:        testURI,
 		Type:       `App\Models\Customer`,
-		IsVirtual:  true,
+		Flags:      symbols.FlagVirtual,
 		DocComment: "← relation belongsTo",
 	})
 
@@ -94,7 +94,7 @@ class OrderItem extends Model {}
 		Kind:       symbols.KindProperty,
 		URI:        testURI,
 		Type:       "Collection",
-		IsVirtual:  true,
+		Flags:      symbols.FlagVirtual,
 		DocComment: "← relation hasMany(OrderItem)",
 	})
 
@@ -105,7 +105,7 @@ class OrderItem extends Model {}
 		Kind:       symbols.KindMethod,
 		URI:        testURI,
 		ReturnType: `App\Models\Order`,
-		IsVirtual:  true,
+		Flags:      symbols.FlagVirtual,
 		DocComment: "← scope scopePending",
 	})
 

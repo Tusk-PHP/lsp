@@ -237,8 +237,8 @@ func (r *Resolver) evalTypeOperator(t ResolvedType) (ResolvedType, bool) {
 		target := t.Params[0]
 		// value-of<BackedEnum> is the enum's backing type.
 		if t.FQN == "value-of" && target.FQN != "" && !IsBuiltinTypeName(target.FQN) && r.Index != nil {
-			if sym := r.Index.Lookup(target.FQN); sym != nil && sym.Kind == symbols.KindEnum && sym.BackedType != "" {
-				return ResolvedType{FQN: sym.BackedType}, true
+			if sym := r.Index.Lookup(target.FQN); sym != nil && sym.Kind == symbols.KindEnum && sym.BackedType() != "" {
+				return ResolvedType{FQN: sym.BackedType()}, true
 			}
 		}
 		if len(target.Fields) > 0 {
@@ -291,7 +291,7 @@ func (r *Resolver) classConstantType(class, name string, static ResolvedType) (R
 	if sym == nil {
 		return ResolvedType{}, false
 	}
-	rt := r.indexedValueType(sym.ValueType)
+	rt := r.indexedValueType(sym.ValueType())
 	return rt, !rt.IsEmpty()
 }
 
@@ -329,8 +329,8 @@ func (r *Resolver) qualifyDocName(name, owner string, file *parser.FileNode) str
 // the classes a framework maps, the index's template mappings.
 func (r *Resolver) templatesOf(classFQN string) []symbols.TemplateParam {
 	if r.Index != nil {
-		if sym := r.Index.Lookup(classFQN); sym != nil && len(sym.Templates) > 0 {
-			return sym.Templates
+		if sym := r.Index.Lookup(classFQN); sym != nil && len(sym.Templates()) > 0 {
+			return sym.Templates()
 		}
 	}
 	if tmpl, ok := r.templateMapping(classFQN); ok {
@@ -365,11 +365,11 @@ func (r *Resolver) ancestorArgs(classFQN string, args []ResolvedType, ancestor s
 	if sym == nil {
 		return nil, false
 	}
-	parents := make([]string, 0, 1+len(sym.Implements))
-	if sym.Extends != "" {
-		parents = append(parents, sym.Extends)
+	parents := make([]string, 0, 1+len(sym.Implements()))
+	if sym.Extends() != "" {
+		parents = append(parents, sym.Extends())
 	}
-	parents = append(parents, sym.Implements...)
+	parents = append(parents, sym.Implements()...)
 	parents = append(parents, r.Index.TraitsOf(classFQN)...)
 
 	var own map[string]ResolvedType
@@ -379,12 +379,12 @@ func (r *Resolver) ancestorArgs(classFQN string, args []ResolvedType, ancestor s
 		}
 		visited[parent] = true
 		var parentArgs []ResolvedType
-		for _, st := range sym.Supertypes {
+		for _, st := range sym.Supertypes() {
 			if !strings.EqualFold(st.FQN, parent) {
 				continue
 			}
 			if own == nil {
-				own = r.zipTemplates(sym.Templates, args)
+				own = r.zipTemplates(sym.Templates(), args)
 			}
 			parentArgs = make([]ResolvedType, len(st.Args))
 			env := typeEnv{subst: own, owner: classFQN}
@@ -393,7 +393,7 @@ func (r *Resolver) ancestorArgs(classFQN string, args []ResolvedType, ancestor s
 			}
 			break
 		}
-		if parentArgs == nil && len(sym.Templates) == 0 && parent == sym.Extends {
+		if parentArgs == nil && len(sym.Templates()) == 0 && parent == sym.Extends() {
 			parentArgs = args
 		}
 		if strings.EqualFold(parent, ancestor) {

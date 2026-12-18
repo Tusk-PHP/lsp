@@ -313,9 +313,9 @@ func columnMember(index *symbols.Index, class *symbols.Symbol, name, phpType str
 		FQN:        fqn,
 		Kind:       symbols.KindProperty,
 		URI:        class.URI,
-		Visibility: "public",
+		Visibility: symbols.VisibilityPublic,
 		Type:       ifNullable(phpType, nullable),
-		IsVirtual:  true,
+		Flags:      symbols.FlagVirtual,
 		DocComment: doc,
 	}
 }
@@ -346,7 +346,7 @@ func nullableType(phpType string) string {
 // ResolveModelTableName determines the database table name for a Laravel Eloquent model.
 func ResolveModelTableName(index *symbols.Index, model *symbols.Symbol) string {
 	if tableProp := index.Lookup(model.FQN + "::$table"); tableProp != nil {
-		if table, ok := parser.StringLiteral(tableProp.Value); ok && table != "" {
+		if table, ok := parser.StringLiteral(tableProp.Value()); ok && table != "" {
 			return table
 		}
 	}

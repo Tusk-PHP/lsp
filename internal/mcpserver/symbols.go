@@ -255,7 +255,7 @@ func memberList(members []*symbols.Symbol) []SymbolMember {
 			Kind:       symbolKindName(member.Kind),
 			Type:       member.Type,
 			ReturnType: member.ReturnType,
-			Virtual:    member.IsVirtual,
+			Virtual:    member.IsVirtual(),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].FQN < out[j].FQN })

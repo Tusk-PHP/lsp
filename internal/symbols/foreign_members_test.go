@@ -77,7 +77,7 @@ func TestReindexingUnchangedTextKeepsMembersAnalysisAdded(t *testing.T) {
 	const uri = "file:///app/Models/Post.php"
 	source := "<?php\nnamespace App\\Models;\nclass Post { public function comments() {} }\n"
 	addRelation := func() {
-		idx.AddVirtualMember(`App\Models\Post`, &Symbol{Name: "$comments", FQN: `App\Models\Post::$comments`, Kind: KindProperty, URI: uri, IsVirtual: true})
+		idx.AddVirtualMember(`App\Models\Post`, &Symbol{Name: "$comments", FQN: `App\Models\Post::$comments`, Kind: KindProperty, URI: uri, Flags: FlagVirtual})
 	}
 	idx.IndexFileWithSource(uri, source, SourceProject)
 	addRelation()
@@ -120,7 +120,7 @@ func TestRemoveVirtualMemberDropsOnlyThatVirtualMember(t *testing.T) {
 	idx := NewIndex()
 	const uri = "file:///app/Models/Post.php"
 	idx.IndexFileWithSource(uri, "<?php\nnamespace App\\Models;\nclass Post { public $title; }\n", SourceProject)
-	idx.AddVirtualMember(`App\Models\Post`, &Symbol{Name: "$total", FQN: `App\Models\Post::$total`, Kind: KindProperty, URI: uri, IsVirtual: true})
+	idx.AddVirtualMember(`App\Models\Post`, &Symbol{Name: "$total", FQN: `App\Models\Post::$total`, Kind: KindProperty, URI: uri, Flags: FlagVirtual})
 	generation := idx.Generation()
 
 	idx.RemoveVirtualMember(`App\Models\Post::$total`)
@@ -140,7 +140,7 @@ func TestRemoveVirtualMemberDropsOnlyThatVirtualMember(t *testing.T) {
 		t.Error("removing a member should change the index's generation")
 	}
 
-	idx.AddVirtualMember(`App\Models\Post`, &Symbol{Name: "$total", FQN: `App\Models\Post::$total`, Kind: KindProperty, URI: uri, IsVirtual: true, Type: "int"})
+	idx.AddVirtualMember(`App\Models\Post`, &Symbol{Name: "$total", FQN: `App\Models\Post::$total`, Kind: KindProperty, URI: uri, Flags: FlagVirtual, Type: "int"})
 	if sym := idx.Lookup(`App\Models\Post::$total`); sym == nil || sym.Type != "int" {
 		t.Errorf("the member can be added again, got %+v", sym)
 	}

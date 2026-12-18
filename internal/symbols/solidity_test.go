@@ -234,7 +234,7 @@ class Config {
 			t.Skip("parser does not expose asymmetric visibility for this fixture; skipping L8 symbol check")
 		}
 		// If the parser does populate SetVisibility, it must flow through
-		if sym.SetVisibility != "" {
+		if sym.SetVisibility != VisibilityNone {
 			t.Logf("SetVisibility=%q (OK)", sym.SetVisibility)
 		}
 	})
@@ -245,11 +245,11 @@ class Config {
 			t.Skip("parser does not produce '$title' symbol for this fixture; skipping hook check")
 		}
 		// If hooks are present, they must have non-empty Kind
-		for i, h := range sym.Hooks {
+		for i, h := range sym.Hooks() {
 			if h.Kind == "" {
 				t.Errorf("Hooks[%d].Kind is empty", i)
 			}
 		}
-		t.Logf("Hooks=%v (len=%d, OK)", sym.Hooks, len(sym.Hooks))
+		t.Logf("Hooks=%v (len=%d, OK)", sym.Hooks(), len(sym.Hooks()))
 	})
 }

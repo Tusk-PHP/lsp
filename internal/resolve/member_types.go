@@ -28,7 +28,7 @@ func (r *Resolver) rawMemberReturnType(member *symbols.Symbol) string {
 	ownerFQN := ownerScopeFQN(member, textpos.Position{}, nil)
 	switch member.Kind {
 	case symbols.KindMethod:
-		if t := r.preferDocType(member.ReturnType, r.parseDoc(member.DocComment).Return.Type, member.Templates, ownerFQN); t != "" {
+		if t := r.preferDocType(member.ReturnType, r.parseDoc(member.DocComment).Return.Type, member.Templates(), ownerFQN); t != "" {
 			return r.expandTypeAliases(t, ownerFQN, nil)
 		}
 	case symbols.KindProperty:
@@ -124,7 +124,7 @@ func (r *Resolver) mentionsTemplate(doc string, methodTemplates []symbols.Templa
 	var classTemplates []symbols.TemplateParam
 	if ownerFQN != "" && r.Index != nil {
 		if sym := r.Index.Lookup(ownerFQN); sym != nil {
-			classTemplates = sym.Templates
+			classTemplates = sym.Templates()
 		}
 	}
 	if len(methodTemplates)+len(classTemplates) == 0 {

@@ -9,7 +9,7 @@ func (idx *Index) MemberFamily(member *Symbol) []*Symbol {
 	if member == nil {
 		return nil
 	}
-	if member.ParentFQN == "" || !member.Kind.IsMember() || member.Visibility == "private" {
+	if member.ParentFQN == "" || !member.Kind.IsMember() || member.Visibility == VisibilityPrivate {
 		return []*Symbol{member}
 	}
 	idx.ensureClass(member.ParentFQN)
@@ -18,7 +18,7 @@ func (idx *Index) MemberFamily(member *Symbol) []*Symbol {
 	family := []*Symbol{member}
 	inFamily := map[*Symbol]bool{member: true}
 	add := func(sym *Symbol) bool {
-		if sym == nil || inFamily[sym] || sym.Visibility == "private" {
+		if sym == nil || inFamily[sym] || sym.Visibility == VisibilityPrivate {
 			return false
 		}
 		inFamily[sym] = true

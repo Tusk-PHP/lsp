@@ -129,11 +129,11 @@ class Repository {
 	if sym == nil {
 		t.Fatal("expected Repository symbol")
 	}
-	if len(sym.Templates) != 1 {
-		t.Fatalf("expected 1 template, got %d", len(sym.Templates))
+	if len(sym.Templates()) != 1 {
+		t.Fatalf("expected 1 template, got %d", len(sym.Templates()))
 	}
-	if sym.Templates[0].Name != "T" {
-		t.Errorf("template name = %q", sym.Templates[0].Name)
+	if sym.Templates()[0].Name != "T" {
+		t.Errorf("template name = %q", sym.Templates()[0].Name)
 	}
 }
 

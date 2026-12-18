@@ -175,15 +175,15 @@ func BuildReferences(idx *symbols.Index, opts Options) *Graph {
 			addNode(sym.FQN)
 
 			// extends
-			if sym.Extends != "" {
-				for _, target := range normalizeTypeTargets(sym.Extends) {
+			if sym.Extends() != "" {
+				for _, target := range normalizeTypeTargets(sym.Extends()) {
 					addNode(target)
 					addEdge(sym.FQN, target, "extends")
 				}
 			}
 
 			// implements
-			for _, iface := range sym.Implements {
+			for _, iface := range sym.Implements() {
 				for _, target := range normalizeTypeTargets(iface) {
 					addNode(target)
 					addEdge(sym.FQN, target, "implements")

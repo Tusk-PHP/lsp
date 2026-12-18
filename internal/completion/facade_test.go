@@ -162,10 +162,10 @@ class Foo {}
 
 	members := idx.GetClassMembers(`App\Foo`)
 	for _, m := range members {
-		if m.Name == "staticMethod" && !m.IsStatic {
+		if m.Name == "staticMethod" && !m.IsStatic() {
 			t.Error("expected @method static to set IsStatic=true")
 		}
-		if m.Name == "instanceMethod" && m.IsStatic {
+		if m.Name == "instanceMethod" && m.IsStatic() {
 			t.Error("expected @method without static to have IsStatic=false")
 		}
 	}

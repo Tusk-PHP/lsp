@@ -125,11 +125,11 @@ func TestAddVirtualMember(t *testing.T) {
 	idx.IndexFile("file:///test.php", `<?php class Foo {}`)
 
 	idx.AddVirtualMember("Foo", &Symbol{
-		Name:      "$virtualProp",
-		FQN:       "Foo::$virtualProp",
-		Kind:      KindProperty,
-		IsVirtual: true,
-		Type:      "string",
+		Name:  "$virtualProp",
+		FQN:   "Foo::$virtualProp",
+		Kind:  KindProperty,
+		Flags: FlagVirtual,
+		Type:  "string",
 	})
 
 	sym := idx.Lookup("Foo::$virtualProp")

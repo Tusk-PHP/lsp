@@ -97,7 +97,7 @@ class User extends Model {}
 			if sym.Type != expectedType {
 				t.Errorf("expected type %q, got %q", expectedType, sym.Type)
 			}
-			if !sym.IsVirtual {
+			if !sym.IsVirtual() {
 				t.Error("expected virtual")
 			}
 		})
@@ -312,7 +312,7 @@ class User extends Model {
 		if sym == nil {
 			t.Fatal("expected '$email'")
 		}
-		if sym.IsVirtual {
+		if sym.IsVirtual() {
 			t.Error("real property should not be marked virtual")
 		}
 	})
@@ -322,7 +322,7 @@ class User extends Model {
 		if sym == nil {
 			t.Fatal("expected '$id' from migration")
 		}
-		if !sym.IsVirtual {
+		if !sym.IsVirtual() {
 			t.Error("expected virtual")
 		}
 	})

@@ -30,7 +30,7 @@ func (t referenceTarget) is(sym *symbols.Symbol) bool {
 
 func (t referenceTarget) renamable() bool {
 	return !slices.ContainsFunc(t.family, func(member *symbols.Symbol) bool {
-		return symbols.IsBuiltin(member) || member.Source == symbols.SourceVendor || member.Source == symbols.SourceGenerated || member.AliasOf != nil
+		return symbols.IsBuiltin(member) || member.Source == symbols.SourceVendor || member.Source == symbols.SourceGenerated || member.AliasOf() != nil
 	})
 }
 
@@ -47,7 +47,7 @@ func (t referenceTarget) declarationsIn(uri string) []protocol.Range {
 func (t referenceTarget) declarations() []protocol.Location {
 	var locs []protocol.Location
 	for _, member := range t.family {
-		if member.URI != "" && !symbols.IsBuiltin(member) && member.AliasOf == nil {
+		if member.URI != "" && !symbols.IsBuiltin(member) && member.AliasOf() == nil {
 			locs = append(locs, protocol.Location{URI: member.URI, Range: member.Range})
 		}
 	}

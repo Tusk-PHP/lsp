@@ -552,7 +552,7 @@ func (a *Authorization) policyKnown(policy string) bool {
 			return false
 		}
 	}
-	for _, trait := range sym.Traits {
+	for _, trait := range sym.Traits() {
 		if a.index.Lookup(trait) == nil {
 			return false
 		}
@@ -572,7 +572,7 @@ func (a *Authorization) policyAbilities(policy string) []Ability {
 }
 
 func isPolicyAbility(m *symbols.Symbol) bool {
-	if m.Kind != symbols.KindMethod || m.IsStatic || m.Visibility != "public" && m.Visibility != "" {
+	if m.Kind != symbols.KindMethod || m.IsStatic() || m.Visibility != symbols.VisibilityPublic && m.Visibility != symbols.VisibilityNone {
 		return false
 	}
 	return !strings.HasPrefix(m.Name, "__") && !strings.EqualFold(m.Name, "before") && !strings.EqualFold(m.Name, "after")

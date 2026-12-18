@@ -150,14 +150,13 @@ class Shop
 `)
 	// What the Laravel model analysis adds for #[CollectedBy] on Product.
 	r.Index.AddVirtualMember(`App\Product`, &symbols.Symbol{
-		Name:         "newCollection",
-		FQN:          `App\Product::newCollection`,
-		Kind:         symbols.KindMethod,
-		URI:          "file:///box.php",
-		Visibility:   "public",
-		ReturnType:   `App\ProductCollection`,
-		IsVirtual:    true,
-		OwnClassOnly: true,
+		Name:       "newCollection",
+		FQN:        `App\Product::newCollection`,
+		Kind:       symbols.KindMethod,
+		URI:        "file:///box.php",
+		Visibility: symbols.VisibilityPublic,
+		ReturnType: `App\ProductCollection`,
+		Flags:      symbols.FlagVirtual | symbols.FlagOwnClassOnly,
 	})
 	r.Index.SetCollectionFactories(map[string]string{`App\Collection`: "newCollection"})
 	for expr, want := range map[string]string{

@@ -484,13 +484,13 @@ class User {
 		if sym.Kind != KindProperty {
 			t.Errorf("expected KindProperty, got %d", sym.Kind)
 		}
-		if !sym.IsVirtual {
+		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual to be true")
 		}
 		if sym.Type != "string" {
 			t.Errorf("expected type 'string', got %q", sym.Type)
 		}
-		if sym.Visibility != "public" {
+		if sym.Visibility != VisibilityPublic {
 			t.Errorf("expected visibility 'public', got %q", sym.Visibility)
 		}
 	})
@@ -500,7 +500,7 @@ class User {
 		if sym == nil {
 			t.Fatal("expected virtual property '$id'")
 		}
-		if !sym.IsVirtual {
+		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual to be true")
 		}
 		if sym.Type != "int" {
@@ -513,7 +513,7 @@ class User {
 		if sym == nil {
 			t.Fatal("expected virtual property '$password'")
 		}
-		if !sym.IsVirtual {
+		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual to be true")
 		}
 	})
@@ -526,7 +526,7 @@ class User {
 		if sym.Kind != KindMethod {
 			t.Errorf("expected KindMethod, got %d", sym.Kind)
 		}
-		if !sym.IsVirtual {
+		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual to be true")
 		}
 		if sym.ReturnType != "Illuminate\\Database\\Eloquent\\Collection" {
@@ -558,7 +558,7 @@ class User {
 		if sym == nil {
 			t.Fatal("expected real property 'email'")
 		}
-		if sym.IsVirtual {
+		if sym.IsVirtual() {
 			t.Error("expected IsVirtual to be false for real property")
 		}
 	})
@@ -615,7 +615,7 @@ class User extends Model {
 		if sym == nil {
 			t.Fatal("expected real property '$email'")
 		}
-		if sym.IsVirtual {
+		if sym.IsVirtual() {
 			t.Error("real property should not be marked as virtual")
 		}
 		if sym.URI != "file:///app/Models/User.php" {
@@ -628,7 +628,7 @@ class User extends Model {
 		if sym == nil {
 			t.Fatal("expected real method 'isAdmin'")
 		}
-		if sym.IsVirtual {
+		if sym.IsVirtual() {
 			t.Error("real method should not be marked as virtual")
 		}
 	})
@@ -640,7 +640,7 @@ class User extends Model {
 				t.Errorf("expected virtual property %q from IDE helper", name)
 				continue
 			}
-			if !sym.IsVirtual {
+			if !sym.IsVirtual() {
 				t.Errorf("property %q should be virtual", name)
 			}
 			if sym.URI != "file:///_ide_helper_models.php" {
@@ -654,7 +654,7 @@ class User extends Model {
 		if sym == nil {
 			t.Fatal("expected virtual method 'query' from IDE helper")
 		}
-		if !sym.IsVirtual {
+		if !sym.IsVirtual() {
 			t.Error("method 'query' should be virtual")
 		}
 	})
@@ -712,7 +712,7 @@ class Post {
 		if sym == nil {
 			t.Fatal("expected virtual property '$id'")
 		}
-		if !sym.IsVirtual {
+		if !sym.IsVirtual() {
 			t.Error("expected virtual flag")
 		}
 	})

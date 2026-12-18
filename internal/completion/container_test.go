@@ -819,11 +819,10 @@ func models_pkg_AnalyzeEloquentModels(index *symbols.Index) {
 				FQN:        model.FQN + "::" + m.name,
 				Kind:       symbols.KindMethod,
 				URI:        model.URI,
-				Visibility: "public",
-				IsStatic:   true,
+				Visibility: symbols.VisibilityPublic,
+				Flags:      symbols.FlagStatic | symbols.FlagVirtual,
 				ReturnType: retType,
 				Params:     m.params,
-				IsVirtual:  true,
 			})
 		}
 	}

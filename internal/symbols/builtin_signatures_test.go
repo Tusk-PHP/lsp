@@ -155,7 +155,7 @@ func TestEmbeddedStubsDontHideGeneratedBuiltinMethodDocs(t *testing.T) {
 				continue
 			}
 			sym := idx.Lookup(c.Name + "::" + m.Name)
-			if sym == nil || sym.DocComment == want || sym.URI != builtinRegistryURI && (sym.DocComment != "" || len(sym.Attributes) > 0) {
+			if sym == nil || sym.DocComment == want || sym.URI != builtinRegistryURI && (sym.DocComment != "" || len(sym.Attributes()) > 0) {
 				continue
 			}
 			t.Errorf("%s::%s is declared by %s without PHPDoc or attributes of its own, which hides its generated PHPDoc types", c.Name, m.Name, sym.URI)

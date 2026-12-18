@@ -127,11 +127,11 @@ class Loud extends Speaker { use Talks { talk as speak; } }
 		if s.FQN == `App\Talks::talk` {
 			t.Errorf("the method an alias overrides with brought the aliased trait method into the family")
 		}
-		if s.AliasOf != nil {
+		if s.AliasOf() != nil {
 			aliases = append(aliases, s)
 		}
 	}
-	if len(aliases) != 1 || aliases[0].FQN != `App\Loud::speak` || aliases[0].AliasOf.FQN != `App\Talks::talk` {
+	if len(aliases) != 1 || aliases[0].FQN != `App\Loud::speak` || aliases[0].AliasOf().FQN != `App\Talks::talk` {
 		t.Errorf("want Loud::speak as an alias of Talks::talk in the family, got %v", aliases)
 	}
 }

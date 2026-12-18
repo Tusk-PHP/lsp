@@ -19,13 +19,13 @@ class Repository {}
 	if sym == nil {
 		t.Fatal("expected App\\Repository symbol")
 	}
-	if len(sym.Templates) != 1 {
-		t.Fatalf("expected 1 template, got %d", len(sym.Templates))
+	if len(sym.Templates()) != 1 {
+		t.Fatalf("expected 1 template, got %d", len(sym.Templates()))
 	}
-	if sym.Templates[0].Name != "TUser" {
-		t.Fatalf("unexpected template name %q", sym.Templates[0].Name)
+	if sym.Templates()[0].Name != "TUser" {
+		t.Fatalf("unexpected template name %q", sym.Templates()[0].Name)
 	}
-	if sym.Templates[0].Bound != "App\\User" {
-		t.Fatalf("unexpected template bound %q", sym.Templates[0].Bound)
+	if sym.Templates()[0].Bound != "App\\User" {
+		t.Fatalf("unexpected template bound %q", sym.Templates()[0].Bound)
 	}
 }

@@ -31,7 +31,7 @@ enum Declared: int implements \UnitEnum { case One = 1; }
 			t.Errorf("IsSubtypeOf(%s, %s) = %v, want %v", tt.enum, tt.iface, got, tt.want)
 		}
 	}
-	if got := idx.Lookup(`App\Declared`).Implements; len(got) != 2 {
+	if got := idx.Lookup(`App\Declared`).Implements(); len(got) != 2 {
 		t.Errorf("Declared implements %q, want UnitEnum once and BackedEnum", got)
 	}
 }

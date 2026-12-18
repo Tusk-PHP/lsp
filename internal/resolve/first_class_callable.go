@@ -41,7 +41,7 @@ func (r *Resolver) MemberCallableType(member *symbols.Symbol, file *parser.FileN
 		staticFQN = member.ParentFQN
 	}
 	subst := r.classSubst(member.ParentFQN, staticFQN, typeContext)
-	subst = r.fillUnbound(subst, member.Templates, member.ParentFQN, file)
+	subst = r.fillUnbound(subst, member.Templates(), member.ParentFQN, file)
 	subst = r.fillUnbound(subst, r.templatesOf(member.ParentFQN), member.ParentFQN, file)
 	env := typeEnv{subst: subst, static: ResolvedType{FQN: staticFQN, Params: typeContext}, owner: member.ParentFQN, file: file}
 	sig := &CallableType{Params: r.callableParams(member, env), Names: paramNames(member)}
@@ -56,7 +56,7 @@ func (r *Resolver) FunctionCallableType(fn *symbols.Symbol, file *parser.FileNod
 	if fn == nil || r.Index == nil {
 		return plainClosure()
 	}
-	subst := r.fillUnbound(nil, fn.Templates, fn.FQN, file)
+	subst := r.fillUnbound(nil, fn.Templates(), fn.FQN, file)
 	sig := &CallableType{Params: r.callableParams(fn, typeEnv{subst: subst, owner: fn.FQN, file: file}), Names: paramNames(fn)}
 	if ret := r.FunctionTypeForCall(fn, file, nil); !ret.IsEmpty() || ret.Nullable {
 		sig.Return = &ret

@@ -159,10 +159,10 @@ class User
 }
 `)
 	AnalyzeDoctrineEntities(idx, root)
-	if id := idx.Lookup("App\\Entity\\User::$id"); id == nil || !id.IsReadonly {
+	if id := idx.Lookup("App\\Entity\\User::$id"); id == nil || !id.IsReadonly() {
 		t.Errorf("$id should be read-only: %+v", id)
 	}
-	if name := idx.Lookup("App\\Entity\\User::$name"); name == nil || name.IsReadonly {
+	if name := idx.Lookup("App\\Entity\\User::$name"); name == nil || name.IsReadonly() {
 		t.Errorf("$name took $id's #[ORM\\Id]: %+v", name)
 	}
 	if team := idx.Lookup("App\\Entity\\User::$team"); team == nil || !strings.Contains(team.Type, "Team") {

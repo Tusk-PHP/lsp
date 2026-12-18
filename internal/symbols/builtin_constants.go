@@ -28,7 +28,7 @@ func (c builtinConstant) availability() BuiltinAvailability {
 }
 
 func (c builtinConstant) symbol() *Symbol {
-	return &Symbol{Name: shortName(c.Name), FQN: c.Name, Kind: KindConstant, Source: SourceBuiltin, URI: builtinRegistryURI, Type: c.Type, Value: c.Value}
+	return &Symbol{Name: shortName(c.Name), FQN: c.Name, Kind: KindConstant, Source: SourceBuiltin, URI: builtinRegistryURI, Type: c.Type, more: moreOf(symbolMore{Value: c.Value})}
 }
 
 func lookupWarnableConstant(name string) (BuiltinAvailability, bool) {

@@ -35,8 +35,8 @@ func TestFormatHoverPropertyAsymmetricVisibility(t *testing.T) {
 		FQN:           "App\\Model::$id",
 		Kind:          symbols.KindProperty,
 		ParentFQN:     "App\\Model",
-		Visibility:    "public",
-		SetVisibility: "private",
+		Visibility:    symbols.VisibilityPublic,
+		SetVisibility: symbols.VisibilityPrivate,
 		Type:          "string",
 	}
 
@@ -68,13 +68,13 @@ func TestFormatHoverPropertyHooks(t *testing.T) {
 		FQN:        "App\\Model::$name",
 		Kind:       symbols.KindProperty,
 		ParentFQN:  "App\\Model",
-		Visibility: "public",
+		Visibility: symbols.VisibilityPublic,
 		Type:       "string",
-		Hooks: []parser.PropertyHook{
-			{Kind: "get"},
-			{Kind: "set"},
-		},
 	}
+	sym.SetHooks([]parser.PropertyHook{
+		{Kind: "get"},
+		{Kind: "set"},
+	})
 
 	decl := p.formatHoverDeclaration(sym, nil)
 
@@ -95,12 +95,12 @@ func TestFormatHoverPropertyGetHookOnly(t *testing.T) {
 		FQN:        "App\\Model::$computed",
 		Kind:       symbols.KindProperty,
 		ParentFQN:  "App\\Model",
-		Visibility: "public",
+		Visibility: symbols.VisibilityPublic,
 		Type:       "string",
-		Hooks: []parser.PropertyHook{
-			{Kind: "get"},
-		},
 	}
+	sym.SetHooks([]parser.PropertyHook{
+		{Kind: "get"},
+	})
 
 	decl := p.formatHoverDeclaration(sym, nil)
 
@@ -119,7 +119,7 @@ func TestFormatHoverPropertyPlainUnchanged(t *testing.T) {
 		FQN:        "App\\Model::$plain",
 		Kind:       symbols.KindProperty,
 		ParentFQN:  "App\\Model",
-		Visibility: "public",
+		Visibility: symbols.VisibilityPublic,
 		Type:       "string",
 	}
 
@@ -141,14 +141,14 @@ func TestFormatHoverPropertyAsymmetricAndHooks(t *testing.T) {
 		FQN:           "App\\Model::$value",
 		Kind:          symbols.KindProperty,
 		ParentFQN:     "App\\Model",
-		Visibility:    "public",
-		SetVisibility: "protected",
+		Visibility:    symbols.VisibilityPublic,
+		SetVisibility: symbols.VisibilityProtected,
 		Type:          "int",
-		Hooks: []parser.PropertyHook{
-			{Kind: "get"},
-			{Kind: "set"},
-		},
 	}
+	sym.SetHooks([]parser.PropertyHook{
+		{Kind: "get"},
+		{Kind: "set"},
+	})
 
 	decl := p.formatHoverDeclaration(sym, nil)
 

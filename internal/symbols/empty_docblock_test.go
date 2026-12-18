@@ -42,7 +42,7 @@ class Post {}
 	if where := idx.Lookup("User::where"); where == nil || len(where.Params) != 2 || where.Params[0].Name != "$column" {
 		t.Errorf("User::where = %+v, want its two parameters", where)
 	}
-	if save := idx.Lookup("User::save"); save == nil || save.IsVirtual {
+	if save := idx.Lookup("User::save"); save == nil || save.IsVirtual() {
 		t.Errorf("User::save = %+v, want the declared method kept", save)
 	}
 	if post := idx.Lookup("Post"); post == nil || len(post.Children) != 0 {

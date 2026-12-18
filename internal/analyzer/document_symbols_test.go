@@ -63,16 +63,16 @@ function format_money(float $amount): string { return ''; }
 
 func TestProtocolSymbolKindMapsEveryIndexKind(t *testing.T) {
 	cases := map[symbols.SymbolKind]protocol.SymbolKind{
-		symbols.KindClass:      protocol.SymbolKindClass,
-		symbols.KindInterface:  protocol.SymbolKindInterface,
-		symbols.KindTrait:      protocol.SymbolKindClass,
-		symbols.KindEnum:       protocol.SymbolKindEnum,
-		symbols.KindFunction:   protocol.SymbolKindFunction,
-		symbols.KindMethod:     protocol.SymbolKindMethod,
-		symbols.KindProperty:   protocol.SymbolKindProperty,
-		symbols.KindConstant:   protocol.SymbolKindConstant,
-		symbols.KindEnumCase:   protocol.SymbolKindEnumMember,
-		symbols.SymbolKind(-1): protocol.SymbolKindObject,
+		symbols.KindClass:       protocol.SymbolKindClass,
+		symbols.KindInterface:   protocol.SymbolKindInterface,
+		symbols.KindTrait:       protocol.SymbolKindClass,
+		symbols.KindEnum:        protocol.SymbolKindEnum,
+		symbols.KindFunction:    protocol.SymbolKindFunction,
+		symbols.KindMethod:      protocol.SymbolKindMethod,
+		symbols.KindProperty:    protocol.SymbolKindProperty,
+		symbols.KindConstant:    protocol.SymbolKindConstant,
+		symbols.KindEnumCase:    protocol.SymbolKindEnumMember,
+		symbols.SymbolKind(255): protocol.SymbolKindObject,
 	}
 	for kind, want := range cases {
 		if got := protocolSymbolKind(kind); got != want {

@@ -275,7 +275,7 @@ func handlersIn(index *symbols.Index, syms []*symbols.Symbol) []MessageHandler {
 		if cls.Kind != symbols.KindClass {
 			continue
 		}
-		if cls.IsAbstract {
+		if cls.IsAbstract() {
 			if declaresHandlerMethod(cls) {
 				// Its subclasses inherit the handling methods: can't tell.
 				out = append(out, MessageHandler{Class: cls.FQN, URI: cls.URI, Range: cls.Range})
@@ -323,16 +323,16 @@ func implementsInterface(index *symbols.Index, cls *symbols.Symbol, fqn string) 
 	if index != nil {
 		return index.IsSubtypeOf(cls.FQN, fqn)
 	}
-	return slices.ContainsFunc(cls.Implements, func(i string) bool {
+	return slices.ContainsFunc(cls.Implements(), func(i string) bool {
 		return symbols.EqualFold(strings.TrimPrefix(i, `\`), fqn)
 	})
 }
 
 func attributesOf(sym *symbols.Symbol, fqn string) []*symbols.Attribute {
 	var out []*symbols.Attribute
-	for i := range sym.Attributes {
-		if symbols.EqualFold(sym.Attributes[i].FQN, fqn) {
-			out = append(out, &sym.Attributes[i])
+	for i := range sym.Attributes() {
+		if symbols.EqualFold(sym.Attributes()[i].FQN, fqn) {
+			out = append(out, &sym.Attributes()[i])
 		}
 	}
 	return out

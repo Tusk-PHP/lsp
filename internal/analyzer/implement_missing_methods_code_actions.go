@@ -109,7 +109,7 @@ func (a *Analyzer) collectImplementMissingMethods(r *resolve.Resolver, source st
 
 	implementedConcrete := make(map[string]bool)
 	for _, member := range a.index.GetClassMembers(target.fqn) {
-		if member == nil || member.Kind != symbols.KindMethod || member.IsAbstract {
+		if member == nil || member.Kind != symbols.KindMethod || member.IsAbstract() {
 			continue
 		}
 		// An interface's methods are listed with the class's members, but
@@ -158,7 +158,7 @@ func (a *Analyzer) collectImplementMissingMethods(r *resolve.Resolver, source st
 	}
 	if parentFQN == "" {
 		if sym := a.index.Lookup(target.fqn); sym != nil {
-			parentFQN = sym.Extends
+			parentFQN = sym.Extends()
 		}
 	}
 	for parentFQN != "" {
@@ -167,11 +167,11 @@ func (a *Analyzer) collectImplementMissingMethods(r *resolve.Resolver, source st
 			break
 		}
 		for _, child := range parent.Children {
-			if child.Kind == symbols.KindMethod && child.IsAbstract {
+			if child.Kind == symbols.KindMethod && child.IsAbstract() {
 				addRequirement(child)
 			}
 		}
-		parentFQN = parent.Extends
+		parentFQN = parent.Extends()
 	}
 
 	var names []string
@@ -210,7 +210,7 @@ func (a *Analyzer) collectInterfaceMethodRequirements(r *resolve.Resolver, iface
 			add(child)
 		}
 	}
-	for _, parentFQN := range iface.Implements {
+	for _, parentFQN := range iface.Implements() {
 		a.collectInterfaceMethodRequirements(r, parentFQN, add, seen)
 	}
 }
@@ -242,7 +242,7 @@ func implementMissingMethodSignatureKey(member *symbols.Symbol) string {
 		return ""
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s|%t|%s|%t|%s", strings.ToLower(member.Name), member.IsStatic, member.Visibility, member.ReturnsByRef, member.ReturnType)
+	fmt.Fprintf(&b, "%s|%t|%s|%t|%s", strings.ToLower(member.Name), member.IsStatic(), member.Visibility, member.ReturnsByRef(), member.ReturnType)
 	for _, param := range member.Params {
 		fmt.Fprintf(&b, "|%s:%s:%t:%t:%s", param.Name, param.Type, param.IsVariadic, param.IsReference, param.DefaultValue)
 	}
@@ -253,16 +253,16 @@ func renderImplementMissingMethod(member *symbols.Symbol, indent string, file *p
 	php := declarableOn(member, oldest)
 	var b strings.Builder
 	b.WriteString(indent)
-	if member.Visibility == "" {
+	if member.Visibility == symbols.VisibilityNone {
 		b.WriteString("public")
 	} else {
-		b.WriteString(member.Visibility)
+		b.WriteString(member.Visibility.String())
 	}
-	if member.IsStatic {
+	if member.IsStatic() {
 		b.WriteString(" static")
 	}
 	b.WriteString(" function ")
-	if member.ReturnsByRef {
+	if member.ReturnsByRef() {
 		b.WriteByte('&')
 	}
 	b.WriteString(member.Name)

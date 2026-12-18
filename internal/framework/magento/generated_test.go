@@ -46,13 +46,13 @@ func TestGeneratedClasses(t *testing.T) {
 		if tc.kind == "interface" {
 			wantKind = symbols.KindInterface
 		}
-		if sym.Kind != wantKind || sym.Extends != tc.extends || len(sym.Implements) != len(tc.implements) {
-			t.Errorf("%s = kind %v extends %q implements %q", tc.fqn, sym.Kind, sym.Extends, sym.Implements)
+		if sym.Kind != wantKind || sym.Extends() != tc.extends || len(sym.Implements()) != len(tc.implements) {
+			t.Errorf("%s = kind %v extends %q implements %q", tc.fqn, sym.Kind, sym.Extends(), sym.Implements())
 			continue
 		}
 		for i := range tc.implements {
-			if sym.Implements[i] != tc.implements[i] {
-				t.Errorf("%s implements %q, want %q", tc.fqn, sym.Implements, tc.implements)
+			if sym.Implements()[i] != tc.implements[i] {
+				t.Errorf("%s implements %q, want %q", tc.fqn, sym.Implements(), tc.implements)
 			}
 		}
 	}

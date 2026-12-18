@@ -17,7 +17,7 @@ const LOCAL = 1;
 	}
 	for _, c := range cases {
 		sym := idx.Lookup(c.fqn)
-		if sym == nil || sym.Kind != KindConstant || sym.Name != c.name || sym.Value != c.value || sym.ParentFQN != "" || sym.URI != "file:///boot.php" {
+		if sym == nil || sym.Kind != KindConstant || sym.Name != c.name || sym.Value() != c.value || sym.ParentFQN != "" || sym.URI != "file:///boot.php" {
 			t.Errorf("Lookup(%q) = %+v", c.fqn, sym)
 		}
 	}

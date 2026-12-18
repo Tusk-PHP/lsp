@@ -674,8 +674,8 @@ func (r *Resolver) calleeEnv(c resolvedCallee, args []CallArg, ctx ExprContext) 
 	if c.member.Kind == symbols.KindMethod {
 		subst = r.classSubst(c.member.ParentFQN, r.ReceiverFor(c.receiver, c.member), c.receiver.Params)
 	}
-	if len(c.member.Templates) > 0 {
-		bound := r.bindCallTemplates(append([]paramPattern(nil), c.params...), r.callSite(args, ctx), subst, owner, file, templateGroup{c.member.Templates, owner})
+	if len(c.member.Templates()) > 0 {
+		bound := r.bindCallTemplates(append([]paramPattern(nil), c.params...), r.callSite(args, ctx), subst, owner, file, templateGroup{c.member.Templates(), owner})
 		if subst == nil {
 			subst = make(map[string]ResolvedType, len(bound))
 		}
@@ -683,7 +683,7 @@ func (r *Resolver) calleeEnv(c resolvedCallee, args []CallArg, ctx ExprContext) 
 			subst[k] = v
 		}
 	}
-	subst = r.fillUnbound(subst, c.member.Templates, owner, file)
+	subst = r.fillUnbound(subst, c.member.Templates(), owner, file)
 	static := c.receiver
 	return typeEnv{subst: subst, static: static, owner: owner, file: file}
 }

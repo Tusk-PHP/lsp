@@ -32,25 +32,25 @@ func classSymbol(uri string, c *parser.ClassNode) *Symbol {
 	fqn := c.FullName
 	resolve, uses := namespaceResolver(c.Namespace), c.Namespace.Uses
 	sym := &Symbol{Name: c.Name, FQN: fqn, Kind: KindClass, URI: uri, DocComment: qualifyDocTypes(c.DocComment, uses),
-		IsAbstract: c.IsAbstract, IsFinal: c.IsFinal, IsReadonly: c.IsReadonly, IsConditional: c.Conditional,
-		Implements: resolveNames(c.Implements, resolve), Traits: resolveNames(c.Traits, resolve), traitRules: newTraitRules(fqn, c.TraitRules, resolve),
-		Attributes: indexAttributes(c.Attributes, resolve),
-		Range:      symRange(c.StartLine, c.StartCol, len(c.Name))}
+		Flags: FlagIf(FlagAbstract, c.IsAbstract) | FlagIf(FlagFinal, c.IsFinal) | FlagIf(FlagReadonly, c.IsReadonly) | FlagIf(FlagConditional, c.Conditional),
+		more: moreOf(symbolMore{Implements: resolveNames(c.Implements, resolve), Traits: resolveNames(c.Traits, resolve), traitRules: newTraitRules(fqn, c.TraitRules, resolve),
+			Attributes: indexAttributes(c.Attributes, resolve)}),
+		Range: symRange(c.StartLine, c.StartCol, len(c.Name))}
 	if c.Extends != "" {
-		sym.Extends = resolve(c.Extends)
+		sym.SetExtends(resolve(c.Extends))
 	}
 	addProperties(uri, sym, c.Properties, resolve, uses)
 	addMethods(uri, sym, c.Methods, resolve, uses)
 	addClassConstants(uri, sym, c.Constants, resolve, uses)
 	addVirtualMembers(uri, sym, resolve)
-	sym.Supertypes = append(sym.Supertypes, traitUseSupertypes(c.TraitUseDoc, uses, resolve)...)
+	sym.SetSupertypes(append(sym.Supertypes(), traitUseSupertypes(c.TraitUseDoc, uses, resolve)...))
 	return sym
 }
 
 func interfaceSymbol(uri string, iface *parser.InterfaceNode) *Symbol {
 	resolve, uses := namespaceResolver(iface.Namespace), iface.Namespace.Uses
 	sym := &Symbol{Name: iface.Name, FQN: iface.FullName, Kind: KindInterface, URI: uri, DocComment: qualifyDocTypes(iface.DocComment, uses),
-		Implements: resolveNames(iface.Extends, resolve), Attributes: indexAttributes(iface.Attributes, resolve),
+		more:  moreOf(symbolMore{Implements: resolveNames(iface.Extends, resolve), Attributes: indexAttributes(iface.Attributes, resolve)}),
 		Range: symRange(iface.StartLine, iface.StartCol, len(iface.Name))}
 	addProperties(uri, sym, iface.Properties, resolve, uses)
 	addMethods(uri, sym, iface.Methods, resolve, uses)
@@ -63,13 +63,13 @@ func traitSymbol(uri string, tr *parser.TraitNode) *Symbol {
 	fqn := tr.FullName
 	resolve, uses := namespaceResolver(tr.Namespace), tr.Namespace.Uses
 	sym := &Symbol{Name: tr.Name, FQN: fqn, Kind: KindTrait, URI: uri, DocComment: qualifyDocTypes(tr.DocComment, uses),
-		Traits: resolveNames(tr.Traits, resolve), traitRules: newTraitRules(fqn, tr.TraitRules, resolve),
+		more:  moreOf(symbolMore{Traits: resolveNames(tr.Traits, resolve), traitRules: newTraitRules(fqn, tr.TraitRules, resolve)}),
 		Range: symRange(tr.StartLine, tr.StartCol, len(tr.Name))}
 	addProperties(uri, sym, tr.Properties, resolve, uses)
 	addMethods(uri, sym, tr.Methods, resolve, uses)
 	addClassConstants(uri, sym, tr.Constants, resolve, uses)
 	addVirtualMembers(uri, sym, resolve)
-	sym.Supertypes = append(sym.Supertypes, traitUseSupertypes(tr.TraitUseDoc, uses, resolve)...)
+	sym.SetSupertypes(append(sym.Supertypes(), traitUseSupertypes(tr.TraitUseDoc, uses, resolve)...))
 	return sym
 }
 
@@ -77,14 +77,15 @@ func enumSymbol(uri string, en *parser.EnumNode) *Symbol {
 	fqn := en.FullName
 	resolve, uses := namespaceResolver(en.Namespace), en.Namespace.Uses
 	sym := &Symbol{Name: en.Name, FQN: fqn, Kind: KindEnum, URI: uri, DocComment: qualifyDocTypes(en.DocComment, uses),
-		BackedType: en.BackedType, Implements: enumInterfaces(resolveNames(en.Implements, resolve), en.BackedType != ""), Traits: resolveNames(en.Traits, resolve),
-		traitRules: newTraitRules(fqn, en.TraitRules, resolve),
-		Attributes: indexAttributes(en.Attributes, resolve),
-		Range:      symRange(en.StartLine, en.StartCol, len(en.Name))}
+		more: moreOf(symbolMore{BackedType: en.BackedType, Implements: enumInterfaces(resolveNames(en.Implements, resolve), en.BackedType != ""), Traits: resolveNames(en.Traits, resolve),
+			traitRules: newTraitRules(fqn, en.TraitRules, resolve),
+			Attributes: indexAttributes(en.Attributes, resolve)}),
+		Range: symRange(en.StartLine, en.StartCol, len(en.Name))}
 	for _, ec := range en.Cases {
-		sym.Children = append(sym.Children, &Symbol{Name: ec.Name, FQN: fqn + "::" + ec.Name, Kind: KindEnumCase, URI: uri, ParentFQN: fqn, Value: ec.Value,
-			DocComment: ec.DocComment, Attributes: indexAttributes(ec.Attributes, resolve),
-			Range: symRange(ec.StartLine, ec.StartCol, len(ec.Name))})
+		sym.Children = append(sym.Children, &Symbol{Name: ec.Name, FQN: fqn + "::" + ec.Name, Kind: KindEnumCase, URI: uri, ParentFQN: fqn,
+			more:       moreOf(symbolMore{Value: ec.Value, Attributes: indexAttributes(ec.Attributes, resolve)}),
+			DocComment: ec.DocComment,
+			Range:      symRange(ec.StartLine, ec.StartCol, len(ec.Name))})
 	}
 	addProperties(uri, sym, en.Properties, resolve, uses)
 	addMethods(uri, sym, en.Methods, resolve, uses)
@@ -97,10 +98,9 @@ func enumSymbol(uri string, en *parser.EnumNode) *Symbol {
 // file, with its names resolved against that file's namespace and imports.
 func FunctionSymbol(uri string, fn *parser.FunctionNode) *Symbol {
 	resolve := namespaceResolver(fn.Namespace)
-	sym := &Symbol{Name: fn.Name, FQN: fn.FullName, Kind: KindFunction, URI: uri, ReturnType: resolve(fn.ReturnType.Name), ReturnsByRef: fn.ByRef,
-		Attributes: indexAttributes(fn.Attributes, resolve),
+	sym := &Symbol{Name: fn.Name, FQN: fn.FullName, Kind: KindFunction, URI: uri, ReturnType: resolve(fn.ReturnType.Name), Flags: FlagIf(FlagReturnsByRef, fn.ByRef),
 		DocComment: qualifyDocTypes(fn.DocComment, fn.Namespace.Uses), Range: symRange(fn.StartLine, fn.StartCol, len(fn.Name))}
-	sym.Templates = docTemplates(sym.DocComment, resolve)
+	sym.more = moreOf(symbolMore{Attributes: indexAttributes(fn.Attributes, resolve), Templates: docTemplates(sym.DocComment, resolve)})
 	sym.Params = paramInfos(fn.Params, resolve)
 	return sym
 }
@@ -119,22 +119,18 @@ func paramInfos(params []parser.ParamNode, resolve func(string) string) []ParamI
 func addMethods(uri string, parent *Symbol, methods []parser.MethodNode, resolve func(string) string, uses []parser.UseNode) {
 	for _, m := range methods {
 		ms := &Symbol{
-			Name:         m.Name,
-			FQN:          parent.FQN + "::" + m.Name,
-			Kind:         KindMethod,
-			Attributes:   indexAttributes(m.Attributes, resolve),
-			URI:          uri,
-			Visibility:   m.Visibility,
-			IsStatic:     m.IsStatic,
-			IsAbstract:   m.IsAbstract,
-			IsFinal:      m.IsFinal,
-			ReturnsByRef: m.ByRef,
-			ReturnType:   resolve(m.ReturnType.Name),
-			DocComment:   qualifyDocTypes(m.DocComment, uses),
-			ParentFQN:    parent.FQN,
-			Range:        symRange(m.StartLine, m.StartCol, len(m.Name)),
+			Name:       m.Name,
+			FQN:        parent.FQN + "::" + m.Name,
+			Kind:       KindMethod,
+			URI:        uri,
+			Visibility: VisibilityOf(m.Visibility),
+			Flags:      FlagIf(FlagStatic, m.IsStatic) | FlagIf(FlagAbstract, m.IsAbstract) | FlagIf(FlagFinal, m.IsFinal) | FlagIf(FlagReturnsByRef, m.ByRef),
+			ReturnType: resolve(m.ReturnType.Name),
+			DocComment: qualifyDocTypes(m.DocComment, uses),
+			ParentFQN:  parent.FQN,
+			Range:      symRange(m.StartLine, m.StartCol, len(m.Name)),
 		}
-		ms.Templates = docTemplates(ms.DocComment, resolve)
+		ms.more = moreOf(symbolMore{Attributes: indexAttributes(m.Attributes, resolve), Templates: docTemplates(ms.DocComment, resolve)})
 		ms.Params = paramInfos(m.Params, resolve)
 		parent.Children = append(parent.Children, ms)
 	}
@@ -143,10 +139,11 @@ func addMethods(uri string, parent *Symbol, methods []parser.MethodNode, resolve
 func addProperties(uri string, parent *Symbol, props []parser.PropertyNode, resolve func(string) string, uses []parser.UseNode) {
 	for _, prop := range props {
 		parent.Children = append(parent.Children, &Symbol{Name: prop.Name, FQN: parent.FQN + "::" + prop.Name, Kind: KindProperty, URI: uri,
-			Visibility: prop.Visibility, SetVisibility: prop.SetVisibility,
-			IsStatic: prop.IsStatic, IsReadonly: prop.IsReadonly, Type: resolve(prop.Type.Name), Value: prop.DefaultValue,
-			DocComment: qualifyDocTypes(prop.DocComment, uses), ParentFQN: parent.FQN, Attributes: indexAttributes(prop.Attributes, resolve),
-			Hooks: append([]parser.PropertyHook(nil), prop.Hooks...),
+			Visibility: VisibilityOf(prop.Visibility), SetVisibility: VisibilityOf(prop.SetVisibility),
+			Flags: FlagIf(FlagStatic, prop.IsStatic) | FlagIf(FlagReadonly, prop.IsReadonly), Type: resolve(prop.Type.Name),
+			DocComment: qualifyDocTypes(prop.DocComment, uses), ParentFQN: parent.FQN,
+			more: moreOf(symbolMore{Value: prop.DefaultValue, Attributes: indexAttributes(prop.Attributes, resolve),
+				Hooks: append([]parser.PropertyHook(nil), prop.Hooks...)}),
 			Range: symRange(prop.StartLine, prop.StartCol, len(prop.Name))})
 	}
 }
@@ -158,20 +155,20 @@ func addEnumMembers(uri string, enum *Symbol) {
 		member.FQN = enum.FQN + "::" + member.Name
 		member.URI = uri
 		member.ParentFQN = enum.FQN
-		member.Visibility = "public"
+		member.Visibility = VisibilityPublic
 		member.Range = enum.Range
 		enum.Children = append(enum.Children, member)
 	}
-	add(&Symbol{Name: "$name", Kind: KindProperty, Type: "string", IsReadonly: true})
-	add(&Symbol{Name: "cases", Kind: KindMethod, IsStatic: true, ReturnType: "array",
+	add(&Symbol{Name: "$name", Kind: KindProperty, Type: "string", Flags: FlagReadonly})
+	add(&Symbol{Name: "cases", Kind: KindMethod, Flags: FlagStatic, ReturnType: "array",
 		DocComment: "/** @return " + enum.FQN + "[] */"})
-	if enum.BackedType == "" {
+	if enum.BackedType() == "" {
 		return
 	}
 	value := []ParamInfo{{Name: "$value", Type: "int|string"}}
-	add(&Symbol{Name: "$value", Kind: KindProperty, Type: enum.BackedType, IsReadonly: true})
-	add(&Symbol{Name: "from", Kind: KindMethod, IsStatic: true, ReturnType: enum.FQN, Params: value})
-	add(&Symbol{Name: "tryFrom", Kind: KindMethod, IsStatic: true, ReturnType: "?" + enum.FQN, Params: value})
+	add(&Symbol{Name: "$value", Kind: KindProperty, Type: enum.BackedType(), Flags: FlagReadonly})
+	add(&Symbol{Name: "from", Kind: KindMethod, Flags: FlagStatic, ReturnType: enum.FQN, Params: value})
+	add(&Symbol{Name: "tryFrom", Kind: KindMethod, Flags: FlagStatic, ReturnType: "?" + enum.FQN, Params: value})
 }
 
 // addVirtualMembers parses @property/@method docblock tags on a class-level
@@ -181,9 +178,9 @@ func addVirtualMembers(uri string, parent *Symbol, resolve func(string) string) 
 	fqn := parent.FQN
 
 	indexTypeAliases(parent, doc, resolve)
-	parent.Templates = templateParams(doc, resolve)
-	parent.Supertypes = supertypes(doc, resolve)
-	templates := templateNames(parent.Templates)
+	parent.SetTemplates(templateParams(doc, resolve))
+	parent.SetSupertypes(supertypes(doc, resolve))
+	templates := templateNames(parent.Templates())
 
 	for _, prop := range doc.Properties {
 		if prop.Name == "" {
@@ -195,10 +192,10 @@ func addVirtualMembers(uri string, parent *Symbol, resolve func(string) string) 
 			FQN:        fqn + "::" + propName,
 			Kind:       KindProperty,
 			URI:        uri,
-			Visibility: "public",
+			Visibility: VisibilityPublic,
 			Type:       resolveDocTypeString(prop.Type, resolve, templates),
 			ParentFQN:  fqn,
-			IsVirtual:  true,
+			Flags:      FlagVirtual,
 			DocComment: prop.Description,
 		})
 	}

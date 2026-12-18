@@ -75,7 +75,7 @@ class Builder {
 	idx.IndexFile(symbols.PathToURI(path), nestedRelationModels)
 	idx.AddVirtualMember(`App\Models\Product`, &symbols.Symbol{
 		Name: "$price", FQN: `App\Models\Product::$price`, Kind: symbols.KindProperty,
-		IsVirtual: true, Type: "mixed", DocComment: "(database column) decimal",
+		Flags: symbols.FlagVirtual, Type: "mixed", DocComment: "(database column) decimal",
 	})
 	idx.SetCallForwards(laravel.CallForwards())
 	models.AnalyzeEloquentModels(idx, dir)

@@ -15,7 +15,7 @@ func newIndexForPHP(version string) *Index {
 func TestBuiltinInterfacesAndClassesHaveTheirMembers(t *testing.T) {
 	idx := newIndexForPHP("8.4")
 	count := idx.Lookup("Countable::count")
-	if count == nil || count.Kind != KindMethod || count.ParentFQN != "Countable" || count.ReturnType != "int" || !count.IsAbstract {
+	if count == nil || count.Kind != KindMethod || count.ParentFQN != "Countable" || count.ReturnType != "int" || !count.IsAbstract() {
 		t.Fatalf("Countable::count: %+v", count)
 	}
 	if iface := idx.Lookup("Countable"); iface == nil || iface.Kind != KindInterface {
@@ -102,7 +102,7 @@ func TestAHandWrittenStubKeepsItsShapeAndGainsTheGeneratedMembers(t *testing.T) 
 func TestAStubbedInterfaceKeepsItsTemplates(t *testing.T) {
 	idx := newIndexForPHP("8.4")
 	iface := idx.Lookup("ArrayAccess")
-	if iface == nil || iface.URI == builtinRegistryURI || len(iface.Templates) == 0 {
+	if iface == nil || iface.URI == builtinRegistryURI || len(iface.Templates()) == 0 {
 		t.Errorf("ArrayAccess keeps the generics its stub declares: %+v", iface)
 	}
 	if m := idx.Lookup("ArrayAccess::offsetGet"); m == nil || m.URI == builtinRegistryURI {
@@ -217,17 +217,17 @@ func TestABuiltinClassBringsItsMembersFromTheVersionThatAddedIt(t *testing.T) {
 func TestABuiltinClassImplementsTheInterfacesOfTheProjectsVersion(t *testing.T) {
 	old := newIndexForPHP("7.4")
 	if !old.IsSubtypeOf("SplFixedArray", "Iterator") || old.IsSubtypeOf("SplFixedArray", "IteratorAggregate") {
-		t.Errorf("on 7.4 SplFixedArray implements Iterator, not IteratorAggregate: %v", old.Lookup("SplFixedArray").Implements)
+		t.Errorf("on 7.4 SplFixedArray implements Iterator, not IteratorAggregate: %v", old.Lookup("SplFixedArray").Implements())
 	}
 	if old.IsSubtypeOf("ArithmeticError", "Stringable") || !old.IsSubtypeOf("ArithmeticError", "Throwable") {
-		t.Errorf("on 7.4 ArithmeticError is Throwable, not Stringable: %v", old.Lookup("ArithmeticError").Implements)
+		t.Errorf("on 7.4 ArithmeticError is Throwable, not Stringable: %v", old.Lookup("ArithmeticError").Implements())
 	}
 	current := newIndexForPHP("8.4")
 	if current.IsSubtypeOf("SplFixedArray", "Iterator") || !current.IsSubtypeOf("SplFixedArray", "IteratorAggregate") {
-		t.Errorf("from 8.0 SplFixedArray implements IteratorAggregate, not Iterator: %v", current.Lookup("SplFixedArray").Implements)
+		t.Errorf("from 8.0 SplFixedArray implements IteratorAggregate, not Iterator: %v", current.Lookup("SplFixedArray").Implements())
 	}
 	if !current.IsSubtypeOf("ArithmeticError", "Stringable") {
-		t.Errorf("from 8.0 ArithmeticError is Stringable: %v", current.Lookup("ArithmeticError").Implements)
+		t.Errorf("from 8.0 ArithmeticError is Stringable: %v", current.Lookup("ArithmeticError").Implements())
 	}
 }
 

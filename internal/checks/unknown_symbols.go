@@ -506,7 +506,7 @@ func (h *memberHierarchy) walk(fqn string, index *symbols.Index) {
 	}
 	// A class declared inside a block is a placeholder or polyfill: the class
 	// code runs with may be another one, with more members.
-	if sym.IsConditional && fqn != h.subclass {
+	if sym.IsConditional() && fqn != h.subclass {
 		h.open = true
 		return
 	}
@@ -532,8 +532,8 @@ func (h *memberHierarchy) walk(fqn string, index *symbols.Index) {
 	if sym.Kind == symbols.KindEnum {
 		h.members = append(h.members, enumBuiltinMembers(sym)...)
 	}
-	if sym.Extends != "" {
-		h.walk(sym.Extends, index)
+	if sym.Extends() != "" {
+		h.walk(sym.Extends(), index)
 	}
 	for _, tr := range index.TraitsOf(fqn) {
 		if !index.Lookup(tr).IsClassLike() {
@@ -541,7 +541,7 @@ func (h *memberHierarchy) walk(fqn string, index *symbols.Index) {
 		}
 	}
 	h.members = append(h.members, index.TraitMembers(fqn)...)
-	for _, iface := range sym.Implements {
+	for _, iface := range sym.Implements() {
 		h.walk(iface, index)
 	}
 }
@@ -551,7 +551,7 @@ func enumBuiltinMembers(sym *symbols.Symbol) []*symbols.Symbol {
 		{Name: "name", Kind: symbols.KindProperty},
 		{Name: "cases", Kind: symbols.KindMethod},
 	}
-	if sym.BackedType != "" {
+	if sym.BackedType() != "" {
 		members = append(members,
 			&symbols.Symbol{Name: "value", Kind: symbols.KindProperty},
 			&symbols.Symbol{Name: "from", Kind: symbols.KindMethod},
@@ -612,7 +612,7 @@ func anyImplementationHasMember(owners []string, lateBound bool, access memberAc
 			continue
 		}
 		for _, sub := range index.Implementations(owner) {
-			if sym := index.Lookup(sub); sym != nil && sym.IsConditional {
+			if sym := index.Lookup(sub); sym != nil && sym.IsConditional() {
 				// As `if ($c) { class ftp extends ftp_sockets {} }`: the subclass
 				// is one of the variants, whose members are its own and its parents'.
 				key := "subclass|" + sub
@@ -641,7 +641,7 @@ func isAbstractClassLike(sym *symbols.Symbol) bool {
 	if sym == nil {
 		return false
 	}
-	return sym.Kind == symbols.KindInterface || (sym.Kind == symbols.KindClass && sym.IsAbstract)
+	return sym.Kind == symbols.KindInterface || (sym.Kind == symbols.KindClass && sym.IsAbstract())
 }
 
 // anyOwnerAllowsDynamicProperties reports whether one of the owners, or a
@@ -660,7 +660,7 @@ func anyOwnerAllowsDynamicProperties(owners []string, index *symbols.Index) bool
 			if sym == nil {
 				continue
 			}
-			for _, attr := range sym.Attributes {
+			for _, attr := range sym.Attributes() {
 				if strings.EqualFold(strings.TrimPrefix(attr.FQN, "\\"), "AllowDynamicProperties") {
 					return true
 				}

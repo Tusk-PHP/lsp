@@ -53,7 +53,7 @@ func (idx *Index) addBuiltinClassLikeWithMembersLocked(c builtinClassLike, profi
 		return
 	}
 	class := &Symbol{Name: shortName(c.Name), FQN: c.Name, Kind: c.Kind, Source: SourceBuiltin, URI: builtinRegistryURI,
-		IsAbstract: c.IsAbstract, IsFinal: c.IsFinal, Extends: c.Extends, Implements: c.implementsIn(profile.PHPVersion)}
+		Flags: FlagIf(FlagAbstract, c.IsAbstract) | FlagIf(FlagFinal, c.IsFinal), more: moreOf(symbolMore{Extends: c.Extends, Implements: c.implementsIn(profile.PHPVersion)})}
 	hidden := idx.declaredOverBuiltinLocked(class)
 	idx.storeBuiltinLocked(class)
 	members := make([]Symbol, 0, len(c.Members))
@@ -63,8 +63,7 @@ func (idx *Index) addBuiltinClassLikeWithMembersLocked(c builtinClassLike, profi
 			continue
 		}
 		members = append(members, Symbol{Name: m.Name, FQN: c.Name + "::" + m.Name, Kind: m.Kind, Source: SourceBuiltin, URI: builtinRegistryURI,
-			ParentFQN: c.Name, Visibility: m.Visibility, IsStatic: m.IsStatic, IsAbstract: m.IsAbstract, IsFinal: m.IsFinal,
-			IsReadonly: m.IsReadonly, Type: m.Type, Value: m.Value, ReturnType: m.ReturnType, Params: m.Params, DocComment: m.Docs.docFor(profile.PHPVersion)})
+			ParentFQN: c.Name, Visibility: VisibilityOf(m.Visibility), Flags: FlagIf(FlagStatic, m.IsStatic) | FlagIf(FlagAbstract, m.IsAbstract) | FlagIf(FlagFinal, m.IsFinal) | FlagIf(FlagReadonly, m.IsReadonly), Type: m.Type, more: moreOf(symbolMore{Value: m.Value}), ReturnType: m.ReturnType, Params: m.Params, DocComment: m.Docs.docFor(profile.PHPVersion)})
 		member := &members[len(members)-1]
 		class.Children = append(class.Children, member)
 		if hidden {
@@ -101,7 +100,7 @@ func HasStubbedMembers(sym *Symbol) bool {
 	if sym.URI == builtinRegistryURI {
 		return false
 	}
-	if sym.Extends != "" || len(sym.Implements) > 0 {
+	if sym.Extends() != "" || len(sym.Implements()) > 0 {
 		return true
 	}
 	for _, child := range sym.Children {

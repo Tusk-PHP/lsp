@@ -113,7 +113,7 @@ class Product extends Model {}
 		Name:       "$slug",
 		FQN:        "App\\Models\\Category::$slug",
 		Kind:       symbols.KindProperty,
-		IsVirtual:  true,
+		Flags:      symbols.FlagVirtual,
 		Type:       "string",
 		DocComment: "From migration",
 	})
@@ -170,7 +170,7 @@ class Product extends Model {}
 			Name:       "$parent",
 			FQN:        "App\\Models\\Category::$parent",
 			Kind:       symbols.KindProperty,
-			IsVirtual:  true,
+			Flags:      symbols.FlagVirtual,
 			Type:       "?App\\Models\\Category",
 			DocComment: "BelongsTo relation",
 		})
@@ -197,7 +197,7 @@ class Product extends Model {}
 		}
 		idx.AddVirtualMember("App\\Models\\Category", &symbols.Symbol{
 			Name: "$id", FQN: "App\\Models\\Category::$id", Kind: symbols.KindProperty,
-			IsVirtual: true, Type: "int", DocComment: "(database column) bigint — bigint(20)",
+			Flags: symbols.FlagVirtual, Type: "int", DocComment: "(database column) bigint — bigint(20)",
 		})
 		if !checker.KnowsColumns("App\\Models\\Category") {
 			t.Error("a model whose table was read from a live database has a known list")

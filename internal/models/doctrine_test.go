@@ -212,7 +212,7 @@ class UserRepository extends EntityRepository
 		if sym == nil {
 			t.Fatal("expected method 'find'")
 		}
-		if !sym.IsVirtual {
+		if !sym.IsVirtual() {
 			t.Error("expected virtual")
 		}
 		if sym.ReturnType != "?App\\Entity\\User" {
@@ -322,7 +322,7 @@ class Product
 		if sym.Type != "int" {
 			t.Errorf("expected type 'int', got %q", sym.Type)
 		}
-		if !sym.IsReadonly {
+		if !sym.IsReadonly() {
 			t.Error("expected readonly for id field")
 		}
 	})
@@ -429,13 +429,13 @@ class Tag
 		defer close(done)
 		for i := 0; i < 100; i++ {
 			_ = id.Type + idx.Lookup(`App\Entity\Tag::$parent`).Type
-			_ = id.IsReadonly
+			_ = id.IsReadonly()
 		}
 	}()
 	AnalyzeDoctrineEntities(idx, rootPath)
 	<-done
 
-	if got := idx.Lookup(`App\Entity\Tag::$id`); got == nil || got.Type != "int" || !got.IsReadonly {
+	if got := idx.Lookup(`App\Entity\Tag::$id`); got == nil || got.Type != "int" || !got.IsReadonly() {
 		t.Errorf("the column gets its type and stays readonly: %+v", got)
 	}
 	if got := idx.Lookup(`App\Entity\Tag::$parent`); got == nil || got.Type != `?App\Entity\Tag` {
@@ -596,7 +596,7 @@ class Product
 			t.Errorf("%s: %+v, want type %s", prop, sym, want)
 		}
 	}
-	if id := idx.Lookup(`App\Entity\Product::$id`); id == nil || !id.IsReadonly {
+	if id := idx.Lookup(`App\Entity\Product::$id`); id == nil || !id.IsReadonly() {
 		t.Errorf("the mapped id is read-only: %+v", id)
 	}
 }

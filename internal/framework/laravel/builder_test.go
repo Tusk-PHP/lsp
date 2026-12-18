@@ -51,10 +51,10 @@ func TestBuilderArraysHoldNamesAsValuesOrKeys(t *testing.T) {
 }
 
 func TestModelPropertyKinds(t *testing.T) {
-	relation := &symbols.Symbol{Kind: symbols.KindProperty, IsVirtual: true, Name: "$author", FQN: `App\Post::$author`, Type: `?App\User`, DocComment: "BelongsTo" + RelationDocSuffix}
-	many := &symbols.Symbol{Kind: symbols.KindProperty, IsVirtual: true, Name: "$comments", FQN: `App\Post::$comments`, Type: `Illuminate\Support\Collection<int, App\Comment>`, DocComment: "HasMany" + RelationDocSuffix}
-	accessor := &symbols.Symbol{Kind: symbols.KindProperty, IsVirtual: true, Name: "$full", DocComment: AccessorDocPrefix + "getFullAttribute"}
-	column := &symbols.Symbol{Kind: symbols.KindProperty, IsVirtual: true, Name: "$title", FQN: `App\Post::$title`, DocComment: DatabaseColumnDoc}
+	relation := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$author", FQN: `App\Post::$author`, Type: `?App\User`, DocComment: "BelongsTo" + RelationDocSuffix}
+	many := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$comments", FQN: `App\Post::$comments`, Type: `Illuminate\Support\Collection<int, App\Comment>`, DocComment: "HasMany" + RelationDocSuffix}
+	accessor := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$full", DocComment: AccessorDocPrefix + "getFullAttribute"}
+	column := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$title", FQN: `App\Post::$title`, DocComment: DatabaseColumnDoc}
 	declared := &symbols.Symbol{Kind: symbols.KindProperty, Name: "$table"}
 	method := &symbols.Symbol{Kind: symbols.KindMethod, Name: "save"}
 	for _, c := range []struct {

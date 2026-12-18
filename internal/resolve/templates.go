@@ -11,7 +11,7 @@ func (r *Resolver) templateMapping(classFQN string) (symbols.TemplateMapping, bo
 	if r.Index == nil {
 		return symbols.TemplateMapping{}, false
 	}
-	if sym := r.Index.Lookup(classFQN); sym != nil && len(sym.Templates) > 0 {
+	if sym := r.Index.Lookup(classFQN); sym != nil && len(sym.Templates()) > 0 {
 		return symbols.TemplateMapping{}, false
 	}
 	return r.Index.TemplateMappingOf(classFQN)
@@ -79,13 +79,13 @@ func substituteTemplate(template string, subst map[string]ResolvedType) Resolved
 // @template declarations and @return docblock. Falls back if the method's
 // return type references a template parameter.
 func (r *Resolver) ResolveSymbolTemplateReturn(sym *symbols.Symbol, methodName string, typeParams []ResolvedType) ResolvedType {
-	if sym == nil || len(sym.Templates) == 0 || len(typeParams) == 0 {
+	if sym == nil || len(sym.Templates()) == 0 || len(typeParams) == 0 {
 		return ResolvedType{}
 	}
 
 	// Build substitution map from symbol's template params
 	subst := make(map[string]ResolvedType)
-	for i, tmpl := range sym.Templates {
+	for i, tmpl := range sym.Templates() {
 		if i < len(typeParams) {
 			subst[tmpl.Name] = typeParams[i]
 		}

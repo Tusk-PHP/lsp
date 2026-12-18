@@ -32,7 +32,9 @@ func TestEnumCaseHoverShowsItsValueBounded(t *testing.T) {
 		{"'hearts'", "case Hearts = 'hearts'"},
 		{"'" + strings.Repeat("h", 200) + "'", "case Hearts = …"},
 	} {
-		decl := p.formatHoverDeclaration(&symbols.Symbol{Name: "Hearts", FQN: `App\Suit::Hearts`, Kind: symbols.KindEnumCase, ParentFQN: `App\Suit`, Value: tc.value}, nil)
+		enumCase := &symbols.Symbol{Name: "Hearts", FQN: `App\Suit::Hearts`, Kind: symbols.KindEnumCase, ParentFQN: `App\Suit`}
+		enumCase.SetValue(tc.value)
+		decl := p.formatHoverDeclaration(enumCase, nil)
 		if !strings.Contains(decl, tc.want) {
 			t.Errorf("enum case with value %.20q: declaration %q, want %q", tc.value, decl, tc.want)
 		}

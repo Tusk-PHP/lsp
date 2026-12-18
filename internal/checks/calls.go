@@ -119,7 +119,7 @@ func (s callSite) callees(syntax *fileSyntax, file *parser.FileNode, source stri
 	}
 	callees := methodCallees(owners[0], name, index)
 	for _, c := range callees {
-		if c.sym.IsVirtual {
+		if c.sym.IsVirtual() {
 			return nil
 		}
 	}

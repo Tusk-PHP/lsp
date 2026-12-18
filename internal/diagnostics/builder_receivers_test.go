@@ -127,7 +127,7 @@ func analyzeBuilderArgs(t *testing.T, body string) []string {
 		for _, column := range columns {
 			idx.AddVirtualMember(model, &symbols.Symbol{
 				Name: "$" + column, FQN: model + "::$" + column, Kind: symbols.KindProperty,
-				IsVirtual: true, Type: "mixed", DocComment: "(database column) varchar",
+				Flags: symbols.FlagVirtual, Type: "mixed", DocComment: "(database column) varchar",
 			})
 		}
 	}

@@ -39,7 +39,7 @@ func (p *Provider) completeMemberAccess(r *resolve.Resolver, source string, pos 
 	}
 	for _, m := range members {
 		// A class can reach its own private members, on any instance of itself.
-		if m.IsStatic || (m.Visibility == "private" && (enclosing == "" || m.ParentFQN != enclosing)) {
+		if m.IsStatic() || (m.Visibility == symbols.VisibilityPrivate && (enclosing == "" || m.ParentFQN != enclosing)) {
 			continue
 		}
 		// Members come closest first, so an override hides what it overrides.
@@ -144,12 +144,12 @@ func (p *Provider) completeStaticAccess(r *resolve.Resolver, source string, pos 
 		members := p.index.GetClassMembers(fqn)
 		distance := memberDistances(members)
 		for _, m := range members {
-			isFacadeForwarded := forwarded[fqn] && m.Kind == symbols.KindMethod && m.Visibility == "public" && !strings.HasPrefix(m.Name, "__")
+			isFacadeForwarded := forwarded[fqn] && m.Kind == symbols.KindMethod && m.Visibility == symbols.VisibilityPublic && !strings.HasPrefix(m.Name, "__")
 			isInstanceCall := instanceCalls && m.Kind == symbols.KindMethod
-			if !isFacadeForwarded && !isInstanceCall && !m.IsStatic && m.Kind != symbols.KindConstant && m.Kind != symbols.KindEnumCase {
+			if !isFacadeForwarded && !isInstanceCall && !m.IsStatic() && m.Kind != symbols.KindConstant && m.Kind != symbols.KindEnumCase {
 				continue
 			}
-			if enclosing != "" && m.Visibility == "private" && m.ParentFQN != enclosing {
+			if enclosing != "" && m.Visibility == symbols.VisibilityPrivate && m.ParentFQN != enclosing {
 				continue
 			}
 			if seen[m.Name] {
@@ -173,7 +173,7 @@ func (p *Provider) completeStaticAccess(r *resolve.Resolver, source string, pos 
 			case symbols.KindEnumCase:
 				item.Kind = protocol.CompletionItemKindEnumMember
 			case symbols.KindProperty:
-				if m.IsStatic {
+				if m.IsStatic() {
 					item.Kind = protocol.CompletionItemKindProperty
 				} else {
 					continue

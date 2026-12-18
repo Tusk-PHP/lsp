@@ -211,7 +211,7 @@ func (t *ViewTypes) addClassVars(c *varCollector, class string, st *typingState)
 		return true // a controller: its properties aren't the view's
 	}
 	for _, m := range t.Index.GetClassMembers(class) {
-		if m.Visibility != "public" || m.IsStatic || strings.HasPrefix(m.ParentFQN, `Illuminate\`) {
+		if m.Visibility != symbols.VisibilityPublic || m.IsStatic() || strings.HasPrefix(m.ParentFQN, `Illuminate\`) {
 			continue
 		}
 		site := ViewVar{URI: m.URI, Line: m.Range.Start.Line, Col: m.Range.Start.Character, EndCol: m.Range.End.Character}

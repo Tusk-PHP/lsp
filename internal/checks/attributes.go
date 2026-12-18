@@ -197,7 +197,7 @@ func memberUses(file *parser.FileNode, source string, index *symbols.Index, type
 	refs := syntax.references()
 	var uses []memberUse
 	add := func(sym *symbols.Symbol, name ast.Node, isCall, isStatement bool) {
-		if sym != nil && len(sym.Attributes) > 0 {
+		if sym != nil && len(sym.Attributes()) > 0 {
 			uses = append(uses, memberUse{symbol: sym, site: syntax.at(name, Finding{}), isCall: isCall, isStatement: isCall && isStatement})
 		}
 	}

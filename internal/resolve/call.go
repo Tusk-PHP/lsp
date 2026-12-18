@@ -282,11 +282,11 @@ func (r *Resolver) declaredMemberType(member *symbols.Symbol, file *parser.FileN
 
 	var params []paramPattern
 	if member.Kind == symbols.KindMethod {
-		if len(member.Templates) > 0 || pattern.hasConditional() {
+		if len(member.Templates()) > 0 || pattern.hasConditional() {
 			params = r.paramPatterns(member, r.parseDoc(member.DocComment))
 		}
-		if len(member.Templates) > 0 {
-			bound := r.bindCallTemplates(params, call, subst, member.ParentFQN, file, templateGroup{member.Templates, member.ParentFQN})
+		if len(member.Templates()) > 0 {
+			bound := r.bindCallTemplates(params, call, subst, member.ParentFQN, file, templateGroup{member.Templates(), member.ParentFQN})
 			if len(bound) > 0 && subst == nil {
 				subst = make(map[string]ResolvedType, len(bound))
 			}
@@ -295,7 +295,7 @@ func (r *Resolver) declaredMemberType(member *symbols.Symbol, file *parser.FileN
 			}
 		}
 	}
-	subst = r.fillUnbound(subst, member.Templates, member.ParentFQN, file)
+	subst = r.fillUnbound(subst, member.Templates(), member.ParentFQN, file)
 	subst = r.fillUnbound(subst, classTmpls, member.ParentFQN, file)
 	subst = r.fillUnbound(subst, staticTmpls, staticFQN, file)
 
@@ -338,13 +338,13 @@ func (r *Resolver) FunctionTypeForCall(fn *symbols.Symbol, file *parser.FileNode
 	pattern := r.parseType(raw)
 	var params []paramPattern
 	var subst map[string]ResolvedType
-	if len(fn.Templates) > 0 || pattern.hasConditional() {
+	if len(fn.Templates()) > 0 || pattern.hasConditional() {
 		params = r.paramPatterns(fn, r.parseDoc(fn.DocComment))
-		if len(fn.Templates) > 0 {
-			subst = r.bindCallTemplates(params, call, nil, fn.FQN, file, templateGroup{fn.Templates, fn.FQN})
+		if len(fn.Templates()) > 0 {
+			subst = r.bindCallTemplates(params, call, nil, fn.FQN, file, templateGroup{fn.Templates(), fn.FQN})
 		}
 	}
-	subst = r.fillUnbound(subst, fn.Templates, fn.FQN, file)
+	subst = r.fillUnbound(subst, fn.Templates(), fn.FQN, file)
 	if pattern.hasConditional() {
 		pattern = r.decideConditionals(pattern, params, call, subst, fn.FQN, file)
 	}
@@ -354,7 +354,7 @@ func (r *Resolver) FunctionTypeForCall(fn *symbols.Symbol, file *parser.FileNode
 // functionReturnType is a function's return type, preferring PHPDoc where it
 // says more than the signature.
 func (r *Resolver) functionReturnType(fn *symbols.Symbol) string {
-	return r.preferDocType(fn.ReturnType, r.parseDoc(fn.DocComment).Return.Type, fn.Templates, "")
+	return r.preferDocType(fn.ReturnType, r.parseDoc(fn.DocComment).Return.Type, fn.Templates(), "")
 }
 
 // hasConditional reports whether a conditional type appears anywhere in rt.
@@ -648,11 +648,11 @@ func (r *Resolver) inheritedDocMethod(member *symbols.Symbol) *symbols.Symbol {
 		if sym == nil {
 			continue
 		}
-		next := make([]string, 0, 2+len(sym.Implements))
-		if sym.Extends != "" {
-			next = append(next, sym.Extends)
+		next := make([]string, 0, 2+len(sym.Implements()))
+		if sym.Extends() != "" {
+			next = append(next, sym.Extends())
 		}
-		next = append(next, sym.Implements...)
+		next = append(next, sym.Implements()...)
 		next = append(next, r.Index.TraitsOf(cur)...)
 		for _, anc := range next {
 			if visited[anc] {

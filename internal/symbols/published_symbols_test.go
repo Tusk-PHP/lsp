@@ -15,7 +15,7 @@ func TestMemberChangesLeaveAClassReadersHoldAlone(t *testing.T) {
 	const post = `App\Models\Post`
 
 	held := idx.Lookup(post)
-	idx.AddVirtualMember(post, &Symbol{Name: "$body", FQN: post + "::$body", Kind: KindProperty, URI: uri, IsVirtual: true})
+	idx.AddVirtualMember(post, &Symbol{Name: "$body", FQN: post + "::$body", Kind: KindProperty, URI: uri, Flags: FlagVirtual})
 	if len(held.Children) != 1 {
 		t.Errorf("AddVirtualMember changed a class a reader holds: %d members, want 1", len(held.Children))
 	}
@@ -55,13 +55,13 @@ func TestIDEHelperMembersLeaveAClassReadersHoldAlone(t *testing.T) {
 
 	held := idx.Lookup(post)
 	idx.IndexIDEHelperFile(helper, "<?php\nnamespace App\\Models;\n/**\n * @property int $id\n * @phpstan-type Row array{id: int}\n */\nclass Post {}\n")
-	if len(held.Children) != 1 || held.TypeAliases["Row"].Name != "" {
-		t.Errorf("the IDE helper changed a class a reader holds: %d members, aliases %v", len(held.Children), held.TypeAliases)
+	if len(held.Children) != 1 || held.TypeAliases()["Row"].Name != "" {
+		t.Errorf("the IDE helper changed a class a reader holds: %d members, aliases %v", len(held.Children), held.TypeAliases())
 	}
 	if got := memberNames(idx, post); got["$id"] != 1 {
 		t.Errorf("Lookup after the helper lists $id %d times, want 1", got["$id"])
 	}
-	if idx.Lookup(post).TypeAliases["Row"].Name != "Row" {
+	if idx.Lookup(post).TypeAliases()["Row"].Name != "Row" {
 		t.Error("Lookup after the helper doesn't have its @phpstan-type")
 	}
 
@@ -103,7 +103,7 @@ func TestVirtualMembersChangeWhileAReaderReadsThem(t *testing.T) {
 	}()
 	for i := range 200 {
 		fqn := fmt.Sprintf("%s::$column%d", post, i)
-		idx.AddVirtualMember(post, &Symbol{Name: fmt.Sprintf("$column%d", i), FQN: fqn, Kind: KindProperty, URI: uri, IsVirtual: true})
+		idx.AddVirtualMember(post, &Symbol{Name: fmt.Sprintf("$column%d", i), FQN: fqn, Kind: KindProperty, URI: uri, Flags: FlagVirtual})
 		idx.RefineProperty(fqn, "int", false)
 		if i%3 == 0 {
 			idx.RemoveVirtualMember(fqn)

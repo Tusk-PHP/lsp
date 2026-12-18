@@ -24,7 +24,7 @@ class Consumer {}
 	if source == nil {
 		t.Fatal("expected App\\Source symbol")
 	}
-	payload, ok := source.TypeAliases["Payload"]
+	payload, ok := source.TypeAliases()["Payload"]
 	if !ok {
 		t.Fatal("expected Payload alias on App\\Source")
 	}
@@ -36,7 +36,7 @@ class Consumer {}
 	if consumer == nil {
 		t.Fatal("expected App\\Consumer symbol")
 	}
-	imported, ok := consumer.TypeAliases["ImportedPayload"]
+	imported, ok := consumer.TypeAliases()["ImportedPayload"]
 	if !ok {
 		t.Fatal("expected ImportedPayload alias on App\\Consumer")
 	}

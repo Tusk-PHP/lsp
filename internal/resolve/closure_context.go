@@ -192,9 +192,9 @@ func (r *Resolver) computeClosureExpectations(closure *scope.Scope, lines []stri
 		staticFQN := r.ReceiverFor(receiver, member)
 		subst = r.classSubst(member.ParentFQN, staticFQN, receiver.Params)
 	}
-	if len(member.Templates) > 0 && len(site.argsBefore) > 0 {
+	if len(member.Templates()) > 0 && len(site.argsBefore) > 0 {
 		ctx := ExprContext{Lines: lines, Pos: site.at, File: file}
-		bound := r.bindCallTemplates(append([]paramPattern(nil), params...), r.callSite(site.argsBefore, ctx), subst, owner, file, templateGroup{member.Templates, owner})
+		bound := r.bindCallTemplates(append([]paramPattern(nil), params...), r.callSite(site.argsBefore, ctx), subst, owner, file, templateGroup{member.Templates(), owner})
 		if subst == nil {
 			subst = make(map[string]ResolvedType, len(bound))
 		}
@@ -202,7 +202,7 @@ func (r *Resolver) computeClosureExpectations(closure *scope.Scope, lines []stri
 			subst[k] = v
 		}
 	}
-	subst = r.fillUnbound(subst, member.Templates, owner, file)
+	subst = r.fillUnbound(subst, member.Templates(), owner, file)
 	subst = r.fillUnbound(subst, r.templatesOf(member.ParentFQN), owner, file)
 	env := typeEnv{subst: subst, static: receiver, owner: owner, file: file}
 	expected = r.applyEnv(params[idx].pattern, env)

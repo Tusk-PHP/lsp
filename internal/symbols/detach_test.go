@@ -115,7 +115,7 @@ func TestDetachKeepsEveryValue(t *testing.T) {
 		t.Error("detached declarations differ from the parsed ones")
 	}
 	shop := got[0]
-	if shop.TypeAliases == nil || len(shop.traitRules.aliases) == 0 || len(shop.Supertypes) == 0 {
+	if shop.TypeAliases() == nil || len(shop.traitRules().aliases) == 0 || len(shop.Supertypes()) == 0 {
 		t.Fatalf("the sample should reach maps and unexported fields: %+v", shop)
 	}
 }

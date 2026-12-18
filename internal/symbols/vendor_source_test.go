@@ -64,7 +64,7 @@ func TestReindexingUnchangedVendorTextKeepsWhatAnalysisAdded(t *testing.T) {
 	const uri = "file:///vendor/lib/Post.php"
 	source := "<?php\nnamespace Lib;\nclass Post { public function comments() {} }\n"
 	idx.IndexFileWithSource(uri, source, SourceVendor)
-	idx.AddVirtualMember(`Lib\Post`, &Symbol{Name: "$comments", FQN: `Lib\Post::$comments`, Kind: KindProperty, URI: uri, IsVirtual: true})
+	idx.AddVirtualMember(`Lib\Post`, &Symbol{Name: "$comments", FQN: `Lib\Post::$comments`, Kind: KindProperty, URI: uri, Flags: FlagVirtual})
 	generation := idx.Generation()
 
 	idx.IndexFileWithSource(uri, source, SourceVendor)

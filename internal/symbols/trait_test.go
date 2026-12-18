@@ -335,13 +335,13 @@ func TestTraitAsAliasesAMethod(t *testing.T) {
 		}
 		m := named[0]
 		original := idx.Lookup(c.wantTrait + "::" + c.wantName)
-		if traitMethodOf(m).FQN != original.FQN || m.Visibility != c.wantVisibility || m.Range != original.Range {
+		if traitMethodOf(m).FQN != original.FQN || m.Visibility.String() != c.wantVisibility || m.Range != original.Range {
 			t.Errorf("%s::%s = %s (%s, %v), want %s::%s (%s)", c.class, c.member, traitMethodOf(m).FQN, m.Visibility, m.Range, c.wantTrait, c.wantName, c.wantVisibility)
 		}
 		if c.member != c.wantName && (m.FQN != c.class+"::"+c.member || m.ParentFQN != c.class) {
 			t.Errorf("%s::%s has the identity %s in %s, want its own", c.class, c.member, m.FQN, m.ParentFQN)
 		}
-		if original.Visibility != "public" {
+		if original.Visibility != VisibilityPublic {
 			t.Errorf("aliasing changed %s::%s itself: %s", c.wantTrait, c.wantName, original.Visibility)
 		}
 	}
@@ -401,8 +401,8 @@ func TestEachDeclarationHasItsOwnTraitRules(t *testing.T) {
 }
 
 func traitMethodOf(member *Symbol) *Symbol {
-	if member.AliasOf != nil {
-		return member.AliasOf
+	if member.AliasOf() != nil {
+		return member.AliasOf()
 	}
 	return member
 }
@@ -465,14 +465,14 @@ class User { use T { foo as final bar; baz as final; } }
 			t.Errorf("User::%s = %v, want %s", c.name, named, c.fqn)
 			continue
 		}
-		if want := c.name != "foo"; named[0].IsFinal != want {
-			t.Errorf("User::%s final = %v, want %v", c.name, named[0].IsFinal, want)
+		if want := c.name != "foo"; named[0].IsFinal() != want {
+			t.Errorf("User::%s final = %v, want %v", c.name, named[0].IsFinal(), want)
 		}
 	}
 	if named := idx.ClassMembersNamed("User", "final"); len(named) != 0 {
 		t.Errorf("final is a modifier, not a member name: %v", named)
 	}
-	if idx.Lookup("T::baz").IsFinal {
+	if idx.Lookup("T::baz").IsFinal() {
 		t.Error("as final changed the trait's own method")
 	}
 }

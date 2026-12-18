@@ -196,7 +196,7 @@ abstract class Model {}
 		if sym == nil {
 			t.Fatal("expected virtual property '$name' from database")
 		}
-		if !sym.IsVirtual {
+		if !sym.IsVirtual() {
 			t.Error("expected virtual")
 		}
 		if sym.Type != "string" {

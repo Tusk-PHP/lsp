@@ -76,9 +76,9 @@ func (w *prototypeWalk) declared(ancestor string, inherited bool) *Symbol {
 	switch {
 	case sym == nil, IsBuiltin(sym), EqualFold(sym.ParentFQN, w.member.ParentFQN):
 		return nil
-	case inherited && sym.Visibility == "private":
+	case inherited && sym.Visibility == VisibilityPrivate:
 		return nil
-	case w.member.Kind == KindMethod && EqualFold(w.member.Name, "__construct") && !sym.IsAbstract:
+	case w.member.Kind == KindMethod && EqualFold(w.member.Name, "__construct") && !sym.IsAbstract():
 		if owner := w.idx.symbols[ancestor]; owner == nil || owner.Kind != KindInterface {
 			return nil
 		}
@@ -103,7 +103,7 @@ func (idx *Index) familyMemberLocked(owner string, member *Symbol) *Symbol {
 		return sym
 	}
 	if a, method := idx.traitAliasLocked(ownerSym, member.Name); method != nil {
-		return ownerSym.traitRules.aliasOf(a, method)
+		return ownerSym.traitRules().aliasOf(a, method)
 	}
 	return nil
 }
