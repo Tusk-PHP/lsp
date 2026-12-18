@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/php/lexer"
@@ -43,11 +44,34 @@ const (
 )
 
 func Parse(src string, version token.Version) *ast.File {
-	return parse(src, version, lexer.Lex(src, version))
+	buf := tokenBuffers.Get().(*[]lexer.Token)
+	defer putTokenBuffer(buf)
+	*buf = lexer.AppendLex((*buf)[:0], src, version)
+	return parse(src, version, *buf)
 }
 
 func ParseCode(src string, version token.Version) *ast.File {
-	return parse(src, version, lexer.LexCode(src, version))
+	buf := tokenBuffers.Get().(*[]lexer.Token)
+	defer putTokenBuffer(buf)
+	*buf = lexer.AppendLexCode((*buf)[:0], src, version)
+	return parse(src, version, *buf)
+}
+
+// tokenBuffers holds the token buffers Parse and ParseCode lex into. A
+// buffer belongs to one parse and goes back to the pool when it returns:
+// the tree keeps spans and its own doc comment slice, never the tokens, so
+// a tree that is kept never shares a pooled buffer.
+var tokenBuffers = sync.Pool{New: func() any { return new([]lexer.Token) }}
+
+// maxPooledTokens bounds the buffers kept for reuse: one huge generated
+// file's buffer (12 bytes a token) is left to the garbage collector.
+const maxPooledTokens = 1 << 20
+
+func putTokenBuffer(buf *[]lexer.Token) {
+	if cap(*buf) > maxPooledTokens {
+		return
+	}
+	tokenBuffers.Put(buf)
 }
 
 func parse(src string, version token.Version, all []lexer.Token) *ast.File {
