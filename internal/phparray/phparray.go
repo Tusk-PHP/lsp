@@ -3,6 +3,7 @@
 package phparray
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/types"
@@ -133,7 +134,7 @@ func InferValueType(value string) string {
 		return "string"
 	}
 	// Boolean
-	lower := strings.ToLower(value)
+	lower := token.FoldName(value)
 	if lower == "true" || lower == "false" {
 		return "bool"
 	}

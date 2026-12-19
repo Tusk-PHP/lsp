@@ -2,6 +2,7 @@ package symbols
 
 import (
 	"cmp"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"slices"
 	"sort"
 	"strings"
@@ -153,10 +154,10 @@ func compareKeys(a, b string) int {
 	return strings.Compare(a, b)
 }
 
-// compareFold compares FoldName(a) with FoldName(b) without allocating.
+// compareFold compares token.FoldName(a) with token.FoldName(b) without allocating.
 func compareFold(a, b string) int {
 	for i := 0; i < len(a) && i < len(b); i++ {
-		ca, cb := lowerASCII(a[i]), lowerASCII(b[i])
+		ca, cb := token.LowerASCII(a[i]), token.LowerASCII(b[i])
 		if ca != cb {
 			return cmp.Compare(ca, cb)
 		}
@@ -164,14 +165,14 @@ func compareFold(a, b string) int {
 	return cmp.Compare(len(a), len(b))
 }
 
-// hasFoldPrefix reports strings.HasPrefix(FoldName(s), foldedPrefix) without
+// hasFoldPrefix reports strings.HasPrefix(token.FoldName(s), foldedPrefix) without
 // allocating.
 func hasFoldPrefix(s, foldedPrefix string) bool {
 	if len(s) < len(foldedPrefix) {
 		return false
 	}
 	for i := 0; i < len(foldedPrefix); i++ {
-		if lowerASCII(s[i]) != foldedPrefix[i] {
+		if token.LowerASCII(s[i]) != foldedPrefix[i] {
 			return false
 		}
 	}

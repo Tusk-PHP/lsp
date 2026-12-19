@@ -5,6 +5,7 @@
 package resolve
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"sort"
 	"strconv"
 	"strings"
@@ -160,7 +161,7 @@ func (r *Resolver) resolveOneClassName(name string, file *parser.FileNode) strin
 	}
 	parts := strings.SplitN(name, "\\", 2)
 	for _, u := range file.Uses {
-		if symbols.EqualFold(u.Alias, parts[0]) {
+		if token.EqualFold(u.Alias, parts[0]) {
 			if len(parts) > 1 {
 				return r.declaredClassName(u.FullName + "\\" + parts[1])
 			}
@@ -778,7 +779,7 @@ func (r *Resolver) resolveVariableTypePlain(varName string, lines []string, pos 
 // class they stand for at pos. ok is false when name isn't one of them; fqn is
 // empty when there is no enclosing class or, for parent, no parent class.
 func (r *Resolver) ClassKeywordFQN(name string, pos textpos.Position, file *parser.FileNode) (fqn string, ok bool) {
-	switch strings.ToLower(strings.TrimSpace(name)) {
+	switch token.FoldName(strings.TrimSpace(name)) {
 	case "self", "static":
 		return FindEnclosingClass(file, pos), true
 	case "parent":

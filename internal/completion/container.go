@@ -2,6 +2,7 @@ package completion
 
 import (
 	"fmt"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"slices"
 	"strings"
 
@@ -38,7 +39,7 @@ func isContainerArg(arg ast.CallArg, src string) bool {
 // accordingly.
 func (p *Provider) completeContainerResolve(source, filter, quoteCtx string, file *parser.FileNode, rk nameRanker) []protocol.CompletionItem {
 	var items []protocol.CompletionItem
-	lfilter := strings.ToLower(filter)
+	lfilter := token.FoldName(filter)
 
 	q := "'"
 	if quoteCtx == "\"" {
@@ -47,10 +48,10 @@ func (p *Provider) completeContainerResolve(source, filter, quoteCtx string, fil
 
 	if p.container != nil {
 		for abstract, binding := range p.container.GetBindings() {
-			if lfilter != "" && !strings.HasPrefix(strings.ToLower(abstract), lfilter) {
+			if lfilter != "" && !strings.HasPrefix(token.FoldName(abstract), lfilter) {
 				parts := strings.Split(abstract, "\\")
 				shortName := parts[len(parts)-1]
-				if !strings.HasPrefix(strings.ToLower(shortName), lfilter) {
+				if !strings.HasPrefix(token.FoldName(shortName), lfilter) {
 					continue
 				}
 			}

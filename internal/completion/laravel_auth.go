@@ -26,10 +26,10 @@ func (p *Provider) completeAuthNames(name frameworklaravel.AuthName, pos protoco
 		names = p.authorization.AbilityNames()
 	}
 	replace := protocol.Range{Start: protocol.Position{Line: pos.Line, Character: pos.Character - len(name.Partial)}, End: pos}
-	lowerPartial := strings.ToLower(name.Partial)
+	lowerPartial := strings.ToLower(name.Partial) // not a PHP name
 	items := make([]protocol.CompletionItem, 0, len(names))
 	for _, n := range names {
-		if !strings.HasPrefix(strings.ToLower(n), lowerPartial) {
+		if !strings.HasPrefix(strings.ToLower(n), lowerPartial) { // not a PHP name
 			continue
 		}
 		text := n

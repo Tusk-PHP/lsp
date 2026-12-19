@@ -2,7 +2,6 @@ package resolve
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
@@ -63,7 +62,7 @@ func (r *Resolver) assignedType(varName string, t *syntaxTree, a assignment, lin
 		rt := r.typeOf(t, n, nil, ctx)
 		return rt, !rt.IsEmpty()
 	case *ast.ClassConstFetch:
-		if strings.EqualFold(t.text(n.Name), "class") {
+		if token.EqualFold(t.text(n.Name), "class") {
 			if rt := r.typeOf(t, n, nil, ctx); !rt.IsEmpty() {
 				return rt, true
 			}

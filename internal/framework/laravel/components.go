@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -174,7 +175,7 @@ func (c *Components) lookup(fqn string) *symbols.Symbol {
 // which its tag passes as attributes.
 func (c *Components) constructorAttributes(fqn string) []blade.Attribute {
 	for _, m := range c.index.GetClassMembers(fqn) {
-		if m.Kind != symbols.KindMethod || !strings.EqualFold(m.Name, "__construct") {
+		if m.Kind != symbols.KindMethod || !token.EqualFold(m.Name, "__construct") {
 			continue
 		}
 		attrs := make([]blade.Attribute, 0, len(m.Params))

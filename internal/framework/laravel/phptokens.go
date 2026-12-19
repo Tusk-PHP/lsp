@@ -1,8 +1,6 @@
 package laravel
 
 import (
-	"strings"
-
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/php/lexer"
 	"github.com/Tusk-PHP/lsp/internal/php/token"
@@ -53,9 +51,9 @@ func namesClass(t phpToken, class string) bool {
 func namesGlobalFunction(t phpToken, fn string) bool {
 	switch t.Kind {
 	case token.Identifier:
-		return strings.EqualFold(t.Value, fn)
+		return token.EqualFold(t.Value, fn)
 	case token.NameFullyQualified:
-		return strings.EqualFold(t.Value[1:], fn)
+		return token.EqualFold(t.Value[1:], fn)
 	}
 	return false
 }

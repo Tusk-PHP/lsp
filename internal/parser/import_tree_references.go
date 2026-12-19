@@ -272,7 +272,7 @@ func nameHead(name string) (head string, qualified, ok bool) {
 	if rest == "" || rest[0] != '\\' {
 		return head, false, true
 	}
-	if strings.EqualFold(head, "namespace") {
+	if token.EqualFold(head, "namespace") {
 		return "", false, false
 	}
 	return head, true, true

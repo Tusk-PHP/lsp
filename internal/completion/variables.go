@@ -30,8 +30,8 @@ func typedVariablePrefix(prefix string) (string, bool) {
 // function's own variables, most recently used first, then its parameters in
 // order, then $this, then PHP's superglobals.
 func (p *Provider) completeVariables(r *resolve.Resolver, typed string, lines []string, pos protocol.Position, file *parser.FileNode) []protocol.CompletionItem {
-	ltyped := strings.ToLower(typed)
-	matches := func(name string) bool { return strings.HasPrefix(strings.ToLower(name), ltyped) }
+	ltyped := strings.ToLower(typed)                                                              // not a PHP name
+	matches := func(name string) bool { return strings.HasPrefix(strings.ToLower(name), ltyped) } // not a PHP name
 
 	var items []protocol.CompletionItem
 	seen := map[string]bool{}

@@ -1,6 +1,7 @@
 package completion
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -280,7 +281,7 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 	if w := strings.Fields(strings.TrimSpace(prefix)); len(w) > 0 {
 		lastWord = w[len(w)-1]
 	}
-	if lastWord == "" || strings.HasPrefix("$this", strings.ToLower(lastWord)) {
+	if lastWord == "" || strings.HasPrefix("$this", strings.ToLower(lastWord)) { // not a PHP name
 		if file != nil {
 			if resolve.FindEnclosingClass(file, pos) != "" {
 				items = append(items, protocol.CompletionItem{
@@ -321,10 +322,10 @@ func filterByPrefix(items []protocol.CompletionItem, prefix string) []protocol.C
 	if prefix == "" {
 		return items
 	}
-	lp := strings.ToLower(prefix)
+	lp := token.FoldName(prefix)
 	var filtered []protocol.CompletionItem
 	for _, item := range items {
-		if strings.HasPrefix(strings.ToLower(item.Label), lp) {
+		if strings.HasPrefix(token.FoldName(item.Label), lp) {
 			filtered = append(filtered, item)
 		}
 	}

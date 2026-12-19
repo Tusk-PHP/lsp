@@ -1,11 +1,10 @@
 package models
 
 import (
-	"strings"
-
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/types"
 )
@@ -63,7 +62,7 @@ func (m modelSource) attributeGetter(decl *ast.Method) string {
 		var args *ast.ArgList
 		switch n := n.(type) {
 		case *ast.StaticCall:
-			if name, ok := n.Name.(*ast.IdentifierExpr); !ok || !attributeFactories[strings.ToLower(m.text(name))] {
+			if name, ok := n.Name.(*ast.IdentifierExpr); !ok || !attributeFactories[token.FoldName(m.text(name))] {
 				return true
 			}
 			class, args = n.Class, n.Args
@@ -84,7 +83,7 @@ func (m modelSource) attributeGetter(decl *ast.Method) string {
 func (m modelSource) attributeGetterArg(args *ast.ArgList) ast.Expr {
 	for i, arg := range args.Args {
 		if arg.Name != nil {
-			if strings.EqualFold(m.text(arg.Name), attributeGetter) {
+			if token.EqualFold(m.text(arg.Name), attributeGetter) {
 				return arg.Value
 			}
 			continue

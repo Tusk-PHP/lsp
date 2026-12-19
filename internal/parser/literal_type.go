@@ -82,7 +82,7 @@ func scalarType(e ast.Expr, src string) (general, literal string) {
 	case *ast.InterpolatedString:
 		return "string", ""
 	case *ast.ConstFetch:
-		switch lower := strings.ToLower(strings.TrimPrefix(n.Text(src), "\\")); lower {
+		switch lower := token.FoldName(strings.TrimPrefix(n.Text(src), "\\")); lower {
 		case "true", "false":
 			return "bool", lower
 		case "null":
@@ -93,7 +93,7 @@ func scalarType(e ast.Expr, src string) (general, literal string) {
 	case *ast.Cast:
 		return CastType(n.Kind), ""
 	case *ast.ClassConstFetch:
-		if _, named := n.Class.(*ast.ConstFetch); named && strings.EqualFold(n.Name.Bounds().Text(src), "class") {
+		if _, named := n.Class.(*ast.ConstFetch); named && token.EqualFold(n.Name.Bounds().Text(src), "class") {
 			return "string", ""
 		}
 	}

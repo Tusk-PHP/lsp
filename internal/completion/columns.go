@@ -53,7 +53,7 @@ func (p *Provider) completeBuilderArg(r *resolve.Resolver, arg ast.CallArg, file
 }
 
 func (p *Provider) completeBuilderProperties(modelFQN, partial, quote string, is func(*symbols.Symbol) bool) []protocol.CompletionItem {
-	lpartial := strings.ToLower(partial)
+	lpartial := strings.ToLower(partial) // not a PHP name
 	q := "'"
 	if quote == "\"" {
 		q = "\""
@@ -64,7 +64,7 @@ func (p *Provider) completeBuilderProperties(modelFQN, partial, quote string, is
 			continue
 		}
 		colName := strings.TrimPrefix(m.Name, "$")
-		if lpartial != "" && !strings.HasPrefix(strings.ToLower(colName), lpartial) {
+		if lpartial != "" && !strings.HasPrefix(strings.ToLower(colName), lpartial) { // not a PHP name
 			continue
 		}
 		insertText := colName
@@ -85,7 +85,7 @@ func (p *Provider) completeBuilderProperties(modelFQN, partial, quote string, is
 // completeBuilderRelations returns completion items for relation names on the given model.
 func (p *Provider) completeBuilderRelations(modelFQN, partial, quote string) []protocol.CompletionItem {
 	members := p.index.GetClassMembers(modelFQN)
-	lpartial := strings.ToLower(partial)
+	lpartial := strings.ToLower(partial) // not a PHP name
 
 	q := "'"
 	if quote == "\"" {
@@ -109,7 +109,7 @@ func (p *Provider) completeBuilderRelations(modelFQN, partial, quote string) []p
 		}
 
 		relName := m.Name
-		if lpartial != "" && !strings.HasPrefix(strings.ToLower(relName), lpartial) {
+		if lpartial != "" && !strings.HasPrefix(strings.ToLower(relName), lpartial) { // not a PHP name
 			continue
 		}
 

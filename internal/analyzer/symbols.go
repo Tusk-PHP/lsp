@@ -1,6 +1,7 @@
 package analyzer
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"sort"
 	"strings"
 
@@ -144,7 +145,7 @@ func (a *Analyzer) GetWorkspaceSymbols(query string) []protocol.SymbolInformatio
 
 	seen := make(map[string]bool, len(candidates))
 	scored := make([]scoredSymbol, 0, len(candidates))
-	lowerQuery := strings.ToLower(query)
+	lowerQuery := token.FoldName(query)
 
 	for _, sym := range candidates {
 		if sym == nil || sym.FQN == "" || sym.Name == "" || sym.URI == "" || symbols.IsBuiltin(sym) {
@@ -159,11 +160,11 @@ func (a *Analyzer) GetWorkspaceSymbols(query string) []protocol.SymbolInformatio
 		switch {
 		case query == "":
 			score = emptyQueryScore(sym)
-		case strings.EqualFold(sym.Name, query):
+		case token.EqualFold(sym.Name, query):
 			score = 0
-		case strings.EqualFold(sym.FQN, strings.TrimPrefix(query, "\\")):
+		case token.EqualFold(sym.FQN, strings.TrimPrefix(query, "\\")):
 			score = 1
-		case strings.HasPrefix(strings.ToLower(sym.Name), lowerQuery):
+		case strings.HasPrefix(token.FoldName(sym.Name), lowerQuery):
 			score = 2
 		}
 		scored = append(scored, scoredSymbol{sym: sym, score: score})

@@ -102,7 +102,7 @@ func traitSources(fqn string, index *symbols.Index) (sources []string, ok bool) 
 	for len(pending) > 0 {
 		tr := pending[len(pending)-1]
 		pending = pending[:len(pending)-1]
-		key := strings.ToLower(tr)
+		key := token.FoldName(tr)
 		if seen[key] {
 			continue
 		}

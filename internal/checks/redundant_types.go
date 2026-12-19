@@ -121,11 +121,11 @@ func nonNullParameter(source string, toks []lexer.Token, lines ast.Lines, fns []
 			param = &fn.params[i]
 		}
 	}
-	if param == nil || param.IsVariadic || param.IsReference || strings.EqualFold(strings.TrimSpace(param.DefaultValue), "null") {
+	if param == nil || param.IsVariadic || param.IsReference || token.EqualFold(strings.TrimSpace(param.DefaultValue), "null") {
 		return "", false
 	}
 	typ := strings.TrimSpace(param.Type.Name)
-	if typ == "" || isNullable(typ) || strings.Contains(strings.ToLower(typ), "mixed") {
+	if typ == "" || isNullable(typ) || strings.Contains(token.FoldName(typ), "mixed") {
 		return "", false
 	}
 	from, to := lineSpan(lines, fn.start, fn.end, len(source))
@@ -235,7 +235,7 @@ func checkUnionType(typeStr string, line int, index *symbols.Index) []Finding {
 	// Check for duplicates
 	seen := make(map[string]bool)
 	for _, p := range parts {
-		lower := strings.ToLower(p)
+		lower := token.FoldName(p)
 		if seen[lower] {
 			findings = append(findings, Finding{
 				StartLine: line,
@@ -253,11 +253,11 @@ func checkUnionType(typeStr string, line int, index *symbols.Index) []Finding {
 	// Check for supertype subsumption
 	partSet := make(map[string]bool)
 	for _, p := range parts {
-		partSet[strings.ToLower(p)] = true
+		partSet[token.FoldName(p)] = true
 	}
 
 	for _, p := range parts {
-		lower := strings.ToLower(p)
+		lower := token.FoldName(p)
 
 		// Check if any supertype is present
 		for super, subsumed := range supertypes {
@@ -310,7 +310,7 @@ func checkUnionType(typeStr string, line int, index *symbols.Index) []Finding {
 		if index != nil && !symbols.IsPHPBuiltinType(lower) && lower != "null" {
 			chain := index.GetInheritanceChain(p)
 			for _, parent := range chain {
-				if partSet[strings.ToLower(parent)] {
+				if partSet[token.FoldName(parent)] {
 					findings = append(findings, Finding{
 						StartLine: line,
 						StartCol:  0,

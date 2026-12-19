@@ -1,5 +1,7 @@
 package symbols
 
+import "github.com/Tusk-PHP/lsp/internal/php/token"
+
 // Walks down the type hierarchy. Each one follows the reverse maps kept up to
 // date as files are indexed, re-indexed and removed (childrenMap,
 // reverseImplementsMap, subInterfaceMap, traitUsersMap), so it visits only
@@ -12,7 +14,7 @@ package symbols
 func (idx *Index) GetDescendants(baseFQN string) []*Symbol {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
-	return idx.symbolsForLocked(idx.subclassesLocked(baseFQN, map[string]bool{FoldName(baseFQN): true}))
+	return idx.symbolsForLocked(idx.subclassesLocked(baseFQN, map[string]bool{token.FoldName(baseFQN): true}))
 }
 
 // GetImplementors returns the classes and enums that implement ifaceFQN: those
@@ -21,20 +23,20 @@ func (idx *Index) GetDescendants(baseFQN string) []*Symbol {
 func (idx *Index) GetImplementors(ifaceFQN string) []*Symbol {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
-	seen := map[string]bool{FoldName(ifaceFQN): true}
+	seen := map[string]bool{token.FoldName(ifaceFQN): true}
 	var classes []string
 	ifaces := []string{ifaceFQN}
 	for len(ifaces) > 0 {
 		next := ifaces[0]
 		ifaces = ifaces[1:]
 		for _, class := range idx.reverseImplementsMap[next] {
-			if key := FoldName(class); !seen[key] {
+			if key := token.FoldName(class); !seen[key] {
 				seen[key] = true
 				classes = append(classes, class)
 			}
 		}
 		for _, sub := range idx.subInterfaceMap[next] {
-			if key := FoldName(sub); !seen[key] {
+			if key := token.FoldName(sub); !seen[key] {
 				seen[key] = true
 				ifaces = append(ifaces, sub)
 			}
@@ -54,14 +56,14 @@ func (idx *Index) GetImplementors(ifaceFQN string) []*Symbol {
 func (idx *Index) TraitUsers(traitFQN string) []*Symbol {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
-	seen := map[string]bool{FoldName(traitFQN): true}
+	seen := map[string]bool{token.FoldName(traitFQN): true}
 	var out []*Symbol
 	queue := []string{traitFQN}
 	for len(queue) > 0 {
 		next := queue[0]
 		queue = queue[1:]
-		for _, user := range idx.traitUsersMap[FoldName(next)] {
-			key := FoldName(user)
+		for _, user := range idx.traitUsersMap[token.FoldName(next)] {
+			key := token.FoldName(user)
 			if seen[key] {
 				continue
 			}
@@ -85,7 +87,7 @@ func (idx *Index) TraitUsers(traitFQN string) []*Symbol {
 func (idx *Index) Subclasses(fqn string) []string {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
-	return idx.subclassesLocked(fqn, map[string]bool{FoldName(fqn): true})
+	return idx.subclassesLocked(fqn, map[string]bool{token.FoldName(fqn): true})
 }
 
 // subclassesLocked walks the parent → children map below fqn, skipping and
@@ -96,8 +98,8 @@ func (idx *Index) subclassesLocked(fqn string, seen map[string]bool) []string {
 	for len(queue) > 0 {
 		next := queue[0]
 		queue = queue[1:]
-		for _, child := range idx.childrenMap[FoldName(next)] {
-			key := FoldName(child)
+		for _, child := range idx.childrenMap[token.FoldName(next)] {
+			key := token.FoldName(child)
 			if seen[key] {
 				continue
 			}
@@ -128,11 +130,11 @@ func (idx *Index) Implementations(fqn string) []string {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
 	var out []string
-	seen := map[string]bool{FoldName(fqn): true}
+	seen := map[string]bool{token.FoldName(fqn): true}
 	queue := []string{fqn}
 	visit := func(names []string) {
 		for _, name := range names {
-			key := FoldName(name)
+			key := token.FoldName(name)
 			if seen[key] {
 				continue
 			}
@@ -153,10 +155,10 @@ func (idx *Index) DirectSubtypes(fqn string) []string {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
 	var out []string
-	seen := map[string]bool{FoldName(fqn): true}
+	seen := map[string]bool{token.FoldName(fqn): true}
 	idx.directSubtypesLocked(fqn, func(names []string) {
 		for _, name := range names {
-			if key := FoldName(name); !seen[key] {
+			if key := token.FoldName(name); !seen[key] {
 				seen[key] = true
 				out = append(out, name)
 			}
@@ -166,8 +168,8 @@ func (idx *Index) DirectSubtypes(fqn string) []string {
 }
 
 func (idx *Index) directSubtypesLocked(fqn string, visit func([]string)) {
-	visit(idx.childrenMap[FoldName(fqn)])
+	visit(idx.childrenMap[token.FoldName(fqn)])
 	visit(idx.reverseImplementsMap[fqn])
 	visit(idx.subInterfaceMap[fqn])
-	visit(idx.traitUsersMap[FoldName(fqn)])
+	visit(idx.traitUsersMap[token.FoldName(fqn)])
 }

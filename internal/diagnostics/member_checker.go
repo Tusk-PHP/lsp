@@ -1,6 +1,7 @@
 package diagnostics
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"slices"
 	"strings"
 
@@ -84,7 +85,7 @@ func (c *indexMemberChecker) RelatedModelFQN(modelFQN, relationName string) stri
 // names ignore case.
 func (c *indexMemberChecker) IsRelation(modelFQN, name string) bool {
 	for _, m := range c.index.GetClassMembers(modelFQN) {
-		if m.Kind == symbols.KindMethod && strings.EqualFold(m.Name, name) {
+		if m.Kind == symbols.KindMethod && token.EqualFold(m.Name, name) {
 			return true
 		}
 	}

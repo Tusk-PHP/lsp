@@ -2,7 +2,6 @@ package laravel
 
 import (
 	"sort"
-	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/php/lexer"
@@ -306,7 +305,7 @@ func chainJoins(tokens []phpToken, head int) bool {
 			if !wantOperand {
 				return false
 			}
-			if afterOperator && t.Kind == token.Identifier && joinMethods[strings.ToLower(t.Value)] && opensCall(tokens, i) {
+			if afterOperator && t.Kind == token.Identifier && joinMethods[token.FoldName(t.Value)] && opensCall(tokens, i) {
 				return true
 			}
 			wantOperand, afterOperator = false, false
@@ -335,7 +334,7 @@ func chainJoins(tokens []phpToken, head int) bool {
 
 func groupJoins(tokens []phpToken, open, closing int) bool {
 	for i := open + 1; i < closing; i++ {
-		if tokens[i].Kind != token.Identifier || !joinMethods[strings.ToLower(tokens[i].Value)] || !opensCall(tokens, i) {
+		if tokens[i].Kind != token.Identifier || !joinMethods[token.FoldName(tokens[i].Value)] || !opensCall(tokens, i) {
 			continue
 		}
 		if isMemberOperator(tokens[i-1].Kind) {

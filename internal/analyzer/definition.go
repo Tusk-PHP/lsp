@@ -1,6 +1,7 @@
 package analyzer
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/container"
@@ -53,7 +54,7 @@ func (a *Analyzer) classKeywordFQN(word string, ctx *sourcectx.CursorContext) st
 	if ctx == nil || ctx.AccessKind != sourcectx.AccessNone || ctx.EnclosingFQN == "" {
 		return ""
 	}
-	switch strings.ToLower(word) {
+	switch token.FoldName(word) {
 	case "self", "static":
 		return ctx.EnclosingFQN
 	case "parent":

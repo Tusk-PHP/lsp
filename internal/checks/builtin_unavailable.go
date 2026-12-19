@@ -2,6 +2,7 @@ package checks
 
 import (
 	"fmt"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"slices"
 	"strings"
 
@@ -236,7 +237,7 @@ func builtinFunctionAvailability(name string, ns *parser.NamespaceNode) (string,
 		if avail, ok := symbols.LookupAvailability(fqn); ok {
 			return fqn, avail, true
 		}
-		if avail, ok := symbols.LookupAvailability(strings.ToLower(fqn)); ok {
+		if avail, ok := symbols.LookupAvailability(token.FoldName(fqn)); ok {
 			return fqn, avail, true
 		}
 	}

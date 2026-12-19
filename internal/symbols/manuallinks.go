@@ -1,6 +1,7 @@
 package symbols
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 )
 
@@ -51,7 +52,7 @@ func PHPManualURL(sym *Symbol, owner *Symbol, locale string) string {
 
 	switch sym.Kind {
 	case KindFunction:
-		slug := strings.ReplaceAll(FoldName(sym.Name), "_", "-")
+		slug := strings.ReplaceAll(token.FoldName(sym.Name), "_", "-")
 		return base + "function." + slug + ".php"
 
 	case KindClass, KindInterface, KindTrait, KindEnum:
@@ -63,7 +64,7 @@ func PHPManualURL(sym *Symbol, owner *Symbol, locale string) string {
 			return ""
 		}
 		ownerSlug := classSlug(fqnOrName(owner))
-		method := FoldName(sym.Name)
+		method := token.FoldName(sym.Name)
 		method = strings.TrimPrefix(method, "__")
 		return base + ownerSlug + "." + method + ".php"
 
@@ -72,21 +73,21 @@ func PHPManualURL(sym *Symbol, owner *Symbol, locale string) string {
 			return ""
 		}
 		ownerSlug := classSlug(fqnOrName(owner))
-		prop := FoldName(strings.TrimPrefix(sym.Name, "$"))
+		prop := token.FoldName(strings.TrimPrefix(sym.Name, "$"))
 		return base + "class." + ownerSlug + ".php#" + ownerSlug + ".props." + prop
 
 	case KindConstant:
 		if owner != nil {
 			// Class constant
 			ownerSlug := classSlug(fqnOrName(owner))
-			constName := FoldName(sym.Name)
+			constName := token.FoldName(sym.Name)
 			return base + "class." + ownerSlug + ".php#" + ownerSlug + ".constants." + constName
 		}
 		page, ok := constantManualPage(constantExtension(sym))
 		if !ok {
 			return ""
 		}
-		slug := constantSlug.Replace(FoldName(fqnOrName(sym)))
+		slug := constantSlug.Replace(token.FoldName(fqnOrName(sym)))
 		return base + page + ".constants.php#constant." + slug
 	}
 
@@ -106,7 +107,7 @@ func fqnOrName(sym *Symbol) string {
 // then remaining backslashes are replaced with hyphens and the result is lowercased.
 func classSlug(fqn string) string {
 	fqn = strings.TrimLeft(fqn, "\\")
-	return strings.ReplaceAll(FoldName(fqn), "\\", "-")
+	return strings.ReplaceAll(token.FoldName(fqn), "\\", "-")
 }
 
 func constantExtension(sym *Symbol) string {

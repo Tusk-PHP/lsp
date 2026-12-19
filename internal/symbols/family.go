@@ -1,5 +1,7 @@
 package symbols
 
+import "github.com/Tusk-PHP/lsp/internal/php/token"
+
 // MemberFamily returns the declarations that share member's name across its
 // hierarchy and must keep it together: member, the members of its ancestors
 // it overrides or implements, and every override or implementation below any
@@ -27,10 +29,10 @@ func (idx *Index) MemberFamily(member *Symbol) []*Symbol {
 	}
 	roots := []string{member.ParentFQN}
 	ancestors := []string{member.ParentFQN}
-	seenUp := map[string]bool{FoldName(member.ParentFQN): true}
+	seenUp := map[string]bool{token.FoldName(member.ParentFQN): true}
 	for i := 0; i < len(ancestors); i++ {
 		idx.walkAncestors(ancestors[i], func(next string, _ bool) {
-			key := FoldName(next)
+			key := token.FoldName(next)
 			if seenUp[key] {
 				return
 			}
@@ -47,7 +49,7 @@ func (idx *Index) MemberFamily(member *Symbol) []*Symbol {
 		roots = roots[1:]
 		idx.directSubtypesLocked(owner, func(names []string) {
 			for _, name := range names {
-				key := FoldName(name)
+				key := token.FoldName(name)
 				if seenDown[key] || member.Kind == KindMethod && idx.traitRulesLocked(name).excludes(owner, member.Name) {
 					continue
 				}

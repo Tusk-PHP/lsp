@@ -201,7 +201,7 @@ func (t *ViewTypes) addClassVars(c *varCollector, class string, st *typingState)
 	isComponent, passes := false, false
 	for _, parent := range t.Index.GetInheritanceChain(class) {
 		for _, base := range viewDataBases {
-			if strings.EqualFold(parent, base) {
+			if token.EqualFold(parent, base) {
 				passes = true
 				isComponent = isComponent || base == viewDataBases[0]
 			}
@@ -220,10 +220,10 @@ func (t *ViewTypes) addClassVars(c *varCollector, class string, st *typingState)
 			site.Name = strings.TrimPrefix(m.Name, "$")
 			c.add(site, t.qualify(m.Type, m.URI, st))
 		case symbols.KindMethod:
-			if strings.EqualFold(m.Name, "__get") {
+			if token.EqualFold(m.Name, "__get") {
 				return false
 			}
-			if !isComponent || strings.HasPrefix(m.Name, "__") || componentOwnMethods[strings.ToLower(m.Name)] {
+			if !isComponent || strings.HasPrefix(m.Name, "__") || componentOwnMethods[token.FoldName(m.Name)] {
 				continue
 			}
 			site.Name = m.Name
@@ -277,7 +277,7 @@ func qualifyMember(member types.TypeExpr, file *parser.FileNode) string {
 			parts[i] = qualifyMember(part, file)
 		}
 		return "(" + strings.Join(parts, "&") + ")"
-	case member.Kind == types.TypeKindNamed && !scalarTypes[strings.ToLower(member.Name)]:
+	case member.Kind == types.TypeKindNamed && !scalarTypes[token.FoldName(member.Name)]:
 		return qualifyName(member.Name, file)
 	}
 	return member.String()
@@ -289,7 +289,7 @@ func qualifyName(name string, file *parser.FileNode) string {
 	}
 	first, rest, _ := strings.Cut(name, `\`)
 	for _, u := range file.Uses {
-		if strings.EqualFold(u.Alias, first) {
+		if token.EqualFold(u.Alias, first) {
 			resolved := u.FullName
 			if rest != "" {
 				resolved += `\` + rest
@@ -353,7 +353,7 @@ func literalExprType(e ast.Expr, src string) string {
 			return typ
 		}
 	case *ast.ConstFetch:
-		switch strings.ToLower(strings.TrimPrefix(e.Name.Text(src), `\`)) {
+		switch token.FoldName(strings.TrimPrefix(e.Name.Text(src), `\`)) {
 		case "true", "false":
 			return "bool"
 		case "null":

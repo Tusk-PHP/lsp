@@ -71,7 +71,7 @@ func MayValidate(tokens []lexer.Token, src string) bool {
 // validationName reports whether an unqualified name is one MayValidate
 // looks for.
 func validationName(name string) bool {
-	switch strings.ToLower(name) {
+	switch token.FoldName(name) {
 	case "validate", "validatewithbag", "validateonly", "validator", "rules", "rule":
 		return true
 	}

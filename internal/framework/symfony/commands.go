@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
@@ -241,7 +242,7 @@ func commandsIn(uri string, file *parser.FileNode) []CommandEntry {
 
 func asCommand(cls parser.ClassNode) (name, description string, ok bool) {
 	for _, attr := range cls.Attributes {
-		if !strings.EqualFold(cls.Namespace.ResolveClassName(attr.Name), asCommandFQN) {
+		if !token.EqualFold(cls.Namespace.ResolveClassName(attr.Name), asCommandFQN) {
 			continue
 		}
 		value, _ := attr.Args.Get("name", 0)

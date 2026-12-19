@@ -1,6 +1,7 @@
 package completion
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strconv"
 	"strings"
 
@@ -74,7 +75,7 @@ func (r nameRanker) key(sym *symbols.Symbol, label string) string {
 func (r nameRanker) rank(sym *symbols.Symbol) (tier, sub int) {
 	fqn := strings.TrimPrefix(sym.FQN, "\\")
 	for _, imp := range r.imported {
-		if strings.EqualFold(imp, fqn) {
+		if token.EqualFold(imp, fqn) {
 			return rankImported, 0
 		}
 	}
@@ -122,7 +123,7 @@ func commonSegments(a, b string) int {
 		if bi >= 0 {
 			bs = b[:bi]
 		}
-		if !strings.EqualFold(as, bs) {
+		if !token.EqualFold(as, bs) {
 			break
 		}
 		n++

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
@@ -80,7 +81,7 @@ func yamlParameterValue(value string) string {
 // parameterSet reads `$parameters->set('name', value)` on the configurator's
 // parameter bag.
 func (c configCalls) parameterSet(path string, call configCall, bags map[string]bool) (Parameter, bool) {
-	if !strings.EqualFold(call.method, "set") || len(call.args) == 0 || !c.isParameterBag(call.owner, bags) {
+	if !token.EqualFold(call.method, "set") || len(call.args) == 0 || !c.isParameterBag(call.owner, bags) {
 		return Parameter{}, false
 	}
 	name, ok := ast.StringValue(call.args[0].Value, c.src)

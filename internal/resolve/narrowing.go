@@ -227,7 +227,7 @@ func (n narrowing) narrowsByName(name string) bool {
 	if i := strings.LastIndexByte(name, '\\'); i >= 0 {
 		name = name[i+1:]
 	}
-	return strings.EqualFold(name, "assertInstanceOf") || strings.EqualFold(name, "assert") || n.r.Index.MayNarrow(name)
+	return token.EqualFold(name, "assertInstanceOf") || token.EqualFold(name, "assert") || n.r.Index.MayNarrow(name)
 }
 
 func (n narrowing) statementsBefore(path []ast.Node) []ast.Stmt {
@@ -294,7 +294,7 @@ func (n narrowing) applyStatement(t ResolvedType, stmt ast.Stmt) ResolvedType {
 
 func isAssertCall(t *syntaxTree, call *ast.Call) bool {
 	name, ok := call.Callee.(*ast.ConstFetch)
-	return ok && strings.EqualFold(strings.TrimPrefix(t.text(name), "\\"), "assert") && len(call.Args.Args) > 0 && call.Args.Args[0].Value != nil
+	return ok && token.EqualFold(strings.TrimPrefix(t.text(name), "\\"), "assert") && len(call.Args.Args) > 0 && call.Args.Args[0].Value != nil
 }
 
 func alwaysLeaves(body ast.Stmt) bool {
@@ -424,7 +424,7 @@ func (n narrowing) applyUnresolvedAssertion(t ResolvedType, call ast.Expr) Resol
 	case *ast.StaticCall:
 		name, argList = n.t.text(c.Name), c.Args
 	}
-	if !strings.EqualFold(name, "assertInstanceOf") || len(argList.Args) < 2 || argList.Args[1].Value == nil || !n.isVar(argList.Args[1].Value) {
+	if !token.EqualFold(name, "assertInstanceOf") || len(argList.Args) < 2 || argList.Args[1].Value == nil || !n.isVar(argList.Args[1].Value) {
 		return t
 	}
 	cls := ClassStringTarget(n.r.typeOf(n.t, argList.Args[0].Value, nil, n.ctxAt(call, nil)))
@@ -706,7 +706,7 @@ func (r *Resolver) applyFact(t ResolvedType, f narrowingFact) ResolvedType {
 			kept = append(kept, p)
 		}
 	}
-	if len(kept) > 0 && !(len(t.Parts()) == 1 && f.typ.FQN != "" && !strings.EqualFold(kept[0].FQN, f.typ.FQN) && !IsBuiltinTypeName(f.typ.FQN)) {
+	if len(kept) > 0 && !(len(t.Parts()) == 1 && f.typ.FQN != "" && !token.EqualFold(kept[0].FQN, f.typ.FQN) && !IsBuiltinTypeName(f.typ.FQN)) {
 		return MakeUnion(kept, false)
 	}
 	return f.typ

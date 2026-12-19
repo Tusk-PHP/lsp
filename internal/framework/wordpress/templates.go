@@ -169,7 +169,7 @@ func parseTemplateRenders(uri, source string) []templateRender {
 		if !ok || call.Args == nil {
 			return true
 		}
-		spec, ok := templateCalls[strings.ToLower(ast.FunctionName(source, call))]
+		spec, ok := templateCalls[token.FoldName(ast.FunctionName(source, call))]
 		if !ok || len(call.Args.Args) <= spec.name {
 			return true
 		}

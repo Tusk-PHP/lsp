@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
@@ -100,7 +101,7 @@ func (c *DIConfig) Preferences(fqn string) []string {
 	if c == nil {
 		return nil
 	}
-	return c.preferences[strings.ToLower(strings.TrimPrefix(fqn, `\`))]
+	return c.preferences[token.FoldName(strings.TrimPrefix(fqn, `\`))]
 }
 
 // ConcreteType is the class a virtual type is made from, following virtual
@@ -112,7 +113,7 @@ func (c *DIConfig) ConcreteType(name string) string {
 		return name
 	}
 	for range 16 {
-		next, ok := c.virtualTypes[strings.ToLower(name)]
+		next, ok := c.virtualTypes[token.FoldName(name)]
 		if !ok {
 			return name
 		}
@@ -126,7 +127,7 @@ func (c *DIConfig) Mentions(fqn string) []Mention {
 	if c == nil {
 		return nil
 	}
-	return c.mentions[strings.ToLower(strings.TrimPrefix(fqn, `\`))]
+	return c.mentions[token.FoldName(strings.TrimPrefix(fqn, `\`))]
 }
 
 type rankedPreference struct {
@@ -161,7 +162,7 @@ func (b *diBuilder) config() *DIConfig {
 
 func containsFold(list []string, s string) bool {
 	for _, v := range list {
-		if strings.EqualFold(v, s) {
+		if token.EqualFold(v, s) {
 			return true
 		}
 	}
@@ -180,7 +181,7 @@ func (b *diBuilder) add(path string, rank int, content string) {
 			return
 		}
 		line, col := lines.position(offset + strings.Index(name, class))
-		key := strings.ToLower(class)
+		key := token.FoldName(class)
 		b.mentions[key] = append(b.mentions[key], Mention{Path: path, Line: line, Col: col, Len: len(class)})
 	}
 
@@ -219,7 +220,7 @@ func (b *diBuilder) add(path string, rank int, content string) {
 					mention(typeName, typeAt)
 				}
 				if f, ty := className(forName), className(typeName); f != "" && ty != "" {
-					key := strings.ToLower(f)
+					key := token.FoldName(f)
 					b.preferences[key] = append(b.preferences[key], rankedPreference{rank: rank, class: ty})
 				}
 			case "type":
@@ -235,7 +236,7 @@ func (b *diBuilder) add(path string, rank int, content string) {
 					typeName, _ := value("type")
 					name, typeName = strings.TrimPrefix(strings.TrimSpace(name), `\`), strings.TrimPrefix(strings.TrimSpace(typeName), `\`)
 					if name != "" && typeName != "" {
-						b.virtualTypes[strings.ToLower(name)] = typeName
+						b.virtualTypes[token.FoldName(name)] = typeName
 					}
 				}
 			case "argument", "item":

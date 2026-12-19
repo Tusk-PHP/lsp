@@ -116,12 +116,12 @@ func readsEnv(arg ast.CallArg, index *symbols.Index, file *parser.FileNode) bool
 	switch call := arg.Call.(type) {
 	case *ast.Call:
 		name := asWritten(arg.Function, call.Callee)
-		return strings.EqualFold(resolve.CalledFunctionFQN(index, name, file.Namespace, file.Uses), envHelper)
+		return token.EqualFold(resolve.CalledFunctionFQN(index, name, file.Namespace, file.Uses), envHelper)
 	case *ast.StaticCall:
-		if !slices.ContainsFunc(envClassMethods, func(m string) bool { return strings.EqualFold(m, arg.Method) }) {
+		if !slices.ContainsFunc(envClassMethods, func(m string) bool { return token.EqualFold(m, arg.Method) }) {
 			return false
 		}
-		return strings.EqualFold(parser.ResolveImportedName(asWritten(arg.Class, call.Class), file.Namespace, file.Uses, "class"), envClass)
+		return token.EqualFold(parser.ResolveImportedName(asWritten(arg.Class, call.Class), file.Namespace, file.Uses, "class"), envClass)
 	}
 	return false
 }

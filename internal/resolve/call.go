@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -276,7 +277,7 @@ func (r *Resolver) declaredMemberType(member *symbols.Symbol, file *parser.FileN
 	classTmpls := r.templatesOf(member.ParentFQN)
 	subst := r.classSubst(member.ParentFQN, staticFQN, typeContext)
 	var staticTmpls []symbols.TemplateParam
-	if !strings.EqualFold(staticFQN, member.ParentFQN) {
+	if !token.EqualFold(staticFQN, member.ParentFQN) {
 		staticTmpls = r.templatesOf(staticFQN)
 	}
 
@@ -547,7 +548,7 @@ func (r *Resolver) typeMatches(subject, target ResolvedType) matchVerdict {
 		}
 		return matchNo
 	}
-	sf, tf := strings.ToLower(subject.FQN), strings.ToLower(target.FQN)
+	sf, tf := token.FoldName(subject.FQN), token.FoldName(target.FQN)
 	if sf == tf {
 		return matchYes
 	}

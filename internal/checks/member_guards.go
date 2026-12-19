@@ -52,7 +52,7 @@ type memberGuards struct {
 // and over any number of lines.
 func (g *memberGuards) collect(syntax *fileSyntax) {
 	for _, call := range syntax.references().calls {
-		fn := strings.ToLower(strings.TrimPrefix(syntax.text(call.name), "\\"))
+		fn := token.FoldName(strings.TrimPrefix(syntax.text(call.name), "\\"))
 		if !memberGuardFuncs[fn] {
 			continue
 		}
@@ -63,7 +63,7 @@ func (g *memberGuards) collect(syntax *fileSyntax) {
 		line, col := syntax.lines.Position(call.name.Start)
 		guard := memberGuard{receiver: receiver, name: name, method: fn != "property_exists", class: class, line: line, col: col}
 		if guard.method {
-			guard.name = strings.ToLower(name)
+			guard.name = token.FoldName(name)
 		}
 		guard.scope = g.scopeAt(line)
 		if g.byName == nil {
@@ -82,7 +82,7 @@ func (g *memberGuards) covers(ownerExpr, member string, isCall, isStatic bool, l
 	}
 	key := member
 	if isCall {
-		key = strings.ToLower(member)
+		key = token.FoldName(member)
 	}
 	candidates := g.byName[key]
 	if len(candidates) == 0 {
@@ -99,7 +99,7 @@ func (g *memberGuards) covers(ownerExpr, member string, isCall, isStatic bool, l
 		if guard.method != isCall {
 			continue
 		}
-		if guard.class && !strings.EqualFold(guard.receiver, class) || !guard.class && guard.receiver != receiver {
+		if guard.class && !token.EqualFold(guard.receiver, class) || !guard.class && guard.receiver != receiver {
 			continue
 		}
 		if guard.line > lineNum || (guard.line == lineNum && guard.col > col) {
@@ -196,14 +196,14 @@ func normalizeGuardReceiver(expr string) string {
 	if strings.Contains(expr, "?->") {
 		expr = strings.ReplaceAll(expr, "?->", "->")
 	}
-	if n := len(expr) - len("::class"); n > 0 && strings.EqualFold(expr[n:], "::class") {
+	if n := len(expr) - len("::class"); n > 0 && token.EqualFold(expr[n:], "::class") {
 		expr = expr[:n]
 	}
-	switch strings.ToLower(expr) {
+	switch token.FoldName(expr) {
 	case "static":
 		return "$this"
 	case "self", "parent":
-		return strings.ToLower(expr)
+		return token.FoldName(expr)
 	}
 	return expr
 }

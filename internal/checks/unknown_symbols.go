@@ -2,6 +2,7 @@ package checks
 
 import (
 	"fmt"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -121,7 +122,7 @@ func (r *UnknownMemberRule) Check(file *parser.FileNode, source string, index *s
 	for _, ref := range syntax.references().members {
 		member := syntax.text(ref.name)
 		// `Foo::class` and `$foo::class` are part of the language, not members.
-		if ref.static && !ref.call() && strings.EqualFold(member, "class") {
+		if ref.static && !ref.call() && token.EqualFold(member, "class") {
 			continue
 		}
 		recv, ok := syntax.receiverOf(ref)
@@ -315,7 +316,7 @@ func collectClassLikes(expr types.TypeExpr, file *parser.FileNode, index *symbol
 	}
 
 	name := strings.TrimSpace(expr.Name)
-	lower := strings.ToLower(name)
+	lower := token.FoldName(name)
 	switch lower {
 	// `static` and friends are relative to the class that was called, which
 	// isn't known here, and isn't necessarily the one being edited.
@@ -353,7 +354,7 @@ func classLikeExists(name string, line, col int, file *parser.FileNode, index *s
 	// self, static and parent name the class being edited or its parent. If
 	// that parent is missing, its `extends` is what's reported, not every
 	// parent:: in the class.
-	switch strings.ToLower(strings.TrimSpace(name)) {
+	switch token.FoldName(strings.TrimSpace(name)) {
 	case "self", "static", "parent":
 		return true
 	}
@@ -566,13 +567,13 @@ func (h *memberHierarchy) answers(access memberAccess) bool {
 		switch {
 		case sym.Name == access.name || sym.Name == "$"+access.name:
 			return true
-		case sym.Kind == symbols.KindMethod && strings.EqualFold(sym.Name, access.name):
+		case sym.Kind == symbols.KindMethod && token.EqualFold(sym.Name, access.name):
 			// Method names are case-insensitive in PHP.
 			return true
 		case sym.Kind != symbols.KindMethod:
 			continue
 		}
-		switch strings.ToLower(sym.Name) {
+		switch token.FoldName(sym.Name) {
 		case "__call", "__callstatic":
 			if access.isCall {
 				return true
@@ -590,7 +591,7 @@ func (h *memberHierarchy) answers(access memberAccess) bool {
 // actual class at runtime, which can be any subclass: `$this->x` and
 // `static::x`. `self::x` and `parent::x` are bound to the class written.
 func isLateBoundOwner(ownerExpr string) bool {
-	return ownerExpr == "$this" || strings.EqualFold(ownerExpr, "static")
+	return ownerExpr == "$this" || token.EqualFold(ownerExpr, "static")
 }
 
 // anyImplementationHasMember reports whether a class-like below one of the
@@ -653,7 +654,7 @@ func anyOwnerAllowsDynamicProperties(owners []string, index *symbols.Index) bool
 	for _, owner := range owners {
 		classes := append([]string{owner}, index.GetInheritanceChain(owner)...)
 		for _, cls := range classes {
-			if strings.EqualFold(cls, "stdClass") {
+			if token.EqualFold(cls, "stdClass") {
 				return true
 			}
 			sym := index.Lookup(cls)
@@ -661,7 +662,7 @@ func anyOwnerAllowsDynamicProperties(owners []string, index *symbols.Index) bool
 				continue
 			}
 			for _, attr := range sym.Attributes() {
-				if strings.EqualFold(strings.TrimPrefix(attr.FQN, "\\"), "AllowDynamicProperties") {
+				if token.EqualFold(strings.TrimPrefix(attr.FQN, "\\"), "AllowDynamicProperties") {
 					return true
 				}
 			}
@@ -682,7 +683,7 @@ func resolveClassLikeName(name string, line, col int, file *parser.FileNode) (st
 	if ns == nil {
 		return "", false
 	}
-	lower := strings.ToLower(name)
+	lower := token.FoldName(name)
 	switch lower {
 	case "self", "static":
 		if cls := enclosingClassAtLine(file, line); cls != nil {
@@ -711,22 +712,22 @@ func localClassLikeFQN(fqn string, file *parser.FileNode) (string, bool) {
 		return "", false
 	}
 	for _, cls := range file.Classes {
-		if name := cls.FullName; strings.EqualFold(name, fqn) {
+		if name := cls.FullName; token.EqualFold(name, fqn) {
 			return name, true
 		}
 	}
 	for _, iface := range file.Interfaces {
-		if name := iface.FullName; strings.EqualFold(name, fqn) {
+		if name := iface.FullName; token.EqualFold(name, fqn) {
 			return name, true
 		}
 	}
 	for _, tr := range file.Traits {
-		if name := tr.FullName; strings.EqualFold(name, fqn) {
+		if name := tr.FullName; token.EqualFold(name, fqn) {
 			return name, true
 		}
 	}
 	for _, en := range file.Enums {
-		if name := en.FullName; strings.EqualFold(name, fqn) {
+		if name := en.FullName; token.EqualFold(name, fqn) {
 			return name, true
 		}
 	}
@@ -747,7 +748,7 @@ func localClassStandsAlone(fqn string, file *parser.FileNode) bool {
 		}
 		for _, m := range cls.Methods {
 			if strings.HasPrefix(m.Name, "__") {
-				switch strings.ToLower(m.Name) {
+				switch token.FoldName(m.Name) {
 				case "__call", "__callstatic", "__get", "__set":
 					return false
 				}
@@ -768,7 +769,7 @@ func localFunctionExists(fqn string, file *parser.FileNode) bool {
 		return false
 	}
 	for _, fn := range file.Functions {
-		if strings.EqualFold(fn.FullName, fqn) {
+		if token.EqualFold(fn.FullName, fqn) {
 			return true
 		}
 	}
@@ -784,7 +785,7 @@ func localMemberExists(ownerFQN, member string, file *parser.FileNode) bool {
 			continue
 		}
 		for _, m := range cls.Methods {
-			if strings.EqualFold(m.Name, member) {
+			if token.EqualFold(m.Name, member) {
 				return true
 			}
 		}
@@ -804,7 +805,7 @@ func localMemberExists(ownerFQN, member string, file *parser.FileNode) bool {
 			continue
 		}
 		for _, m := range en.Methods {
-			if strings.EqualFold(m.Name, member) {
+			if token.EqualFold(m.Name, member) {
 				return true
 			}
 		}

@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -69,10 +70,10 @@ func (r *Resolver) preferDocType(native, doc string, methodTemplates []symbols.T
 		return doc
 	}
 	nativeBare := strings.TrimPrefix(strings.TrimPrefix(native, "?"), "\\")
-	switch strings.ToLower(nativeBare) {
+	switch token.FoldName(nativeBare) {
 	case "object", "mixed", "array", "iterable", "callable", "closure", "traversable",
 		"iterator", "iteratoraggregate", "generator", "static", "self", "$this", "string", "int", "bool", "float":
-		if strings.EqualFold(nativeBare, "string") || strings.EqualFold(nativeBare, "int") || strings.EqualFold(nativeBare, "bool") || strings.EqualFold(nativeBare, "float") {
+		if token.EqualFold(nativeBare, "string") || token.EqualFold(nativeBare, "int") || token.EqualFold(nativeBare, "bool") || token.EqualFold(nativeBare, "float") {
 			// A scalar's PHPDoc is only read for what it can tell a reader of
 			// classes: a conditional type or a template.
 			if !strings.Contains(doc, " is ") && !r.mentionsTemplate(doc, methodTemplates, ownerFQN) {
@@ -84,7 +85,7 @@ func (r *Resolver) preferDocType(native, doc string, methodTemplates []symbols.T
 		}
 		return doc
 	}
-	if r.saysOnlyMixed(doc) || strings.EqualFold(doc, "object") {
+	if r.saysOnlyMixed(doc) || token.EqualFold(doc, "object") {
 		return native
 	}
 	if r.mentionsTemplate(doc, methodTemplates, ownerFQN) || strings.Contains(doc, " is ") {
@@ -106,7 +107,7 @@ func (r *Resolver) preferDocType(native, doc string, methodTemplates []symbols.T
 		}
 		ok := false
 		for _, nc := range nativeClasses {
-			if strings.EqualFold(nc, part.FQN) || r.Index != nil && r.Index.IsSubtypeOf(part.FQN, nc) {
+			if token.EqualFold(nc, part.FQN) || r.Index != nil && r.Index.IsSubtypeOf(part.FQN, nc) {
 				ok = true
 				break
 			}

@@ -247,7 +247,7 @@ func (s *extensionScan) classMembers(members []ast.Member) {
 				}
 			}
 		case *ast.Method:
-			if !strings.EqualFold(m.Name.Text(s.src), "__construct") {
+			if !token.EqualFold(m.Name.Text(s.src), "__construct") {
 				continue
 			}
 			for _, p := range m.Params {
@@ -309,14 +309,14 @@ func (s *extensionScan) staticCall(n *ast.StaticCall) {
 	switch {
 	case isExtend(name):
 		s.add(n.Args)
-	case strings.EqualFold(name, "resolver"):
+	case token.EqualFold(name, "resolver"):
 		s.found.unread = true
 	}
 }
 
 func (s *extensionScan) methodCall(n *ast.MethodCall, scope validatorScope) {
 	name := memberName(s.src, n.Name)
-	switch strings.ToLower(name) {
+	switch token.FoldName(name) {
 	case "extendimplicit", "extenddependent":
 		s.add(n.Args)
 	case "addextension", "addimplicitextension", "adddependentextension":
@@ -347,7 +347,7 @@ func (s *extensionScan) methodCall(n *ast.MethodCall, scope validatorScope) {
 // callAfterResolving() or extend() of the 'validator' service or the
 // validation Factory.
 func (s *extensionScan) wrapsValidator(method string, args *ast.ArgList) bool {
-	switch strings.ToLower(method) {
+	switch token.FoldName(method) {
 	case "resolving", "afterresolving", "callafterresolving", "extend":
 	default:
 		return false
@@ -364,7 +364,7 @@ func (s *extensionScan) isValidatorService(e ast.Expr) bool {
 		return ok && key == "validator"
 	case *ast.ClassConstFetch:
 		class, ok := e.Class.(*ast.ConstFetch)
-		return ok && strings.EqualFold(memberName(s.src, e.Name), "class") && isValidationFactory(s.names.resolve(class.Name.Text(s.src)))
+		return ok && token.EqualFold(memberName(s.src, e.Name), "class") && isValidationFactory(s.names.resolve(class.Name.Text(s.src)))
 	}
 	return false
 }
@@ -384,7 +384,7 @@ func (s *extensionScan) isValidator(e ast.Expr, scope validatorScope) bool {
 		if !ok {
 			return false
 		}
-		switch strings.ToLower(strings.TrimPrefix(callee.Name.Text(s.src), `\`)) {
+		switch token.FoldName(strings.TrimPrefix(callee.Name.Text(s.src), `\`)) {
 		case "app", "resolve":
 			return len(e.Args.Args) == 1 && s.isValidatorService(e.Args.Args[0].Value)
 		case "validator":
@@ -462,7 +462,7 @@ func namesValidatorExtension(src string, version token.Version) bool {
 		if t.Kind != token.Identifier {
 			continue
 		}
-		switch name := strings.ToLower(t.Text(src)); name {
+		switch name := token.FoldName(t.Text(src)); name {
 		case "extend", "extendimplicit", "extenddependent",
 			"addextension", "addimplicitextension", "adddependentextension",
 			"addextensions", "addimplicitextensions", "adddependentextensions",
@@ -491,7 +491,7 @@ func mentionsExtend(src string) bool {
 // isExtend reports whether name, a method name in any case, is one of the
 // validation Factory's extend methods.
 func isExtend(name string) bool {
-	switch strings.ToLower(name) {
+	switch token.FoldName(name) {
 	case "extend", "extendimplicit", "extenddependent":
 		return true
 	}
@@ -532,7 +532,7 @@ func (f *fileNames) use(src string, u *ast.Use) {
 		if item.Alias != nil {
 			alias = item.Alias.Text(src)
 		}
-		f.uses[strings.ToLower(alias)] = fqn
+		f.uses[token.FoldName(alias)] = fqn
 	}
 }
 
@@ -541,7 +541,7 @@ func (f *fileNames) resolve(name string) string {
 		return name[1:]
 	}
 	first, rest, qualified := strings.Cut(name, `\`)
-	if fqn, ok := f.uses[strings.ToLower(first)]; ok {
+	if fqn, ok := f.uses[token.FoldName(first)]; ok {
 		if qualified {
 			return fqn + `\` + rest
 		}

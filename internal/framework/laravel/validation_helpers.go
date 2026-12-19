@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -155,7 +156,7 @@ func (h *ValidationHelpers) Form(index *symbols.Index, class, method string) (Ru
 	if h == nil || class == "" {
 		return 0, false
 	}
-	return h.form(index, class, strings.ToLower(method), maxHelperDepth)
+	return h.form(index, class, token.FoldName(method), maxHelperDepth)
 }
 
 func (h *ValidationHelpers) form(index *symbols.Index, class, method string, depth int) (RulesForm, bool) {
@@ -256,7 +257,7 @@ func (s *helperScan) members(name string, members []ast.Member) {
 			s.params = s.paramClasses(m.Params)
 			s.calls(m.Body)
 			s.params = nil
-			method := strings.ToLower(m.Name.Text(s.src))
+			method := token.FoldName(m.Name.Text(s.src))
 			s.returns(m.Body, func(value ast.Expr) {
 				if method == "rules" {
 					s.rulesValue(value, RulesArray, useSite{kind: rulesMethod, subject: s.class})
@@ -407,7 +408,7 @@ func (s *helperScan) calls(root ast.Node) {
 			s.methodCall(n)
 		case *ast.StaticCall:
 			if class, ok := n.Class.(*ast.ConstFetch); ok {
-				switch strings.ToLower(memberName(s.src, n.Name)) {
+				switch token.FoldName(memberName(s.src, n.Name)) {
 				case "make", "validate":
 					if fqn := s.names.resolve(class.Name.Text(s.src)); fqn == validatorFacade || fqn == "Validator" {
 						s.rulesArg(n.Args, 1)
@@ -415,7 +416,7 @@ func (s *helperScan) calls(root ast.Node) {
 				}
 			}
 		case *ast.Call:
-			if callee, ok := n.Callee.(*ast.ConstFetch); ok && strings.EqualFold(strings.TrimPrefix(callee.Name.Text(s.src), `\`), "validator") {
+			if callee, ok := n.Callee.(*ast.ConstFetch); ok && token.EqualFold(strings.TrimPrefix(callee.Name.Text(s.src), `\`), "validator") {
 				s.rulesArg(n.Args, 1)
 			}
 		}
@@ -428,7 +429,7 @@ func (s *helperScan) calls(root ast.Node) {
 // hierarchy which argument is rules. A receiver whose class the file
 // doesn't say is left out.
 func (s *helperScan) methodCall(call *ast.MethodCall) {
-	method := strings.ToLower(memberName(s.src, call.Name))
+	method := token.FoldName(memberName(s.src, call.Name))
 	if !mayTakeRules(method) {
 		return
 	}
@@ -471,7 +472,7 @@ func (s *helperScan) receiverClass(e ast.Expr) string {
 		return s.params[name]
 	case *ast.Call:
 		callee, ok := e.Callee.(*ast.ConstFetch)
-		if ok && len(e.Args.Args) == 0 && strings.EqualFold(strings.TrimPrefix(callee.Name.Text(s.src), `\`), "request") {
+		if ok && len(e.Args.Args) == 0 && token.EqualFold(strings.TrimPrefix(callee.Name.Text(s.src), `\`), "request") {
 			return httpRequest
 		}
 	}
@@ -498,23 +499,23 @@ func (s *helperScan) helperCall(e ast.Expr) (method, owner string, ok bool) {
 		if !isVar || object.Text(s.src) != "$this" || s.class == "" || name == "" {
 			return "", "", false
 		}
-		return strings.ToLower(name), s.class, true
+		return token.FoldName(name), s.class, true
 	case *ast.StaticCall:
 		class, isName := call.Class.(*ast.ConstFetch)
 		name := memberName(s.src, call.Name)
 		if !isName || name == "" {
 			return "", "", false
 		}
-		switch written := class.Name.Text(s.src); strings.ToLower(written) {
+		switch written := class.Name.Text(s.src); token.FoldName(written) {
 		case "self", "static":
 			if s.class == "" {
 				return "", "", false
 			}
-			return strings.ToLower(name), s.class, true
+			return token.FoldName(name), s.class, true
 		case "parent":
 			return "", "", false
 		default:
-			return strings.ToLower(name), s.names.resolve(written), true
+			return token.FoldName(name), s.names.resolve(written), true
 		}
 	}
 	return "", "", false

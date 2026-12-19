@@ -1,6 +1,7 @@
 package types
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"slices"
 	"strings"
 )
@@ -120,7 +121,7 @@ func (expr TypeExpr) IsNull() bool {
 	case TypeKindLiteral:
 		return expr.Literal == "null"
 	case TypeKindNamed:
-		return strings.EqualFold(expr.Name, "null")
+		return token.EqualFold(expr.Name, "null")
 	}
 	return false
 }

@@ -119,7 +119,7 @@ func spelledLike(src string, tok lexer.Token, target *symbols.Symbol) bool {
 
 func writtenAs(written string, kind symbols.SymbolKind, name string) bool {
 	if foldsCase(kind) {
-		return symbols.EqualFold(written, name)
+		return token.EqualFold(written, name)
 	}
 	return written == name
 }

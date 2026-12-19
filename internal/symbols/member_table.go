@@ -1,6 +1,7 @@
 package symbols
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"slices"
 	"strings"
 	"sync"
@@ -35,7 +36,7 @@ func (idx *Index) ClassMembersNamed(classFQN, name string) []*Symbol {
 		return out
 	}
 	var buf [64]byte
-	bucket := idx.memberTable(classFQN)[string(FoldKey(&buf, strings.TrimPrefix(name, "$")))]
+	bucket := idx.memberTable(classFQN)[string(token.FoldKey(&buf, strings.TrimPrefix(name, "$")))]
 	for i, m := range bucket {
 		if memberNamed(m, name) {
 			continue
@@ -53,7 +54,7 @@ func (idx *Index) ClassMembersNamed(classFQN, name string) []*Symbol {
 
 func memberNamed(m *Symbol, name string) bool {
 	if m.Kind == KindMethod {
-		return EqualFold(m.Name, name)
+		return token.EqualFold(m.Name, name)
 	}
 	return m.Name == name || len(m.Name) == len(name)+1 && m.Name[0] == '$' && m.Name[1:] == name
 }
@@ -75,7 +76,7 @@ func (idx *Index) memberTable(classFQN string) map[string][]*Symbol {
 	members := idx.GetClassMembers(classFQN)
 	table := make(map[string][]*Symbol, len(members))
 	for _, m := range members {
-		key := FoldName(strings.TrimPrefix(m.Name, "$"))
+		key := token.FoldName(strings.TrimPrefix(m.Name, "$"))
 		table[key] = append(table[key], m)
 	}
 

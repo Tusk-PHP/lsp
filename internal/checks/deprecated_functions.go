@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -77,11 +78,11 @@ func (r *DeprecatedFunctionRule) Check(file *parser.FileNode, source string, ind
 		if !resolved || strings.Contains(name, "\\") {
 			continue
 		}
-		dep, ok := deprecatedFunctions[strings.ToLower(name)]
+		dep, ok := deprecatedFunctions[token.FoldName(name)]
 		if !ok || (r.PHPVersion != "" && compareBuiltinVersionsStrings(r.PHPVersion, dep.since) < 0) {
 			continue
 		}
-		if avail, _ := symbols.LookupAvailability(strings.ToLower(name)); r.PHPVersion != "" && avail.RemovedBy(r.PHPVersion) {
+		if avail, _ := symbols.LookupAvailability(token.FoldName(name)); r.PHPVersion != "" && avail.RemovedBy(r.PHPVersion) {
 			continue
 		}
 		findings = append(findings, syntax.at(call.name, Finding{

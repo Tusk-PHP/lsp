@@ -8,6 +8,7 @@
 package introspect
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"sort"
 	"strings"
 
@@ -413,7 +414,7 @@ func collectionFidelityNote(sym *symbols.Symbol) string {
 	if sym.Kind != symbols.KindProperty {
 		return ""
 	}
-	t := strings.ToLower(strings.TrimSpace(sym.Type))
+	t := token.FoldName(strings.TrimSpace(sym.Type))
 	// Strip namespace prefix to catch Illuminate\...\Collection too.
 	if idx := strings.LastIndex(t, "\\"); idx >= 0 {
 		t = t[idx+1:]

@@ -2,6 +2,7 @@ package symbols
 
 import (
 	"fmt"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -17,12 +18,12 @@ func TestCompareFoldMatchesFoldName(t *testing.T) {
 	sign := func(c int) int { return max(-1, min(1, c)) }
 	for _, a := range words {
 		for _, b := range words {
-			want := strings.Compare(FoldName(a), FoldName(b))
+			want := strings.Compare(token.FoldName(a), token.FoldName(b))
 			if got := compareFold(a, b); sign(got) != want {
 				t.Errorf("compareFold(%q, %q) = %d, want %d", a, b, got, want)
 			}
-			lp := FoldName(b)
-			if got, want := hasFoldPrefix(a, lp), strings.HasPrefix(FoldName(a), lp); got != want {
+			lp := token.FoldName(b)
+			if got, want := hasFoldPrefix(a, lp), strings.HasPrefix(token.FoldName(a), lp); got != want {
 				t.Errorf("hasFoldPrefix(%q, %q) = %v, want %v", a, lp, got, want)
 			}
 		}

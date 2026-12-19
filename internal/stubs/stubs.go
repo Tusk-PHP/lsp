@@ -3,6 +3,7 @@ package stubs
 import (
 	"embed"
 	"fmt"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"io/fs"
 	"path"
 	"sort"
@@ -91,7 +92,7 @@ func normalizeProfile(profile Profile) Profile {
 	seen := make(map[string]struct{}, len(profile.Extensions))
 	extensions := make([]string, 0, len(profile.Extensions))
 	for _, ext := range profile.Extensions {
-		ext = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(ext)), "ext-")
+		ext = strings.TrimPrefix(token.FoldName(strings.TrimSpace(ext)), "ext-")
 		if ext == "" {
 			continue
 		}

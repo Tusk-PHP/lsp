@@ -1,6 +1,7 @@
 package completion
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -90,7 +91,7 @@ func (p *Provider) newImportPlanner(file *parser.FileNode, site sourcectx.UseSit
 	for _, u := range file.Uses {
 		kind := importKindOf(u.Kind)
 		fqn := strings.TrimPrefix(u.FullName, "\\")
-		lower := symbols.FoldName(fqn)
+		lower := token.FoldName(fqn)
 		name := u.Alias
 		if name == "" {
 			name = shortName(fqn)
@@ -100,7 +101,7 @@ func (p *Provider) newImportPlanner(file *parser.FileNode, site sourcectx.UseSit
 			pl.importedAs[kind] = map[string]string{}
 			pl.importedShort[kind] = map[string]bool{}
 		}
-		pl.imported[kind][symbols.FoldName(name)] = fqn
+		pl.imported[kind][token.FoldName(name)] = fqn
 		if _, ok := pl.importedAs[kind][lower]; !ok {
 			pl.importedAs[kind][lower] = name
 		}
@@ -113,7 +114,7 @@ func (p *Provider) newImportPlanner(file *parser.FileNode, site sourcectx.UseSit
 		if pl.declared[kind] == nil {
 			pl.declared[kind] = map[string]bool{}
 		}
-		pl.declared[kind][symbols.FoldName(name)] = true
+		pl.declared[kind][token.FoldName(name)] = true
 	}
 	for _, c := range file.Classes {
 		declare(importClass, c.Name)
@@ -154,15 +155,15 @@ func (pl *importPlanner) plan(kind importKind, fqn string) (string, []protocol.T
 	}
 	var buf [64]byte
 	// Already imported, maybe under an alias: use the name it has here.
-	if pl.importedShort[kind][string(symbols.FoldKey(&buf, short))] {
-		if name, ok := pl.importedAs[kind][symbols.FoldName(fqn)]; ok {
+	if pl.importedShort[kind][string(token.FoldKey(&buf, short))] {
+		if name, ok := pl.importedAs[kind][token.FoldName(fqn)]; ok {
 			return name, nil
 		}
 	}
 	// In the file's own namespace, the short name already resolves to it
 	// unless an import took that name.
-	if pl.file.Namespace != "" && symbols.EqualFold(namespaceOf(fqn), pl.file.Namespace) {
-		if _, taken := pl.imported[kind][string(symbols.FoldKey(&buf, short))]; !taken {
+	if pl.file.Namespace != "" && token.EqualFold(namespaceOf(fqn), pl.file.Namespace) {
+		if _, taken := pl.imported[kind][string(token.FoldKey(&buf, short))]; !taken {
 			return short, nil
 		}
 	} else if !pl.taken(kind, short, fqn) {
@@ -183,15 +184,15 @@ func (pl *importPlanner) plan(kind importKind, fqn string) (string, []protocol.T
 // PHP compares these names without regard to case.
 func (pl *importPlanner) taken(kind importKind, name, fqn string) bool {
 	var buf [64]byte
-	key := symbols.FoldKey(&buf, name)
-	if other, ok := pl.imported[kind][string(key)]; ok && !symbols.EqualFold(other, fqn) {
+	key := token.FoldKey(&buf, name)
+	if other, ok := pl.imported[kind][string(key)]; ok && !token.EqualFold(other, fqn) {
 		return true
 	}
 	if pl.declared[kind][string(key)] {
 		return true
 	}
 	other, ok := pl.namespaceMembers(kind)[string(key)]
-	return ok && !symbols.EqualFold(other, fqn)
+	return ok && !token.EqualFold(other, fqn)
 }
 
 // namespaceMembers maps the lower-cased short names of the file's
@@ -216,7 +217,7 @@ func (pl *importPlanner) namespaceMembers(kind importKind) map[string]string {
 				if pl.sameNamespace[k] == nil {
 					pl.sameNamespace[k] = map[string]string{}
 				}
-				pl.sameNamespace[k][symbols.FoldName(s.Name)] = s.FQN
+				pl.sameNamespace[k][token.FoldName(s.Name)] = s.FQN
 			}
 		}
 	}
@@ -296,7 +297,7 @@ func singularize(word string) string {
 	if n <= 3 {
 		return word
 	}
-	lower := strings.ToLower(word)
+	lower := strings.ToLower(word) // not a PHP name
 	switch {
 	case strings.HasSuffix(lower, "ies"):
 		return word[:n-3] + matchCase(word[n-3:n-2], "y")
@@ -321,7 +322,7 @@ func singularize(word string) string {
 
 // matchCase returns s upper-cased when ref is upper-case.
 func matchCase(ref, s string) string {
-	if ref != "" && ref == strings.ToUpper(ref) && ref != strings.ToLower(ref) {
+	if ref != "" && ref == strings.ToUpper(ref) && ref != strings.ToLower(ref) { // not a PHP name
 		return strings.ToUpper(s)
 	}
 	return s

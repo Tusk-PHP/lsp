@@ -16,10 +16,10 @@ func (p *Provider) completeLaravelRouteNames(partial, quote string) []protocol.C
 		q = `"`
 	}
 
-	lpartial := strings.ToLower(partial)
+	lpartial := strings.ToLower(partial) // not a PHP name
 	var items []protocol.CompletionItem
 	for _, name := range p.routes.Names() {
-		if lpartial != "" && !strings.HasPrefix(strings.ToLower(name), lpartial) {
+		if lpartial != "" && !strings.HasPrefix(strings.ToLower(name), lpartial) { // not a PHP name
 			continue
 		}
 

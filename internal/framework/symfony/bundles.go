@@ -8,6 +8,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -83,10 +84,10 @@ func classConstantName(expr ast.Expr, source string) string {
 	if fetch, ok := expr.(*ast.ClassConstFetch); ok {
 		name, ok := fetch.Name.(*ast.IdentifierExpr)
 		class, isConst := fetch.Class.(*ast.ConstFetch)
-		if !ok || !strings.EqualFold(name.Text(source), "class") || !isConst || class.Name == nil {
+		if !ok || !token.EqualFold(name.Text(source), "class") || !isConst || class.Name == nil {
 			return ""
 		}
-		switch name := class.Name.Text(source); strings.ToLower(name) {
+		switch name := class.Name.Text(source); token.FoldName(name) {
 		case "static", "self", "parent":
 			return ""
 		default:
@@ -101,7 +102,7 @@ func classConstantName(expr ast.Expr, source string) string {
 
 func boolValue(expr ast.Expr, source string) bool {
 	c, ok := expr.(*ast.ConstFetch)
-	return ok && c.Name != nil && strings.EqualFold(c.Name.Text(source), "true")
+	return ok && c.Name != nil && token.EqualFold(c.Name.Text(source), "true")
 }
 
 // BundleConfigDirs are where a bundle whose class is declared in classFile

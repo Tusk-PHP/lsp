@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -87,7 +88,7 @@ func (r *Resolver) nodeContext(file *parser.FileNode, e ast.Expr) (*syntaxTree, 
 // self, static or parent, so SELF:: and Parent:: resolve like their lower-case
 // forms; any other name is returned as it is.
 func ClassKeyword(target string) string {
-	switch lower := strings.ToLower(target); lower {
+	switch lower := token.FoldName(target); lower {
 	case "self", "static", "parent":
 		return lower
 	}
@@ -115,7 +116,7 @@ func (r *Resolver) ResolveClassNameLoose(name string, file *parser.FileNode) str
 	// Check use statements
 	parts := strings.SplitN(name, "\\", 2)
 	for _, u := range file.Uses {
-		if symbols.EqualFold(u.Alias, parts[0]) {
+		if token.EqualFold(u.Alias, parts[0]) {
 			if len(parts) > 1 {
 				return r.declaredClassName(u.FullName + "\\" + parts[1])
 			}

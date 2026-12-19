@@ -41,7 +41,7 @@ func (t migrationTokens) text(i int) string {
 func methodBodies(toks migrationTokens, name string) [][2]int {
 	var out [][2]int
 	for i := 0; i+2 < len(toks.all); i++ {
-		if toks.kind(i) != token.Function || !strings.EqualFold(toks.text(i+1), name) || toks.kind(i+2) != token.LeftParen {
+		if toks.kind(i) != token.Function || !token.EqualFold(toks.text(i+1), name) || toks.kind(i+2) != token.LeftParen {
 			continue
 		}
 		closeParams := lexer.MatchingClose(toks.all, i+2)
@@ -165,7 +165,7 @@ func scanSchemaCalls(toks migrationTokens, lo, hi int, tables map[string]map[str
 		}
 		m := i + 2
 		// Schema::connection('other')->create(...)
-		if strings.EqualFold(toks.text(m), "connection") && m+1 < hi && toks.kind(m+1) == token.LeftParen {
+		if token.EqualFold(toks.text(m), "connection") && m+1 < hi && toks.kind(m+1) == token.LeftParen {
 			if _, end := callArgs(toks, m+1); end > 0 && end+2 < hi && toks.kind(end+1) == token.ObjectOperator {
 				m = end + 2
 			}
@@ -182,7 +182,7 @@ func scanSchemaCalls(toks migrationTokens, lo, hi int, tables map[string]map[str
 			i = end
 			continue
 		}
-		switch strings.ToLower(toks.text(m)) {
+		switch token.FoldName(toks.text(m)) {
 		case "create":
 			tables[table] = map[string]*MigrationColumn{}
 			if len(args) > 1 {

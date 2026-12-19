@@ -1,6 +1,7 @@
 package symbols
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"slices"
 	"sort"
 	"strings"
@@ -60,7 +61,7 @@ func builtinConstantNamed(fqn string) []builtinConstant {
 }
 
 func builtinConstantsWithPrefix(prefix string) []builtinConstant {
-	lp := FoldName(prefix)
+	lp := token.FoldName(prefix)
 	start := sort.Search(len(generatedBuiltinConstants), func(i int) bool {
 		return compareFold(generatedBuiltinConstants[i].Name, lp) >= 0
 	})

@@ -2,6 +2,7 @@ package hover
 
 import (
 	"fmt"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -142,9 +143,9 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 
 	// Handle self/static/parent keywords — resolve to enclosing class. They
 	// are keywords, so any letter case counts.
-	switch strings.ToLower(word) {
+	switch token.FoldName(word) {
 	case "self", "static", "parent":
-		word = strings.ToLower(word)
+		word = token.FoldName(word)
 	}
 	if word == "self" || word == "static" || word == "parent" {
 		if file != nil {

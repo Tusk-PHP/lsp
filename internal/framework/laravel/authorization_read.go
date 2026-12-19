@@ -69,7 +69,7 @@ var (
 )
 
 func isOneOf(name string, names []string) bool {
-	return slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, name) })
+	return slices.ContainsFunc(names, func(n string) bool { return token.EqualFold(n, name) })
 }
 
 func readAuthFile(uri, src, rel string, grammars phpparser.GrammarRange, projectNamespaces []string) authFile {
@@ -86,13 +86,13 @@ func readAuthFile(uri, src, rel string, grammars phpparser.GrammarRange, project
 			}
 		case *ast.MethodCall:
 			switch name := ast.MethodName(r.src, n); {
-			case strings.EqualFold(name, "withMiddleware"):
+			case token.EqualFold(name, "withMiddleware"):
 				r.middlewareConfiguration(n.Args, &out)
-			case strings.EqualFold(name, "define"):
+			case token.EqualFold(name, "define"):
 				if !r.instanceDefine(n.Args, &out) && provider {
 					out.open.abilities = true
 				}
-			case strings.EqualFold(name, "guessPolicyNamesUsing"), provider && isOneOf(name, gateRegistrations):
+			case token.EqualFold(name, "guessPolicyNamesUsing"), provider && isOneOf(name, gateRegistrations):
 				out.open.abilities = true
 			default:
 				r.routerCall(name, n.Args, &out)
@@ -150,7 +150,7 @@ func (r authReader) isGate(call *ast.StaticCall) bool {
 		return false
 	}
 	resolved := r.resolveClass(class)
-	return strings.EqualFold(resolved, gateFacade) || strings.EqualFold(resolved, gateAlias)
+	return token.EqualFold(resolved, gateFacade) || token.EqualFold(resolved, gateAlias)
 }
 
 func (r authReader) instanceDefine(args *ast.ArgList, out *authFile) bool {
@@ -171,7 +171,7 @@ func (r authReader) routerCall(method string, args *ast.ArgList, out *authFile) 
 		return
 	}
 	m := Middleware{Name: name, Kind: MiddlewareGroup, URI: r.uri, Range: r.literalRange(lit)}
-	if strings.EqualFold(method, "aliasMiddleware") {
+	if token.EqualFold(method, "aliasMiddleware") {
 		m.Kind, m.Class = MiddlewareAlias, r.argClass(args.Args, 1)
 	}
 	out.middleware = append(out.middleware, m)
@@ -184,7 +184,7 @@ func (r authReader) gateCall(call *ast.StaticCall, out *authFile) {
 		return
 	}
 	args := call.Args.Args
-	switch strings.ToLower(method) {
+	switch token.FoldName(method) {
 	case "define":
 		name, lit, ok := r.argString(args, 0)
 		if !ok {
@@ -225,7 +225,7 @@ func (r authReader) middlewareConfiguration(args *ast.ArgList, out *authFile) {
 		if !ok {
 			return true
 		}
-		switch strings.ToLower(ast.MethodName(r.src, call)) {
+		switch token.FoldName(ast.MethodName(r.src, call)) {
 		case "alias":
 			array, ok := r.argArray(call.Args.Args, 0)
 			if !ok {
@@ -344,7 +344,7 @@ func (r authReader) class(e ast.Expr) string {
 		return strings.TrimPrefix(value, `\`)
 	}
 	fetch, ok := e.(*ast.ClassConstFetch)
-	if !ok || !strings.EqualFold(r.text(fetch.Name), "class") {
+	if !ok || !token.EqualFold(r.text(fetch.Name), "class") {
 		return ""
 	}
 	class, ok := fetch.Class.(*ast.ConstFetch)
@@ -384,7 +384,7 @@ func (r authReader) methodArray(tree *ast.File, name string) *ast.Array {
 		if !ok {
 			return true
 		}
-		if method.Name == nil || !strings.EqualFold(r.text(method.Name), name) || method.Body == nil {
+		if method.Name == nil || !token.EqualFold(r.text(method.Name), name) || method.Body == nil {
 			return false
 		}
 		ast.Walk(method.Body, func(n ast.Node) bool {

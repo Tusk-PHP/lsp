@@ -2,7 +2,6 @@ package checks
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/php/token"
@@ -57,7 +56,7 @@ func (c *compileChecker) redeclaredMembers(class *classContext, members []ast.Me
 		switch m := member.(type) {
 		case *ast.Method:
 			name := c.text(m.Name)
-			if key := strings.ToLower(name); methods[key] {
+			if key := token.FoldName(name); methods[key] {
 				c.report(m.Name, "Cannot redeclare "+class.name+"::"+name+"()")
 			} else {
 				methods[key] = true
@@ -122,7 +121,7 @@ func (c *compileChecker) methodDecl(n *ast.Method) {
 	case !abstract && n.Body == nil:
 		c.report(n.Name, "Non-abstract method "+c.methodDisplay(n)+" must contain body")
 	}
-	lower := strings.ToLower(c.text(n.Name))
+	lower := token.FoldName(c.text(n.Name))
 	role, magic := magicMethodRoles[lower]
 	static, typed := hasModifier(n.Modifiers, token.Static), n.ReturnType != nil && lower != "__clone"
 	if !magic || !static && !typed || interfaceMethod && !c.since(token.PHP80) {
@@ -179,13 +178,13 @@ func (c *compileChecker) property(n *ast.Property) {
 func (c *compileChecker) hooks(hooks []*ast.PropertyHook, property *ast.Variable) {
 	for i, h := range hooks {
 		name := c.text(h.Name)
-		kind := strings.ToLower(name)
+		kind := token.FoldName(name)
 		switch {
 		case kind != "get" && kind != "set":
 			if c.class.named() {
 				c.report(h.Name, `Unknown hook "`+name+`" for property `+c.class.name+"::"+c.text(property)+`, expected "get" or "set"`)
 			}
-		case slices.ContainsFunc(hooks[:i], func(earlier *ast.PropertyHook) bool { return strings.EqualFold(c.text(earlier.Name), name) }):
+		case slices.ContainsFunc(hooks[:i], func(earlier *ast.PropertyHook) bool { return token.EqualFold(c.text(earlier.Name), name) }):
 			c.report(h.Name, `Cannot redeclare property hook "`+name+`"`)
 		}
 	}

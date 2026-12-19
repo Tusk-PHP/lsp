@@ -96,30 +96,20 @@ func mergeExtensions(base, extra []string) []string {
 	seen := make(map[string]struct{}, len(base)+len(extra))
 	result := make([]string, 0, len(base)+len(extra))
 	for _, ext := range base {
-		lc := toLower(ext)
+		lc := token.FoldName(ext)
 		if _, ok := seen[lc]; !ok {
 			seen[lc] = struct{}{}
 			result = append(result, lc)
 		}
 	}
 	for _, ext := range extra {
-		lc := toLower(ext)
+		lc := token.FoldName(ext)
 		if _, ok := seen[lc]; !ok {
 			seen[lc] = struct{}{}
 			result = append(result, lc)
 		}
 	}
 	return result
-}
-
-func toLower(s string) string {
-	b := []byte(s)
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			b[i] = c + ('a' - 'A')
-		}
-	}
-	return string(b)
 }
 
 func (ws *Bootstrapped) Profile() symbols.BuiltinProfile {

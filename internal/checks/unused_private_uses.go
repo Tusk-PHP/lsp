@@ -24,7 +24,7 @@ func newPrivateMemberUses() *privateMemberUses {
 }
 
 func (u *privateMemberUses) usesMethod(name string) bool {
-	lower := strings.ToLower(name)
+	lower := token.FoldName(name)
 	if u.anyMethod || u.methods[lower] {
 		return true
 	}
@@ -158,7 +158,7 @@ func (c *useCollector) collect(code codeTokens, decl declarations) {
 			c.collectStaticAccess(code, i+1)
 		case token.Function:
 			if decl == declarationsAreUses && code.isName(i+1) {
-				u.methods[strings.ToLower(code.text(i+1))] = true
+				u.methods[token.FoldName(code.text(i+1))] = true
 			}
 		}
 	}
@@ -167,7 +167,7 @@ func (c *useCollector) collect(code codeTokens, decl declarations) {
 func (c *useCollector) collectInstanceAccess(code codeTokens, name int) {
 	u := c.u
 	if code.isName(name) {
-		u.methods[strings.ToLower(code.text(name))] = true
+		u.methods[token.FoldName(code.text(name))] = true
 		u.properties[code.text(name)] = true
 		return
 	}
@@ -214,7 +214,7 @@ func (c *useCollector) collectStaticAccess(code codeTokens, name int) {
 	own := c.ownClassName(code, name-2)
 	switch {
 	case code.isName(name):
-		u.methods[strings.ToLower(code.text(name))] = true
+		u.methods[token.FoldName(code.text(name))] = true
 		u.constants[code.text(name)] = true
 	case code.kind(name) == token.Variable && code.kind(name+1) == token.LeftParen:
 		if own {
@@ -241,7 +241,7 @@ func (c *useCollector) ownClassName(code codeTokens, i int) bool {
 	case token.Identifier, token.NameQualified, token.NameFullyQualified:
 		text := code.text(i)
 		name := text[strings.LastIndexByte(text, '\\')+1:]
-		return strings.EqualFold(name, "self") || strings.EqualFold(name, c.class)
+		return token.EqualFold(name, "self") || token.EqualFold(name, c.class)
 	}
 	return false
 }
@@ -255,7 +255,7 @@ func (c *useCollector) dynamicMethod(code codeTokens, at int) {
 		return
 	}
 	if prefix, ok := literalPrefix(code, at); ok {
-		c.u.methodPrefixes = append(c.u.methodPrefixes, strings.ToLower(prefix))
+		c.u.methodPrefixes = append(c.u.methodPrefixes, token.FoldName(prefix))
 		return
 	}
 	c.u.anyMethod = true
@@ -282,7 +282,7 @@ func (u *privateMemberUses) collectMethodVariable(code codeTokens, name string) 
 			u.anyMethod = true
 			return
 		}
-		u.methodPrefixes = append(u.methodPrefixes, strings.ToLower(prefix))
+		u.methodPrefixes = append(u.methodPrefixes, token.FoldName(prefix))
 		assigned = true
 	}
 	if !assigned {
@@ -404,14 +404,14 @@ func (c *useCollector) collectLiteral(code codeTokens, at int) {
 	if !isIdentifierName(value) {
 		return
 	}
-	c.u.methods[strings.ToLower(value)] = true
+	c.u.methods[token.FoldName(value)] = true
 }
 
 func (c *useCollector) callableNamesOwnClass(class string) bool {
 	if strings.ContainsRune(class, '\\') {
-		return strings.EqualFold(strings.TrimPrefix(class, `\`), c.fullName)
+		return token.EqualFold(strings.TrimPrefix(class, `\`), c.fullName)
 	}
-	return class == "" || strings.EqualFold(class, "self") || strings.EqualFold(class, "static") || strings.EqualFold(class, c.class)
+	return class == "" || token.EqualFold(class, "self") || token.EqualFold(class, "static") || token.EqualFold(class, c.class)
 }
 
 func isIdentifierName(s string) bool {
@@ -428,7 +428,7 @@ func isIdentifierName(s string) bool {
 
 func (u *privateMemberUses) collectCall(code codeTokens, i int) {
 	text := code.text(i)
-	name := strings.ToLower(text[strings.LastIndexByte(text, '\\')+1:])
+	name := token.FoldName(text[strings.LastIndexByte(text, '\\')+1:])
 	switch {
 	case name == "property_exists":
 		u.collectPropertyExists(code, i+1)
@@ -520,7 +520,7 @@ func classReferenceEnd(code codeTokens, target int) int {
 }
 
 func ownClassReferenceEnd(code codeTokens, target int) int {
-	if code.kind(target) == token.Identifier && !strings.EqualFold(code.text(target), "self") {
+	if code.kind(target) == token.Identifier && !token.EqualFold(code.text(target), "self") {
 		return len(code.tokens)
 	}
 	if kind := code.kind(target); kind != token.Identifier && kind != token.Static && kind != token.Variable && kind != token.ClassConst {

@@ -79,11 +79,11 @@ func (s *viewScan) declarations() {
 			name, j := qualifiedName(toks, i+1)
 			name = strings.TrimPrefix(name, `\`)
 			alias := lexer.LastSegment(name)
-			if j+1 < len(toks) && strings.EqualFold(toks[j].Value, "as") {
+			if j+1 < len(toks) && token.EqualFold(toks[j].Value, "as") {
 				alias = toks[j+1].Value
 			}
 			if name != "" {
-				s.imports[strings.ToLower(alias)] = name
+				s.imports[token.FoldName(alias)] = name
 			}
 		case token.Class:
 			if i > 0 && (toks[i-1].Kind == token.DoubleColon || toks[i-1].Kind == token.New) {
@@ -133,7 +133,7 @@ func (s *viewScan) resolveClass(name string) string {
 		return name[1:]
 	}
 	first, rest, _ := strings.Cut(name, `\`)
-	if target, ok := s.imports[strings.ToLower(first)]; ok {
+	if target, ok := s.imports[token.FoldName(first)]; ok {
 		if rest != "" {
 			return target + `\` + rest
 		}

@@ -9,6 +9,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
@@ -180,7 +181,7 @@ func (m modelSource) classArgument(call *ast.MethodCall, position int) string {
 }
 
 func (m modelSource) classConst(fetch *ast.ClassConstFetch) string {
-	if !strings.EqualFold(m.text(fetch.Name), "class") {
+	if !token.EqualFold(m.text(fetch.Name), "class") {
 		return ""
 	}
 	class, ok := fetch.Class.(*ast.ConstFetch)
@@ -338,7 +339,7 @@ func injectModelCollection(index *symbols.Index, model *symbols.Symbol, source m
 
 func (m modelSource) collectedBy(classNode *parser.ClassNode) string {
 	for _, attr := range classNode.Attributes {
-		if !strings.EqualFold(m.resolve(attr.Name), frameworklaravel.CollectedByAttribute) {
+		if !token.EqualFold(m.resolve(attr.Name), frameworklaravel.CollectedByAttribute) {
 			continue
 		}
 		value, _ := attr.Args.Get("collectionClass", 0)
@@ -364,7 +365,7 @@ func (m modelSource) newedClass(decl *ast.Method) string {
 		}
 		if created, isNew := ret.Value.(*ast.New); isNew {
 			if name, named := created.Class.(*ast.ConstFetch); named && name.Name != nil {
-				switch written := m.text(name.Name); strings.ToLower(written) {
+				switch written := m.text(name.Name); token.FoldName(written) {
 				case "static", "self", "parent":
 				default:
 					class = m.resolve(written)
@@ -443,7 +444,7 @@ func resolveWithUses(name, ns string, uses []parser.UseNode) string {
 	if strings.HasPrefix(name, "?") {
 		return "?" + resolveWithUses(name[1:], ns, uses)
 	}
-	if symbols.IsPHPBuiltinType(strings.ToLower(name)) {
+	if symbols.IsPHPBuiltinType(token.FoldName(name)) {
 		return name
 	}
 	return parser.ResolveImportedName(name, ns, uses, "class")

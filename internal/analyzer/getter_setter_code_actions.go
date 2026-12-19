@@ -2,6 +2,7 @@ package analyzer
 
 import (
 	"fmt"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 	"unicode"
 
@@ -116,7 +117,7 @@ func getterSetterTargetForProperties(properties []parser.PropertyNode, methods [
 
 func getterSetterHasMethod(methods []parser.MethodNode, name string) bool {
 	for _, method := range methods {
-		if strings.EqualFold(method.Name, name) {
+		if token.EqualFold(method.Name, name) {
 			return true
 		}
 	}

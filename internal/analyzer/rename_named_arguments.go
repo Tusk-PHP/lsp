@@ -35,7 +35,7 @@ func (a *Analyzer) parameterOwner(uri string, binding *scope.Binding) *symbols.S
 	}
 	var owner *symbols.Symbol
 	for _, sym := range a.index.GetFileSymbols(uri) {
-		if sym.Kind != kind || !symbols.EqualFold(sym.Name, binding.Scope.Name) || !containsRange(binding.Scope.Range, sym.Range) || comparePosition(sym.Range.End, binding.Decl.Start) > 0 {
+		if sym.Kind != kind || !token.EqualFold(sym.Name, binding.Scope.Name) || !containsRange(binding.Scope.Range, sym.Range) || comparePosition(sym.Range.End, binding.Decl.Start) > 0 {
 			continue
 		}
 		if owner == nil || comparePosition(owner.Range.Start, sym.Range.Start) < 0 {
@@ -56,7 +56,7 @@ func (a *Analyzer) promotedParameterOwner(prop *symbols.Symbol, uri, source stri
 		src = a.index.GetFileSource(prop.URI)
 	}
 	binding := scope.Collect(src).BindingAt(prop.Range.Start)
-	if binding == nil || binding.Name != prop.Name || binding.Scope == nil || !symbols.EqualFold(binding.Scope.Name, "__construct") {
+	if binding == nil || binding.Name != prop.Name || binding.Scope == nil || !token.EqualFold(binding.Scope.Name, "__construct") {
 		return nil
 	}
 	return a.parameterOwner(prop.URI, binding)
@@ -142,7 +142,7 @@ func (a *Analyzer) calledCallable(r *resolve.Resolver, uri, source string, call 
 }
 
 func sameSymbol(a, b *symbols.Symbol) bool {
-	return a != nil && b != nil && (a == b || a.Kind == b.Kind && a.URI == b.URI && a.Range == b.Range && symbols.EqualFold(a.Name, b.Name))
+	return a != nil && b != nil && (a == b || a.Kind == b.Kind && a.URI == b.URI && a.Range == b.Range && token.EqualFold(a.Name, b.Name))
 }
 
 type namedLabel struct{ label, colon uint32 }

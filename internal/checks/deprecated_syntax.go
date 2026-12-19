@@ -110,7 +110,7 @@ func (s *syntaxScan) walk(n ast.Node, ctx syntaxContext) {
 		return
 	case *ast.FunctionDecl:
 		if n.Name != nil {
-			switch lower := strings.ToLower(s.syntax.text(n.Name)); lower {
+			switch lower := token.FoldName(s.syntax.text(n.Name)); lower {
 			case "let", "is":
 				s.report(n.Name.Span, "8.6", reservedNameMessage(lower, "function name"))
 			case "readonly":
@@ -169,9 +169,9 @@ func (s *syntaxScan) classLike(name *ast.Identifier, kind string) {
 	if name == nil {
 		return // an anonymous class
 	}
-	switch text := s.syntax.text(name); strings.ToLower(text) {
+	switch text := s.syntax.text(name); token.FoldName(text) {
 	case "let", "is":
-		s.report(name.Span, "8.6", reservedNameMessage(strings.ToLower(text), kind+" name"))
+		s.report(name.Span, "8.6", reservedNameMessage(token.FoldName(text), kind+" name"))
 	case "_":
 		s.report(name.Span, "8.4", `Using "_" as a class name is deprecated since PHP 8.4`)
 	}
@@ -201,7 +201,7 @@ func (s *syntaxScan) members(members []ast.Member, classKind string) {
 func (s *syntaxScan) method(m *ast.Method) {
 	ctx := syntaxContext{function: true, yielded: new(bool)}
 	if m.Name != nil {
-		switch strings.ToLower(s.syntax.text(m.Name)) {
+		switch token.FoldName(s.syntax.text(m.Name)) {
 		case "__construct":
 			ctx.method = methodConstructor
 		case "__destruct":
@@ -233,7 +233,7 @@ func (s *syntaxScan) debugInfoType(t ast.Type) {
 
 func (s *syntaxScan) namesType(t ast.Type, name string) bool {
 	named, ok := t.(*ast.NamedType)
-	return ok && named.Name != nil && strings.EqualFold(strings.TrimPrefix(s.syntax.text(named.Name), `\`), name)
+	return ok && named.Name != nil && token.EqualFold(strings.TrimPrefix(s.syntax.text(named.Name), `\`), name)
 }
 
 // constantName reports a global constant (classKind "") called `let`, `is`
@@ -243,7 +243,7 @@ func (s *syntaxScan) constantName(name *ast.Identifier, classKind string) {
 		return
 	}
 	text := s.syntax.text(name)
-	lower := strings.ToLower(text)
+	lower := token.FoldName(text)
 	switch {
 	case classKind == "" && (lower == "let" || lower == "is"):
 		s.report(name.Span, "8.6", reservedNameMessage(lower, "constant name"))
@@ -269,7 +269,7 @@ func (s *syntaxScan) imports(n *ast.Use) {
 			continue
 		}
 		name := span.Text(s.syntax.src)
-		lower := strings.ToLower(name)
+		lower := token.FoldName(name)
 		switch {
 		case lower == "let" || lower == "is":
 			s.report(span, "8.6", reservedNameMessage(lower, importNoun[item.Kind]))
@@ -333,7 +333,7 @@ func (s *syntaxScan) globalCall(name *ast.Name, args *ast.ArgList) {
 	if args == nil || args.RestPlaceholder || name.Kind != token.Identifier && name.Kind != token.NameFullyQualified {
 		return
 	}
-	switch strings.ToLower(strings.TrimPrefix(s.syntax.text(name), `\`)) {
+	switch token.FoldName(strings.TrimPrefix(s.syntax.text(name), `\`)) {
 	case "define":
 		if len(args.Args) == 0 {
 			return
@@ -355,7 +355,7 @@ func (s *syntaxScan) globalCall(name *ast.Name, args *ast.ArgList) {
 // reservedStringName reports a string literal argument naming `let` or `is`.
 func (s *syntaxScan) reservedStringName(arg *ast.Arg, what string) {
 	value, ok := s.stringArgument(arg)
-	if lower := strings.ToLower(value); ok && (lower == "let" || lower == "is") {
+	if lower := token.FoldName(value); ok && (lower == "let" || lower == "is") {
 		s.report(arg.Span, "8.6", reservedNameMessage(lower, what))
 	}
 }

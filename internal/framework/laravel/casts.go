@@ -3,6 +3,7 @@ package laravel
 import (
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
@@ -132,11 +133,11 @@ func (t *castTyping) classCastType(class string, args []string, depth int) resol
 func (t *castTyping) casterType(castUsing *symbols.Symbol, args []string, depth int) resolve.ResolvedType {
 	caster := t.r.MemberTypeForCall(castUsing, nil, castUsing.ParentFQN, nil, castArguments(args))
 	caster = resolve.ClassStringTarget(caster)
-	if strings.EqualFold(caster.FQN, castsInboundInterface) {
+	if token.EqualFold(caster.FQN, castsInboundInterface) {
 		t.inbound = true
 		return resolve.ResolvedType{}
 	}
-	if strings.EqualFold(caster.FQN, castsAttributesInterface) {
+	if token.EqualFold(caster.FQN, castsAttributesInterface) {
 		if len(caster.Params) == 0 {
 			return resolve.ResolvedType{}
 		}
