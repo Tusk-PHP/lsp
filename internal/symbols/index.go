@@ -1485,22 +1485,6 @@ func (idx *Index) GetInheritanceChain(classFQN string) []string {
 	return chain
 }
 
-// GetDescendants returns all classes that directly or indirectly extend baseFQN.
-func (idx *Index) GetDescendants(baseFQN string) []*Symbol {
-	idx.mu.RLock()
-	defer idx.mu.RUnlock()
-	var results []*Symbol
-	for childFQN, parentFQN := range idx.inheritanceMap {
-		if idx.isDescendantOf(childFQN, baseFQN, make(map[string]bool)) {
-			if sym, ok := idx.symbols[childFQN]; ok {
-				results = append(results, sym)
-			}
-		}
-		_ = parentFQN
-	}
-	return results
-}
-
 func (idx *Index) isDescendantOf(fqn, baseFQN string, visited map[string]bool) bool {
 	if visited[fqn] {
 		return false
@@ -1681,32 +1665,6 @@ func withSymbolReplaced(syms []*Symbol, old, replacement *Symbol) []*Symbol {
 		}
 	}
 	return syms
-}
-
-func (idx *Index) GetImplementors(ifaceFQN string) []*Symbol {
-	idx.mu.RLock()
-	defer idx.mu.RUnlock()
-	var results []*Symbol
-	seen := make(map[string]bool)
-	for _, classFQN := range idx.reverseImplementsMap[ifaceFQN] {
-		idx.collectImplementorLocked(classFQN, seen, &results)
-	}
-	return results
-}
-
-func (idx *Index) collectImplementorLocked(classFQN string, seen map[string]bool, results *[]*Symbol) {
-	if seen[classFQN] {
-		return
-	}
-	seen[classFQN] = true
-	if sym, ok := idx.symbols[classFQN]; ok {
-		*results = append(*results, sym)
-	}
-	for childFQN, parentFQN := range idx.inheritanceMap {
-		if parentFQN == classFQN {
-			idx.collectImplementorLocked(childFQN, seen, results)
-		}
-	}
 }
 
 func (idx *Index) GetImplementedInterfaces(classFQN string) []string {
@@ -2047,89 +2005,11 @@ func (idx *Index) setParentLocked(fqn, parent string) {
 	idx.childrenMap[key] = appendUnique(idx.childrenMap[key], fqn)
 }
 
-// Implementations returns every class-like below fqn: the classes that extend
-// it, the interfaces that extend it, the classes that implement any of those,
-// and so on down, nearest first. Like Subclasses, it follows reverse maps and
-// visits only what is below fqn.
-func (idx *Index) Implementations(fqn string) []string {
-	idx.mu.RLock()
-	defer idx.mu.RUnlock()
-	var out []string
-	seen := map[string]bool{FoldName(fqn): true}
-	queue := []string{fqn}
-	visit := func(names []string) {
-		for _, name := range names {
-			key := FoldName(name)
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			out = append(out, name)
-			queue = append(queue, name)
-		}
-	}
-	for len(queue) > 0 {
-		next := queue[0]
-		queue = queue[1:]
-		idx.directSubtypesLocked(next, visit)
-	}
-	return out
-}
-
-func (idx *Index) DirectSubtypes(fqn string) []string {
-	idx.mu.RLock()
-	defer idx.mu.RUnlock()
-	var out []string
-	seen := map[string]bool{FoldName(fqn): true}
-	idx.directSubtypesLocked(fqn, func(names []string) {
-		for _, name := range names {
-			if key := FoldName(name); !seen[key] {
-				seen[key] = true
-				out = append(out, name)
-			}
-		}
-	})
-	return out
-}
-
-func (idx *Index) directSubtypesLocked(fqn string, visit func([]string)) {
-	visit(idx.childrenMap[FoldName(fqn)])
-	visit(idx.reverseImplementsMap[fqn])
-	visit(idx.subInterfaceMap[fqn])
-	visit(idx.traitUsersMap[FoldName(fqn)])
-}
-
 func (idx *Index) DirectSupertypes(fqn string) []string {
 	idx.ensureGenerated(fqn)
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
 	var out []string
 	idx.walkAncestors(fqn, func(next string, _ bool) { out = append(out, next) })
-	return out
-}
-
-// Subclasses returns every class that extends fqn, directly or further down,
-// nearest first. It follows the parent → children map, so it visits only the
-// classes below fqn rather than every inheritance edge. Parent names match
-// regardless of case, as in PHP.
-func (idx *Index) Subclasses(fqn string) []string {
-	idx.mu.RLock()
-	defer idx.mu.RUnlock()
-	var out []string
-	seen := map[string]bool{FoldName(fqn): true}
-	queue := []string{fqn}
-	for len(queue) > 0 {
-		next := queue[0]
-		queue = queue[1:]
-		for _, child := range idx.childrenMap[FoldName(next)] {
-			key := FoldName(child)
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			out = append(out, child)
-			queue = append(queue, child)
-		}
-	}
 	return out
 }

@@ -28,6 +28,8 @@ func (a *Analyzer) FindImplementation(uri, source string, pos protocol.Position)
 			return append(a.findAbstractClassImplementations(sym), a.messageHandlerLocations(sym)...)
 		}
 		return a.messageHandlerLocations(sym)
+	case symbols.KindTrait:
+		return a.classSymbolsToLocations(a.index.TraitUsers(sym.FQN), false)
 	case symbols.KindMethod:
 		parent := a.index.Lookup(sym.ParentFQN)
 		if parent == nil {
@@ -38,6 +40,8 @@ func (a *Analyzer) FindImplementation(uri, source string, pos protocol.Position)
 			return a.findMemberImplementations(r, sym, a.index.GetImplementors(parent.FQN))
 		case parent.Kind == symbols.KindClass && parent.IsAbstract() && sym.IsAbstract():
 			return a.findMemberImplementations(r, sym, a.index.GetDescendants(parent.FQN))
+		case parent.Kind == symbols.KindTrait:
+			return a.findTraitMemberImplementations(r, sym, parent)
 		}
 	}
 
@@ -83,6 +87,36 @@ func (a *Analyzer) findMemberImplementations(r *resolve.Resolver, sym *symbols.S
 		}
 		if loc := symbolLocation(member); loc != nil {
 			locs = append(locs, *loc)
+		}
+	}
+	return deduplicateLocations(locs)
+}
+
+// findTraitMemberImplementations finds where the method sym of trait reaches
+// a class: each class below the trait (its users, through other traits too,
+// and their subclasses) that declares the method itself, and, when the trait's
+// method has a body, each class using the trait that takes that body as is.
+func (a *Analyzer) findTraitMemberImplementations(r *resolve.Resolver, sym, trait *symbols.Symbol) []protocol.Location {
+	var locs []protocol.Location
+	for _, user := range a.index.TraitUsers(trait.FQN) {
+		owners := append([]*symbols.Symbol{user}, a.index.GetDescendants(user.FQN)...)
+		for _, owner := range owners {
+			member := r.FindMember(owner.FQN, sym.Name)
+			if member == nil || member.IsAbstract() {
+				continue
+			}
+			target := member
+			if !symbols.EqualFold(member.ParentFQN, owner.FQN) {
+				// Not declared by owner: the user takes the trait's body,
+				// which is reported once, at the class that uses the trait.
+				if owner != user || sym.IsAbstract() || !symbols.EqualFold(member.ParentFQN, sym.ParentFQN) {
+					continue
+				}
+				target = user
+			}
+			if loc := symbolLocation(target); loc != nil {
+				locs = append(locs, *loc)
+			}
 		}
 	}
 	return deduplicateLocations(locs)
