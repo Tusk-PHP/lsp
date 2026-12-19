@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/framework/drupal"
+	"github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	"github.com/Tusk-PHP/lsp/internal/framework/wordpress"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 )
@@ -466,10 +467,25 @@ func (c *Config) IsDatabaseEnabled() bool {
 	return *c.DatabaseEnabled
 }
 
+// FeatureFramework is the framework whose features a project of framework
+// gets. A Shopware 6 shop or plugin is a Symfony project, so it gets every
+// Symfony feature; Shopware's own features check for "shopware" itself.
+func FeatureFramework(framework string) string {
+	if framework == "shopware" {
+		return "symfony"
+	}
+	return framework
+}
+
 func DetectFramework(rootPath string) string {
 	if fileExists(filepath.Join(rootPath, "artisan")) &&
 		fileExists(filepath.Join(rootPath, "app", "Providers", "AppServiceProvider.php")) {
 		return "laravel"
+	}
+	// Shopware before Symfony: a shop made from shopware/production is a
+	// Symfony Flex app too, and a plugin opened on its own has no console.
+	if shopware.Detect(rootPath) {
+		return "shopware"
 	}
 	if fileExists(filepath.Join(rootPath, "bin", "console")) &&
 		(dirExists(filepath.Join(rootPath, "config", "packages")) ||

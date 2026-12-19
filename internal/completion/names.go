@@ -1,6 +1,7 @@
 package completion
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/config"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -67,7 +68,7 @@ func (p *Provider) completeAttribute(prefix string, rk nameRanker, file *parser.
 	attrs := [][2]string{
 		{"Override", "PHP 8.3"}, {"Deprecated", "PHP 8.4"}, {"SensitiveParameter", "Sensitive in stack traces"}, {"AllowDynamicProperties", "Allow dynamic props"},
 	}
-	if p.framework == "symfony" {
+	if config.FeatureFramework(p.framework) == "symfony" {
 		attrs = append(attrs, [2]string{"Route", "Define route"}, [2]string{"AsController", "Register controller"}, [2]string{"AsCommand", "Register command"}, [2]string{"Autowire", "Autowire service"}, [2]string{"AsEventListener", "Event listener"}, [2]string{"AsMessageHandler", "Message handler"})
 	}
 	seen := map[string]bool{}

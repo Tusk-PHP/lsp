@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"fmt"
+	"github.com/Tusk-PHP/lsp/internal/config"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -164,7 +165,7 @@ func (s *Service) registerTools() {
 		return nil, s.phpContainerBindings(in.Class), nil
 	})
 
-	if s.Framework == "symfony" {
+	if config.FeatureFramework(s.Framework) == "symfony" {
 		mcp.AddTool(s.Server, &mcp.Tool{
 			Name:        "symfony_routes",
 			Description: "List known Symfony route names, paths, and declaration file locations." + rangeUnits,
