@@ -59,13 +59,23 @@ type featureStat struct {
 
 func (f featureStat) graded() int { return f.Pass + f.Fail }
 
+// latencyKey is the row a case's results are reported under: its feature, or
+// for a case that changed something first, "completion after typing", so a
+// burst of edits can't hide in, or skew, the plain cases' numbers.
+func (c CaseResult) latencyKey() string {
+	if c.After == "" {
+		return c.Feature
+	}
+	return c.Feature + " after " + c.After
+}
+
 func statsByFeature(run ServerRun) map[string]*featureStat {
 	out := map[string]*featureStat{}
 	for _, c := range run.Cases {
-		st, ok := out[c.Feature]
+		st, ok := out[c.latencyKey()]
 		if !ok {
 			st = &featureStat{}
-			out[c.Feature] = st
+			out[c.latencyKey()] = st
 		}
 		switch c.Status {
 		case StatusPass:
@@ -434,9 +444,9 @@ func featuresIn(runs []ServerRun) []string {
 	var out []string
 	for _, r := range runs {
 		for _, c := range r.Cases {
-			if !seen[c.Feature] {
-				seen[c.Feature] = true
-				out = append(out, c.Feature)
+			if !seen[c.latencyKey()] {
+				seen[c.latencyKey()] = true
+				out = append(out, c.latencyKey())
 			}
 		}
 	}

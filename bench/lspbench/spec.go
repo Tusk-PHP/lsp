@@ -114,7 +114,10 @@ type Case struct {
 	Occurrence int    `json:"occurrence"`
 	Offset     *int   `json:"offset"`
 
-	Query       string   `json:"query"` // workspace/symbol
+	Query   string `json:"query"`   // workspace/symbol
+	NewName string `json:"newName"` // rename
+	// Before is done to the workspace right before the case is asked.
+	Before      *Before  `json:"before"`
 	Comment     string   `json:"comment"`
 	Expect      Expect   `json:"expect"`
 	Tags        []string `json:"tags"`
@@ -134,9 +137,10 @@ type Expect struct {
 	Items  []string `json:"items"`  // completion, documentSymbol, workspaceSymbol
 	Forbid []string `json:"forbid"` // completion items that must NOT appear
 
-	MinCount int      `json:"minCount"` // references
-	MaxCount int      `json:"maxCount"` // references
-	Files    []string `json:"files"`    // references: path suffixes expected
+	MinCount int      `json:"minCount"` // references; rename: text edits
+	MaxCount int      `json:"maxCount"` // references; rename: text edits
+	Files    []string `json:"files"`    // references, rename: path suffixes expected
+	Unedited []string `json:"unedited"` // rename: path suffixes the edit must not touch
 
 	// diagnostics: the expected code substring, and message wording that any one
 	// server might use — servers phrase the same finding very differently, so a
@@ -144,6 +148,68 @@ type Expect struct {
 	Code       string   `json:"code"`
 	MessageAny []string `json:"messageAny"`
 	Clean      bool     `json:"clean"` // file must produce no error/warning
+}
+
+// Before is a change made right before a case, as an editor or the user would
+// make it while the server runs. A case with one reports its latency apart
+// from the plain cases of its feature ("completion after typing").
+type Before struct {
+	Typing    *Typing    `json:"typing"`
+	WriteFile *DiskWrite `json:"writeFile"`
+}
+
+// Typing replays a burst of didChange notifications on the case's file: Text
+// is typed at the caret one character at a time, then deleted the same way,
+// Rounds times, leaving the document as it was. Edits are sent as ranges when
+// the server asked for incremental sync, as the whole text otherwise.
+type Typing struct {
+	Anchor     string `json:"anchor"`
+	Occurrence int    `json:"occurrence"`
+	Offset     *int   `json:"offset"`
+	Text       string `json:"text"`
+	Rounds     int    `json:"rounds"`
+}
+
+// DiskWrite writes a file under the workspace root while the server runs and
+// reports it with workspace/didChangeWatchedFiles, as a branch switch or a
+// code generator would. The case is then asked until it passes, for up to
+// TimeoutSec (default 10), and the time that took is recorded as settleMs.
+// The file is put back as it was (or removed) after the case.
+type DiskWrite struct {
+	Path       string `json:"path"`
+	Text       string `json:"text"`
+	TimeoutSec int    `json:"timeoutSec"`
+}
+
+func (c Case) validateBefore() error {
+	b := c.Before
+	if b == nil {
+		return nil
+	}
+	switch {
+	case (b.Typing == nil) == (b.WriteFile == nil):
+		return fmt.Errorf("before needs exactly one of typing and writeFile")
+	case c.Feature == "diagnostics":
+		return fmt.Errorf("before isn't supported on diagnostics cases")
+	case b.Typing != nil && (b.Typing.Text == "" || c.File == ""):
+		return fmt.Errorf("before.typing needs text, and the case a file")
+	case b.WriteFile != nil && !filepath.IsLocal(b.WriteFile.Path):
+		return fmt.Errorf("before.writeFile.path %q is not inside the workspace", b.WriteFile.Path)
+	}
+	return nil
+}
+
+// kind names what a Before does, for the report's latency rows.
+func (b *Before) kind() string {
+	switch {
+	case b == nil:
+		return ""
+	case b.Typing != nil:
+		return "typing"
+	case b.WriteFile != nil:
+		return "a disk change"
+	}
+	return ""
 }
 
 // LoadServers reads servers.json and compiles its patterns.
@@ -189,6 +255,9 @@ func LoadSuites(dir string) ([]Suite, error) {
 				return nil, fmt.Errorf("%s: duplicate case id %q", e, c.ID)
 			}
 			seen[c.ID] = true
+			if err := c.validateBefore(); err != nil {
+				return nil, fmt.Errorf("%s: case %s: %w", e, c.ID, err)
+			}
 		}
 		suites = append(suites, s)
 	}
@@ -391,8 +460,18 @@ type Position struct {
 
 // resolveCaret converts a case's anchor into a concrete position in src.
 func resolveCaret(src string, c Case) (Position, error) {
+	at, err := caretOffset(src, c)
+	if err != nil {
+		return Position{}, err
+	}
+	return byteOffsetToPosition(src, at), nil
+}
+
+// caretOffset is the byte offset in src of a case's anchor, advanced by its
+// offset in runes.
+func caretOffset(src string, c Case) (int, error) {
 	if c.Anchor == "" {
-		return Position{}, fmt.Errorf("case %s: missing anchor", c.ID)
+		return 0, fmt.Errorf("case %s: missing anchor", c.ID)
 	}
 	occurrence := c.Occurrence
 	if occurrence <= 0 {
@@ -403,7 +482,7 @@ func resolveCaret(src string, c Case) (Position, error) {
 	for i := 0; i < occurrence; i++ {
 		rel := strings.Index(src[from:], c.Anchor)
 		if rel < 0 {
-			return Position{}, fmt.Errorf("case %s: anchor %q occurrence %d not found in file", c.ID, c.Anchor, occurrence)
+			return 0, fmt.Errorf("case %s: anchor %q occurrence %d not found in file", c.ID, c.Anchor, occurrence)
 		}
 		idx = from + rel
 		from = idx + 1
@@ -418,7 +497,7 @@ func resolveCaret(src string, c Case) (Position, error) {
 		_, size := utf8.DecodeRuneInString(src[byteIdx:])
 		byteIdx += size
 	}
-	return byteOffsetToPosition(src, byteIdx), nil
+	return byteIdx, nil
 }
 
 func byteOffsetToPosition(src string, byteIdx int) Position {

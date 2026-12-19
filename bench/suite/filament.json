@@ -574,6 +574,81 @@
         "false-positive",
         "filament"
       ]
+    },
+    {
+      "id": "rename.common-method",
+      "feature": "rename",
+      "desc": "rename a static `configure()` that 35 other classes also declare: only its declaration and its one call change",
+      "file": "app/Filament/Resources/Shop/Orders/Tables/OrdersTable.php",
+      "anchor": "function configure",
+      "offset": 9,
+      "newName": "configureTable",
+      "expect": {
+        "files": [
+          "Orders/Tables/OrdersTable.php",
+          "Orders/OrderResource.php"
+        ],
+        "unedited": [
+          "Orders/Schemas/OrderForm.php",
+          "Customers/CustomerResource.php"
+        ],
+        "minCount": 2,
+        "maxCount": 2
+      },
+      "tags": [
+        "cross-file",
+        "rename"
+      ],
+      "comment": "OrderResource.php also calls OrderForm::configure(), so maxCount catches an edit to it that the file list can't."
+    },
+    {
+      "id": "completion.after-typing-burst",
+      "feature": "completion",
+      "desc": "model members on a closure parameter right after 300 keystrokes in the same file",
+      "file": "app/Filament/Resources/Shop/Orders/Tables/OrdersTable.php",
+      "anchor": "$record->update(['status' => OrderStatus::Processing]);",
+      "offset": 9,
+      "before": {
+        "typing": {
+          "anchor": "$record->update(['status' => OrderStatus::Processing]);",
+          "offset": 9,
+          "text": "customer->name;",
+          "rounds": 10
+        }
+      },
+      "expect": {
+        "items": [
+          "update",
+          "customer",
+          "orderItems"
+        ]
+      },
+      "tags": [
+        "laravel",
+        "eloquent",
+        "edit-burst"
+      ]
+    },
+    {
+      "id": "wsym.file-written-on-disk",
+      "feature": "workspaceSymbol",
+      "desc": "a class in a file written on disk while the server runs, as a generator or a branch switch would",
+      "file": "app/Filament/Resources/Shop/Orders/OrderResource.php",
+      "query": "BenchDiskProbe",
+      "before": {
+        "writeFile": {
+          "path": "app/Models/Shop/BenchDiskProbe.php",
+          "text": "<?php\n\nnamespace App\\Models\\Shop;\n\nclass BenchDiskProbe\n{\n}\n"
+        }
+      },
+      "expect": {
+        "items": [
+          "BenchDiskProbe"
+        ]
+      },
+      "tags": [
+        "disk-change"
+      ]
     }
   ]
 }
