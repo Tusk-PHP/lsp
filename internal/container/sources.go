@@ -257,6 +257,7 @@ func (ca *ContainerAnalyzer) WatchGlobs() []string {
 		globs = append(globs, "**/config/"+name, "**/config/"+strings.TrimSuffix(name, ext)+"_*"+ext)
 	}
 	globs = append(globs, "**/config/packages/**/*.yaml", "**/config/packages/**/*.yml")
+	globs = append(globs, "**/config/services.xml", "**/config/services_*.xml", "**/config/services/**/*.xml", "**/Resources/config/**/*.xml")
 	return append(globs, frameworksymfony.DotenvGlobs()...)
 }
 
@@ -331,6 +332,32 @@ func (ca *ContainerAnalyzer) isSymfonyServicesYAML(path string) bool {
 	return ok && env != "" && (ext == ".yaml" || ext == ".yml")
 }
 
+// isSymfonyServicesXML reports whether path is the app's XML service
+// configuration: config/services.xml, an environment's
+// config/services_<env>.xml, or a file under config/services/ they import.
+func (ca *ContainerAnalyzer) isSymfonyServicesXML(path string) bool {
+	if filepath.Ext(path) != ".xml" {
+		return false
+	}
+	configDir := ca.symfonyConfigDir()
+	if within(filepath.Join(configDir, "services"), path) {
+		return true
+	}
+	if filepath.Dir(path) != configDir {
+		return false
+	}
+	base := strings.TrimSuffix(filepath.Base(path), ".xml")
+	return base == "services" || (strings.HasPrefix(base, "services_") && base != "services_")
+}
+
+// parseSymfonyServices reads a services file in YAML or XML.
+func (ca *ContainerAnalyzer) parseSymfonyServices(path, content string, phase sourcePhase) []part {
+	if filepath.Ext(path) == ".xml" {
+		return ca.parseSymfonyServicesXML(path, content, phase)
+	}
+	return parseSymfonyServicesYAML(path, content)
+}
+
 func (ca *ContainerAnalyzer) phaseOf(path string) (sourcePhase, bool) {
 	php := filepath.Ext(path) == ".php"
 	switch config.FeatureFramework(ca.framework) {
@@ -348,13 +375,13 @@ func (ca *ContainerAnalyzer) phaseOf(path string) (sourcePhase, bool) {
 		}
 		if _, ok := ca.bundleOf(path); ok {
 			switch filepath.Ext(path) {
-			case ".php", ".yaml", ".yml":
+			case ".php", ".yaml", ".yml", ".xml":
 				return phaseSymfonyBundle, true
 			}
 			return 0, false
 		}
 		switch {
-		case ca.isSymfonyServicesYAML(path):
+		case ca.isSymfonyServicesYAML(path), ca.isSymfonyServicesXML(path):
 			return phaseSymfonyServicesYAML, true
 		case php && within(configDir, path):
 			return phaseSymfonyServicesPHP, true
@@ -393,7 +420,7 @@ func (ca *ContainerAnalyzer) parseParts(phase sourcePhase, path, content string)
 	case phaseSymfonyBundle:
 		return ca.parseBundleConfig(path, content)
 	case phaseSymfonyServicesYAML:
-		parts := parseSymfonyServicesYAML(path, content)
+		parts := ca.parseSymfonyServices(path, content, phase)
 		if fileWhen := ca.symfonyConfigFileWhen(path); !fileWhen.always() {
 			for i := range parts {
 				parts[i].when = fileWhen.and(parts[i].when)

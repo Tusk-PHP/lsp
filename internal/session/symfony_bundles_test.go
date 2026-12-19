@@ -60,3 +60,44 @@ func TestSymfonyBundleServices(t *testing.T) {
 		t.Errorf("definition of the id = %v, want line 2 of the bundle's services.php", loc)
 	}
 }
+
+// The same bundle configured in XML, as Symfony 7.3 bundles and Shopware
+// plugins are.
+func TestSymfonyBundleXMLServices(t *testing.T) {
+	files := map[string]string{}
+	for name, content := range symfonyBundleApp {
+		if name != "src/Shop/Resources/config/services.php" {
+			files[name] = content
+		}
+	}
+	files["src/Shop/Resources/config/services.xml"] = `<?xml version="1.0" ?>
+<container xmlns="http://symfony.com/schema/dic/services">
+    <services>
+        <service id="shop.form_factory" class="App\Shop\FormFactory"/>
+    </services>
+</container>
+`
+	root := t.TempDir()
+	for name, content := range files {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := Open(context.Background(), root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uri := symbols.PathToURI(filepath.Join(root, "src/Shop/Controller.php"))
+	src := files["src/Shop/Controller.php"]
+	if h := s.Hover().GetHover(uri, src, positionOf(t, src, "$form->handleRequest", 1)); h == nil || !strings.Contains(h.Contents.Value, "Form") {
+		t.Errorf("hover of $form = %v, want it typed Form", h)
+	}
+	loc := s.Analyzer().FindDefinition(uri, src, positionOf(t, src, "'shop.form_factory'", 3))
+	if want := symbols.PathToURI(filepath.Join(root, "src/Shop/Resources/config/services.xml")); loc == nil || loc.URI != want || loc.Range.Start.Line != 3 {
+		t.Errorf("definition of the id = %v, want line 3 of the bundle's services.xml", loc)
+	}
+}

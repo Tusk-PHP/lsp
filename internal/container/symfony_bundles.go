@@ -88,14 +88,17 @@ func (ca *ContainerAnalyzer) isBundlesFile(path string) bool {
 	return config.FeatureFramework(ca.framework) == "symfony" && path == filepath.Join(ca.symfonyConfigDir(), "bundles.php")
 }
 
-// parseBundleConfig reads a bundle's PHP or YAML service file, at the bundle
+// parseBundleConfig reads a bundle's PHP, YAML or XML service file, at the bundle
 // phase and only in the environments the bundle is enabled in.
 func (ca *ContainerAnalyzer) parseBundleConfig(path, content string) []part {
 	b, _ := ca.bundleOf(path)
 	var parts []part
-	if filepath.Ext(path) == ".php" {
+	switch filepath.Ext(path) {
+	case ".php":
 		parts = ca.parseSymfonyPHPConfigFile(path, content)
-	} else {
+	case ".xml":
+		parts = ca.parseSymfonyServicesXML(path, content, phaseSymfonyBundle)
+	default:
 		parts = parseSymfonyServicesYAML(path, content)
 		parts = append(parts, parseResourceYAML(path, content, phaseSymfonyBundle, when{})...)
 	}
