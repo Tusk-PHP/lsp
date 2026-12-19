@@ -43,7 +43,7 @@ jobs:
       # One workspace per job: every server in a job runs on the same machine,
       # one after another, so each row of the tables is a fair comparison.
       matrix:
-        workspace: [filament, sylius, woocommerce, mageos, symfony, diagnostics]
+        workspace: [filament, sylius, woocommerce, mageos, drupal, symfony, diagnostics]
 
     steps:
       - name: Checkout the harness

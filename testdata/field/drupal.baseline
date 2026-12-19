@@ -1,0 +1,752 @@
+web/core/lib/Drupal/Component/DependencyInjection/ReverseContainer.php	unknown-member	Unknown member 'services' on 'ReverseContainer'
+web/core/lib/Drupal/Component/DependencyInjection/ReverseContainer.php	unknown-member	Unknown member 'services' on 'ReverseContainer'
+web/core/lib/Drupal/Component/FileCache/ApcuFileCacheBackend.php	builtin-unavailable	Function 'apcu_delete' requires ext-apcu
+web/core/lib/Drupal/Component/FileCache/ApcuFileCacheBackend.php	builtin-unavailable	Function 'apcu_fetch' requires ext-apcu
+web/core/lib/Drupal/Component/FileCache/ApcuFileCacheBackend.php	builtin-unavailable	Function 'apcu_store' requires ext-apcu
+web/core/lib/Drupal/Component/Serialization/YamlPecl.php	unknown-function	Unknown function 'yaml_emit'
+web/core/lib/Drupal/Component/Serialization/YamlPecl.php	unknown-function	Unknown function 'yaml_parse'
+web/core/lib/Drupal/Component/Transliteration/data/x00.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x01.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x02.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x03.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x04.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x05.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x06.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x07.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x09.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x0a.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x0b.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x0c.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x0d.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x0e.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x0f.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x10.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x11.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x12.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x13.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x14.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x15.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x16.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x17.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x18.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x1d.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x1e.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x1f.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x20.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x21.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x22.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x23.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x24.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x25.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x26.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x27.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x28.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x29.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x2a.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x2e.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x2f.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x30.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x31.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x32.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x33.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x34.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x35.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x36.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x37.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x38.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x39.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x3a.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x3b.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x3c.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x3d.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x3e.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x3f.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x40.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x41.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x42.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x43.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x44.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x45.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x46.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x47.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x48.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x49.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x4a.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x4b.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x4c.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x4d.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x4e.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x4f.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x50.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x51.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x52.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x53.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x54.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x55.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x56.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x57.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x58.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x59.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x5a.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x5b.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x5c.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x5d.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x5e.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x5f.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x60.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x61.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x62.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x63.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x64.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x65.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x66.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x67.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x68.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x69.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x6a.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x6b.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x6c.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x6d.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x6e.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x6f.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x70.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x71.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x72.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x73.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x74.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x75.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x76.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x77.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x78.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x79.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x7a.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x7b.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x7c.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x7d.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x7e.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x7f.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x80.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x81.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x82.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x83.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x84.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x85.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x86.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x87.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x88.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x89.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x8a.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x8b.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x8c.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x8d.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x8e.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x8f.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x90.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x91.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x92.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x93.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x94.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x95.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x96.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x97.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x98.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x99.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x9a.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x9b.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x9c.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x9d.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x9e.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/x9f.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xa0.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xa1.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xa2.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xa3.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xa4.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xac.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xad.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xae.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xaf.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xb0.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xb1.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xb2.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xb3.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xb4.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xb5.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xb6.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xb7.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xb8.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xb9.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xba.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xbb.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xbc.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xbd.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xbe.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xbf.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xc0.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xc1.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xc2.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xc3.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xc4.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xc5.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xc6.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xc7.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xc8.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xc9.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xca.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xcb.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xcc.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xcd.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xce.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xcf.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xd0.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xd1.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xd2.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xd3.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xd4.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xd5.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xd6.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xd7.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xf9.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xfa.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xfb.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xfc.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xfd.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xfe.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Transliteration/data/xff.php	unused-variable	Variable $base is assigned but never read
+web/core/lib/Drupal/Component/Uuid/Com.php	unknown-function	Unknown function 'com_create_guid'
+web/core/lib/Drupal/Component/Uuid/Pecl.php	unknown-function	Unknown function 'uuid_create'
+web/core/lib/Drupal/Core/Action/Plugin/Action/DeleteAction.php	unknown-member	Unknown member 'set' on 'PrivateTempStoreFactory'
+web/core/lib/Drupal/Core/Cache/ApcuBackend.php	builtin-unavailable	Class 'APCUIterator' requires ext-apcu
+web/core/lib/Drupal/Core/Cache/ApcuBackend.php	builtin-unavailable	Constant 'APC_ITER_ALL' requires ext-apcu
+web/core/lib/Drupal/Core/Cache/ApcuBackend.php	builtin-unavailable	Constant 'APC_LIST_ACTIVE' requires ext-apcu
+web/core/lib/Drupal/Core/Cache/ApcuBackend.php	builtin-unavailable	Function 'apcu_delete' requires ext-apcu
+web/core/lib/Drupal/Core/Cache/ApcuBackend.php	builtin-unavailable	Function 'apcu_delete' requires ext-apcu
+web/core/lib/Drupal/Core/Cache/ApcuBackend.php	builtin-unavailable	Function 'apcu_delete' requires ext-apcu
+web/core/lib/Drupal/Core/Cache/ApcuBackend.php	builtin-unavailable	Function 'apcu_delete' requires ext-apcu
+web/core/lib/Drupal/Core/Cache/ApcuBackend.php	builtin-unavailable	Function 'apcu_fetch' requires ext-apcu
+web/core/lib/Drupal/Core/Cache/ApcuBackend.php	builtin-unavailable	Function 'apcu_fetch' requires ext-apcu
+web/core/lib/Drupal/Core/Cache/ApcuBackend.php	builtin-unavailable	Function 'apcu_store' requires ext-apcu
+web/core/lib/Drupal/Core/Config/ConfigManager.php	unknown-class	Unknown class 'Yaml'
+web/core/lib/Drupal/Core/Config/ConfigManager.php	unknown-class	Unknown class 'Yaml'
+web/core/lib/Drupal/Core/Config/FileStorage.php	unknown-class	Unknown class 'Yaml'
+web/core/lib/Drupal/Core/Config/FileStorage.php	unknown-class	Unknown class 'Yaml'
+web/core/lib/Drupal/Core/Config/FileStorage.php	unknown-class	Unknown class 'Yaml'
+web/core/lib/Drupal/Core/Database/StatementPrefetchIterator.php	unknown-member	Unknown member 'prepare' on 'Connection'
+web/core/lib/Drupal/Core/DefaultContent/ExportResult.php	unknown-class	Unknown class 'Yaml'
+web/core/lib/Drupal/Core/DependencyInjection/YamlFileLoader.php	unknown-class	Unknown class 'Yaml'
+web/core/lib/Drupal/Core/Discovery/YamlDiscovery.php	unknown-class	Unknown class 'Yaml'
+web/core/lib/Drupal/Core/Entity/entity.api.php	unknown-class	Unknown class 'FieldStorageConfig'
+web/core/lib/Drupal/Core/Entity/entity.api.php	unknown-function	Unknown function 'my_module_add_something'
+web/core/lib/Drupal/Core/Entity/entity.api.php	unknown-function	Unknown function 'my_module_add_something'
+web/core/lib/Drupal/Core/Entity/entity.api.php	unknown-function	Unknown function 'my_module_add_something_uncached'
+web/core/lib/Drupal/Core/Entity/entity.api.php	unknown-function	Unknown function 'my_module_add_something_uncached'
+web/core/lib/Drupal/Core/Entity/entity.api.php	unknown-function	Unknown function 'my_module_addition'
+web/core/lib/Drupal/Core/Entity/entity.api.php	unknown-function	Unknown function 'my_module_addition'
+web/core/lib/Drupal/Core/Entity/entity.api.php	unknown-function	Unknown function 'my_module_entity_field_storage_info'
+web/core/lib/Drupal/Core/Entity/entity.api.php	unknown-function	Unknown function 'my_module_get_user_nodes'
+web/core/lib/Drupal/Core/Entity/entity.api.php	unknown-function	Unknown function 'my_module_swap_revision'
+web/core/lib/Drupal/Core/Extension/DatabaseDriverList.php	unknown-member	Unknown member 'getInstallTasks' on 'Extension'
+web/core/lib/Drupal/Core/Extension/ModuleInstaller.php	unknown-class	Unknown class 'Yaml'
+web/core/lib/Drupal/Core/Extension/module.api.php	undefined-variable	Undefined variable $some_error_condition_met
+web/core/lib/Drupal/Core/Extension/module.api.php	unknown-function	Unknown function 'my_module_cache_clear'
+web/core/lib/Drupal/Core/Extension/module.api.php	unknown-function	Unknown function 'my_module_cache_clear'
+web/core/lib/Drupal/Core/Extension/module.api.php	unknown-function	Unknown function 'my_module_cache_rebuild'
+web/core/lib/Drupal/Core/FileTransfer/SSH.php	builtin-unavailable	Function 'ssh2_auth_password' requires ext-ssh2
+web/core/lib/Drupal/Core/FileTransfer/SSH.php	builtin-unavailable	Function 'ssh2_connect' requires ext-ssh2
+web/core/lib/Drupal/Core/FileTransfer/SSH.php	builtin-unavailable	Function 'ssh2_exec' requires ext-ssh2
+web/core/lib/Drupal/Core/FileTransfer/SSH.php	builtin-unavailable	Function 'ssh2_exec' requires ext-ssh2
+web/core/lib/Drupal/Core/FileTransfer/SSH.php	builtin-unavailable	Function 'ssh2_exec' requires ext-ssh2
+web/core/lib/Drupal/Core/FileTransfer/SSH.php	builtin-unavailable	Function 'ssh2_exec' requires ext-ssh2
+web/core/lib/Drupal/Core/FileTransfer/SSH.php	builtin-unavailable	Function 'ssh2_exec' requires ext-ssh2
+web/core/lib/Drupal/Core/FileTransfer/SSH.php	builtin-unavailable	Function 'ssh2_exec' requires ext-ssh2
+web/core/lib/Drupal/Core/FileTransfer/SSH.php	builtin-unavailable	Function 'ssh2_exec' requires ext-ssh2
+web/core/lib/Drupal/Core/FileTransfer/SSH.php	builtin-unavailable	Function 'ssh2_scp_send' requires ext-ssh2
+web/core/lib/Drupal/Core/Form/form.api.php	undefined-variable	Undefined variable $options1
+web/core/lib/Drupal/Core/Form/form.api.php	undefined-variable	Undefined variable $options2
+web/core/lib/Drupal/Core/Form/form.api.php	unknown-function	Unknown function 'node_save'
+web/core/lib/Drupal/Core/Installer/Form/SiteSettingsForm.php	unknown-member	Unknown member 'getAutoloadInfo' on 'Extension'
+web/core/lib/Drupal/Core/Menu/menu.api.php	unknown-class	Unknown class 'Url'
+web/core/lib/Drupal/Core/Render/theme.api.php	unknown-class	Unknown class 'NodeInterface'
+web/core/lib/Drupal/Core/Render/theme.api.php	unknown-function	Unknown function 'contextual_links_view'
+web/core/lib/Drupal/Core/Routing/Router.php	unknown-member	Unknown member 'getFit' on 'CompiledRoute'
+web/core/lib/Drupal/Core/Template/TwigEnvironment.php	unknown-class	Unknown class 'Yaml'
+web/core/lib/Drupal/Core/Template/TwigEnvironment.php	unknown-class	Unknown class 'Yaml'
+web/core/lib/Drupal/Core/Test/FunctionalTestSetupTrait.php	unknown-class	Unknown class 'Yaml'
+web/core/lib/Drupal/Core/Test/FunctionalTestSetupTrait.php	unknown-class	Unknown class 'Yaml'
+web/core/lib/Drupal/Core/Test/PhpUnitTestDiscovery.php	unknown-class	Unknown class 'Builder'
+web/core/lib/Drupal/Core/Test/PhpUnitTestDiscovery.php	unknown-class	Unknown class 'DataProviderTestSuite'
+web/core/lib/Drupal/Core/Test/PhpUnitTestDiscovery.php	unknown-class	Unknown class 'EventFacade'
+web/core/lib/Drupal/Core/Test/PhpUnitTestDiscovery.php	unknown-class	Unknown class 'EventFacade'
+web/core/lib/Drupal/Core/Test/PhpUnitTestDiscovery.php	unknown-class	Unknown class 'EventFacadeIsSealedException'
+web/core/lib/Drupal/Core/Test/PhpUnitTestDiscovery.php	unknown-class	Unknown class 'TestCase'
+web/core/lib/Drupal/Core/Test/PhpUnitTestDiscovery.php	unknown-class	Unknown class 'TestCase'
+web/core/lib/Drupal/Core/Test/PhpUnitTestDiscovery.php	unknown-class	Unknown class 'TestSuiteBuilder'
+web/core/lib/Drupal/Core/Test/PhpUnitTestDiscoveryTracer.php	unknown-class	Unknown class 'PhpunitErrorTriggered'
+web/core/lib/Drupal/Core/Test/PhpUnitTestDiscoveryTracer.php	unknown-class	Unknown class 'PhpunitWarningTriggered'
+web/core/lib/Drupal/Core/Test/PhpUnitTestDiscoveryTracer.php	unknown-class	Unknown class 'Tracer'
+web/core/lib/Drupal/Core/Test/PhpUnitTestDiscoveryTracer.php	unknown-class	Unknown class 'WarningTriggered'
+web/core/lib/Drupal/Core/Test/RunTests/TestFileParser.php	unknown-class	Unknown class 'TestCase'
+web/core/lib/Drupal/Core/Test/TestDiscovery.php	unknown-class	Unknown class 'Group'
+web/core/modules/big_pipe/src/Render/BigPipe.php	unknown-member	Unknown member 'getAttachments' on 'Response'
+web/core/modules/big_pipe/src/Render/BigPipe.php	unknown-member	Unknown member 'getAttachments' on 'Response'
+web/core/modules/ckeditor5/src/Controller/CKEditor5ImageController.php	unknown-class	Unknown class 'LockAcquiringException'
+web/core/modules/ckeditor5/src/Plugin/Editor/CKEditor5.php	unused-private-property	Private property 'CKEditor5::$plugins' is never used
+web/core/modules/ckeditor5/src/Plugin/Editor/CKEditor5.php	unused-private-property	Private property 'CKEditor5::$submittedEditor' is never used
+web/core/modules/config/src/Controller/ConfigController.php	unknown-class	Unknown class 'Yaml'
+web/core/modules/config/src/Controller/ConfigController.php	unknown-class	Unknown class 'Yaml'
+web/core/modules/config/src/Form/ConfigSingleExportForm.php	unknown-class	Unknown class 'Yaml'
+web/core/modules/config/src/Form/ConfigSingleImportForm.php	unknown-class	Unknown class 'Yaml'
+web/core/modules/config_translation/config_translation.api.php	unknown-class	Unknown class 'RouteNotFoundException'
+web/core/modules/datetime/src/DateTimeComputed.php	unknown-member	Unknown member 'setDefaultDateTime' on 'DateTime'
+web/core/modules/field/field.api.php	unknown-function	Unknown function 'my_module_entity_additions'
+web/core/modules/filter/filter.api.php	unknown-function	Unknown function 'my_module_cache_rebuild'
+web/core/modules/filter/src/Controller/FilterController.php	argument-count-mismatch	Too many arguments to _filter_tips(): 2 passed, at most 1 expected
+web/core/modules/help/src/HelpTopicDiscovery.php	unknown-class	Unknown class 'Yaml'
+web/core/modules/help/src/HelpTopicTwigLoader.php	unknown-class	Unknown class 'Yaml'
+web/core/modules/jsonapi/src/Controller/EntityResource.php	unknown-member	Unknown member 'addCacheableDependency' on 'ResourceResponse'
+web/core/modules/jsonapi/src/Controller/EntityResource.php	unknown-member	Unknown member 'addCacheableDependency' on 'ResourceResponse'
+web/core/modules/jsonapi/src/Controller/EntityResource.php	unknown-member	Unknown member 'addCacheableDependency' on 'ResourceResponse'
+web/core/modules/jsonapi/src/Controller/EntityResource.php	unknown-member	Unknown member 'addCacheableDependency' on 'ResourceResponse'
+web/core/modules/jsonapi/src/Controller/EntityResource.php	unknown-member	Unknown member 'addCacheableDependency' on 'ResourceResponse'
+web/core/modules/jsonapi/src/Controller/EntityResource.php	unknown-member	Unknown member 'getCacheableMetadata' on 'ResourceResponse'
+web/core/modules/jsonapi/src/EventSubscriber/ResourceResponseSubscriber.php	unknown-member	Unknown member 'getCacheableMetadata' on 'ResourceResponse'
+web/core/modules/layout_builder/src/Plugin/ConfigAction/AddComponent.php	unused-private-property	Private property 'AddComponent::$pluginId' is never used
+web/core/modules/locale/src/File/LocaleFileManager.php	unknown-member	Unknown member 'getResponse' on 'RequestException'
+web/core/modules/locale/src/LocaleConfigManager.php	unknown-member	Unknown member 'name' on 'StringInterface'
+web/core/modules/locale/src/LocaleConfigManager.php	unknown-member	Unknown member 'name' on 'StringInterface'
+web/core/modules/locale/src/StringBase.php	unknown-member	Unknown member 'name' on 'StringInterface'
+web/core/modules/locale/src/StringBase.php	unknown-member	Unknown member 'type' on 'StringInterface'
+web/core/modules/migrate/src/Plugin/migrate/destination/DestinationBase.php	unknown-member	Unknown member 'provider' on 'MigrationInterface'
+web/core/modules/migrate/src/Plugin/migrate/destination/DestinationBase.php	unknown-member	Unknown member 'provider' on 'MigrationInterface'
+web/core/modules/migrate/src/Plugin/migrate/destination/DestinationBase.php	unknown-member	Unknown member 'provider' on 'MigrationInterface'
+web/core/modules/navigation/src/NavigationRenderer.php	unused-private-property	Private property 'NavigationRenderer::$moduleExtensionList' is never used
+web/core/modules/navigation/src/NavigationRenderer.php	unused-private-property	Private property 'NavigationRenderer::$requestStack' is never used
+web/core/modules/node/node.api.php	unknown-class	Unknown class 'Url'
+web/core/modules/node/node.module	unknown-member	Unknown member 'needsRebuild' on 'NodeAccessRebuild'
+web/core/modules/node/node.module	unknown-member	Unknown member 'setNeedsRebuild' on 'NodeAccessRebuild'
+web/core/modules/node/src/Hook/NodeHelpHooks.php	unknown-member	Unknown member 'needsRebuild' on 'NodeAccessRebuild'
+web/core/modules/node/src/Hook/NodeModuleHooks.php	unknown-member	Unknown member 'needsRebuild' on 'NodeAccessRebuild'
+web/core/modules/node/src/Hook/NodeModuleHooks.php	unknown-member	Unknown member 'needsRebuild' on 'NodeAccessRebuild'
+web/core/modules/node/src/Hook/NodeModuleHooks.php	unknown-member	Unknown member 'needsRebuild' on 'NodeAccessRebuild'
+web/core/modules/node/src/Hook/NodeModuleHooks.php	unknown-member	Unknown member 'setNeedsRebuild' on 'NodeAccessRebuild'
+web/core/modules/node/src/Hook/NodeModuleHooks.php	unknown-member	Unknown member 'setNeedsRebuild' on 'NodeAccessRebuild'
+web/core/modules/node/src/NodeAccessRebuild.php	unknown-member	Unknown member 't' on 'NodeAccessRebuild'
+web/core/modules/node/src/NodeAccessRebuild.php	unknown-member	Unknown member 't' on 'NodeAccessRebuild'
+web/core/modules/node/src/NodeAccessRebuild.php	unknown-member	Unknown member 't' on 'NodeAccessRebuild'
+web/core/modules/node/src/NodeAccessRebuild.php	unknown-member	Unknown member 't' on 'NodeAccessRebuild'
+web/core/modules/system/system.module	unknown-member	Unknown member 'preprocessAdminIndex' on 'SystemAdminThemePreprocess'
+web/core/modules/user/src/AccountCancellation.php	unknown-member	Unknown member 'sendStatusCancelled' on 'NotificationHandler'
+web/core/modules/views/src/ViewsConfigUpdater.php	unused-private-property	Private property 'ViewsConfigUpdater::$entityFieldManager' is never used
+web/core/modules/views/src/ViewsConfigUpdater.php	unused-private-property	Private property 'ViewsConfigUpdater::$entityTypeManager' is never used
+web/core/modules/views/src/ViewsConfigUpdater.php	unused-private-property	Private property 'ViewsConfigUpdater::$formatterPluginManager' is never used
+web/core/modules/views/src/ViewsConfigUpdater.php	unused-private-property	Private property 'ViewsConfigUpdater::$typedConfigManager' is never used
+web/core/modules/views/views.api.php	unknown-member	Unknown member 'table_queue' on 'QueryPluginBase'
+web/core/modules/views/views.api.php	unknown-member	Unknown member 'table_queue' on 'QueryPluginBase'
+web/core/modules/views_ui/src/Form/Ajax/ConfigHandler.php	unknown-member	Unknown member 'cacheSet' on 'View'
+web/core/modules/views_ui/src/Form/Ajax/ConfigHandler.php	unknown-member	Unknown member 'getStandardButtons' on 'View'
+web/modules/contrib/automatic_updates/src/CronUpdateRunner.php	unused-private-property	Private property 'CronUpdateRunner::$pathLocator' is never used
+web/modules/contrib/automatic_updates/src/Validation/StatusCheckRequirements.php	unused-private-property	Private property 'StatusCheckRequirements::$dateFormatter' is never used
+web/modules/contrib/automatic_updates/src/Validator/CronFrequencyValidator.php	unused-private-constant	Private constant 'CronFrequencyValidator::ERROR_INTERVAL' is never used
+web/modules/contrib/autosave_form/src/Form/AutosaveButtonClickedTrait.php	unused-import	Unused import 'Drupal\Component\Utility\Html'
+web/modules/contrib/autosave_form/src/Storage/AutosaveFormBackendInterface.php	unused-import	Unused import 'Drupal\Core\Entity\ContentEntityInterface'
+web/modules/contrib/autosave_form/src/Storage/AutosaveFormBackendInterface.php	unused-import	Unused import 'Drupal\Core\Entity\EntityInterface'
+web/modules/contrib/autosave_form/src/Storage/AutosaveFormBackendInterface.php	unused-import	Unused import 'Drupal\Core\Entity\EntityTypeInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Controller/CanvasAiLegacyBuilder.php	unknown-class	Unknown class 'AiAgentInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Controller/CanvasAiLegacyBuilder.php	unknown-class	Unknown class 'AiAgentInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Controller/CanvasAiLegacyBuilder.php	unknown-class	Unknown class 'AiAgentInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Controller/CanvasAiLegacyBuilder.php	unknown-class	Unknown class 'AiAgentInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Controller/CanvasAiLegacyBuilder.php	unknown-class	Unknown class 'AiAgentStatusItemTypes'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Controller/CanvasAiLegacyBuilder.php	unknown-class	Unknown class 'AiAgentStatusItemTypes'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Controller/CanvasAiLegacyBuilder.php	unknown-class	Unknown class 'AiAgentStatusItemTypes'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Controller/CanvasAiLegacyBuilder.php	unknown-class	Unknown class 'AiAgentStatusItemTypes'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Controller/CanvasAiLegacyBuilder.php	unknown-class	Unknown class 'AiAgentStatusItemTypes'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Controller/CanvasAiLegacyBuilder.php	unknown-class	Unknown class 'AiAgentStatusItemTypes'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Controller/CanvasAiLegacyBuilder.php	unknown-class	Unknown class 'ChatInput'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Controller/CanvasAiLegacyBuilder.php	unknown-class	Unknown class 'ChatMessage'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Controller/CanvasAiLegacyBuilder.php	unknown-class	Unknown class 'ImageFile'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Controller/CanvasAiLegacyBuilder.php	unknown-class	Unknown class 'TextGenerated'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/AddMetadata.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/AddMetadata.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/AddMetadata.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/AddMetadata.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/CreateFieldContent.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/CreateFieldContent.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/CreateFieldContent.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/CreateFieldContent.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/EditFieldContent.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/EditFieldContent.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/EditFieldContent.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/EditFieldContent.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/GetEntityInformation.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/GetEntityInformation.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/GetEntityInformation.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/GetEntityInformation.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/GetPageData.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/GetPageData.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/GetPageData.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/GetPageData.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/SetAIGeneratedComponentStructure.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/SetAIGeneratedComponentStructure.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/SetAIGeneratedComponentStructure.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/SetAIGeneratedComponentStructure.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/SetAIGeneratedTemplateData.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/SetAIGeneratedTemplateData.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/SetAIGeneratedTemplateData.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/SetAIGeneratedTemplateData.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/VerifyTaskCompletion.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/VerifyTaskCompletion.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/VerifyTaskCompletion.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/modules/canvas_ai_legacy/src/Plugin/AiFunctionCall/VerifyTaskCompletion.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/src/CanvasAiChatHelper.php	unknown-class	Unknown class 'ChatMessage'
+web/modules/contrib/canvas/modules/canvas_ai/src/CanvasAiChatHelper.php	unknown-class	Unknown class 'ChatMessage'
+web/modules/contrib/canvas/modules/canvas_ai/src/CanvasAiChatHelper.php	unknown-class	Unknown class 'ImageFile'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'AiAgentEntityWrapper'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'AiAgentInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'AiAgentInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'AiAgentInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'AiAgentInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'AiAgentInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'AiAgentStatusItemTypes'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'AiAgentStatusItemTypes'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'AiAgentStatusItemTypes'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'ChatInput'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'ChatMessage'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'ImageFile'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'StreamedChatMessageIteratorInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'TextGenerated'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'TextGenerated'
+web/modules/contrib/canvas/modules/canvas_ai/src/Controller/CanvasBuilder.php	unknown-class	Unknown class 'ToolSelected'
+web/modules/contrib/canvas/modules/canvas_ai/src/EventSubscriber/PageAgentRunCounterSubscriber.php	unknown-class	Unknown class 'BuildSystemPromptEvent'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/BuilderResponseFunctionCallInterface.php	unknown-class	Unknown class 'StructuredExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/ComponentEdit.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/ComponentEdit.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/CreateComponent.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/CreateComponent.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/CreateComponent.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/CreateComponent.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/EditComponentJs.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/EditComponentJs.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/EditComponentJs.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/EditComponentJs.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/EditComponents.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/EditComponents.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/EditComponents.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/EditComponents.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetComponentContext.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetComponentContext.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetComponentContext.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetComponentContext.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetComponentDetails.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetComponentDetails.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetComponentDetails.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetComponentDetails.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetCurrentLayout.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetCurrentLayout.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetCurrentLayout.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetCurrentLayout.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetJsComponent.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetJsComponent.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetJsComponent.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetJsComponent.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetNodeFields.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetNodeFields.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetNodeFields.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetNodeFields.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetPropsType.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetPropsType.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetPropsType.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/GetPropsType.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/PlaceComponents.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/PlaceComponents.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/PlaceComponents.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/PlaceComponents.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/PlacementOperation.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/PlacementOperation.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/SetPageValue.php	unknown-class	Unknown attribute 'FunctionCall'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/SetPageValue.php	unknown-class	Unknown class 'AiAgentContextInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/SetPageValue.php	unknown-class	Unknown class 'ExecutableFunctionCallInterface'
+web/modules/contrib/canvas/modules/canvas_ai/src/Plugin/AiFunctionCall/SetPageValue.php	unknown-class	Unknown class 'FunctionCallBase'
+web/modules/contrib/canvas/modules/canvas_headless/canvas_headless.install	unknown-class	Unknown class 'Consumer'
+web/modules/contrib/canvas/modules/canvas_headless/canvas_headless.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_headless/canvas_headless.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_headless/src/Access/NodePreviewAccessCheck.php	unknown-class	Unknown class 'TokenAuthUserInterface'
+web/modules/contrib/canvas/modules/canvas_headless/src/CanvasCustomElement.php	unknown-class	Unknown class 'CustomElement'
+web/modules/contrib/canvas/modules/canvas_headless/src/Controller/CanvasContentController.php	unknown-class	Unknown class 'TokenAuthUserInterface'
+web/modules/contrib/canvas/modules/canvas_headless/src/EventSubscriber/CanvasContentResponseSubscriber.php	unknown-member	Unknown member 'getCacheableMetadata' on 'RedirectResponse'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'AbstractGrant'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'ClockInterface'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'InMemory'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'IssuedBy'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'JoseEncoder'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'LooseValidAt'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'OAuthServerException'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'Parser'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'PermittedFor'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'RegisteredClaims'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'RegisteredClaims'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'RegisteredClaims'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'RegisteredClaims'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'RegisteredClaims'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'RegisteredClaims'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'RegisteredClaims'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'RegisteredClaims'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'RegisteredClaims'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'RegisteredClaims'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'RegisteredClaims'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'RequiredConstraintsViolated'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'ScopeEntity'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'Sha256'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'SignedWith'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'UnencryptedToken'
+web/modules/contrib/canvas/modules/canvas_headless/src/Grant/PreviewAssertionGrant.php	unknown-class	Unknown class 'Validator'
+web/modules/contrib/canvas/modules/canvas_headless/src/Hook/CanvasHeadlessHooks.php	unknown-class	Unknown class 'ConsumerInterface'
+web/modules/contrib/canvas/modules/canvas_headless/src/JsonRender/CanvasJsonRenderNormalizer.php	unknown-class	Unknown class 'CustomElement'
+web/modules/contrib/canvas/modules/canvas_headless/src/JsonRender/CanvasJsonRenderNormalizer.php	unknown-class	Unknown class 'CustomElement'
+web/modules/contrib/canvas/modules/canvas_headless/src/JsonRender/CanvasJsonRenderNormalizer.php	unknown-class	Unknown class 'CustomElementFormatNormalizerInterface'
+web/modules/contrib/canvas/modules/canvas_headless/src/Plugin/Oauth2Grant/PreviewAssertion.php	unknown-class	Unknown class 'Oauth2GrantBase'
+web/modules/contrib/canvas/modules/canvas_headless/src/Plugin/ScopeGranularity/PreviewSafePermissions.php	unknown-class	Unknown attribute 'ScopeGranularity'
+web/modules/contrib/canvas/modules/canvas_headless/src/Plugin/ScopeGranularity/PreviewSafePermissions.php	unknown-class	Unknown class 'ScopeGranularityBase'
+web/modules/contrib/canvas/modules/canvas_headless/src/PreviewAssertionFactory.php	unknown-class	Unknown class 'InMemory'
+web/modules/contrib/canvas/modules/canvas_headless/src/PreviewAssertionFactory.php	unknown-class	Unknown class 'JwtFacade'
+web/modules/contrib/canvas/modules/canvas_headless/src/PreviewAssertionFactory.php	unknown-class	Unknown class 'Sha256'
+web/modules/contrib/canvas/modules/canvas_headless/src/PreviewTokenInspector.php	unknown-class	Unknown class 'Oauth2ScopeReferenceItemListInterface'
+web/modules/contrib/canvas/modules/canvas_headless/src/PreviewTokenInspector.php	unknown-class	Unknown class 'TokenAuthUserInterface'
+web/modules/contrib/canvas/modules/canvas_headless/src/RenderConverter/CanvasRenderConverter.php	unknown-class	Unknown class 'CustomElement'
+web/modules/contrib/canvas/modules/canvas_headless/src/RenderConverter/CanvasRenderConverter.php	unknown-class	Unknown class 'CustomElement'
+web/modules/contrib/canvas/modules/canvas_headless/src/RenderConverter/CanvasRenderConverter.php	unknown-class	Unknown class 'CustomElement'
+web/modules/contrib/canvas/modules/canvas_headless/src/RenderConverter/CanvasRenderConverter.php	unknown-class	Unknown class 'CustomElement'
+web/modules/contrib/canvas/modules/canvas_headless/src/RenderConverter/CanvasRenderConverter.php	unknown-class	Unknown class 'CustomElement'
+web/modules/contrib/canvas/modules/canvas_headless/src/RenderConverter/CanvasRenderConverter.php	unknown-class	Unknown class 'CustomElement'
+web/modules/contrib/canvas/modules/canvas_headless/src/RenderConverter/CanvasRenderConverter.php	unknown-class	Unknown class 'RenderConverterInterface'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/canvas_oauth.post_update.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/modules/canvas_oauth/src/EventSubscriber/CliSetupRecipeSubscriber.php	unknown-class	Unknown class 'Oauth2Scope'
+web/modules/contrib/canvas/src/EventSubscriber/ApiMessageValidatorBase.php	unknown-class	Unknown class 'NoPath'
+web/modules/contrib/canvas/src/EventSubscriber/ApiMessageValidatorBase.php	unknown-class	Unknown class 'ValidationFailed'
+web/modules/contrib/canvas/src/EventSubscriber/ApiResponseValidator.php	unknown-class	Unknown class 'OperationAddress'
+web/modules/contrib/canvas/src/Hook/TmgmtHooks.php	unknown-class	Unknown class 'JobItemInterface'
+web/modules/contrib/canvas/src/Hook/TmgmtHooks.php	unknown-class	Unknown class 'JobItemInterface'
+web/modules/contrib/canvas/src/Hook/TmgmtHooks.php	unknown-class	Unknown class 'LocalTaskItem'
+web/modules/contrib/canvas/src/Plugin/search_api/processor/ComponentTreeInputs.php	unknown-class	Unknown attribute 'SearchApiProcessor'
+web/modules/contrib/canvas/src/Plugin/search_api/processor/ComponentTreeInputs.php	unknown-class	Unknown class 'ProcessorPluginBase'
+web/modules/contrib/canvas/src/Plugin/search_api/processor/ComponentTreeInputs.php	unknown-class	Unknown class 'ProcessorProperty'
+web/modules/contrib/canvas/src/Plugin/search_api/processor/ComponentTreeInputs.php	unknown-class	Unknown class 'SearchApiException'
+web/modules/contrib/canvas/src/Tmgmt/ComponentInputsConfigProcessor.php	unknown-class	Unknown class 'DefaultConfigProcessor'
+web/modules/contrib/canvas/src/Tmgmt/ComponentTreeFieldProcessor.php	unknown-class	Unknown class 'DefaultFieldProcessor'
+web/modules/contrib/canvas_translate/modules/canvas_translate_ai/src/AiTranslator.php	unknown-class	Unknown class 'ChatInput'
+web/modules/contrib/canvas_translate/modules/canvas_translate_ai/src/AiTranslator.php	unknown-class	Unknown class 'ChatMessage'
+web/modules/contrib/canvas_translate/modules/canvas_translate_ai/src/AiTranslator.php	unknown-class	Unknown class 'ChatMessage'
+web/modules/contrib/canvas_translate/modules/canvas_translate_ai/src/AiTranslator.php	unknown-class	Unknown class 'ChatMessage'
+web/modules/contrib/canvas_translate/modules/canvas_translate_ai/src/AiTranslator.php	unknown-class	Unknown class 'TranslateTextInput'
+web/modules/contrib/checklistapi/src/Commands/ChecklistapiCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/checklistapi/src/Commands/ChecklistapiCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/checklistapi/src/Commands/ChecklistapiCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/checklistapi/src/Commands/ChecklistapiCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/checklistapi/src/Commands/ChecklistapiCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/checklistapi/src/Commands/ChecklistapiCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/checklistapi/src/Commands/ChecklistapiCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/checklistapi/src/Commands/ChecklistapiCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/checklistapi/src/Commands/ChecklistapiCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/checklistapi/src/Commands/ChecklistapiCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/checklistapi/src/Commands/ChecklistapiCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/checklistapi/src/Commands/ChecklistapiCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/ctools/src/Testing/EntityCreationTrait.php	unknown-class	Unknown class 'TestCase'
+web/modules/contrib/easy_email/easy_email.module	unused-import	Unused import 'Drupal\Core\Entity\EntityInterface'
+web/modules/contrib/easy_email/easy_email.module	unused-import	Unused import 'Drupal\Core\Entity\EntityStorageException'
+web/modules/contrib/easy_email/easy_email.module	unused-import	Unused import 'Drupal\Core\Field\BaseFieldDefinition'
+web/modules/contrib/easy_email/easy_email.module	unused-import	Unused import 'Drupal\Core\StreamWrapper\StreamWrapperInterface'
+web/modules/contrib/easy_email/easy_email.module	unused-import	Unused import 'Drupal\easy_email\Entity\EasyEmailTypeInterface'
+web/modules/contrib/easy_email/easy_email.module	unused-import	Unused import 'Drupal\field\Entity\FieldConfig'
+web/modules/contrib/easy_email/easy_email.module	unused-import	Unused import 'Drupal\field\Entity\FieldStorageConfig'
+web/modules/contrib/easy_email/modules/easy_email_commerce/easy_email_commerce.module	unknown-function	Unknown function 'commerce_payment_preprocess_commerce_order'
+web/modules/contrib/easy_email/modules/easy_email_commerce/easy_email_commerce.module	unused-import	Unused import 'Drupal\Component\Render\PlainTextOutput'
+web/modules/contrib/easy_email/modules/easy_email_commerce/easy_email_commerce.module	unused-import	Unused import 'Drupal\Core\Render\RenderContext'
+web/modules/contrib/easy_email/modules/easy_email_override/src/EmailOverrideHtmlRouteProvider.php	unused-import	Unused import 'Symfony\Component\Routing\Route'
+web/modules/contrib/easy_email/modules/easy_email_override/src/Service/MailManager.php	unused-import	Unused import 'Drupal\Core\Cache\Cache'
+web/modules/contrib/easy_email/modules/easy_email_override/src/Service/MailManager.php	unused-variable	Variable $easy_emails is assigned but never read
+web/modules/contrib/easy_email/modules/easy_email_override/src/Service/MailManager.php	unused-variable	Variable $result is assigned but never read
+web/modules/contrib/easy_email/src/Drush/Commands/PurgeCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/easy_email/src/Drush/Commands/PurgeCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/easy_email/src/Drush/Commands/PurgeCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/easy_email/src/Drush/Commands/PurgeCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/easy_email/src/Drush/Commands/PurgeCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/easy_email/src/Drush/Commands/PurgeCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/easy_email/src/Drush/Commands/PurgeCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/easy_email/src/Drush/Commands/PurgeCommands.php	unused-import	Unused import 'Consolidation\OutputFormatters\StructuredData\RowsOfFields'
+web/modules/contrib/easy_email/src/Drush/Commands/PurgeCommands.php	unused-import	Unused import 'Drupal\Core\Utility\Token'
+web/modules/contrib/easy_email/src/EasyEmailStorage.php	unused-import	Unused import 'Drupal\Core\Entity\EntityManagerInterface'
+web/modules/contrib/easy_email/src/Entity/EasyEmailInterface.php	unused-import	Unused import 'Drupal\user\EntityOwnerInterface'
+web/modules/contrib/easy_email/src/Service/EmailAttachmentEvaluator.php	unused-import	Unused import 'Drupal\file\Entity\File'
+web/modules/contrib/easy_email/src/Service/EmailAttachmentEvaluator.php	unused-import	Unused import 'Drupal\file\FileInterface'
+web/modules/contrib/easy_email/src/Service/EmailTokenEvaluator.php	unused-import	Unused import 'Drupal\Core\Render\Markup'
+web/modules/contrib/eca/modules/access/src/Plugin/ECA/Event/AccessEvent.php	unknown-member	Unknown member 'setAccessResult' on 'Event'
+web/modules/contrib/eca/modules/config/src/Plugin/ECA/Event/ConfigEvent.php	unknown-member	Unknown member 'getConfig' on 'Event'
+web/modules/contrib/eca/modules/config/src/Plugin/ECA/Event/ConfigEvent.php	unknown-member	Unknown member 'getConfig' on 'Event'
+web/modules/contrib/eca/modules/content/src/Plugin/ECA/Event/ContentEntityEvent.php	unknown-member	Unknown member 'getViewMode' on 'Event'
+web/modules/contrib/eca/modules/language/src/Plugin/LanguageNegotiation/EcaLanguageNegotiation.php	unknown-member	Unknown member 'langcode' on 'Event'
+web/modules/contrib/eca/modules/migrate/src/Plugin/ECA/Event/MigrateEvent.php	unknown-member	Unknown member 'getDestinationIdValues' on 'Event'
+web/modules/contrib/eca/modules/migrate/src/Plugin/ECA/Event/MigrateEvent.php	unknown-member	Unknown member 'getMap' on 'Event'
+web/modules/contrib/eca/modules/migrate/src/Plugin/ECA/Event/MigrateEvent.php	unknown-member	Unknown member 'getMigration' on 'Event'
+web/modules/contrib/eca/modules/migrate/src/Plugin/ECA/Event/MigrateEvent.php	unknown-member	Unknown member 'getMigration' on 'Event'
+web/modules/contrib/eca/modules/miscellaneous/src/Plugin/ECA/Event/KernelEvent.php	unknown-member	Unknown member 'getRequest' on 'Event'
+web/modules/contrib/eca/modules/miscellaneous/src/Plugin/ECA/Event/KernelEvent.php	unknown-member	Unknown member 'getRequest' on 'Event'
+web/modules/contrib/eca/modules/miscellaneous/src/Plugin/ECA/Event/KernelEvent.php	unknown-member	Unknown member 'getRequest' on 'Event'
+web/modules/contrib/eca/modules/miscellaneous/src/Plugin/ECA/Event/KernelEvent.php	unknown-member	Unknown member 'getRequest' on 'Event'
+web/modules/contrib/eca/modules/miscellaneous/src/Plugin/ECA/Event/KernelEvent.php	unknown-member	Unknown member 'getRequest' on 'Event'
+web/modules/contrib/eca/modules/miscellaneous/src/Plugin/ECA/Event/KernelEvent.php	unknown-member	Unknown member 'getRequest' on 'Event'
+web/modules/contrib/eca/modules/miscellaneous/src/Plugin/ECA/Event/KernelEvent.php	unknown-member	Unknown member 'getRequest' on 'Event'
+web/modules/contrib/eca/modules/render/src/Plugin/ECA/Event/RenderEvent.php	unknown-member	Unknown member 'getEntity' on 'Event'
+web/modules/contrib/eca/modules/render/src/Plugin/ECA/Event/RenderEvent.php	unknown-member	Unknown member 'getEntity' on 'Event'
+web/modules/contrib/eca/modules/user/src/Plugin/ECA/Event/UserEvent.php	unknown-member	Unknown member 'getAccount' on 'Event'
+web/modules/contrib/focal_point/src/Controller/FocalPointPreviewController.php	unknown-member	Unknown member 'query' on 'RequestStack'
+web/modules/contrib/focal_point/src/Controller/FocalPointPreviewController.php	unknown-member	Unknown member 'query' on 'RequestStack'
+web/modules/contrib/klaro/src/EventSubscriber/ResponseSubscriber.php	unknown-member	Unknown member 'getCommands' on 'Response'
+web/modules/contrib/klaro/src/Utility/KlaroHelper.php	unused-variable	Variable $klaro_apps is assigned but never read
+web/modules/contrib/linkit/modules/linkit_convert/src/Drush/Commands/LinkitConvertCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/linkit/modules/linkit_convert/src/Drush/Commands/LinkitConvertCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/linkit/src/Plugin/CKEditor4To5Upgrade/Linkit.php	unknown-class	Unknown class 'CKEditor4To5UpgradePluginInterface'
+web/modules/contrib/mailsystem/src/Form/AdminForm.php	unused-import	Unused import 'Drupal\Component\Utility\DeprecationHelper'
+web/modules/contrib/metatag/metatag_page_manager/metatag_page_manager.module	unknown-class	Unknown class 'PageVariant'
+web/modules/contrib/metatag/metatag_page_manager/metatag_page_manager.module	unknown-class	Unknown class 'PageVariant'
+web/modules/contrib/metatag/metatag_page_manager/src/Hook/MetatagHooks.php	unknown-class	Unknown class 'PageVariant'
+web/modules/contrib/metatag/src/Form/MetatagDefaultsForm.php	unknown-class	Unknown class 'PageVariant'
+web/modules/contrib/metatag/src/Plugin/GraphQL/Scalars/MetatagScalar.php	unknown-class	Unknown class 'StringScalar'
+web/modules/contrib/metatag/src/Plugin/diff/Field/MetatagFieldBuilder.php	unknown-class	Unknown attribute 'FieldDiffBuilder'
+web/modules/contrib/metatag/src/Plugin/diff/Field/MetatagFieldBuilder.php	unknown-class	Unknown class 'FieldDiffBuilderBase'
+web/modules/contrib/pathauto/src/Drush/Commands/PathautoCommands.php	unknown-function	Unknown function 'drush_backend_batch_process'
+web/modules/contrib/pathauto/src/Drush/Commands/PathautoCommands.php	unknown-function	Unknown function 'drush_backend_batch_process'
+web/modules/contrib/pathauto/src/Drush/Commands/PathautoCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/pathauto/src/Drush/Commands/PathautoCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/pathauto/src/Drush/Commands/PathautoCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/pathauto/src/Drush/Commands/PathautoCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/pathauto/src/Drush/Commands/PathautoCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/pathauto/src/Drush/Commands/PathautoCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/pathauto/src/Drush/Commands/PathautoCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/pathauto/src/Drush/Commands/PathautoCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/pathauto/src/Drush/Commands/PathautoCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/pathauto/src/Drush/Commands/PathautoCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/pathauto/src/Drush/Commands/PathautoCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/project_browser/src/Drush/Commands/ProjectBrowserCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/redirect/redirect.install	unused-variable	Variable $storage_definition is assigned but never read
+web/modules/contrib/scheduler/plugins/content_types/scheduler_form_pane.inc	unknown-class	Unknown class 'ctools_context_required'
+web/modules/contrib/scheduler/plugins/content_types/scheduler_form_pane.inc	unused-variable	Variable $plugin is assigned but never read
+web/modules/contrib/scheduler/scheduler.api.php	undefined-variable	Undefined variable $big_problem
+web/modules/contrib/scheduler/scheduler.api.php	undefined-variable	Undefined variable $big_problem
+web/modules/contrib/scheduler/scheduler.api.php	undefined-variable	Undefined variable $entity
+web/modules/contrib/scheduler/scheduler.api.php	undefined-variable	Undefined variable $id
+web/modules/contrib/scheduler/scheduler.api.php	undefined-variable	Undefined variable $id
+web/modules/contrib/scheduler/scheduler.api.php	undefined-variable	Undefined variable $some_condition
+web/modules/contrib/scheduler/scheduler.api.php	undefined-variable	Undefined variable $some_condition
+web/modules/contrib/scheduler/scheduler.api.php	undefined-variable	Undefined variable $some_condition
+web/modules/contrib/scheduler/scheduler.api.php	undefined-variable	Undefined variable $some_condition
+web/modules/contrib/scheduler/scheduler.api.php	undefined-variable	Undefined variable $some_condition
+web/modules/contrib/scheduler/scheduler.api.php	undefined-variable	Undefined variable $some_other_condition
+web/modules/contrib/scheduler/scheduler.module	unknown-class	Unknown class 'FeedsValidationException'
+web/modules/contrib/scheduler/scheduler.module	unknown-class	Unknown class 'ModerationOptOutPublishNode'
+web/modules/contrib/scheduler/scheduler.module	unknown-class	Unknown class 'ModerationOptOutUnpublishNode'
+web/modules/contrib/scheduler/scheduler.module	unknown-class	Unknown class 'ModerationOptOutUnpublishNode'
+web/modules/contrib/scheduler/scheduler_rules_integration/scheduler_rules_integration.rules_defaults.inc	unknown-function	Unknown function 'rule'
+web/modules/contrib/scheduler/scheduler_rules_integration/scheduler_rules_integration.rules_defaults.inc	unknown-function	Unknown function 'rule'
+web/modules/contrib/scheduler/scheduler_rules_integration/scheduler_rules_integration.rules_defaults.inc	unknown-function	Unknown function 'rule'
+web/modules/contrib/scheduler/scheduler_rules_integration/scheduler_rules_integration.rules_defaults.inc	unknown-function	Unknown function 'rule'
+web/modules/contrib/scheduler/scheduler_rules_integration/scheduler_rules_integration.rules_defaults.inc	unknown-function	Unknown function 'rules_condition'
+web/modules/contrib/scheduler/scheduler_rules_integration/scheduler_rules_integration.rules_defaults.inc	unknown-function	Unknown function 'rules_condition'
+web/modules/contrib/scheduler/scheduler_rules_integration/scheduler_rules_integration.rules_defaults.inc	unknown-function	Unknown function 'rules_reaction_rule'
+web/modules/contrib/scheduler/scheduler_rules_integration/scheduler_rules_integration.rules_defaults.inc	unknown-function	Unknown function 'rules_reaction_rule'
+web/modules/contrib/scheduler/scheduler_rules_integration/src/Plugin/Condition/ConditionDeriver.php	unknown-class	Unknown class 'ContextDefinition'
+web/modules/contrib/scheduler/scheduler_rules_integration/src/Plugin/Condition/ConditionDeriver.php	unknown-class	Unknown class 'ContextDefinition'
+web/modules/contrib/scheduler/scheduler_rules_integration/src/Plugin/Condition/PublishingIsEnabled.php	unknown-class	Unknown class 'RulesConditionBase'
+web/modules/contrib/scheduler/scheduler_rules_integration/src/Plugin/Condition/ScheduledForPublishing.php	unknown-class	Unknown class 'RulesConditionBase'
+web/modules/contrib/scheduler/scheduler_rules_integration/src/Plugin/Condition/ScheduledForUnpublishing.php	unknown-class	Unknown class 'RulesConditionBase'
+web/modules/contrib/scheduler/scheduler_rules_integration/src/Plugin/Condition/UnpublishingIsEnabled.php	unknown-class	Unknown class 'RulesConditionBase'
+web/modules/contrib/scheduler/scheduler_rules_integration/src/Plugin/RulesAction/SchedulerRulesActionBase.php	unknown-class	Unknown class 'RulesActionBase'
+web/modules/contrib/scheduler/scheduler_rules_integration/src/Plugin/RulesAction/SchedulerRulesActionDeriver.php	unknown-class	Unknown class 'ContextDefinition'
+web/modules/contrib/scheduler/scheduler_rules_integration/src/Plugin/RulesAction/SchedulerRulesActionDeriver.php	unknown-class	Unknown class 'ContextDefinition'
+web/modules/contrib/scheduler/scheduler_rules_integration/src/Plugin/RulesAction/SchedulerRulesActionDeriver.php	unknown-class	Unknown class 'ContextDefinition'
+web/modules/contrib/scheduler/src/Commands/SchedulerCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/scheduler/src/Commands/SchedulerCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/scheduler/src/Commands/SchedulerCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/scheduler/src/Commands/SchedulerCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/scheduler/src/Commands/SchedulerCommands.php	unknown-function	Unknown function 'dt'
+web/modules/contrib/scheduler_content_moderation_integration/src/Plugin/Field/FieldWidget/SchedulerModerationWidget.php	unknown-member	Unknown member 'entity' on 'SchedulerModerationWidget'
+web/modules/contrib/seo_checklist/seo_checklist.module	unused-variable	Variable $renderer is assigned but never read
+web/modules/contrib/simple_sitemap/src/Plugin/simple_sitemap/UrlGenerator/EntityUrlGeneratorBase.php	unknown-class	Unknown class 'LibraryItemInterface'
+web/modules/contrib/simple_sitemap/src/Plugin/simple_sitemap/UrlGenerator/EntityUrlGeneratorBase.php	unknown-class	Unknown class 'ParagraphInterface'
+web/modules/contrib/simple_sitemap/src/Queue/BatchTrait.php	unknown-function	Unknown function 'drush_backend_batch_process'
+web/modules/contrib/symfony_mailer_lite/src/Form/TestEmailForm.php	unused-import	Unused import 'Drupal\symfony_mailer\EmailFactoryInterface'
+web/modules/contrib/symfony_mailer_lite/src/Form/TestEmailForm.php	unused-import	Unused import 'Drupal\symfony_mailer\MailerHelperInterface'
+web/modules/contrib/symfony_mailer_lite/src/Plugin/SymfonyMailerLite/Transport/SmtpTransport.php	unused-import	Unused import 'Drupal\Core\Entity\EntityTypeManagerInterface'
+web/modules/contrib/symfony_mailer_lite/src/Plugin/SymfonyMailerLite/Transport/SmtpTransport.php	unused-import	Unused import 'Drupal\Core\Extension\ModuleHandlerInterface'
+web/modules/contrib/symfony_mailer_lite/src/Plugin/SymfonyMailerLite/Transport/SmtpTransport.php	unused-import	Unused import 'Psr\Log\LoggerInterface'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'AiModelCapability'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'AiModelCapability'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'AiModelCapability'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'AiModelCapability'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'AiModelCapability'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'AiModelCapability'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'ChatInput'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'ChatInterface'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'ChatMessage'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'ChatMessage'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'ChoiceQuestion'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'DecisionInput'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'DecisionInput'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'DecisionInterface'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'DecisionInterface'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'NoulQuestion'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'ProviderProxy'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'ProviderProxy'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'ProviderProxy'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'ProviderProxy'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'TextClassificationInput'
+web/modules/contrib/tagify/modules/tagify_ai_suggestions/src/TagifyAiSuggester.php	unknown-class	Unknown class 'TextClassificationInterface'
+web/modules/contrib/tagify/modules/tagify_facets/src/Plugin/facets/widget/TagifyWidget.php	unknown-class	Unknown class 'WidgetPluginBase'
+web/modules/contrib/tagify/modules/tagify_webform/src/Plugin/WebformElement/EntityAutocompleteTagify.php	unknown-class	Unknown class 'EntityAutocomplete'
+web/modules/contrib/tagify/modules/tagify_webform/src/Plugin/WebformElement/EntityAutocompleteTagify.php	unknown-class	Unknown class 'EntityAutocomplete'
+web/modules/contrib/tagify/modules/tagify_webform/src/Plugin/WebformElement/EntityAutocompleteTagify.php	unknown-class	Unknown class 'EntityAutocomplete'
+web/modules/contrib/tagify/src/Plugin/better_exposed_filters/filter/Tagify.php	unknown-class	Unknown attribute 'FiltersWidget'
+web/modules/contrib/tagify/src/Plugin/better_exposed_filters/filter/Tagify.php	unknown-class	Unknown class 'FilterWidgetBase'
+web/modules/contrib/tagify/src/Plugin/better_exposed_filters/filter/TagifySelect.php	unknown-class	Unknown attribute 'FiltersWidget'
+web/modules/contrib/tagify/src/Plugin/better_exposed_filters/filter/TagifySelect.php	unknown-class	Unknown class 'FilterWidgetBase'
+web/modules/contrib/token/src/Hook/TokenTokensHooks.php	unknown-member	Unknown member 'getTypeInfo' on 'Token'
+web/modules/contrib/token/token.module	unknown-member	Unknown member 'getInvalidTokensByContext' on 'Token'
+web/modules/contrib/token_or/modules/token_or_webform/src/TokenOrWebformTokenManager.php	unknown-class	Unknown class 'WebformTokenManager'
+web/modules/contrib/trash/src/Hook/TrashSearchApiHooks.php	unknown-class	Unknown class 'ContentEntityTrackingManager'
+web/modules/contrib/trash/src/Hook/TrashSearchApiHooks.php	unknown-class	Unknown class 'ContentEntityTrackingManager'
+web/modules/contrib/trash/src/Hook/TrashViewsHooks.php	unknown-member	Unknown member 'actions' on 'TrashViewsHooks'
+web/modules/contrib/trash/src/Hook/TrashViewsHooks.php	unknown-member	Unknown member 'actions' on 'TrashViewsHooks'
+web/modules/contrib/trash/src/Plugin/Search/TrashNodeSearch.php	unknown-class	Unknown class 'TrashNodeSearchBase'
+web/modules/contrib/trash/src/Plugin/search_api/processor/TrashStatus.php	unknown-class	Unknown class 'ProcessorPluginBase'
+web/modules/contrib/trash/src/TrashWseMenuTreeStorage.php	unknown-class	Unknown class 'WseMenuTreeStorage'

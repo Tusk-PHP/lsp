@@ -192,6 +192,7 @@ How to read the tables:
 | `sylius` | `testdata/sylius` (fetched: `bash scripts/fetch-sylius.sh`) | ~29.6k PHP files with full `vendor/` | the Symfony reference app: container, Doctrine entities and repositories, routes, translations, API Platform |
 | `woocommerce` | `testdata/woocommerce` (fetched: `bash scripts/fetch-woocommerce.sh`) | ~5.2k PHP files: WordPress plus the plugin and its `vendor/` | the WordPress reference app: hooks, template variables, globals, `define()` constants, docblock-typed code |
 | `mageos` | `testdata/mageos` (fetched: `bash scripts/fetch-mageos.sh`) | ~55k PHP files, Magento under `vendor/` | the Magento 2 reference app: `di.xml` preferences and plugins, generated factories, service contracts, layout |
+| `drupal` | `testdata/drupal` (fetched: `bash scripts/fetch-drupal.sh`) | ~21k PHP files: Drupal 11 core and 48 contrib modules under `web/`, plus `vendor/` | the Drupal reference app: services, entity storage, routes, plugins, hooks, procedural code in `.module` files |
 
 `laravel` and `symfony` are the repository's existing test fixtures, so the suite
 tracks the same code the unit tests do. `filament` is the Filament demo app at a
@@ -201,7 +202,7 @@ be wrong — it must never reach the conformance corpus.
 
 ## Reference apps and pass marks
 
-`filament`, `sylius`, `woocommerce` and `mageos` are the reference apps for
+`filament`, `sylius`, `woocommerce`, `mageos` and `drupal` are the reference apps for
 1.0.0, one per framework (Tusk-PHP/lsp#431). `make reference-apps` fetches
 them; `make bench-reference` benchmarks this server on them and checks the
 run against `bench/passmarks.json` (`-passmarks`): per workspace, the

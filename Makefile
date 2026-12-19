@@ -64,16 +64,17 @@ filament-workspace:
 	bash scripts/fetch-filament.sh
 
 # Fetch the reference apps (one per framework, pinned) into testdata/: the
-# Filament demo, Sylius, WooCommerce on WordPress and Mage-OS.
+# Filament demo, Sylius, WooCommerce on WordPress, Mage-OS and Drupal CMS.
 reference-apps:
 	bash scripts/fetch-filament.sh
 	bash scripts/fetch-sylius.sh
 	bash scripts/fetch-woocommerce.sh
 	bash scripts/fetch-mageos.sh
+	bash scripts/fetch-drupal.sh
 
 # Benchmark this server on the reference apps and hold it to bench/passmarks.json.
 # WORKSPACES=sylius runs one.
-REFERENCE_APPS := filament,sylius,woocommerce,mageos
+REFERENCE_APPS := filament,sylius,woocommerce,mageos,drupal
 
 bench-reference: build
 	go run ./bench/lspbench -servers tusk-php -workspaces $(or $(WORKSPACES),$(REFERENCE_APPS)) -passmarks bench/passmarks.json

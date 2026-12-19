@@ -22,6 +22,7 @@ bench/results/
 testdata/sylius/
 testdata/woocommerce/
 testdata/mageos/
+testdata/drupal/
 testdata/.downloads/
 
 # Nix

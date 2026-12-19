@@ -1,0 +1,381 @@
+{
+  "workspace": "drupal",
+  "root": "testdata/drupal",
+  "description": "Drupal CMS 2.3.1 with its starter site template (Drupal reference app): a real Composer project of ~20k PHP files, Drupal 11 core in web/core and 48 contrib modules in web/modules/contrib; fetched with `make reference-apps`",
+  "readyProbe": "wsym.index-complete",
+  "waitForIndex": true,
+  "comment": "Cases tagged drupal need Drupal knowledge (services, entities, routes, plugins, hooks: Tusk-PHP/lsp#743); the rest ask plain PHP questions of Drupal code, including procedural code in `.module` files. Each anchor occurs once in its file.",
+  "openFiles": [
+    "web/core/modules/node/src/Entity/Node.php",
+    "web/core/modules/history/src/Controller/HistoryController.php",
+    "web/core/modules/layout_builder/src/Hook/LayoutBuilderHooks.php",
+    "web/modules/contrib/pathauto/src/Entity/PathautoPattern.php"
+  ],
+  "cases": [
+    {
+      "id": "wsym.index-complete",
+      "feature": "workspaceSymbol",
+      "desc": "readiness probe: a contrib class only an indexed workspace can find (no open file names it, no import reaches it)",
+      "file": "web/core/modules/node/src/Entity/Node.php",
+      "query": "PathautoGenerator",
+      "comment": "Classes resolve lazily through the Composer class loader long before the index is built; this probe waits for the index, so the reference, implementation and workspace-symbol cases after it run against a full one.",
+      "expect": {
+        "items": [
+          "PathautoGenerator"
+        ]
+      },
+      "tags": [
+        "contrib"
+      ]
+    },
+    {
+      "id": "def.extends-core-base",
+      "feature": "definition",
+      "desc": "`extends EditorialContentEntityBase` from the node entity into core's entity layer",
+      "file": "web/core/modules/node/src/Entity/Node.php",
+      "anchor": "class Node extends EditorialContentEntityBase",
+      "offset": 20,
+      "expect": {
+        "targetFile": "Core/Entity/EditorialContentEntityBase.php",
+        "targetSymbol": "abstract class EditorialContentEntityBase"
+      },
+      "tags": [
+        "cross-file",
+        "inheritance",
+        "namespace-import"
+      ]
+    },
+    {
+      "id": "def.contrib-extends-core",
+      "feature": "definition",
+      "desc": "a contrib config entity's `extends ConfigEntityBase` into core",
+      "file": "web/modules/contrib/pathauto/src/Entity/PathautoPattern.php",
+      "anchor": "class PathautoPattern extends ConfigEntityBase",
+      "offset": 32,
+      "expect": {
+        "targetFile": "Core/Config/Entity/ConfigEntityBase.php",
+        "targetSymbol": "abstract class ConfigEntityBase"
+      },
+      "tags": [
+        "cross-file",
+        "inheritance",
+        "contrib"
+      ]
+    },
+    {
+      "id": "def.contrib-extends-vendor",
+      "feature": "definition",
+      "desc": "a contrib Drush command class's `extends DrushCommands` into vendor/drush",
+      "file": "web/modules/contrib/pathauto/src/Drush/Commands/PathautoCommands.php",
+      "anchor": "final class PathautoCommands extends DrushCommands",
+      "offset": 43,
+      "expect": {
+        "targetFile": "drush/src/Commands/DrushCommands.php",
+        "targetSymbol": "abstract class DrushCommands"
+      },
+      "tags": [
+        "vendor",
+        "inheritance",
+        "contrib"
+      ]
+    },
+    {
+      "id": "def.trait-method",
+      "feature": "definition",
+      "desc": "`$this->t()` from StringTranslationTrait",
+      "file": "web/core/modules/node/src/NodeTypeListBuilder.php",
+      "anchor": "$header['title'] = $this->t('Name');",
+      "offset": 26,
+      "expect": {
+        "targetFile": "Core/StringTranslation/StringTranslationTrait.php",
+        "targetSymbol": "function t("
+      },
+      "tags": [
+        "trait",
+        "cross-file"
+      ]
+    },
+    {
+      "id": "def.interface-method-chain",
+      "feature": "definition",
+      "desc": "`getStorage()` on the entity type manager a controller gets from ControllerBase",
+      "file": "web/core/modules/history/src/Controller/HistoryController.php",
+      "anchor": "$node = $this->entityTypeManager()->getStorage('node')->load($nid);",
+      "offset": 37,
+      "expect": {
+        "targetFile": "Core/Entity/EntityTypeManagerInterface.php",
+        "targetSymbol": "function getStorage"
+      },
+      "tags": [
+        "inheritance",
+        "interface",
+        "method-chain"
+      ]
+    },
+    {
+      "id": "def.static-call-core",
+      "feature": "definition",
+      "desc": "`Url::fromRoute()` into core's Url class",
+      "file": "web/core/modules/node/src/NodeTypeListBuilder.php",
+      "anchor": "Url::fromRoute('node.type_add')",
+      "offset": 6,
+      "expect": {
+        "targetFile": "Core/Url.php",
+        "targetSymbol": "function fromRoute"
+      },
+      "tags": [
+        "static",
+        "cross-file"
+      ]
+    },
+    {
+      "id": "impl.entity-interface",
+      "feature": "implementation",
+      "desc": "the node entity implements NodeInterface",
+      "file": "web/core/modules/node/src/NodeInterface.php",
+      "anchor": "interface NodeInterface extends",
+      "offset": 11,
+      "expect": {
+        "targetFile": "node/src/Entity/Node.php",
+        "targetSymbol": "class Node"
+      },
+      "tags": [
+        "interface",
+        "cross-file"
+      ]
+    },
+    {
+      "id": "completion.storage-members",
+      "feature": "completion",
+      "desc": "members of the storage `getStorage()` returns",
+      "file": "web/core/modules/history/src/Controller/HistoryController.php",
+      "anchor": "$node = $this->entityTypeManager()->getStorage('node')->load($nid);",
+      "offset": 56,
+      "expect": {
+        "items": [
+          "load",
+          "loadMultiple",
+          "create"
+        ]
+      },
+      "tags": [
+        "interface",
+        "method-chain"
+      ]
+    },
+    {
+      "id": "completion.drupal-static",
+      "feature": "completion",
+      "desc": "static members of the `\\Drupal` service locator",
+      "file": "web/core/modules/node/src/NodeBulkUpdate.php",
+      "anchor": "\\Drupal::service('renderer')->render($item_list)",
+      "offset": 9,
+      "expect": {
+        "items": [
+          "service",
+          "entityTypeManager",
+          "config",
+          "moduleHandler"
+        ]
+      },
+      "tags": [
+        "static"
+      ]
+    },
+    {
+      "id": "sig.url-from-route",
+      "feature": "signatureHelp",
+      "desc": "parameters of `Url::fromRoute()`",
+      "file": "web/core/modules/node/src/NodeTypeListBuilder.php",
+      "anchor": "Url::fromRoute('node.type_add')",
+      "offset": 15,
+      "expect": {
+        "contains": [
+          "route_name",
+          "route_parameters"
+        ]
+      },
+      "tags": [
+        "static"
+      ]
+    },
+    {
+      "id": "def.module-function",
+      "feature": "definition",
+      "desc": "a function defined in a `.module` file, called from the module's classes",
+      "file": "web/modules/contrib/checklistapi/src/ChecklistapiPermissions.php",
+      "anchor": "$checklist = checklistapi_checklist_load($id);",
+      "offset": 13,
+      "expect": {
+        "targetFile": "checklistapi/checklistapi.module",
+        "targetSymbol": "function checklistapi_checklist_load"
+      },
+      "tags": [
+        "procedural",
+        "module-file",
+        "drupal-files"
+      ]
+    },
+    {
+      "id": "wsym.module-function",
+      "feature": "workspaceSymbol",
+      "desc": "find a function defined in a `.module` file by name",
+      "file": "web/core/modules/node/src/Entity/Node.php",
+      "query": "checklistapi_checklist_load",
+      "expect": {
+        "items": [
+          "checklistapi_checklist_load"
+        ]
+      },
+      "tags": [
+        "procedural",
+        "module-file",
+        "drupal-files"
+      ]
+    },
+    {
+      "id": "hover.drupal-service",
+      "feature": "hover",
+      "desc": "`\\Drupal::service('module_handler')` is the service the container defines",
+      "file": "web/core/modules/migrate_drupal/src/Hook/MigrateDrupalHooks.php",
+      "anchor": "$module_handler = \\Drupal::service('module_handler');",
+      "offset": 1,
+      "expect": {
+        "contains": [
+          "ModuleHandlerInterface"
+        ]
+      },
+      "tags": [
+        "drupal",
+        "services",
+        "framework-depth"
+      ]
+    },
+    {
+      "id": "completion.drupal-service",
+      "feature": "completion",
+      "desc": "members of the service `\\Drupal::service()` returns",
+      "file": "web/core/modules/options/src/Plugin/Field/FieldType/ListStringItem.php",
+      "anchor": "\\Drupal::service('plugin.manager.element_info')->getInfoProperty(",
+      "offset": 49,
+      "expect": {
+        "items": [
+          "getInfoProperty",
+          "getInfo"
+        ]
+      },
+      "tags": [
+        "drupal",
+        "services",
+        "framework-depth"
+      ]
+    },
+    {
+      "id": "hover.entity-storage-load",
+      "feature": "hover",
+      "desc": "`getStorage('node')->load()` is a node",
+      "file": "web/core/modules/history/src/Controller/HistoryController.php",
+      "anchor": "$node = $this->entityTypeManager()->getStorage('node')->load($nid);",
+      "offset": 1,
+      "expect": {
+        "contains": [
+          "NodeInterface"
+        ]
+      },
+      "tags": [
+        "drupal",
+        "entities",
+        "framework-depth"
+      ]
+    },
+    {
+      "id": "def.route-name",
+      "feature": "definition",
+      "desc": "route name passed to `Url::fromRoute()` jumps to its route in the module's routing YAML",
+      "file": "web/core/modules/node/src/NodeTypeListBuilder.php",
+      "anchor": "Url::fromRoute('node.type_add')",
+      "offset": 18,
+      "expect": {
+        "targetFile": "node/node.routing.yml",
+        "targetSymbol": "node.type_add:"
+      },
+      "tags": [
+        "drupal",
+        "routing",
+        "framework-depth"
+      ]
+    },
+    {
+      "id": "def.plugin-id",
+      "feature": "definition",
+      "desc": "plugin id passed to a plugin manager's `createInstance()` jumps to the plugin class",
+      "file": "web/core/modules/user/src/Plugin/migrate/ProfileValues.php",
+      "anchor": "createInstance('migration_lookup'",
+      "offset": 17,
+      "expect": {
+        "targetFile": "process/MigrationLookup.php",
+        "targetSymbol": "class MigrationLookup"
+      },
+      "tags": [
+        "drupal",
+        "plugins",
+        "framework-depth"
+      ]
+    },
+    {
+      "id": "hover.hook-attribute",
+      "feature": "hover",
+      "desc": "a `#[Hook]` attribute's hook name shows the hook's documentation",
+      "file": "web/core/modules/layout_builder/src/Hook/LayoutBuilderHooks.php",
+      "anchor": "#[Hook('entity_presave')]",
+      "offset": 10,
+      "expect": {
+        "contains": [
+          "hook_entity_presave"
+        ]
+      },
+      "tags": [
+        "drupal",
+        "hooks",
+        "framework-depth"
+      ]
+    },
+    {
+      "id": "def.hook-attribute",
+      "feature": "definition",
+      "desc": "a `#[Hook]` attribute's hook name jumps to the hook in its `.api.php`",
+      "file": "web/core/modules/layout_builder/src/Hook/LayoutBuilderHooks.php",
+      "anchor": "#[Hook('entity_presave')]",
+      "offset": 10,
+      "expect": {
+        "targetFile": "Core/Entity/entity.api.php",
+        "targetSymbol": "function hook_entity_presave"
+      },
+      "tags": [
+        "drupal",
+        "hooks",
+        "framework-depth"
+      ]
+    },
+    {
+      "id": "refs.hook-implementations",
+      "feature": "references",
+      "desc": "references to a hook in its `.api.php` include the `#[Hook]` implementations",
+      "file": "web/core/lib/Drupal/Core/Entity/entity.api.php",
+      "anchor": "function hook_entity_presave(",
+      "offset": 12,
+      "expect": {
+        "minCount": 2,
+        "files": [
+          "layout_builder/src/Hook/LayoutBuilderHooks.php",
+          "content_moderation/src/Hook/ContentModerationHooks.php"
+        ]
+      },
+      "tags": [
+        "drupal",
+        "hooks",
+        "framework-depth"
+      ]
+    }
+  ]
+}

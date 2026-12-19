@@ -94,5 +94,21 @@
     "exclude": [
       "Test"
     ]
+  },
+  {
+    "name": "drupal",
+    "fetch": "scripts/fetch-drupal.sh",
+    "root": "testdata/drupal",
+    "paths": [
+      "web/core/lib",
+      "web/core/modules",
+      "web/modules/contrib"
+    ],
+    "exclude": [
+      "tests",
+      "Tests",
+      "phpstan_rules",
+      "coding_standards"
+    ]
   }
 ]

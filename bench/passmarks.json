@@ -1,6 +1,6 @@
 {
   "server": "tusk-php",
-  "comment": "First proposal for Tusk-PHP/lsp#431, from runs on 2026-11-27 (Apple silicon). minPass is the count passed then: a ratchet, raised when a change earns it and lowered only with a reason (Sylius, WooCommerce and Mage-OS raised on 2026-12-10 to the 0.19.0 scores). maxSettledRssMB (the RSS once indexing has finished, Tusk-PHP/lsp#403) is from three runs on 2026-12-14. Readiness, memory and latency marks leave room for slower CI runners (about 3-4x for time, +30% for memory). Interactive features must answer within 50 ms at p95; references and rename scan the workspace and get 1 s. Completion right after a 300-keystroke burst (Tusk-PHP/lsp#715) gets 150 ms: it answers once the queued edits are applied, 38 ms on 2026-12-19.",
+  "comment": "First proposal for Tusk-PHP/lsp#431, from runs on 2026-11-27 (Apple silicon). minPass is the count passed then: a ratchet, raised when a change earns it and lowered only with a reason (Sylius, WooCommerce and Mage-OS raised on 2026-12-10 to the 0.19.0 scores). maxSettledRssMB (the RSS once indexing has finished, Tusk-PHP/lsp#403) is from three runs on 2026-12-14. Readiness, memory and latency marks leave room for slower CI runners (about 3-4x for time, +30% for memory). Interactive features must answer within 50 ms at p95; references and rename scan the workspace and get 1 s. Completion right after a 300-keystroke burst (Tusk-PHP/lsp#715) gets 150 ms: it answers once the queued edits are applied, 38 ms on 2026-12-19. Drupal CMS (Tusk-PHP/lsp#752) is from three runs on 2026-12-20: 12 of 21 cases, ready in 1.15 s, 306 MB settled and 324 MB peak; its Drupal cases (services, entities, routes, plugins, hooks) fail until Tusk-PHP/lsp#743.",
   "workspaces": {
     "filament": {
       "minPass": 27,
@@ -28,6 +28,13 @@
       "maxReadyMs": 15000,
       "maxPeakRssMB": 1700,
       "maxSettledRssMB": 1150,
+      "maxP95Ms": { "completion": 50, "hover": 50, "definition": 50, "signatureHelp": 50, "references": 1000 }
+    },
+    "drupal": {
+      "minPass": 12,
+      "maxReadyMs": 5000,
+      "maxPeakRssMB": 450,
+      "maxSettledRssMB": 400,
       "maxP95Ms": { "completion": 50, "hover": 50, "definition": 50, "signatureHelp": 50, "references": 1000 }
     }
   }
