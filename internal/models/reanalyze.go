@@ -1,6 +1,7 @@
 package models
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/config"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
@@ -15,7 +16,7 @@ import (
 // cast class. It returns the classes the file's models' attribute cast types
 // were read from.
 func AnalyzeModelFile(index *symbols.Index, rootPath, framework, uri, source string, schema *Schema, migrationColumns map[string]map[string]*MigrationColumn) []string {
-	switch framework {
+	switch config.FeatureFramework(framework) {
 	case "laravel":
 		return analyzeEloquentFile(index, uri, source, schema, migrationColumns)
 	case "symfony":

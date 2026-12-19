@@ -1,6 +1,7 @@
 package models
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/config"
 	"sort"
 	"strings"
 
@@ -27,7 +28,7 @@ type Relation struct {
 //
 // The returned slice is sorted by FQN and deduplicated.
 func ModelClasses(index *symbols.Index, rootPath, framework string) []*symbols.Symbol {
-	switch framework {
+	switch config.FeatureFramework(framework) {
 	case "laravel":
 		return laravelModelClasses(index)
 	case "symfony":
@@ -45,7 +46,7 @@ func ModelClasses(index *symbols.Index, rootPath, framework string) []*symbols.S
 //
 // The returned slice is sorted deterministically by (SourceModel, MethodName, TargetModel).
 func ModelRelations(index *symbols.Index, rootPath, framework string) []Relation {
-	switch framework {
+	switch config.FeatureFramework(framework) {
 	case "laravel":
 		return laravelRelations(index)
 	case "symfony":
