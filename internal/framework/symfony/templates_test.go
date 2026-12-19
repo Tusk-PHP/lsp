@@ -212,6 +212,8 @@ func TestTemplatesTwigPaths(t *testing.T) {
         '%kernel.project_dir%/legacy': ~
         'shared': null
         '%env(THEMES_DIR)%': theme
+        '/': root
+        '%kernel.project_dir%/../outside': outside
 
 when@test:
     twig:
@@ -226,6 +228,11 @@ when@test:
 	} {
 		if got := templates.Find(name); got == nil || got.URI != symbols.PathToURI(filepath.Join(root, rel)) {
 			t.Errorf("Find(%s) = %+v, want %s", name, got, rel)
+		}
+	}
+	for _, ns := range []string{"@root/", "@outside/"} {
+		if got := templates.Matching(ns); len(got) != 0 {
+			t.Errorf("a folder outside the project was read: Matching(%s) = %+v", ns, got)
 		}
 	}
 	if got := templates.Matching("@email/"); len(got) != 1 {

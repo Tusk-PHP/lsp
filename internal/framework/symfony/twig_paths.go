@@ -84,7 +84,9 @@ func parseTwigPaths(root, content string) []twigPath {
 	return paths
 }
 
-// twigPathDir is the folder a twig.paths entry names, or "".
+// twigPathDir is the folder a twig.paths entry names, or "". Only a folder
+// inside the project is read: the configuration comes with the project, and
+// a folder outside it (/, ../..) would have the walk list the whole disk.
 func twigPathDir(root, dir string) string {
 	if rest, ok := strings.CutPrefix(dir, "%kernel.project_dir%"); ok {
 		dir = strings.TrimPrefix(rest, "/")
@@ -92,10 +94,15 @@ func twigPathDir(root, dir string) string {
 	if dir == "" || strings.Contains(dir, "%") {
 		return ""
 	}
-	if filepath.IsAbs(dir) {
-		return filepath.Clean(dir)
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(root, filepath.FromSlash(dir))
 	}
-	return filepath.Join(root, filepath.FromSlash(dir))
+	dir = filepath.Clean(dir)
+	rel, err := filepath.Rel(root, dir)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return ""
+	}
+	return dir
 }
 
 // cutYAMLKey splits `key: value` at the colon that ends the key, which may
