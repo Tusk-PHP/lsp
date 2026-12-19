@@ -221,6 +221,9 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 				return sanitizeCompletions(p.completeAuthNames(name, pos))
 			}
 		}
+		if p.framework == "laravel" && frameworklaravel.FilamentFieldArg(r, file, arg) {
+			return sanitizeCompletions(p.completeFilamentFields(r, uri, source, file, arg, pos))
+		}
 	}
 	if config.FeatureFramework(p.framework) == "symfony" && inArg {
 		if frameworksymfony.IsRouteNameArg(arg) {

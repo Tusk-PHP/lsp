@@ -122,6 +122,9 @@ func (a *Analyzer) resolveDefinitionSymbol(r *resolve.Resolver, uri, source stri
 	if l := a.frameworkDefinition(r, ctx); l != nil {
 		return definitionTarget{loc: l}
 	}
+	if l := a.filamentFieldDefinition(r, uri, source, ctx); l != nil {
+		return definitionTarget{loc: l}
+	}
 	return a.symbolTarget(r, uri, source, ctx)
 }
 
