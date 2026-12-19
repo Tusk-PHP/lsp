@@ -260,6 +260,7 @@ func runServer(spec ServerSpec, suite Suite, root string, fileCount int, opts op
 		root:     root,
 		caps:     init.Capabilities,
 		open:     map[string]bool{},
+		versions: map[string]int{},
 		srcCache: map[string]string{},
 		timeout:  opts.callTimeout,
 		diagWait: opts.diagTimeout,
