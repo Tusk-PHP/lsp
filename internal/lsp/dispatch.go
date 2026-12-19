@@ -20,6 +20,9 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 		s.rejectBeforeInitialize(msg)
 		return
 	}
+	if msg.Method != "textDocument/didChange" {
+		s.indexHeldBack()
+	}
 	switch msg.Method {
 	case "initialized":
 		s.handleInitialized(msg)

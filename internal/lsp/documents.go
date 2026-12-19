@@ -83,7 +83,10 @@ func (s *Server) documentChanged(doc document.Snapshot) {
 	if !isPHPDocument(doc.URI) {
 		return
 	}
-	s.indexDocumentMaybeAsync(doc.URI, doc.Text)
+	s.holdBackIndex(doc.URI)
+	if !s.edits.queued {
+		s.indexHeldBack()
+	}
 	if s.config().DiagnosticsEnabled {
 		s.scheduleDiagnostics(doc.URI)
 	}

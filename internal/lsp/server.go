@@ -66,7 +66,10 @@ type Server struct {
 	// publishes orders diagnostics publishes (see publishDiagnostics).
 	publishes diagnosticsPublishes
 	// docIndex orders background indexing of open documents.
-	docIndex   docIndexQueue
+	docIndex docIndexQueue
+	// edits holds back indexing while a burst of edits is queued (see
+	// documentChanged). Used by the message loop only.
+	edits      editBurst
 	clientURIs clientURIs
 	// diagSlots bounds how many background diagnostics passes run at once
 	// (see publishDiagnosticsInBackground).
@@ -116,7 +119,7 @@ type Server struct {
 }
 
 func NewServer(reader io.Reader, writer io.Writer, logger *log.Logger) *Server {
-	s := &Server{index: symbols.NewIndex(), schemaCache: models.NewSchemaCache(), docs: document.NewStore(), indexed: make(chan struct{}), settled: make(chan struct{}), modelsAnalyzed: make(chan struct{}), diagSlots: make(chan struct{}, runtime.GOMAXPROCS(0)), reader: bufio.NewReader(reader), writer: writer, logger: logger, exitFunc: os.Exit}
+	s := &Server{index: symbols.NewIndex(), schemaCache: models.NewSchemaCache(), docs: document.NewStore(), indexed: make(chan struct{}), settled: make(chan struct{}), modelsAnalyzed: make(chan struct{}), diagSlots: make(chan struct{}, runtime.GOMAXPROCS(0)), reader: bufio.NewReaderSize(reader, readBufferSize), writer: writer, logger: logger, exitFunc: os.Exit}
 	s.cfg.Store(config.DefaultConfig())
 	return s
 }
@@ -172,7 +175,11 @@ func (s *Server) Run() error {
 		readErrors = 0
 		func() {
 			defer s.recoverPanic("handleMessage")
+			s.edits.queued = s.messageQueued()
 			s.handleMessage(msg)
+			if !s.edits.queued {
+				s.indexHeldBack()
+			}
 		}()
 	}
 }

@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -53,6 +54,30 @@ func (s *Server) rejectParams(msg *jsonRPCMessage, err error) {
 	message := fmt.Sprintf("Invalid params for %s: %v", msg.Method, err)
 	s.logger.Print(message)
 	s.sendError(msg.ID, codeInvalidParams, message)
+}
+
+// readBufferSize is how much of the input the message loop reads ahead. A
+// burst of keystrokes the client sent while the server was busy is read in
+// one go, so messageQueued sees the whole burst.
+const readBufferSize = 64 << 10
+
+// messageQueued reports whether the next message has already arrived whole,
+// so reading it won't wait for the client.
+func (s *Server) messageQueued() bool {
+	buffered, _ := s.reader.Peek(s.reader.Buffered())
+	header, body, ok := bytes.Cut(buffered, []byte("\r\n\r\n"))
+	if !ok {
+		return false
+	}
+	for len(header) > 0 {
+		var line []byte
+		line, header, _ = bytes.Cut(header, []byte("\r\n"))
+		if value, found := bytes.CutPrefix(line, []byte("Content-Length:")); found {
+			length, err := strconv.Atoi(string(bytes.TrimSpace(value)))
+			return err == nil && len(body) >= length
+		}
+	}
+	return false
 }
 
 func (s *Server) readMessage() (*jsonRPCMessage, error) {

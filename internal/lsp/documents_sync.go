@@ -26,6 +26,36 @@ type docIndexQueue struct {
 	closed  map[string]func() // URI → closed meanwhile: what to do once its indexer is done
 }
 
+// editBurst holds back indexing an edited document while more messages are
+// already waiting to be read. A burst of keystrokes the server fell behind on
+// re-indexes each file once, for its last version, instead of once per
+// keystroke, so the request queued behind the burst isn't held up by work
+// whose result the next edit throws away. Indexing catches up before any
+// other message is handled and whenever the input runs dry, so requests and
+// background work never see an index older than the text they read.
+type editBurst struct {
+	queued bool                // the next message has already arrived
+	held   map[string]struct{} // URIs whose indexing is held back
+}
+
+func (s *Server) holdBackIndex(uri string) {
+	if s.edits.held == nil {
+		s.edits.held = make(map[string]struct{})
+	}
+	s.edits.held[uri] = struct{}{}
+}
+
+// indexHeldBack indexes the current text of every document whose indexing
+// was held back.
+func (s *Server) indexHeldBack() {
+	for uri := range s.edits.held {
+		delete(s.edits.held, uri)
+		if doc, open := s.docs.Get(uri); open {
+			s.indexDocumentMaybeAsync(uri, doc.Text)
+		}
+	}
+}
+
 // indexDocumentMaybeAsync indexes source synchronously for small documents
 // (line count <= largeDocThreshold) so that ordinary editor interactions
 // remain deterministic. Large documents are indexed in the background so the
