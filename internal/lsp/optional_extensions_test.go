@@ -9,6 +9,7 @@ import (
 )
 
 func TestSuggestedExtensionsReachLSPIndex(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"require":{"php":"^7.4"},"suggest":{"ext-imagick":"Images","ext-ssh2":"Remote files"}}`), 0644); err != nil {
 		t.Fatal(err)

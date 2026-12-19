@@ -5,6 +5,7 @@ import "testing"
 // The rule is only as good as the types the real resolver answers with, so these
 // go through the server rather than a stubbed resolver.
 func TestUnknownMemberThroughServer(t *testing.T) {
+	t.Parallel()
 	cases := []phpVersionCase{
 		{name: "missing member on a parameter in a namespace", diag: []string{"unknown-member"}, src: `
 function run(Logger $log): void { $log->missing(); }`},

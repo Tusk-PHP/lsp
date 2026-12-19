@@ -90,6 +90,7 @@ func completionLabels(t *testing.T, h *lspHarness, uri string, at map[string]int
 }
 
 func TestBladeGateDirectivesCompleteAbilities(t *testing.T) {
+	t.Parallel()
 	view := "@can('')\n<p>x</p>\n@elsecannot('')\n@endcan\n@canany(['view-dashboard', 'pu'])\n@endcanany\n"
 	h, viewURI, providerPath := authWorkspace(t, view)
 	defer h.close()
@@ -128,6 +129,7 @@ func TestBladeGateDirectivesCompleteAbilities(t *testing.T) {
 }
 
 func TestBladeGateDirectiveGoesToTheAbility(t *testing.T) {
+	t.Parallel()
 	view := "@can('view-dashboard')\n@endcan\n"
 	h, viewURI, providerPath := authWorkspace(t, view)
 	defer h.close()

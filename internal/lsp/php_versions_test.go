@@ -360,6 +360,7 @@ function run(): string { return \Uri\WhatWg\url_percent_encode('a b', \Uri\WhatW
 }
 
 func TestPHPVersionFeatures(t *testing.T) {
+	t.Parallel()
 	for _, tc := range phpVersionCases {
 		t.Run(tc.name, func(t *testing.T) {
 			runPHPVersionCase(t, tc)

@@ -43,6 +43,7 @@ var capabilitiesWithoutRequests = map[string]bool{
 }
 
 func TestEveryAdvertisedCapabilityHasAHandler(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 
@@ -93,6 +94,7 @@ func TestEveryAdvertisedCapabilityHasAHandler(t *testing.T) {
 }
 
 func TestEveryAdvertisedCommandIsHandled(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 
@@ -116,6 +118,7 @@ func TestEveryAdvertisedCommandIsHandled(t *testing.T) {
 }
 
 func TestDeclarationThroughTheServer(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 	h.readResponse(h.send("initialize", initParams()))
@@ -136,6 +139,7 @@ func TestDeclarationThroughTheServer(t *testing.T) {
 }
 
 func TestMalformedParamsAreRejectedAsInvalidParams(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 	h.readResponse(h.send("initialize", initParams()))
@@ -146,6 +150,7 @@ func TestMalformedParamsAreRejectedAsInvalidParams(t *testing.T) {
 }
 
 func TestMalformedNotificationGetsNoReply(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 	h.readResponse(h.send("initialize", initParams()))
@@ -171,6 +176,7 @@ func TestMalformedNotificationGetsNoReply(t *testing.T) {
 }
 
 func TestCommandArgumentsAreValidated(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 	h.readResponse(h.send("initialize", initParams()))
@@ -227,6 +233,7 @@ func BenchmarkDecodeParams(b *testing.B) {
 }
 
 func TestNotificationsBeforeInitializeAreDropped(t *testing.T) {
+	t.Parallel()
 	var out, logs bytes.Buffer
 	s := NewServer(strings.NewReader(""), &out, log.New(&logs, "", 0))
 	s.SetStrict(true)
@@ -251,6 +258,7 @@ func TestNotificationsBeforeInitializeAreDropped(t *testing.T) {
 }
 
 func TestRequestsBeforeInitializeAreRejectedAsServerNotInitialized(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 	for _, method := range []string{"textDocument/hover", "shutdown"} {

@@ -29,6 +29,7 @@ func waitForLogMessage(t *testing.T, h *lspHarness, text string) {
 }
 
 func TestConfiguredFrameworkAndComposerOpenOnDefinitionWithoutShowDocument(t *testing.T) {
+	t.Parallel()
 	h, _ := startWatchedProject(t, map[string]string{
 		"composer.json":  `{"require": {"php": "^8.1"}}`,
 		".tusk-php.json": `{"framework": "symfony", "composer": {"openOnDefinition": true}}`,
@@ -40,6 +41,7 @@ func TestConfiguredFrameworkAndComposerOpenOnDefinitionWithoutShowDocument(t *te
 }
 
 func TestTheFileLimitWarningUsesTheCurrentMaxIndexFiles(t *testing.T) {
+	t.Parallel()
 	h, _ := startWatchedProject(t, map[string]string{
 		"composer.json": `{"require": {"php": "^8.1"}}`,
 		"app/A.php":     "<?php\nclass A {}\n",
@@ -49,6 +51,7 @@ func TestTheFileLimitWarningUsesTheCurrentMaxIndexFiles(t *testing.T) {
 }
 
 func TestWatchedChangesWithoutAFilePathAreIgnored(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{"composer.json": `{"require": {"php": "^8.1"}}`}, map[string]interface{}{}, nil)
 	<-h.server.indexed
 	writeProjectFiles(t, root, map[string]string{"app/Invoice.php": "<?php\nnamespace App;\nclass Invoice {}\n"})

@@ -12,6 +12,7 @@ import (
 )
 
 func TestBladeProviderRegistrations(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	view := "@admin\n    <x-ui::button size=\"lg\" />\n@endadmin\n@admin\n"
 	files := map[string]string{

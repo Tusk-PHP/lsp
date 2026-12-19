@@ -73,6 +73,7 @@ type testCompletionItem struct {
 }
 
 func TestBladeDirectiveCompletion(t *testing.T) {
+	t.Parallel()
 	views := pageViews()
 	views["page.blade.php"] = "<div>\n    @forea\n</div>\n"
 	h, _, uri := viewsWorkspace(t, views, "page.blade.php")
@@ -90,6 +91,7 @@ func TestBladeDirectiveCompletion(t *testing.T) {
 }
 
 func TestBladeViewAndSectionCompletion(t *testing.T) {
+	t.Parallel()
 	views := pageViews()
 	views["page.blade.php"] = "@extends('layouts.app')\n@section('')\n@include('partials.')\n"
 	h, _, uri := viewsWorkspace(t, views, "page.blade.php")
@@ -113,6 +115,7 @@ func TestBladeViewAndSectionCompletion(t *testing.T) {
 }
 
 func TestBladeViewAndSectionDefinition(t *testing.T) {
+	t.Parallel()
 	h, root, uri := viewsWorkspace(t, pageViews(), "page.blade.php")
 	defer h.close()
 
@@ -138,6 +141,7 @@ func TestBladeViewAndSectionDefinition(t *testing.T) {
 }
 
 func TestBladeDirectiveHover(t *testing.T) {
+	t.Parallel()
 	h, _, uri := viewsWorkspace(t, pageViews(), "page.blade.php")
 	defer h.close()
 
@@ -151,6 +155,7 @@ func TestBladeDirectiveHover(t *testing.T) {
 }
 
 func TestBladeStructureAndUnknownViewDiagnostics(t *testing.T) {
+	t.Parallel()
 	views := pageViews()
 	views["page.blade.php"] = bladeTestPage + "@if($a)\n"
 	h, _, uri := viewsWorkspace(t, views, "page.blade.php")

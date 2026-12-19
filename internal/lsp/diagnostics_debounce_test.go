@@ -113,6 +113,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 // A didChange returns without waiting for the diagnostics pass, so the
 // request queued behind the keystroke is answered straight away.
 func TestDidChangeDoesNotWaitForDiagnostics(t *testing.T) {
+	t.Parallel()
 	s, out, release, analyzed := slowDiagnosticsServer(t)
 	defer close(release)
 	uri := "file:///a.php"
@@ -138,6 +139,7 @@ func TestDidChangeDoesNotWaitForDiagnostics(t *testing.T) {
 // A burst of edits is analyzed once, for its last version, and a pass that
 // was overtaken by a newer edit publishes nothing.
 func TestDebouncedDiagnosticsPublishOnlyTheLatestVersion(t *testing.T) {
+	t.Parallel()
 	s, out, release, analyzed := slowDiagnosticsServer(t)
 	uri := "file:///a.php"
 	s.openDocument(uri, 1, "<?php\n")
@@ -182,6 +184,7 @@ func TestDebouncedDiagnosticsPublishOnlyTheLatestVersion(t *testing.T) {
 
 // Closing a document drops its pending diagnostics run.
 func TestDidCloseCancelsPendingDiagnostics(t *testing.T) {
+	t.Parallel()
 	s, out, release, analyzed := slowDiagnosticsServer(t)
 	defer close(release)
 	s.diagDebounce.delay = 50 * time.Millisecond
@@ -236,6 +239,7 @@ func handleWithoutWaiting(t *testing.T, s *Server, release chan struct{}, msg *j
 // behind it are answered straight away, and the analysis is published once
 // it is done.
 func TestDidOpenDoesNotWaitForDiagnostics(t *testing.T) {
+	t.Parallel()
 	s, out, release, analyzed := slowDiagnosticsServer(t)
 	uri := "file:///a.php"
 	text := "<?php\n$a = new Foo();\n$a->bar();\n"
@@ -256,6 +260,7 @@ func TestDidOpenDoesNotWaitForDiagnostics(t *testing.T) {
 // An edit that arrives while the opened file is still being analyzed makes
 // that analysis stale: only the edited version's diagnostics are published.
 func TestDidOpenDiagnosticsOvertakenByAnEditAreDropped(t *testing.T) {
+	t.Parallel()
 	s, out, release, analyzed := slowDiagnosticsServer(t)
 	uri := "file:///a.php"
 	opened := "<?php\n$a = new Foo();\n$a->bar();\n"
@@ -281,6 +286,7 @@ func TestDidOpenDiagnosticsOvertakenByAnEditAreDropped(t *testing.T) {
 // does, analyzes no more of them at a time than there are diagnostics slots,
 // and still publishes every one of them.
 func TestDidOpenOfManyDocumentsAnalyzesABoundedNumberAtOnce(t *testing.T) {
+	t.Parallel()
 	const slots, documents = 4, 36
 	s, out, release, slow := boundedSlowDiagnosticsServer(t, slots)
 
@@ -310,6 +316,7 @@ func TestDidOpenOfManyDocumentsAnalyzesABoundedNumberAtOnce(t *testing.T) {
 // A snapshot that an edit replaced while it waited for a slot is never
 // analyzed: only the current text is.
 func TestDiagnosticsSkipASnapshotReplacedWhileWaitingForASlot(t *testing.T) {
+	t.Parallel()
 	s, out, release, slow := boundedSlowDiagnosticsServer(t, 1)
 	busy := "<?php\n$busy = 1;\n"
 	handleWithoutWaiting(t, s, release, didOpenMessage(t, "file:///busy.php", 1, busy))
@@ -360,6 +367,7 @@ func (a *firstPassBlocksAnalysis) Analyze(uri, source string) []diagnostics.Diag
 // replaces the diagnostics the later pass, here the republish once the index
 // is ready, has published.
 func TestAnEarlierPassOfTheSameVersionNeverReplacesALaterOne(t *testing.T) {
+	t.Parallel()
 	out := &lockedBuffer{}
 	s := newServerWithWorkspace(t, out)
 	first := &firstPassBlocksAnalysis{Session: session.New(s.workspace, session.Options{}), release: make(chan struct{}), started: make(chan struct{})}

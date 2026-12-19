@@ -12,6 +12,7 @@ import (
 // A client that resolves documentation later gets member items without it,
 // and completionItem/resolve fills it in. Other clients get it up front.
 func TestCompletionResolveFillsDocumentation(t *testing.T) {
+	t.Parallel()
 	src := "<?php\nclass Svc {\n    /** Sends the mail. */\n    public function send(): void {}\n}\nfunction run(Svc $s): void {\n    $s->\n}\n"
 	for _, lazy := range []bool{true, false} {
 		root := t.TempDir()

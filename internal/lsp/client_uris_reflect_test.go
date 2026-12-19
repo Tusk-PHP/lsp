@@ -10,6 +10,7 @@ type uriHolder struct {
 }
 
 func TestCanonicalizeURIsLeavesUnexportedFieldsAlone(t *testing.T) {
+	t.Parallel()
 	type params struct {
 		URI    string `json:"uri"`
 		cached uriHolder

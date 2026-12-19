@@ -9,6 +9,7 @@ import (
 )
 
 func TestDocumentLinksThroughTheServer(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	for _, path := range []string{"bootstrap/app.php", "public/index.php"} {
 		full := filepath.Join(root, path)

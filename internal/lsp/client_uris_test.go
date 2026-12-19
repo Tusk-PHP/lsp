@@ -17,6 +17,7 @@ import (
 const checkoutSource = "<?php\nnamespace App;\nclass Checkout {\n    public function run() { new Order(); new Missing(); }\n}\n"
 
 func TestAClientsOwnSpellingOfAURIFindsTheIndexedFileAndComesBack(t *testing.T) {
+	t.Parallel()
 	root := filepath.Join(t.TempDir(), "team@shop")
 	for name, content := range map[string]string{
 		"composer.json":    `{"autoload": {"psr-4": {"App\\": "app/"}}}`,
@@ -97,6 +98,7 @@ func TestAClientsOwnSpellingOfAURIFindsTheIndexedFileAndComesBack(t *testing.T) 
 }
 
 func TestRespellReplacesOnlyWholeURIs(t *testing.T) {
+	t.Parallel()
 	var c clientURIs
 	c.remember([]respelledURI{{client: "file:///c%3A/p/a.php", canonical: "file:///C:/p/a.php"}})
 	body := []byte(`{"uri":"file:///C:/p/a.php","other":"file:///C:/p/a.php.bak","changes":{"file:///C:/p/a.php":[]}}`)
@@ -111,6 +113,7 @@ func TestRespellReplacesOnlyWholeURIs(t *testing.T) {
 }
 
 func TestClosingADocumentOpenedUnderAnotherSpellingLeavesOnlyTheDiskText(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProjectIn(t, filepath.Join(t.TempDir(), "team@shop"), map[string]string{
 		"composer.json":   `{"require": {"php": "^8.1"}}`,
 		"app/Invoice.php": "<?php\nnamespace App;\nclass Invoice {}\n",
@@ -155,6 +158,7 @@ func (b *syncBuffer) String() string {
 }
 
 func TestAFileURIThatDoesNotParseIsIndexedUnderTheClientsURIUntilClosed(t *testing.T) {
+	t.Parallel()
 	assertIndexedUnderTheClientsURIUntilClosed(t, "file:///Scratch%zz.php")
 }
 
@@ -213,6 +217,7 @@ func assertIndexedUnderTheClientsURIUntilClosed(t *testing.T, uri string) {
 }
 
 func TestADocumentThatIsNotAFileLeavesTheIndexWhenClosed(t *testing.T) {
+	t.Parallel()
 	h, _ := startWatchedProject(t, map[string]string{"composer.json": `{"require": {"php": "^8.1"}}`}, map[string]interface{}{}, nil)
 	<-h.server.indexed
 	uri := "untitled:Scratch.php"
@@ -224,6 +229,7 @@ func TestADocumentThatIsNotAFileLeavesTheIndexWhenClosed(t *testing.T) {
 }
 
 func TestADocumentOpenedUnderLocalhostIsTheLocalFile(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":   `{"require": {"php": "^8.1"}}`,
 		"app/Invoice.php": "<?php\nnamespace App;\nclass Invoice {}\n",

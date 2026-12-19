@@ -10,6 +10,7 @@ import (
 )
 
 func TestBackgroundAnswerLeavesTheLoopFreeAndChecksTheDocument(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 	path := filepath.Join(t.TempDir(), "background.php")

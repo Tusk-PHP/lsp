@@ -14,6 +14,7 @@ func innermostSelection(source string, pos protocol.Position) protocol.Range {
 }
 
 func TestWordRangeCoversNonASCIINames(t *testing.T) {
+	t.Parallel()
 	source := "<?php\necho PRIX_€ + $größe;\n"
 	for _, c := range []struct {
 		at, start, end int
@@ -25,6 +26,7 @@ func TestWordRangeCoversNonASCIINames(t *testing.T) {
 }
 
 func TestWordRangeInTextFollowsLetters(t *testing.T) {
+	t.Parallel()
 	src := "<?php\n// prix€total 😀emoji naïve—word\n/** prix€total naïve—word */\n$s = 'prix€total naïve—word';\n$h = <<<TXT\nprix€total naïve—word\nTXT;\necho prix€total;\n"
 	lines := strings.Split(src, "\n")
 	for _, c := range []struct {
@@ -55,6 +57,7 @@ func TestWordRangeInTextFollowsLetters(t *testing.T) {
 }
 
 func TestWordRangeOutsideTokensIsEmpty(t *testing.T) {
+	t.Parallel()
 	for _, pos := range []protocol.Position{{Line: 0, Character: 0}, {Line: 2, Character: 3}, {Line: 2, Character: 11}} {
 		if got := innermostSelection("<b>\n<?php\n$a  =  'x'  ;\n", pos); got.Start != pos || got.End != pos {
 			t.Errorf("at %+v: got %+v, want an empty range", pos, got)

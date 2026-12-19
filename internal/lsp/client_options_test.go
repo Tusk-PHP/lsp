@@ -11,6 +11,7 @@ import (
 // One initializationOptions object carries both the settings config applies
 // and the options only the server reads.
 func TestInitializeParamsReadTheClientOptions(t *testing.T) {
+	t.Parallel()
 	var params initializeParams
 	raw := `{"rootUri": "file:///app", "initializationOptions": {"phpVersion": "8.3", "inlayHints": {"enabled": false}, "clientCommands": ["tuskPhpLsp.copyToClipboard"], "coverageNotifications": true}}`
 	if err := json.Unmarshal([]byte(raw), &params); err != nil {

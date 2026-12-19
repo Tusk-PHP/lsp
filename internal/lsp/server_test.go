@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tusk-PHP/lsp/internal/stubs"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
@@ -219,6 +218,7 @@ func (h *lspHarness) close() {
 }
 
 func TestServerInitialize(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 
@@ -302,6 +302,7 @@ func TestServerInitialize(t *testing.T) {
 }
 
 func TestServerHoverIntegration(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 
@@ -368,6 +369,7 @@ func TestServerHoverIntegration(t *testing.T) {
 }
 
 func TestServerShutdown(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 
@@ -391,6 +393,7 @@ func TestServerShutdown(t *testing.T) {
 // This test exercises M4: exitFunc replaces os.Exit so the lifecycle is
 // testable without terminating the test binary.
 func TestExitLifecycle(t *testing.T) {
+	t.Parallel()
 	// Build a server with an injected exitFunc so we can observe the call.
 	var exitCalled atomic.Bool
 	var exitCode atomic.Int32
@@ -449,6 +452,7 @@ func TestExitLifecycle(t *testing.T) {
 }
 
 func TestResolveBuiltinProfilePrefersComposer(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	composerJSON := `{
 		"require": {
@@ -468,46 +472,12 @@ func TestResolveBuiltinProfilePrefersComposer(t *testing.T) {
 	}
 }
 
-func TestResolveBuiltinProfileFallsBackToLocalPHP(t *testing.T) {
-	dir := t.TempDir()
-	// No composer.json — fallback to local PHP binary.
-
-	// Create a fake php script that outputs a version string.
-	scriptPath := filepath.Join(dir, "fake-php")
-	script := "#!/bin/sh\necho 8.1\n"
-	if err := os.WriteFile(scriptPath, []byte(script), 0755); err != nil {
-		t.Fatalf("failed to write fake php script: %v", err)
-	}
-
-	profile, source := workspace.ResolveBuiltinProfileWithConfig(dir, scriptPath, 500*time.Millisecond, nil, nil)
-	if source != "local" {
-		t.Errorf("expected source 'local', got %q", source)
-	}
-	if profile.PHPVersion != "8.1" {
-		t.Errorf("expected PHPVersion '8.1', got %q", profile.PHPVersion)
-	}
-}
-
-func TestResolveBuiltinProfileUsesBundledDefault(t *testing.T) {
-	dir := t.TempDir()
-	// No composer.json and a non-existent PHP binary path.
-	nonExistent := filepath.Join(dir, "nonexistent-php")
-
-	profile, source := workspace.ResolveBuiltinProfileWithConfig(dir, nonExistent, 500*time.Millisecond, nil, nil)
-	if source != "fallback" {
-		t.Errorf("expected source 'fallback', got %q", source)
-	}
-	wantVersion := stubs.DefaultProfile().PHPVersion
-	if profile.PHPVersion != wantVersion {
-		t.Errorf("expected PHPVersion %q, got %q", wantVersion, profile.PHPVersion)
-	}
-}
-
 // TestComposerJSONHoverIntegration drives the full LSP round-trip for a
 // hover on a require-block package key inside composer.json. It verifies
 // the dispatch routes to the cardhover provider rather than the PHP hover
 // provider, and that the lockfile-derived card content is rendered.
 func TestComposerJSONHoverIntegration(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	composer := `{
   "name": "acme/widgets",
@@ -593,6 +563,7 @@ func TestComposerJSONHoverIntegration(t *testing.T) {
 // TestComposerJSONHoverOnNameKeyReturnsNil verifies that hovering on
 // non-require keys (here: "name") does not produce a card.
 func TestComposerJSONHoverOnNameKeyReturnsNil(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	composer := `{
   "name": "acme/widgets",

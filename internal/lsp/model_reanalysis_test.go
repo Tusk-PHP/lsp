@@ -15,6 +15,7 @@ import (
 // and relations: re-indexing the file must not lose what model analysis
 // added to it.
 func TestModelMembersSurviveOpeningTheModel(t *testing.T) {
+	t.Parallel()
 	requireLaravelVendor(t)
 	root, err := filepath.Abs("../../testdata/laravel")
 	if err != nil {
@@ -101,6 +102,7 @@ class ProductProbeController
 // cast class and checks that completion on an attribute cast with it follows
 // the edit, without the model being touched.
 func TestEditingACastClassRetypesTheAttribute(t *testing.T) {
+	t.Parallel()
 	requireLaravelVendor(t)
 	root, err := filepath.Abs("../../testdata/laravel")
 	if err != nil {

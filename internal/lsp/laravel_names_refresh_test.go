@@ -49,6 +49,7 @@ func waitForCompletion(t *testing.T, h *lspHarness, uri string, line, character 
 }
 
 func TestAViewCreatedOutsideTheEditorIsCompleted(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":                     laravelComposer,
 		"resources/views/welcome.blade.php": "<h1>Hi</h1>\n",
@@ -67,6 +68,7 @@ func TestAViewCreatedOutsideTheEditorIsCompleted(t *testing.T) {
 }
 
 func TestATranslationSavedInTheEditorIsCompletedWithoutWatchers(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json": laravelComposer,
 		"lang/en.json":  "{\n  \"Hello\": \"Hello\"\n}\n",
@@ -90,6 +92,7 @@ func TestATranslationSavedInTheEditorIsCompletedWithoutWatchers(t *testing.T) {
 }
 
 func TestAnEnvKeyAddedOutsideTheEditorIsCompleted(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json": laravelComposer,
 		".env":          "APP_NAME=Shop\n",

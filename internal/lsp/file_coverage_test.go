@@ -78,6 +78,7 @@ func fileCoverageRequest(h *lspHarness, path string) interface{} {
 }
 
 func TestCoverageIsAdvertised(t *testing.T) {
+	t.Parallel()
 	h, init := coverageHarness(t, coverageProject(t), nil)
 	defer h.close()
 	caps := init["result"].(map[string]interface{})["capabilities"].(map[string]interface{})
@@ -88,6 +89,7 @@ func TestCoverageIsAdvertised(t *testing.T) {
 }
 
 func TestFileCoverageReturnsLinesAndMethods(t *testing.T) {
+	t.Parallel()
 	root := coverageProject(t)
 	h, _ := coverageHarness(t, root, nil)
 	defer h.close()
@@ -124,6 +126,7 @@ func TestFileCoverageReturnsLinesAndMethods(t *testing.T) {
 }
 
 func TestFileCoverageUnknownIsNull(t *testing.T) {
+	t.Parallel()
 	root := coverageProject(t)
 	h, _ := coverageHarness(t, root, nil)
 	defer h.close()
@@ -136,6 +139,7 @@ func TestFileCoverageUnknownIsNull(t *testing.T) {
 }
 
 func TestFileCoverageWithNoReportIsNull(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	h, _ := coverageHarness(t, root, nil)
 	defer h.close()
@@ -149,6 +153,7 @@ func TestFileCoverageWithNoReportIsNull(t *testing.T) {
 }
 
 func TestFileCoverageMarksStale(t *testing.T) {
+	t.Parallel()
 	root := coverageProject(t)
 	source := filepath.Join(root, "app/Service.php")
 	future := time.Now().Add(time.Hour)
@@ -175,6 +180,7 @@ func TestFileCoverageMarksStale(t *testing.T) {
 }
 
 func TestCoverageReportListsLocalFiles(t *testing.T) {
+	t.Parallel()
 	root := coverageProject(t)
 	h, _ := coverageHarness(t, root, nil)
 	defer h.close()
@@ -212,6 +218,7 @@ func TestCoverageReportListsLocalFiles(t *testing.T) {
 }
 
 func TestCoverageChangedNotifiesOnNewReport(t *testing.T) {
+	t.Parallel()
 	root := coverageProject(t)
 	h, _ := coverageHarness(t, root, map[string]interface{}{"coverageNotifications": true})
 	defer h.close()
@@ -231,6 +238,7 @@ func TestCoverageChangedNotifiesOnNewReport(t *testing.T) {
 }
 
 func TestCoverageChangedIsOptIn(t *testing.T) {
+	t.Parallel()
 	h, _ := coverageHarness(t, coverageProject(t), nil)
 	defer h.close()
 	id := h.send("tusk/coverageReport", nil) // loads the report

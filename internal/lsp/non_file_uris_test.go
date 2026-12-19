@@ -6,6 +6,7 @@ import (
 )
 
 func TestFileFeaturesAnswerNothingForADocumentThatIsNotAFile(t *testing.T) {
+	t.Parallel()
 	const uri = "untitled:app/Providers/AppServiceProvider.php"
 	if affectsComponents("/p", uri) {
 		t.Error("a document that is not a file changes no components")
@@ -19,6 +20,7 @@ func TestFileFeaturesAnswerNothingForADocumentThatIsNotAFile(t *testing.T) {
 }
 
 func TestNamespaceForPathRejectsADocumentThatIsNotAFile(t *testing.T) {
+	t.Parallel()
 	h, _ := startWatchedProject(t, map[string]string{"composer.json": `{"autoload": {"psr-4": {"App\\": "app/"}}}`}, map[string]interface{}{}, nil)
 	resp := h.readResponse(h.send("workspace/executeCommand", map[string]interface{}{
 		"command":   "tuskPhpLsp.namespaceForPath",
@@ -31,6 +33,7 @@ func TestNamespaceForPathRejectsADocumentThatIsNotAFile(t *testing.T) {
 }
 
 func TestFileCoverageOfADocumentThatIsNotAFileIsNull(t *testing.T) {
+	t.Parallel()
 	root := coverageProject(t)
 	h, _ := coverageHarness(t, root, nil)
 	defer h.close()

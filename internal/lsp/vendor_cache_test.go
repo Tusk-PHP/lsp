@@ -10,6 +10,7 @@ import (
 )
 
 func TestTheServerKeepsTheVendorIndexInItsCacheDirectory(t *testing.T) {
+	t.Parallel()
 	root, cacheDir := t.TempDir(), t.TempDir()
 	past := time.Now().Add(-time.Hour)
 	for name, content := range map[string]string{

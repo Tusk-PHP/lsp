@@ -114,6 +114,7 @@ type testLocation struct {
 }
 
 func TestBladeHoverInEcho(t *testing.T) {
+	t.Parallel()
 	h, _, viewURI := bladeWorkspace(t, bladeTestView)
 	defer h.close()
 
@@ -138,6 +139,7 @@ func TestBladeHoverInEcho(t *testing.T) {
 }
 
 func TestBladeCompletionInEcho(t *testing.T) {
+	t.Parallel()
 	view := strings.Replace(bladeTestView, "{{ $user->fullName() }}", "{{ $user->fu }}", 1)
 	h, _, viewURI := bladeWorkspace(t, view)
 	defer h.close()
@@ -153,6 +155,7 @@ func TestBladeCompletionInEcho(t *testing.T) {
 }
 
 func TestBladeCompletionQualifiesClassNames(t *testing.T) {
+	t.Parallel()
 	view := strings.Replace(bladeTestView, "{{ $user->fullName() }}", "{{ new Use }}", 1)
 	h, _, viewURI := bladeWorkspace(t, view)
 	defer h.close()
@@ -176,6 +179,7 @@ func TestBladeCompletionQualifiesClassNames(t *testing.T) {
 }
 
 func TestBladeDefinition(t *testing.T) {
+	t.Parallel()
 	h, modelURI, viewURI := bladeWorkspace(t, bladeTestView)
 	defer h.close()
 
@@ -201,6 +205,7 @@ func TestBladeDefinition(t *testing.T) {
 }
 
 func TestBladeSignatureHelp(t *testing.T) {
+	t.Parallel()
 	h, _, viewURI := bladeWorkspace(t, bladeTestView)
 	defer h.close()
 
@@ -214,6 +219,7 @@ func TestBladeSignatureHelp(t *testing.T) {
 }
 
 func TestBladeReferencesFromPHP(t *testing.T) {
+	t.Parallel()
 	h, modelURI, viewURI := bladeWorkspace(t, bladeTestView)
 	defer h.close()
 
@@ -229,6 +235,7 @@ func TestBladeReferencesFromPHP(t *testing.T) {
 }
 
 func TestBladeRenameFromView(t *testing.T) {
+	t.Parallel()
 	h, modelURI, viewURI := bladeWorkspace(t, bladeTestView)
 	defer h.close()
 
@@ -250,6 +257,7 @@ func TestBladeRenameFromView(t *testing.T) {
 }
 
 func TestBladeRenameLoopVariable(t *testing.T) {
+	t.Parallel()
 	h, _, viewURI := bladeWorkspace(t, bladeTestView)
 	defer h.close()
 
@@ -273,6 +281,7 @@ func TestBladeRenameLoopVariable(t *testing.T) {
 }
 
 func TestBladeInlayHints(t *testing.T) {
+	t.Parallel()
 	view := strings.Replace(bladeTestView, "{{ $user->fullName() }}", "{{ $user->fullName(' - ', true) }}", 1)
 	h, _, viewURI := bladeWorkspace(t, view)
 	defer h.close()

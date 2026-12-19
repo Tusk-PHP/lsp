@@ -6,6 +6,7 @@ import (
 )
 
 func TestDeclarationInBladeViews(t *testing.T) {
+	t.Parallel()
 	h, _, uri := viewsWorkspace(t, pageViews(), "page.blade.php")
 	defer h.close()
 	var locs []testLocation
@@ -62,6 +63,7 @@ class Admin extends User implements HasFullName
 }
 
 func TestDeclarationRejectsInvalidParams(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 	h.readResponse(h.send("initialize", initParams()))
