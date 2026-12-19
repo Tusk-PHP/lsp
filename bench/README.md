@@ -95,6 +95,9 @@ that formatting differences do not matter:
   the whole key pass
 - *references* — a minimum count plus the files that must appear
 - *documentSymbol* / *workspaceSymbol* — the expected names must appear
+- *rename* — the edit must touch every file in `files` and none in
+  `unedited`, with between `minCount` and `maxCount` text edits in all; the
+  edit is never applied
 - *diagnostics* — a finding on the expected line whose message uses any of
   several accepted wordings, or, for the clean file, no error or warning at all
 
@@ -234,6 +237,26 @@ offset from its start, so it survives edits above it:
   "tags": ["laravel", "eloquent"]
 }
 ```
+
+A case can change something first, with `before`, to measure the server
+while it catches up:
+
+- `"before": {"typing": {"anchor": "...", "offset": 9, "text": "customer->name;", "rounds": 10}}`
+  types `text` at that caret one character at a time and deletes it again,
+  `rounds` times (300 `didChange` notifications here), before every warm-up
+  and timed call. Edits are sent as ranges when the server asked for
+  incremental sync, as the whole text otherwise; the document ends as it
+  started.
+- `"before": {"writeFile": {"path": "app/Models/Probe.php", "text": "<?php ..."}}`
+  writes the file while the server runs and sends
+  `workspace/didChangeWatchedFiles`, as a branch switch or a generator would.
+  The case is then asked until it passes, for up to `timeoutSec` (10), and the
+  time that took is recorded as `settleMs`. The file is put back as it was, or
+  removed, after the case.
+
+Their latency is reported on its own row (`completion after typing`,
+`workspaceSymbol after a disk change`), so it can't skew the plain cases' numbers,
+and pass marks can name those rows.
 
 Two rules of thumb, learned from writing the first suite:
 
