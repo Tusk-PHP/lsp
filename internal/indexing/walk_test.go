@@ -36,7 +36,7 @@ func TestWalkSourcesFollowsOnlyALinkedRoot(t *testing.T) {
 
 	walk := func(dir string) []string {
 		var paths []string
-		WalkSources(root, dir, Exclude{}, func(path string, _ fs.FileInfo) error {
+		WalkSources(root, dir, Sources{}, Exclude{}, func(path string, _ fs.FileInfo) error {
 			paths = append(paths, path)
 			return nil
 		})

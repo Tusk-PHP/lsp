@@ -42,7 +42,7 @@ func (s *Service) projectDiagnostics(path string) (DiagnosticsOutput, error) {
 		if !filepath.IsAbs(absPath) {
 			absPath = filepath.Join(s.RootPath, relPath)
 		}
-		if !indexing.IsPHPSource(absPath) {
+		if !indexing.SourcesFor(s.Framework).Has(absPath) {
 			continue
 		}
 		data, err := textpos.ReadText(absPath)

@@ -78,7 +78,7 @@ func (s *Server) scheduleDependentsRecheck(edited string) {
 func (s *Server) recheckOpenDocuments(edited string) {
 	s.session.RecheckSaved()
 	for _, doc := range s.docs.All() {
-		if doc.URI != edited && isPHPDocument(doc.URI) {
+		if doc.URI != edited && s.isPHPDocument(doc.URI) {
 			s.publishDiagnosticsInBackground(doc)
 		}
 	}

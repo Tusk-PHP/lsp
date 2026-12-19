@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -217,7 +218,7 @@ func checkTargets(root string, args []string, indexed []string) ([]string, error
 				return nil, fmt.Errorf("%s: %w", arg, err)
 			case info.IsDir():
 				add(under(m)...)
-			case indexing.IsPHPSource(m), indexing.IsBlade(m):
+			case indexing.IsPHPSource(m), indexing.IsBlade(m), slices.Contains(indexed, m):
 				add(m)
 			}
 		}

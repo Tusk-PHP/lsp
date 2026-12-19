@@ -2,6 +2,7 @@ package indexing
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -10,11 +11,54 @@ import (
 // their views in .phtml).
 var SourceExtensions = []string{".php", ".phtml"}
 
-// IsPHPSource reports whether a path or URI is PHP source the server reads,
+// DrupalSourceExtensions are the other extensions Drupal keeps PHP in:
+// procedural hooks in <module>.module and <theme>.theme, install and update
+// hooks in .install, helpers in .inc, install profiles in .profile and theme
+// engines in .engine. Elsewhere .inc and .install mean other things, so only
+// a Drupal project reads them.
+var DrupalSourceExtensions = []string{".module", ".install", ".theme", ".inc", ".profile", ".engine"}
+
+// Sources are the extensions a project's PHP sources have: SourceExtensions,
+// and in a Drupal project DrupalSourceExtensions too.
+type Sources struct {
+	drupal bool
+}
+
+// SourcesFor is the sources of a project of framework (the detected or
+// configured one).
+func SourcesFor(framework string) Sources {
+	return Sources{drupal: framework == "drupal"}
+}
+
+// Extensions lists the extensions, each with its dot.
+func (s Sources) Extensions() []string {
+	if s.drupal {
+		return append(slices.Clone(SourceExtensions), DrupalSourceExtensions...)
+	}
+	return SourceExtensions
+}
+
+// Has reports whether a path or URI is one of the sources, by its extension.
+// Matching ignores case.
+func (s Sources) Has(path string) bool {
+	if IsPHPSource(path) {
+		return true
+	}
+	if !s.drupal {
+		return false
+	}
+	return hasExtension(path, DrupalSourceExtensions)
+}
+
+// IsPHPSource reports whether a path or URI is PHP source in any project,
 // by its extension (one of SourceExtensions). Matching ignores case.
 func IsPHPSource(path string) bool {
+	return hasExtension(path, SourceExtensions)
+}
+
+func hasExtension(path string, exts []string) bool {
 	lower := strings.ToLower(path)
-	for _, ext := range SourceExtensions {
+	for _, ext := range exts {
 		if strings.HasSuffix(lower, ext) {
 			return true
 		}

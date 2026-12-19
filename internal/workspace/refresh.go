@@ -78,8 +78,9 @@ func (ws *Bootstrapped) ConfigPath() string {
 func (ws *Bootstrapped) WatchGlobs() []string {
 	containerGlobs := ws.Container.WatchGlobs()
 	laravelGlobs := frameworklaravel.WatchGlobs()
-	globs := make([]string, 0, len(indexing.SourceExtensions)+len(indexing.ComposerStateFiles)+1+len(containerGlobs)+len(laravelGlobs))
-	for _, ext := range indexing.SourceExtensions {
+	exts := ws.Sources.Extensions()
+	globs := make([]string, 0, len(exts)+len(indexing.ComposerStateFiles)+1+len(containerGlobs)+len(laravelGlobs))
+	for _, ext := range exts {
 		globs = append(globs, "**/*"+ext)
 	}
 	for _, name := range append(slices.Clone(indexing.ComposerStateFiles), config.FileName) {
@@ -235,7 +236,7 @@ func (r Refresh) editorOwns(path string) bool {
 }
 
 func (ws *Bootstrapped) sourcesAt(path string) ([]string, error) {
-	if indexing.IsPHPSource(path) {
+	if ws.Sources.Has(path) {
 		if !ws.walkerReaches(path) && !ws.IsVendorFile(symbols.PathToURI(path)) {
 			return nil, nil
 		}

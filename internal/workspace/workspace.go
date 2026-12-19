@@ -37,7 +37,9 @@ type Options struct {
 type Bootstrapped struct {
 	RootPath  string
 	Framework string
-	Logger    *log.Logger
+	// Sources are the extensions the project's PHP is in, by its framework.
+	Sources indexing.Sources
+	Logger  *log.Logger
 	// vendorCacheDir is Options.VendorCacheDir.
 	vendorCacheDir string
 
@@ -176,6 +178,7 @@ func New(opts Options) *Bootstrapped {
 	ws := &Bootstrapped{
 		RootPath:               opts.RootPath,
 		Framework:              opts.Framework,
+		Sources:                indexing.SourcesFor(opts.Framework),
 		vendorCacheDir:         opts.VendorCacheDir,
 		Logger:                 opts.Logger,
 		Index:                  index,
@@ -289,7 +292,7 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 	var ideHelperFiles []string
 	var complete bool
 	indexing.InOrder(indexing.Workers(), func(submit func(func() func())) {
-		complete = indexing.WalkScope(ws.RootPath, current.exclude, ws.projectFiles.Admit, func(path string) {
+		complete = indexing.WalkScope(ws.RootPath, ws.Sources, current.exclude, ws.projectFiles.Admit, func(path string) {
 			uri := symbols.PathToURI(path)
 			// Blade views declare no symbols; only their place is kept, for
 			// references and rename, and their PHP is read when it's needed.
@@ -340,7 +343,7 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 }
 
 func (ws *Bootstrapped) WalkSources(dir string, visit func(path string, info fs.FileInfo) error) {
-	indexing.WalkSources(ws.RootPath, dir, ws.current.Load().exclude, visit)
+	indexing.WalkSources(ws.RootPath, dir, ws.Sources, ws.current.Load().exclude, visit)
 }
 
 func (ws *Bootstrapped) excludedDir(path string) bool {
@@ -448,7 +451,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 				})
 			case entry.IsVendor:
 				indexing.WalkFiles(entry.Path, indexing.Workers(), func(path string, _ fs.DirEntry) {
-					if strings.HasSuffix(path, ".php") {
+					if strings.HasSuffix(path, ".php") || ws.Sources.Has(path) && !indexing.IsTemplate(path) {
 						indexVendorFile(path)
 					}
 				})
@@ -505,7 +508,7 @@ func (ws *Bootstrapped) ScanAuthorization() {
 	}
 	var files []string
 	ws.WalkSources(ws.RootPath, func(path string, _ fs.FileInfo) error {
-		if indexing.IsPHPSource(path) && !indexing.IsBlade(path) {
+		if ws.Sources.Has(path) && !indexing.IsBlade(path) {
 			files = append(files, path)
 		}
 		return nil

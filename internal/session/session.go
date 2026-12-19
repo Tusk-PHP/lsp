@@ -249,7 +249,7 @@ func (s *Session) NativeFindings(uri, source string) []checks.Finding {
 func (s *Session) SourceFiles() []string {
 	var paths []string
 	for _, uri := range s.ws.Index.GetAllFileURIs() {
-		if path, err := symbols.URIToPath(uri); err == nil && indexing.IsPHPSource(path) {
+		if path, err := symbols.URIToPath(uri); err == nil && s.ws.Sources.Has(path) {
 			paths = append(paths, path)
 		}
 	}

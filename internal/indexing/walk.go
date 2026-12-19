@@ -10,9 +10,9 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/config"
 )
 
-// WalkSources calls visit for every PHP source under dir, a directory inside
-// the project at root, skipping the directories exclude excludes.
-func WalkSources(root, dir string, exclude Exclude, visit func(path string, info fs.FileInfo) error) {
+// WalkSources calls visit for every one of sources under dir, a directory
+// inside the project at root, skipping the directories exclude excludes.
+func WalkSources(root, dir string, sources Sources, exclude Exclude, visit func(path string, info fs.FileInfo) error) {
 	// filepath.Walk doesn't follow a symbolic link it starts at, so a root
 	// opened through one would hold no files. Such a root is walked through
 	// to its directory, and the paths it reports keep the link, as the
@@ -41,7 +41,7 @@ func WalkSources(root, dir string, exclude Exclude, visit func(path string, info
 			}
 			return nil
 		}
-		if !IsPHPSource(path) {
+		if !sources.Has(path) {
 			return nil
 		}
 		return visit(path, info)
@@ -52,9 +52,9 @@ func WalkSources(root, dir string, exclude Exclude, visit func(path string, info
 // calling visit for each one admit admits; Blade views take no place. It
 // stops at the first file admit refuses and reports whether it walked every
 // source.
-func WalkScope(root string, exclude Exclude, admit func(path string) bool, visit func(path string)) bool {
+func WalkScope(root string, sources Sources, exclude Exclude, admit func(path string) bool, visit func(path string)) bool {
 	complete := true
-	WalkSources(root, root, exclude, func(path string, _ fs.FileInfo) error {
+	WalkSources(root, root, sources, exclude, func(path string, _ fs.FileInfo) error {
 		if !IsBlade(path) && !admit(path) {
 			complete = false
 			return filepath.SkipAll
@@ -67,8 +67,8 @@ func WalkScope(root string, exclude Exclude, admit func(path string) bool, visit
 
 // Scope returns the project sources a walk would index with limit files at
 // most (0 for no limit), and how many of them count against the limit.
-func Scope(root string, exclude Exclude, limit int) (paths []string, counted int) {
-	WalkScope(root, exclude, func(string) bool {
+func Scope(root string, sources Sources, exclude Exclude, limit int) (paths []string, counted int) {
+	WalkScope(root, sources, exclude, func(string) bool {
 		if limit > 0 && counted >= limit {
 			return false
 		}

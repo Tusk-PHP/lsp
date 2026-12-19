@@ -13,8 +13,8 @@ import (
 )
 
 func (ws *Bootstrapped) rescope(old, next *settings, editorOwns func(path string) bool, out *Refreshed) error {
-	before, _ := indexing.Scope(ws.RootPath, old.exclude, old.config.MaxIndexFiles)
-	after, counted := indexing.Scope(ws.RootPath, next.exclude, next.config.MaxIndexFiles)
+	before, _ := indexing.Scope(ws.RootPath, ws.Sources, old.exclude, old.config.MaxIndexFiles)
+	after, counted := indexing.Scope(ws.RootPath, ws.Sources, next.exclude, next.config.MaxIndexFiles)
 	ws.projectFiles.Rescope(next.config.MaxIndexFiles, counted)
 	kept := make(map[string]struct{}, len(after))
 	for _, path := range after {
