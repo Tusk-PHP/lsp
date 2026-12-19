@@ -55,6 +55,23 @@ func ModelRelations(index *symbols.Index, rootPath, framework string) []Relation
 	}
 }
 
+// ModelRelationsOf returns the relation edges declared by the single model or
+// entity fqn: the entries of ModelRelations whose SourceModel is fqn, in the
+// same order. For "laravel" it reads only that model's source instead of every
+// model's.
+func ModelRelationsOf(index *symbols.Index, rootPath, framework, fqn string) []Relation {
+	if framework == "laravel" {
+		return laravelRelationsOf(index, fqn)
+	}
+	var result []Relation
+	for _, relation := range ModelRelations(index, rootPath, framework) {
+		if relation.SourceModel == fqn {
+			result = append(result, relation)
+		}
+	}
+	return result
+}
+
 // --- Laravel / Eloquent ---
 
 func laravelModelClasses(index *symbols.Index) []*symbols.Symbol {
@@ -83,6 +100,18 @@ func laravelRelations(index *symbols.Index) []Relation {
 
 	sortRelations(relations)
 	return relations
+}
+
+func laravelRelationsOf(index *symbols.Index, fqn string) []Relation {
+	for _, model := range laravelModelClasses(index) {
+		if model.FQN != fqn {
+			continue
+		}
+		relations := extractEloquentRelations(model, index.GrammarOf(model.URI))
+		sortRelations(relations)
+		return relations
+	}
+	return nil
 }
 
 func extractEloquentRelations(model *symbols.Symbol, grammars phpparser.GrammarRange) []Relation {

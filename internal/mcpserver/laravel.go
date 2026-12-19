@@ -115,11 +115,7 @@ func (s *Service) laravelModelSchema(fqn string) (LaravelModelSchemaOutput, erro
 	if ws.Schema != nil {
 		out.Table = ws.Schema.Table(tableName)
 	}
-	allRelations := models.ModelRelations(ws.Index, s.RootPath, s.Framework)
-	for _, rel := range allRelations {
-		if rel.SourceModel != fqn {
-			continue
-		}
+	for _, rel := range models.ModelRelationsOf(ws.Index, s.RootPath, s.Framework, fqn) {
 		out.Relations = append(out.Relations, ModelRelationRecord{
 			Method:      rel.MethodName,
 			Kind:        rel.RelationType,
