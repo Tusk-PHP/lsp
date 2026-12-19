@@ -816,9 +816,14 @@ func (b *fileNodeBuilder) typeText(t ast.Type) string {
 }
 
 func (b *fileNodeBuilder) scalar(e ast.Expr) string {
-	switch e.(type) {
+	switch e := e.(type) {
 	case *ast.Literal, *ast.ConstFetch:
 		return b.text(e)
+	case *ast.ClassConstFetch:
+		// X::class names a class, as Filament's `$model = Customer::class`.
+		if _, named := e.Class.(*ast.ConstFetch); named && e.Name != nil && token.EqualFold(b.text(e.Name), "class") {
+			return b.text(e)
+		}
 	}
 	return ""
 }

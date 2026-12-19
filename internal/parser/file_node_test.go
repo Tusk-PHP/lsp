@@ -360,3 +360,18 @@ class C {}
 		}
 	}
 }
+
+func TestPropertyDefaultKeepsClassName(t *testing.T) {
+	file := ParseFile(`<?php
+class R {
+    protected static ?string $model = Customer::class;
+    protected static $other = Customer::NAME;
+    protected static $call = foo();
+}`, token.Latest)
+	props := file.Classes[0].Properties
+	for i, want := range []string{"Customer::class", "", ""} {
+		if props[i].DefaultValue != want {
+			t.Errorf("%s default = %q, want %q", props[i].Name, props[i].DefaultValue, want)
+		}
+	}
+}
