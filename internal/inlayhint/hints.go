@@ -252,7 +252,7 @@ func (h *hinter) obvious(e ast.Expr) bool {
 	case *ast.Binary:
 		return h.obvious(n.Left)
 	case *ast.ConstFetch:
-		switch strings.ToLower(h.text(n)) {
+		switch token.FoldName(h.text(n)) {
 		case "true", "false", "null":
 			return true
 		}

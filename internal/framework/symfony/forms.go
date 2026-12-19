@@ -7,6 +7,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
@@ -121,7 +122,7 @@ func (f *FormTypes) Options(fqn string) []FormOption {
 	}
 	visited := make(map[string]bool)
 	for t := strings.TrimPrefix(fqn, `\`); t != "" && len(visited) < formTypeChainLimit; {
-		key := symbols.FoldName(t)
+		key := token.FoldName(t)
 		if visited[key] {
 			break
 		}
@@ -152,7 +153,7 @@ func (f *FormTypes) classChain(fqn string) []formClass {
 		if sym == nil || sym.Kind != symbols.KindClass {
 			break
 		}
-		chain = append(chain, f.file(sym.URI)[symbols.FoldName(sym.FQN)])
+		chain = append(chain, f.file(sym.URI)[token.FoldName(sym.FQN)])
 		c = strings.TrimPrefix(sym.Extends(), `\`)
 	}
 	return chain
@@ -178,7 +179,7 @@ func (f *FormTypes) extensionsByType() map[string][]string {
 				continue
 			}
 			for _, t := range c.extended {
-				key := symbols.FoldName(t)
+				key := token.FoldName(t)
 				extensions[key] = append(extensions[key], sym.FQN)
 			}
 			break
@@ -235,7 +236,7 @@ func formClassesIn(uri, src string, grammars phpparser.GrammarRange) map[string]
 			if !ok || m.Name == nil || m.Body == nil {
 				continue
 			}
-			switch strings.ToLower(m.Name.Bounds().Text(src)) {
+			switch token.FoldName(m.Name.Bounds().Text(src)) {
 			case "configureoptions":
 				fc.options = r.options(cls.FullName, m.Body)
 			case "getparent":
@@ -245,7 +246,7 @@ func formClassesIn(uri, src string, grammars phpparser.GrammarRange) map[string]
 			}
 		}
 		if len(fc.options) > 0 || fc.declaresParent || len(fc.extended) > 0 {
-			classes[symbols.FoldName(cls.FullName)] = fc
+			classes[token.FoldName(cls.FullName)] = fc
 		}
 	}
 	return classes
@@ -268,7 +269,7 @@ func (r formReader) options(class string, body *ast.Block) []FormOption {
 		if !ok || call.Args == nil || len(call.Args.Args) == 0 {
 			return true
 		}
-		method := strings.ToLower(ast.MethodName(r.src, call))
+		method := token.FoldName(ast.MethodName(r.src, call))
 		if !optionDefiningMethods[method] {
 			return true
 		}
@@ -350,7 +351,7 @@ func (r formReader) classNames(body *ast.Block) []string {
 
 func (r formReader) className(e ast.Expr) string {
 	fetch, ok := e.(*ast.ClassConstFetch)
-	if !ok || !strings.EqualFold(fetch.Name.Bounds().Text(r.src), "class") {
+	if !ok || !token.EqualFold(fetch.Name.Bounds().Text(r.src), "class") {
 		return ""
 	}
 	class, ok := fetch.Class.(*ast.ConstFetch)
@@ -358,7 +359,7 @@ func (r formReader) className(e ast.Expr) string {
 		return ""
 	}
 	name := class.Name.Bounds().Text(r.src)
-	switch strings.ToLower(name) {
+	switch token.FoldName(name) {
 	case "self", "static", "parent":
 		return ""
 	}
@@ -378,11 +379,11 @@ func FormOptionsArg(index *symbols.Index, arg ast.CallArg, receiverType func(ast
 	}
 	receiver := receiverType(arg.Receiver)
 	typeAt := -1
-	switch strings.ToLower(arg.Method) {
+	switch token.FoldName(arg.Method) {
 	case "add", "create":
 		if arg.Index == 2 && isSubtype(index, receiver, formBuilderFQN, formFQN) {
 			typeAt = 1
-		} else if strings.EqualFold(arg.Method, "create") && arg.Index == 2 && isSubtype(index, receiver, formFactoryFQN) {
+		} else if token.EqualFold(arg.Method, "create") && arg.Index == 2 && isSubtype(index, receiver, formFactoryFQN) {
 			typeAt = 0
 		}
 	case "createbuilder":
@@ -423,7 +424,7 @@ func isSubtype(index *symbols.Index, fqn string, parents ...string) bool {
 		return false
 	}
 	for _, parent := range parents {
-		if symbols.EqualFold(fqn, parent) || index.IsSubtypeOf(fqn, parent) {
+		if token.EqualFold(fqn, parent) || index.IsSubtypeOf(fqn, parent) {
 			return true
 		}
 	}

@@ -42,5 +42,5 @@ func (p *Provider) completeSymfonyParameters(ctx *frameworksymfony.ParameterCont
 }
 
 func hasPrefixFold(s, prefix string) bool {
-	return len(s) >= len(prefix) && strings.EqualFold(s[:len(prefix)], prefix)
+	return len(s) >= len(prefix) && strings.EqualFold(s[:len(prefix)], prefix) // not a PHP name
 }

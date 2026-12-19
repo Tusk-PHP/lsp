@@ -994,7 +994,7 @@ func inPropertyHookBlock(bodies []classBody, braceDepth, activeLen int) bool {
 }
 
 func isPropertyHook(t *tokens, i int) bool {
-	if t.kind(i) != token.Identifier || (!strings.EqualFold(t.text(i), "get") && !strings.EqualFold(t.text(i), "set")) {
+	if t.kind(i) != token.Identifier || (!token.EqualFold(t.text(i), "get") && !token.EqualFold(t.text(i), "set")) {
 		return false
 	}
 	next := t.next(i + 1)
@@ -1023,7 +1023,7 @@ func parsePropertyHook(t *tokens, start int, parent *Scope, doc *Document) (*pen
 		}
 		bindParameters(t, j, closeParen, scope, doc, decls)
 		j = t.next(closeParen + 1)
-	} else if strings.EqualFold(t.text(start), "set") {
+	} else if token.EqualFold(t.text(start), "set") {
 		doc.addBinding(scope, "$value", BindingParameter, t.rng(start), nil)
 	}
 	if j < 0 {

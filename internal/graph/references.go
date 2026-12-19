@@ -1,6 +1,7 @@
 package graph
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -21,7 +22,7 @@ var builtinTypeDenylist = map[string]bool{
 
 // isBuiltinType reports whether name is in the denylist (case-insensitive).
 func isBuiltinType(name string) bool {
-	return builtinTypeDenylist[strings.ToLower(name)]
+	return builtinTypeDenylist[token.FoldName(name)]
 }
 
 // normalizeTypeTargets decomposes a PHP type string (which may be a union,

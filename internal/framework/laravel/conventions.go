@@ -1,6 +1,10 @@
 package laravel
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/Tusk-PHP/lsp/internal/php/token"
+)
 
 const notificationClass = `Illuminate\Notifications\Notification`
 
@@ -35,8 +39,8 @@ var notificationMethods = map[string]bool{
 // class by convention, without the class declaring it. class is one class of
 // the receiver's hierarchy, fully qualified, and method names ignore case.
 func ConventionMethod(class, method string) bool {
-	if strings.EqualFold(strings.TrimPrefix(class, `\`), notificationClass) {
-		return notificationMethods[strings.ToLower(method)]
+	if token.EqualFold(strings.TrimPrefix(class, `\`), notificationClass) {
+		return notificationMethods[token.FoldName(method)]
 	}
 	return false
 }

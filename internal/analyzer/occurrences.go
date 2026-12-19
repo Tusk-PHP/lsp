@@ -134,7 +134,7 @@ func eachCodeToken(tokens []lexer.Token, visit func(i int) bool) {
 // docNameSpelledLike reports whether the class name written from start to
 // end of a doc comment's text ends in a segment spelled like name.
 func docNameSpelledLike(doc string, start, end int, written, name string) bool {
-	return symbols.EqualFold(doc[docNameStart(start, written):end], name)
+	return token.EqualFold(doc[docNameStart(start, written):end], name)
 }
 
 func docNameStart(start int, written string) int {
@@ -156,7 +156,7 @@ func (a *Analyzer) occurrencesInDocument(r *resolve.Resolver, target referenceTa
 			if target.sym.Kind.IsClassLike() {
 				text := tok.Text(source)
 				symbols.ForEachDocClassName(text, func(start, end int, written string) {
-					if docNameSpelledLike(text, start, end, written, target.sym.Name) && symbols.EqualFold(r.ResolveClassName(written, doc.File()), target.sym.FQN) {
+					if docNameSpelledLike(text, start, end, written, target.sym.Name) && token.EqualFold(r.ResolveClassName(written, doc.File()), target.sym.FQN) {
 						ranges = append(ranges, rangeOf(tok.Start+uint32(docNameStart(start, written)), tok.Start+uint32(end)))
 					}
 				})

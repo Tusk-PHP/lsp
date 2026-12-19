@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -227,7 +228,7 @@ func TemplateNameArg(index *symbols.Index, arg ast.CallArg, receiverType func(as
 	}
 	if arg.Attribute {
 		return (arg.Index == 0 && arg.Name == "" || arg.Name == "template") &&
-			resolveClass != nil && strings.EqualFold(strings.TrimPrefix(resolveClass(arg.Class), `\`), templateAttribute)
+			resolveClass != nil && token.EqualFold(strings.TrimPrefix(resolveClass(arg.Class), `\`), templateAttribute)
 	}
 	if arg.Index != 0 || arg.Name != "" || arg.Receiver == nil || arg.Static || receiverType == nil {
 		return false

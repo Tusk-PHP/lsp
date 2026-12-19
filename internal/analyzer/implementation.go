@@ -2,6 +2,7 @@ package analyzer
 
 import (
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	sourcectx "github.com/Tusk-PHP/lsp/internal/source"
@@ -106,10 +107,10 @@ func (a *Analyzer) findTraitMemberImplementations(r *resolve.Resolver, sym, trai
 				continue
 			}
 			target := member
-			if !symbols.EqualFold(member.ParentFQN, owner.FQN) {
+			if !token.EqualFold(member.ParentFQN, owner.FQN) {
 				// Not declared by owner: the user takes the trait's body,
 				// which is reported once, at the class that uses the trait.
-				if owner != user || sym.IsAbstract() || !symbols.EqualFold(member.ParentFQN, sym.ParentFQN) {
+				if owner != user || sym.IsAbstract() || !token.EqualFold(member.ParentFQN, sym.ParentFQN) {
 					continue
 				}
 				target = user

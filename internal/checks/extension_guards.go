@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
@@ -28,7 +29,7 @@ func (f *fileSyntax) extensionGuards() extensionGuards {
 func (f *fileSyntax) collectExtensionGuards() *extensionGuards {
 	g := &extensionGuards{}
 	for _, call := range f.references().calls {
-		fn := strings.ToLower(strings.TrimPrefix(f.text(call.name), "\\"))
+		fn := token.FoldName(strings.TrimPrefix(f.text(call.name), "\\"))
 		if !extensionGuardFuncs[fn] || len(call.args.Args) == 0 {
 			continue
 		}
@@ -43,7 +44,7 @@ func (f *fileSyntax) collectExtensionGuards() *extensionGuards {
 			g.constants[strings.TrimPrefix(name, "\\")] = true
 			continue
 		}
-		name = strings.ToLower(strings.TrimPrefix(name, "\\"))
+		name = token.FoldName(strings.TrimPrefix(name, "\\"))
 		if fn == "extension_loaded" {
 			g.extensions = append(g.extensions, name)
 			continue
@@ -67,7 +68,7 @@ func (f *fileSyntax) guardedName(arg ast.Expr, classConst bool) (string, bool) {
 		return name, name != ""
 	}
 	fetch, ok := arg.(*ast.ClassConstFetch)
-	if !classConst || !ok || !strings.EqualFold(f.text(fetch.Name), "class") {
+	if !classConst || !ok || !token.EqualFold(f.text(fetch.Name), "class") {
 		return "", false
 	}
 	class, ok := fetch.Class.(*ast.ConstFetch)
@@ -86,7 +87,7 @@ func (g extensionGuards) covers(name string) bool {
 	if name == "" || (len(g.extensions) == 0 && len(g.names) == 0) {
 		return false
 	}
-	lower := strings.ToLower(name)
+	lower := token.FoldName(name)
 	if g.names[lower] {
 		return true
 	}

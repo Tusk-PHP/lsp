@@ -3,6 +3,7 @@ package laravel
 import (
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
@@ -192,13 +193,13 @@ var relationTypes = map[string]relationCardinality{
 var relationTypesByCall = func() map[string]string {
 	byCall := make(map[string]string, len(relationTypes))
 	for name := range relationTypes {
-		byCall[strings.ToLower(name)] = name
+		byCall[token.FoldName(name)] = name
 	}
 	return byCall
 }()
 
 func RelationTypeCalled(method string) (string, bool) {
-	name, ok := relationTypesByCall[strings.ToLower(method)]
+	name, ok := relationTypesByCall[token.FoldName(method)]
 	return name, ok
 }
 

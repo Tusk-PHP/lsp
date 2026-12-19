@@ -13,6 +13,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/lexer"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
@@ -296,7 +297,7 @@ func (a *Authorization) AbilityFor(name, model string) (Ability, bool) {
 	}
 	if policy := a.policyFor(names, model); policy != "" {
 		for _, ability := range abilities {
-			if strings.EqualFold(ability.Policy, policy) {
+			if token.EqualFold(ability.Policy, policy) {
 				return ability, true
 			}
 		}
@@ -320,7 +321,7 @@ func (a *Authorization) policyFor(names *authNames, model string) string {
 		return ""
 	}
 	model = strings.TrimPrefix(model, `\`)
-	if policy, ok := names.policies[strings.ToLower(model)]; ok {
+	if policy, ok := names.policies[token.FoldName(model)]; ok {
 		return policy
 	}
 	if policy, _ := a.usePolicy(model); policy != "" {
@@ -473,7 +474,7 @@ func (a *Authorization) build(files []authFile, framework frameworkAuth, policyD
 			addAbility(ability)
 		}
 		for _, reg := range file.policies {
-			names.policies[strings.ToLower(reg.model)] = reg.policy
+			names.policies[token.FoldName(reg.model)] = reg.policy
 			policies = append(policies, reg.policy)
 		}
 		for _, m := range file.middleware {
@@ -575,7 +576,7 @@ func isPolicyAbility(m *symbols.Symbol) bool {
 	if m.Kind != symbols.KindMethod || m.IsStatic() || m.Visibility != symbols.VisibilityPublic && m.Visibility != symbols.VisibilityNone {
 		return false
 	}
-	return !strings.HasPrefix(m.Name, "__") && !strings.EqualFold(m.Name, "before") && !strings.EqualFold(m.Name, "after")
+	return !strings.HasPrefix(m.Name, "__") && !token.EqualFold(m.Name, "before") && !token.EqualFold(m.Name, "after")
 }
 
 func sortedKeys[V any](m map[string]V) []string {

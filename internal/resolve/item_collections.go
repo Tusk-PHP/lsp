@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -30,7 +31,7 @@ func (r *Resolver) builtCollection(item, factory, base string) string {
 		if m.Kind != symbols.KindMethod {
 			continue
 		}
-		if m.OwnClassOnly() && !strings.EqualFold(m.ParentFQN, item) {
+		if m.OwnClassOnly() && !token.EqualFold(m.ParentFQN, item) {
 			// Built for its own class only: an ancestor's doesn't count.
 			continue
 		}
@@ -45,11 +46,11 @@ func (r *Resolver) builtCollection(item, factory, base string) string {
 		return ""
 	}
 	class = strings.TrimPrefix(r.qualifyDocName(class, method.ParentFQN, nil), "\\")
-	if strings.EqualFold(class, base) {
+	if token.EqualFold(class, base) {
 		return ""
 	}
 	for _, ancestor := range r.Index.GetInheritanceChain(class) {
-		if strings.EqualFold(ancestor, base) {
+		if token.EqualFold(ancestor, base) {
 			return class
 		}
 	}

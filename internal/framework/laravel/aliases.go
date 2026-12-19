@@ -104,7 +104,7 @@ func (a *Aliases) Load() {
 		if name == "" || target == "" || strings.Contains(name, `\`) {
 			return
 		}
-		byName[strings.ToLower(name)] = alias{name: name, target: target}
+		byName[token.FoldName(name)] = alias{name: name, target: target}
 	}
 	for name, target := range defaultAliases {
 		add(name, target)
@@ -127,7 +127,7 @@ func (a *Aliases) Target(name string) (string, bool) {
 	if m == nil {
 		return "", false
 	}
-	al, ok := (*m)[strings.ToLower(strings.TrimPrefix(name, `\`))]
+	al, ok := (*m)[token.FoldName(strings.TrimPrefix(name, `\`))]
 	return al.target, ok
 }
 
@@ -146,8 +146,8 @@ func (a *Aliases) Generate(fqn string, idx *symbols.Index) (string, string, bool
 	if m == nil {
 		return "", "", false
 	}
-	al, ok := (*m)[strings.ToLower(fqn)]
-	if !ok || strings.EqualFold(al.target, fqn) {
+	al, ok := (*m)[token.FoldName(fqn)]
+	if !ok || token.EqualFold(al.target, fqn) {
 		return "", "", false
 	}
 	target := idx.LookupFold(al.target, func(sym *symbols.Symbol) bool {

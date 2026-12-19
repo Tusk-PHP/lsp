@@ -1,6 +1,7 @@
 package completion
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -33,7 +34,7 @@ func (p *Provider) completeUse(search string, rk nameRanker) []protocol.Completi
 	var items []protocol.CompletionItem
 	_, nsSegs := p.index.SearchByFQNPrefix("")
 	for _, seg := range nsSegs {
-		if search == "" || strings.HasPrefix(strings.ToLower(seg), strings.ToLower(search)) {
+		if search == "" || token.HasPrefixFold(seg, search) {
 			items = append(items, protocol.CompletionItem{
 				Label:    seg,
 				Kind:     protocol.CompletionItemKindModule,
@@ -113,12 +114,12 @@ func (p *Provider) completeNamespacePath(search string, rk nameRanker) []protoco
 		// User is mid-segment: "Illuminate\Fo" → search prefix "Illuminate\" with filter "Fo"
 		if idx := strings.LastIndex(fqnPrefix, "\\"); idx >= 0 {
 			nsPrefix := fqnPrefix[:idx+1] // "Illuminate\"
-			filter := strings.ToLower(fqnPrefix[idx+1:])
+			filter := token.FoldName(fqnPrefix[idx+1:])
 			syms, nsSegs := p.index.SearchByFQNPrefix(nsPrefix)
 
 			// Add matching namespace segments
 			for _, seg := range nsSegs {
-				if filter == "" || strings.HasPrefix(strings.ToLower(seg), filter) {
+				if filter == "" || strings.HasPrefix(token.FoldName(seg), filter) {
 					items = append(items, protocol.CompletionItem{
 						Label:    seg,
 						Kind:     protocol.CompletionItemKindModule,
@@ -129,7 +130,7 @@ func (p *Provider) completeNamespacePath(search string, rk nameRanker) []protoco
 			}
 			// Add matching direct symbols
 			for _, sym := range syms {
-				if filter != "" && !strings.HasPrefix(strings.ToLower(sym.Name), filter) {
+				if filter != "" && !strings.HasPrefix(token.FoldName(sym.Name), filter) {
 					continue
 				}
 				item := protocol.CompletionItem{
@@ -184,7 +185,7 @@ func (p *Provider) completeGlobal(prefix string, rk nameRanker, file *parser.Fil
 	if len(words) > 0 {
 		search = words[len(words)-1]
 	}
-	lsearch := strings.ToLower(search)
+	lsearch := token.FoldName(search)
 	// PHP primitive types — highest priority
 	for _, t := range []string{"string", "int", "float", "bool", "array", "object", "callable", "iterable", "void", "never", "null", "mixed", "self", "static", "true", "false"} {
 		if search == "" || strings.HasPrefix(t, lsearch) {
@@ -271,7 +272,7 @@ func importedConstants(file *parser.FileNode, lsearch string) []parser.UseNode {
 	}
 	var uses []parser.UseNode
 	for _, u := range file.Uses {
-		if u.Kind == "const" && strings.HasPrefix(strings.ToLower(u.Alias), lsearch) {
+		if u.Kind == "const" && strings.HasPrefix(token.FoldName(u.Alias), lsearch) {
 			uses = append(uses, u)
 		}
 	}

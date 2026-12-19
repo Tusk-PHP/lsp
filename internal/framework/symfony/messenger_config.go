@@ -1,10 +1,9 @@
 package symfony
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"regexp"
 	"strings"
-
-	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
 // MessengerConfig is what configuration files say about where messages go,
@@ -39,11 +38,11 @@ func ReadMessengerConfig(content string) (cfg MessengerConfig, ok bool) {
 	cfg.Routed = make(map[string]bool)
 	for _, name := range qualifiedClassPattern.FindAllString(routing, -1) {
 		name = strings.TrimPrefix(strings.ReplaceAll(name, `\\`, `\`), `\`)
-		cfg.Routed[symbols.FoldName(name)] = true
-		cfg.Routed[symbols.FoldName(shortName(name))] = true
+		cfg.Routed[token.FoldName(name)] = true
+		cfg.Routed[token.FoldName(shortName(name))] = true
 	}
 	for _, m := range classConstantPattern.FindAllStringSubmatch(routing, -1) {
-		cfg.Routed[symbols.FoldName(m[1])] = true
+		cfg.Routed[token.FoldName(m[1])] = true
 	}
 	return cfg, true
 }
@@ -63,7 +62,7 @@ func (c *MessengerConfig) Merge(other MessengerConfig) {
 // MayRoute reports whether the routing configuration may send a message of
 // class fqn to a transport, where a handler in another process may take it.
 func (c MessengerConfig) MayRoute(fqn string) bool {
-	return c.RoutesAll || c.Routed[symbols.FoldName(fqn)] || c.Routed[symbols.FoldName(shortName(fqn))]
+	return c.RoutesAll || c.Routed[token.FoldName(fqn)] || c.Routed[token.FoldName(shortName(fqn))]
 }
 
 func shortName(fqn string) string {

@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -8,7 +9,7 @@ import (
 
 // narrowInstanceof is what t becomes where `$x instanceof name` is value.
 func (r *Resolver) narrowInstanceof(t ResolvedType, name string, value bool, file *parser.FileNode) ResolvedType {
-	switch strings.ToLower(name) {
+	switch token.FoldName(name) {
 	case "self", "static", "parent":
 		if value {
 			return ResolvedType{} // which class that is isn't worked out here
@@ -39,7 +40,7 @@ func (r *Resolver) narrowInstanceof(t ResolvedType, name string, value bool, fil
 	narrower := false
 	for _, p := range parts {
 		switch {
-		case p.FQN == "" || strings.EqualFold(p.FQN, "mixed") || strings.EqualFold(p.FQN, "object"):
+		case p.FQN == "" || token.EqualFold(p.FQN, "mixed") || token.EqualFold(p.FQN, "object"):
 			narrower = true
 		case r.typeMatches(p, cls) == matchYes:
 			kept = append(kept, p)

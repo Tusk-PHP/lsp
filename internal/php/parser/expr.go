@@ -270,7 +270,7 @@ func (p *parser) unary() ast.Expr {
 		return &ast.Unary{Op: k, Operand: p.variable(), Span: p.span(start)}
 	case token.IntCast, token.FloatCast, token.StringCast, token.ArrayCast, token.ObjectCast, token.BoolCast, token.UnsetCast:
 		cast := p.next()
-		if p.version >= token.PHP80 && k == token.FloatCast && strings.Contains(strings.ToLower(cast.Text(p.src)), "real") {
+		if p.version >= token.PHP80 && k == token.FloatCast && strings.Contains(token.FoldName(cast.Text(p.src)), "real") {
 			p.errorAt(ast.Span{Start: cast.Start, End: cast.End}, "the (real) cast has been removed, use (float) instead")
 		}
 		return &ast.Cast{Kind: k, Operand: p.exprBP(bpUnary), Span: p.span(start)}
@@ -590,7 +590,7 @@ func (p *parser) keywordStartsNextStatement() bool {
 	t := p.tok()
 	k := t.Kind
 	if k == token.Identifier {
-		k, _ = token.Keyword(strings.ToLower(t.Text(p.src)))
+		k, _ = token.Keyword(token.FoldName(t.Text(p.src)))
 	}
 	if !p.startsStatement(k) {
 		return false

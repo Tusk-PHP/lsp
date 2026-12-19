@@ -1,6 +1,7 @@
 package types
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"slices"
 	"strings"
 )
@@ -59,7 +60,7 @@ func mapClassNames(expr TypeExpr, rename func(string) string, templates []Callab
 }
 
 func isIntRange(expr TypeExpr) bool {
-	return expr.Kind == TypeKindGeneric && strings.EqualFold(expr.Name, "int")
+	return expr.Kind == TypeKindGeneric && token.EqualFold(expr.Name, "int")
 }
 
 func declaresTemplate(templates []CallableTemplate, name string) bool {

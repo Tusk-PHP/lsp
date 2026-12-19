@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/types"
@@ -326,9 +327,9 @@ func resolvedTypeFromDocType(t types.TypeExpr) ResolvedType {
 		}
 		return rt
 	case types.TypeKindLiteral:
-		switch strings.ToLower(t.Literal) {
+		switch token.FoldName(t.Literal) {
 		case "true", "false":
-			return ResolvedType{FQN: "bool", Nullable: t.Nullable, Literal: strings.ToLower(t.Literal)}
+			return ResolvedType{FQN: "bool", Nullable: t.Nullable, Literal: token.FoldName(t.Literal)}
 		case "null":
 			return ResolvedType{Nullable: true}
 		}
@@ -364,9 +365,9 @@ func resolvedTypeFromDocType(t types.TypeExpr) ResolvedType {
 		return rt
 	default:
 		name := t.Name
-		switch strings.ToLower(name) {
+		switch token.FoldName(name) {
 		case "true", "false":
-			return ResolvedType{FQN: "bool", Nullable: t.Nullable, Literal: strings.ToLower(name)}
+			return ResolvedType{FQN: "bool", Nullable: t.Nullable, Literal: token.FoldName(name)}
 		case "null":
 			return ResolvedType{Nullable: true}
 		case "*":

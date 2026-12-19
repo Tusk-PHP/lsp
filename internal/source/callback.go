@@ -102,7 +102,7 @@ func (d *Document) callbackReceiver(tokens []lexer.Token, first, last int) *Call
 			return &Callback{Class: `\` + strings.TrimPrefix(class, `\`)}
 		}
 	}
-	if colons := last - 1; colons > first && tokens[colons].Kind == token.DoubleColon && strings.EqualFold(tokens[last].Text(d.source), "class") {
+	if colons := last - 1; colons > first && tokens[colons].Kind == token.DoubleColon && token.EqualFold(tokens[last].Text(d.source), "class") {
 		if class := d.sourceOf(tokens, first, colons-1); class != "" {
 			return &Callback{Class: class}
 		}

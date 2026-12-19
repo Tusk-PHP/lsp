@@ -77,7 +77,7 @@ func livewireLocationDir(root string, item *ast.ArrayItem, src string) (string, 
 		return "", false
 	}
 	var base string
-	switch strings.ToLower(strings.TrimPrefix(callee.Name.Text(src), `\`)) {
+	switch token.FoldName(strings.TrimPrefix(callee.Name.Text(src), `\`)) {
 	case "resource_path":
 		base = filepath.Join(root, "resources")
 	case "app_path":

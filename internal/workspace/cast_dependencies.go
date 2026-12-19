@@ -2,10 +2,10 @@ package workspace
 
 import (
 	"slices"
-	"strings"
 	"sync"
 
 	"github.com/Tusk-PHP/lsp/internal/models"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -48,7 +48,7 @@ func (d *castDependents) setLocked(uri string, classes []string) {
 	}
 	keys := make([]string, 0, len(classes))
 	for _, class := range classes {
-		key := strings.ToLower(class)
+		key := token.FoldName(class)
 		if slices.Contains(keys, key) {
 			continue
 		}
@@ -82,7 +82,7 @@ func (d *castDependents) of(classes []string, except string) []string {
 	seen := map[string]bool{except: true}
 	var out []string
 	for _, class := range classes {
-		for uri := range d.byClass[strings.ToLower(class)] {
+		for uri := range d.byClass[token.FoldName(class)] {
 			if !seen[uri] {
 				seen[uri] = true
 				out = append(out, uri)

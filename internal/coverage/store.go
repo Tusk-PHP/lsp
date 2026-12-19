@@ -12,6 +12,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 )
 
 // refreshInterval limits how often RefreshAsync looks for a newer report.
@@ -212,7 +214,7 @@ func (s *Store) Method(sourcePath, name string, line int) (method *Method, stale
 	bestDistance := math.MaxInt
 	for i := range file.Methods {
 		m := &file.Methods[i]
-		if !strings.EqualFold(m.Name, name) || m.Executable == 0 {
+		if !token.EqualFold(m.Name, name) || m.Executable == 0 {
 			continue
 		}
 		distance := m.Line - line

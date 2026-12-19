@@ -2,8 +2,8 @@ package container
 
 import (
 	"github.com/Tusk-PHP/lsp/internal/framework/wordpress"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"slices"
-	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -115,7 +115,7 @@ func (ca *ContainerAnalyzer) mayBeContainer(rt resolve.ResolvedType) bool {
 	}
 	for _, part := range rt.Parts() {
 		fqn := part.BaseFQN()
-		switch strings.ToLower(fqn) {
+		switch token.FoldName(fqn) {
 		case "", "mixed", "object":
 			return true
 		}
@@ -151,7 +151,7 @@ func AbstractOf(r *resolve.Resolver, src string, file *parser.FileNode, e ast.Ex
 		return Abstract{Name: value}, value != ""
 	}
 	fetch, ok := e.(*ast.ClassConstFetch)
-	if !ok || !strings.EqualFold(fetch.Name.Bounds().Text(src), "class") {
+	if !ok || !token.EqualFold(fetch.Name.Bounds().Text(src), "class") {
 		return Abstract{}, false
 	}
 	class, ok := fetch.Class.(*ast.ConstFetch)

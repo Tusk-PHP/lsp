@@ -1,8 +1,6 @@
 package lsp
 
 import (
-	"strings"
-
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/php/token"
 )
@@ -57,7 +55,7 @@ func declarationsOf(src string, file *ast.File) []declaration {
 				return true
 			}
 			out = append(out, declaration{kind: declaredMethod, name: n.Name.Span, node: n.Span, static: hasModifier(n.Modifiers, token.Static)})
-			if strings.EqualFold(n.Name.Text(src), "__construct") {
+			if token.EqualFold(n.Name.Text(src), "__construct") {
 				for _, param := range n.Params {
 					if len(param.Modifiers) > 0 {
 						out = appendVariable(out, declaredProperty, param.Var)

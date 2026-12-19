@@ -182,7 +182,7 @@ func (w *ruleWalk) rulesClass(class *ast.ClassDecl) bool {
 		}
 		switch m := m.(type) {
 		case *ast.Method:
-			if m.Body != nil && strings.EqualFold(m.Name.Text(w.src), "rules") {
+			if m.Body != nil && token.EqualFold(m.Name.Text(w.src), "rules") {
 				w.returned(m.Body, func(value ast.Expr) {
 					if rules, ok := value.(*ast.Array); ok {
 						w.rules(rules)
@@ -238,7 +238,7 @@ func (w *ruleWalk) helpers(name *ast.Identifier, members []ast.Member, rulesRead
 	}
 	for _, m := range members {
 		method, ok := m.(*ast.Method)
-		if !ok || method.Body == nil || !w.keep(method.Span) || (rulesRead && strings.EqualFold(method.Name.Text(w.src), "rules")) {
+		if !ok || method.Body == nil || !w.keep(method.Span) || (rulesRead && token.EqualFold(method.Name.Text(w.src), "rules")) {
 			continue
 		}
 		form, ok := w.syn.Helper(class, method.Name.Text(w.src))
@@ -275,7 +275,7 @@ func (w *ruleWalk) methodRulesArg(call *ast.MethodCall) int {
 	if !ok || len(call.Args.Args) == 0 {
 		return -1
 	}
-	return methodRulesPosition(strings.ToLower(name.Text(w.src)), func() string { return w.syn.ExprClass(call.Object) }, w.syn.IsSubtype)
+	return methodRulesPosition(token.FoldName(name.Text(w.src)), func() string { return w.syn.ExprClass(call.Object) }, w.syn.IsSubtype)
 }
 
 // methodRulesPosition is the position of the rules argument of a call to
@@ -323,7 +323,7 @@ func (w *ruleWalk) staticRulesArg(call *ast.StaticCall) int {
 	if !ok || !named {
 		return -1
 	}
-	switch strings.ToLower(name.Text(w.src)) {
+	switch token.FoldName(name.Text(w.src)) {
 	case "make", "validate":
 	default:
 		return -1
@@ -337,7 +337,7 @@ func (w *ruleWalk) staticRulesArg(call *ast.StaticCall) int {
 
 func (w *ruleWalk) functionRulesArg(call *ast.Call) int {
 	callee, ok := call.Callee.(*ast.ConstFetch)
-	if !ok || !strings.EqualFold(strings.TrimPrefix(callee.Name.Text(w.src), `\`), "validator") {
+	if !ok || !token.EqualFold(strings.TrimPrefix(callee.Name.Text(w.src), `\`), "validator") {
 		return -1
 	}
 	return 1

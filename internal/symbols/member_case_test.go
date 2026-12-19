@@ -1,6 +1,7 @@
 package symbols
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"slices"
 	"strings"
 	"testing"
@@ -67,19 +68,19 @@ func TestFoldingIsASCIIOnlyAsInPHP(t *testing.T) {
 	long := strings.Repeat("AbC", 30)
 	var buf [64]byte
 	for s, want := range map[string]string{"MixedCase": "mixedcase", long: strings.Repeat("abc", 30), "ÄtnaSTATE": "Ätnastate", "lower": "lower"} {
-		if got := string(FoldKey(&buf, s)); got != want {
-			t.Errorf("FoldKey(%q) = %q, want %q", s, got, want)
+		if got := string(token.FoldKey(&buf, s)); got != want {
+			t.Errorf("token.FoldKey(%q) = %q, want %q", s, got, want)
 		}
-		if got := FoldName(s); got != want {
-			t.Errorf("FoldName(%q) = %q, want %q", s, got, want)
+		if got := token.FoldName(s); got != want {
+			t.Errorf("token.FoldName(%q) = %q, want %q", s, got, want)
 		}
 	}
 	for _, c := range []struct {
 		a, b string
 		want bool
 	}{{"A", "a", true}, {"Ärea", "ÄREA", true}, {"Ä", "ä", false}, {"Ärea", "ärea", false}, {"area", "areas", false}} {
-		if got := EqualFold(c.a, c.b); got != c.want {
-			t.Errorf("EqualFold(%q, %q) = %v, want %v", c.a, c.b, got, c.want)
+		if got := token.EqualFold(c.a, c.b); got != c.want {
+			t.Errorf("token.EqualFold(%q, %q) = %v, want %v", c.a, c.b, got, c.want)
 		}
 	}
 }

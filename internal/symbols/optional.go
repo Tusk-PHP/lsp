@@ -1,6 +1,9 @@
 package symbols
 
-import "strings"
+import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"strings"
+)
 
 // SetOptionalNamespaces records the namespaces of optional packages the
 // project doesn't have installed (from Composer's "suggest"), as lowercase
@@ -22,7 +25,7 @@ func (idx *Index) IsOptionalClass(fqn string) bool {
 	if len(prefixes) == 0 {
 		return false
 	}
-	lower := FoldName(strings.TrimPrefix(fqn, `\`))
+	lower := token.FoldName(strings.TrimPrefix(fqn, `\`))
 	for _, p := range prefixes {
 		if strings.HasPrefix(lower, p) {
 			return true

@@ -289,7 +289,7 @@ func isReferenceOrGlobalBinding(source string, b *scope.Binding) bool {
 	lineText := lines[line]
 	// Check for global/static keyword on the declaration line.
 	trimmed := strings.TrimSpace(lineText)
-	lower := strings.ToLower(trimmed)
+	lower := token.FoldName(trimmed)
 	if strings.HasPrefix(lower, "global ") || strings.HasPrefix(lower, "static ") {
 		return true
 	}

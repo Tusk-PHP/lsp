@@ -2,6 +2,7 @@ package symfony
 
 import (
 	"cmp"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"slices"
 	"strings"
 	"sync"
@@ -100,20 +101,20 @@ func (h *MessageHandlers) UpdateFile(index *symbols.Index, uri string) {
 		if handler.Message == "" {
 			h.unknown--
 		} else {
-			touched[symbols.FoldName(handler.Message)] = true
+			touched[token.FoldName(handler.Message)] = true
 		}
 	}
 	for _, handler := range found {
 		if handler.Message == "" {
 			h.unknown++
 		} else {
-			touched[symbols.FoldName(handler.Message)] = true
+			touched[token.FoldName(handler.Message)] = true
 		}
 	}
 	for key := range touched {
 		handlers := slices.DeleteFunc(slices.Clone(h.byMessage[key]), func(handler MessageHandler) bool { return handler.URI == uri })
 		for _, handler := range found {
-			if symbols.FoldName(handler.Message) == key {
+			if token.FoldName(handler.Message) == key {
 				handlers = append(handlers, handler)
 			}
 		}
@@ -135,7 +136,7 @@ func (h *MessageHandlers) rebuildLocked() {
 				h.unknown++
 				continue
 			}
-			key := symbols.FoldName(handler.Message)
+			key := token.FoldName(handler.Message)
 			h.byMessage[key] = append(h.byMessage[key], handler)
 		}
 	}
@@ -181,12 +182,12 @@ func (h *MessageHandlers) For(index *symbols.Index, message string, configured [
 	h.mu.RLock()
 	var out []MessageHandler
 	for _, t := range types {
-		out = append(out, h.byMessage[symbols.FoldName(t)]...)
+		out = append(out, h.byMessage[token.FoldName(t)]...)
 	}
 	h.mu.RUnlock()
 	for _, c := range configured {
 		for _, handler := range configuredHandlers(index, c) {
-			if handler.Message != "" && seen[symbols.FoldName(handler.Message)] && !slices.ContainsFunc(out, func(o MessageHandler) bool {
+			if handler.Message != "" && seen[token.FoldName(handler.Message)] && !slices.ContainsFunc(out, func(o MessageHandler) bool {
 				return o.Class == handler.Class && o.Method == handler.Method && o.Message == handler.Message
 			}) {
 				out = append(out, handler)
@@ -200,10 +201,10 @@ func (h *MessageHandlers) For(index *symbols.Index, message string, configured [
 // order Messenger looks for handlers, and the same by folded name.
 func messageTypes(index *symbols.Index, message string) ([]string, map[string]bool) {
 	types := []string{strings.TrimPrefix(message, `\`)}
-	seen := map[string]bool{symbols.FoldName(types[0]): true}
+	seen := map[string]bool{token.FoldName(types[0]): true}
 	for i := 0; i < len(types); i++ {
 		for _, super := range index.DirectSupertypes(types[i]) {
-			if key := symbols.FoldName(super); !seen[key] {
+			if key := token.FoldName(super); !seen[key] {
 				seen[key] = true
 				types = append(types, super)
 			}
@@ -324,14 +325,14 @@ func implementsInterface(index *symbols.Index, cls *symbols.Symbol, fqn string) 
 		return index.IsSubtypeOf(cls.FQN, fqn)
 	}
 	return slices.ContainsFunc(cls.Implements(), func(i string) bool {
-		return symbols.EqualFold(strings.TrimPrefix(i, `\`), fqn)
+		return token.EqualFold(strings.TrimPrefix(i, `\`), fqn)
 	})
 }
 
 func attributesOf(sym *symbols.Symbol, fqn string) []*symbols.Attribute {
 	var out []*symbols.Attribute
 	for i := range sym.Attributes() {
-		if symbols.EqualFold(sym.Attributes()[i].FQN, fqn) {
+		if token.EqualFold(sym.Attributes()[i].FQN, fqn) {
 			out = append(out, &sym.Attributes()[i])
 		}
 	}
@@ -343,7 +344,7 @@ func attributesOf(sym *symbols.Symbol, fqn string) []*symbols.Attribute {
 // told.
 func methodHandlers(cls *symbols.Symbol, method string, attr *symbols.Attribute) []MessageHandler {
 	for _, m := range cls.Children {
-		if m.Kind == symbols.KindMethod && strings.EqualFold(m.Name, method) {
+		if m.Kind == symbols.KindMethod && token.EqualFold(m.Name, method) {
 			return handlersOf(cls, m, attr)
 		}
 	}
@@ -379,7 +380,7 @@ func handlersOf(cls, m *symbols.Symbol, attr *symbols.Attribute) []MessageHandle
 		for _, part := range strings.Split(m.Params[0].Type, "|") {
 			part = strings.TrimPrefix(strings.TrimSpace(part), "?")
 			switch {
-			case strings.ContainsAny(part, "&()"), strings.EqualFold(part, "object"), strings.EqualFold(part, "mixed"):
+			case strings.ContainsAny(part, "&()"), token.EqualFold(part, "object"), token.EqualFold(part, "mixed"):
 				return unknown
 			case part != "" && !symbols.IsPHPBuiltinType(part):
 				messages = append(messages, part)

@@ -1,6 +1,9 @@
 package symbols
 
-import "github.com/Tusk-PHP/lsp/internal/parser"
+import (
+	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
+)
 
 // Visibility is a member's declared visibility, or none when it has none
 // (or isn't a member).
@@ -17,11 +20,11 @@ const (
 // "private", in any case); anything else is VisibilityNone.
 func VisibilityOf(keyword string) Visibility {
 	switch {
-	case EqualFold(keyword, "public"):
+	case token.EqualFold(keyword, "public"):
 		return VisibilityPublic
-	case EqualFold(keyword, "protected"):
+	case token.EqualFold(keyword, "protected"):
 		return VisibilityProtected
-	case EqualFold(keyword, "private"):
+	case token.EqualFold(keyword, "private"):
 		return VisibilityPrivate
 	}
 	return VisibilityNone

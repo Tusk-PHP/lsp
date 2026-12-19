@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
@@ -80,7 +81,7 @@ func (f *fileSyntax) checksVersion(cond ast.Expr) bool {
 			if i := strings.LastIndexByte(name, '\\'); i >= 0 {
 				name = name[i+1:]
 			}
-			found = found || strings.EqualFold(name, "version_compare") || name == "InstalledVersions" || phpVersionConstants[name]
+			found = found || token.EqualFold(name, "version_compare") || name == "InstalledVersions" || phpVersionConstants[name]
 		}
 		return !found
 	})

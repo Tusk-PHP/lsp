@@ -238,7 +238,7 @@ func (l *lexer) word() {
 	}
 	if end < len(src) && src[end] == '\\' && end+1 < len(src) && isLabelStart(src[end+1]) && token.NameQualified.In(l.version) {
 		kind := token.NameQualified
-		if strings.EqualFold(src[start:end], "namespace") {
+		if token.EqualFold(src[start:end], "namespace") {
 			kind = token.NameRelative
 		}
 		l.emit(kind, qualifiedEnd(src, end))
@@ -258,7 +258,7 @@ func (l *lexer) word() {
 		}
 	case token.Private, token.Protected, token.Public:
 		if len(src)-end >= 5 {
-			if set, ok := token.ModifierSet(strings.ToLower(src[start : end+5])); ok && set.In(l.version) {
+			if set, ok := token.ModifierSet(token.FoldName(src[start : end+5])); ok && set.In(l.version) {
 				l.emit(set, end+5)
 				return
 			}
@@ -683,7 +683,7 @@ func (l *lexer) cast() bool {
 	if i == nameStart || i-nameStart > len("integer") {
 		return false
 	}
-	kind, ok := castKinds[strings.ToLower(src[nameStart:i])]
+	kind, ok := castKinds[token.FoldName(src[nameStart:i])]
 	if !ok || !kind.In(l.version) {
 		return false
 	}
@@ -758,7 +758,7 @@ func skipTrivia(src string, i int) int {
 }
 
 func hasPrefixFold(s, prefix string) bool {
-	return len(s) >= len(prefix) && strings.EqualFold(s[:len(prefix)], prefix)
+	return len(s) >= len(prefix) && token.EqualFold(s[:len(prefix)], prefix)
 }
 
 func skipSpaces(src string, i int) int {

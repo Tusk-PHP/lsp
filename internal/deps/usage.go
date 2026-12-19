@@ -25,6 +25,7 @@
 package deps
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -104,7 +105,7 @@ func Usage(idx *symbols.Index, rootPath string) []PackageUsage {
 			}
 			for _, prefix := range p.PSR4Prefixes {
 				prefix = strings.TrimLeft(prefix, "\\")
-				if len(sym.FQN) > len(prefix) && strings.EqualFold(sym.FQN[:len(prefix)], prefix) {
+				if len(sym.FQN) > len(prefix) && token.EqualFold(sym.FQN[:len(prefix)], prefix) {
 					return p.Name
 				}
 			}

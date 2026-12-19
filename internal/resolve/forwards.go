@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -152,7 +153,7 @@ func (r *Resolver) Scopes(rt ResolvedType) []Scope {
 		switch {
 		case conv.Prefix != "" && len(m.Name) > len(conv.Prefix) && strings.HasPrefix(m.Name, conv.Prefix) && isScope(m, conv, true):
 			rest := m.Name[len(conv.Prefix):]
-			name = strings.ToLower(rest[:1]) + rest[1:]
+			name = string(token.LowerASCII(rest[0])) + rest[1:] // lcfirst(), ASCII like PHP
 		case isScope(m, conv, false):
 			name = m.Name
 		}

@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
@@ -49,7 +50,7 @@ func (r *UnhandledMessageRule) Check(file *parser.FileNode, source string, index
 		if !ok || call.Args == nil || len(call.Args.Args) == 0 {
 			return true
 		}
-		if name, ok := call.Name.(*ast.IdentifierExpr); !ok || !strings.EqualFold(name.Bounds().Text(source), "dispatch") {
+		if name, ok := call.Name.(*ast.IdentifierExpr); !ok || !token.EqualFold(name.Bounds().Text(source), "dispatch") {
 			return true
 		}
 		arg := call.Args.Args[0]
@@ -63,7 +64,7 @@ func (r *UnhandledMessageRule) Check(file *parser.FileNode, source string, index
 		}
 		line, col := lines.Position(class.Name.Start)
 		message, ok := classNamed(class.Name.Bounds().Text(source), line, col, file, index)
-		if !ok || symbols.EqualFold(message, envelopeFQN) || !r.onBus(file, call.Object, index) {
+		if !ok || token.EqualFold(message, envelopeFQN) || !r.onBus(file, call.Object, index) {
 			return true
 		}
 		if !r.Handlers.Unhandled(index, message, configured, cfg) {
@@ -88,7 +89,7 @@ func (r *UnhandledMessageRule) onBus(file *parser.FileNode, receiver ast.Expr, i
 		return false
 	}
 	for _, owner := range owners {
-		if !symbols.EqualFold(owner, frameworksymfony.MessageBusFQN) && !index.IsSubtypeOf(owner, frameworksymfony.MessageBusFQN) {
+		if !token.EqualFold(owner, frameworksymfony.MessageBusFQN) && !index.IsSubtypeOf(owner, frameworksymfony.MessageBusFQN) {
 			return false
 		}
 	}

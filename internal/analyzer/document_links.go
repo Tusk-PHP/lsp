@@ -178,7 +178,7 @@ func (e *pathExpr) term() (string, bool) {
 
 func (e *pathExpr) globalName(name string) (string, bool) {
 	switch {
-	case strings.EqualFold(name, "dirname"):
+	case token.EqualFold(name, "dirname"):
 		return e.dirname()
 	case name == "DIRECTORY_SEPARATOR":
 		return string(filepath.Separator), true

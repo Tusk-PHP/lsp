@@ -6,6 +6,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
@@ -74,7 +75,7 @@ func ParseResourceBundle(configuration, extension string, grammars phpparser.Gra
 	ast.Walk(tree, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.New:
-			if b.Alias == "" && n.Args != nil && len(n.Args.Args) > 0 && strings.HasSuffix(strings.ToLower(n.Class.Bounds().Text(configuration)), "treebuilder") {
+			if b.Alias == "" && n.Args != nil && len(n.Args.Args) > 0 && strings.HasSuffix(token.FoldName(n.Class.Bounds().Text(configuration)), "treebuilder") {
 				b.Alias, _ = ast.StringValue(n.Args.Args[0].Value, configuration)
 			}
 		case *ast.MethodCall:
@@ -106,7 +107,7 @@ func registeredApplication(src string, grammars phpparser.GrammarRange) (app, dr
 		if !ok || app != "" || call.Args == nil || len(call.Args.Args) < 2 {
 			return app == ""
 		}
-		if name, ok := call.Name.(*ast.IdentifierExpr); !ok || !strings.EqualFold(name.Text(src), "registerResources") {
+		if name, ok := call.Name.(*ast.IdentifierExpr); !ok || !token.EqualFold(name.Text(src), "registerResources") {
 			return true
 		}
 		app, _ = ast.StringValue(call.Args.Args[0].Value, src)
@@ -160,7 +161,7 @@ func (r *treeReader) chain(outer *ast.MethodCall) {
 		if call.Args != nil {
 			args = call.Args.Args
 		}
-		switch method := strings.ToLower(name.Text(r.src)); {
+		switch method := token.FoldName(name.Text(r.src)); {
 		case method == "children":
 			cur.children = true
 		case method == "end":
@@ -233,11 +234,11 @@ func (r *treeReader) className(value ast.Expr) string {
 	}
 	name, ok := fetch.Name.(*ast.IdentifierExpr)
 	class, isConst := fetch.Class.(*ast.ConstFetch)
-	if !ok || !strings.EqualFold(name.Text(r.src), "class") || !isConst || class.Name == nil {
+	if !ok || !token.EqualFold(name.Text(r.src), "class") || !isConst || class.Name == nil {
 		return ""
 	}
 	written := class.Name.Text(r.src)
-	switch strings.ToLower(written) {
+	switch token.FoldName(written) {
 	case "static", "self", "parent":
 		return ""
 	}

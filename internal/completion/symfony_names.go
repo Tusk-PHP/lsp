@@ -9,14 +9,14 @@ import (
 
 func (p *Provider) completeSymfonyRouteNames(partial, quote string) []protocol.CompletionItem {
 	var items []protocol.CompletionItem
-	lowerPartial := strings.ToLower(partial)
+	lowerPartial := strings.ToLower(partial) // not a PHP name
 	wrap := "'"
 	if quote == `"` {
 		wrap = `"`
 	}
 
 	for _, route := range frameworksymfony.DiscoverRoutes(p.index, p.symfonyBundles) {
-		if lowerPartial != "" && !strings.HasPrefix(strings.ToLower(route.Name), lowerPartial) {
+		if lowerPartial != "" && !strings.HasPrefix(strings.ToLower(route.Name), lowerPartial) { // not a PHP name
 			continue
 		}
 
@@ -46,13 +46,13 @@ func (p *Provider) completeSymfonyRouteNames(partial, quote string) []protocol.C
 // starting with partial.
 func (p *Provider) completeSymfonyCommandNames(partial, quote string) []protocol.CompletionItem {
 	var items []protocol.CompletionItem
-	lowerPartial := strings.ToLower(partial)
+	lowerPartial := strings.ToLower(partial) // not a PHP name
 	wrap := "'"
 	if quote == `"` {
 		wrap = `"`
 	}
 	for _, cmd := range p.symfonyCommands.All() {
-		if lowerPartial != "" && !strings.HasPrefix(strings.ToLower(cmd.Name), lowerPartial) {
+		if lowerPartial != "" && !strings.HasPrefix(strings.ToLower(cmd.Name), lowerPartial) { // not a PHP name
 			continue
 		}
 		insertText := cmd.Name

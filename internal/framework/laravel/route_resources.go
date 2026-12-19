@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 )
 
 type resourceSpec struct {
@@ -253,7 +254,7 @@ func (r *routeReader) flag(args []ast.Expr) bool {
 		return true
 	}
 	c, ok := args[0].(*ast.ConstFetch)
-	return !ok || c.Name == nil || !strings.EqualFold(r.text(c.Name), "false")
+	return !ok || c.Name == nil || !token.EqualFold(r.text(c.Name), "false")
 }
 
 func (r *routeReader) expandResource(spec resourceSpec, resource resourceName, controller ast.Expr, opts resourceOptions, g routeGroup) {

@@ -132,7 +132,7 @@ func (a *Analyzer) resolveSymbolAt(r *resolve.Resolver, ctx *sourcectx.NameConte
 
 func (a *Analyzer) traitAliasIn(classFQN, name string) *symbols.Symbol {
 	for _, member := range a.index.TraitMembers(classFQN) {
-		if member.AliasOf() != nil && strings.EqualFold(member.Name, name) {
+		if member.AliasOf() != nil && token.EqualFold(member.Name, name) {
 			return member
 		}
 	}
@@ -256,7 +256,7 @@ func mayMention(src string, sym *symbols.Symbol) bool {
 		if end > len(src) {
 			return false
 		}
-		if word := src[start:end]; word != name && (!fold || !strings.EqualFold(word, name)) {
+		if word := src[start:end]; word != name && (!fold || !token.EqualFold(word, name)) {
 			continue
 		}
 		if (start == 0 || !continuesName(src[start-1]) && (src[start-1] != '$' || sym.Kind == symbols.KindProperty)) &&

@@ -1,6 +1,7 @@
 package symbols
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -104,10 +105,10 @@ func templateNames(params []TemplateParam) map[string]bool {
 // isPseudoTypeName reports whether a PHPDoc type is a keyword such as
 // array-key, positive-int or list, never a class.
 func isPseudoTypeName(t string) bool {
-	if phpBuiltinTypes[FoldName(t)] {
+	if phpBuiltinTypes[token.FoldName(t)] {
 		return true
 	}
-	switch FoldName(t) {
+	switch token.FoldName(t) {
 	case "list", "scalar", "numeric", "integer", "boolean", "double", "class-string", "$this":
 		return true
 	}

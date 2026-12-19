@@ -1,6 +1,10 @@
 package parser
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/Tusk-PHP/lsp/internal/php/token"
+)
 
 func ResolveImportedName(name, namespace string, uses []UseNode, kind string) string {
 	if name == "" {
@@ -14,7 +18,7 @@ func ResolveImportedName(name, namespace string, uses []UseNode, kind string) st
 	}
 	first, rest, qualified := strings.Cut(name, "\\")
 	for _, u := range uses {
-		if u.Kind != kind || !strings.EqualFold(u.Alias, first) {
+		if u.Kind != kind || !token.EqualFold(u.Alias, first) {
 			continue
 		}
 		if qualified {
@@ -39,7 +43,7 @@ func (ns *NamespaceNode) ResolveClassName(name string) string {
 
 func namespaceRelative(name, namespace string) (string, bool) {
 	const keyword = "namespace"
-	if len(name) <= len(keyword) || !strings.EqualFold(name[:len(keyword)], keyword) {
+	if len(name) <= len(keyword) || !token.EqualFold(name[:len(keyword)], keyword) {
 		return "", false
 	}
 	rest, ok := strings.CutPrefix(strings.TrimLeft(name[len(keyword):], " \t\r\n"), "\\")

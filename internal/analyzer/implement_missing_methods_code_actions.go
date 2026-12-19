@@ -117,12 +117,12 @@ func (a *Analyzer) collectImplementMissingMethods(r *resolve.Resolver, source st
 		if owner := a.index.Lookup(member.ParentFQN); owner != nil && owner.Kind == symbols.KindInterface {
 			continue
 		}
-		implementedConcrete[strings.ToLower(member.Name)] = true
+		implementedConcrete[token.FoldName(member.Name)] = true
 	}
 
 	declaredHere := make(map[string]bool)
 	for _, method := range target.methods {
-		declaredHere[strings.ToLower(method.Name)] = true
+		declaredHere[token.FoldName(method.Name)] = true
 	}
 
 	requirements := make(map[string]implementMissingMethodCandidate)
@@ -131,7 +131,7 @@ func (a *Analyzer) collectImplementMissingMethods(r *resolve.Resolver, source st
 		if member == nil || member.Kind != symbols.KindMethod || member.Name == "" {
 			return
 		}
-		nameKey := strings.ToLower(member.Name)
+		nameKey := token.FoldName(member.Name)
 		if implementedConcrete[nameKey] || declaredHere[nameKey] {
 			return
 		}
@@ -226,12 +226,12 @@ func classNameIn(fqn string, file *parser.FileNode) string {
 		if use.Kind == "function" || use.Kind == "const" {
 			continue
 		}
-		if strings.EqualFold(use.FullName, fqn) {
+		if token.EqualFold(use.FullName, fqn) {
 			return use.Alias
 		}
-		shadowed = shadowed || strings.EqualFold(use.Alias, short)
+		shadowed = shadowed || token.EqualFold(use.Alias, short)
 	}
-	if !shadowed && strings.EqualFold(namespace, file.Namespace) {
+	if !shadowed && token.EqualFold(namespace, file.Namespace) {
 		return short
 	}
 	return "\\" + fqn
@@ -242,7 +242,7 @@ func implementMissingMethodSignatureKey(member *symbols.Symbol) string {
 		return ""
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s|%t|%s|%t|%s", strings.ToLower(member.Name), member.IsStatic(), member.Visibility, member.ReturnsByRef(), member.ReturnType)
+	fmt.Fprintf(&b, "%s|%t|%s|%t|%s", token.FoldName(member.Name), member.IsStatic(), member.Visibility, member.ReturnsByRef(), member.ReturnType)
 	for _, param := range member.Params {
 		fmt.Fprintf(&b, "|%s:%s:%t:%t:%s", param.Name, param.Type, param.IsVariadic, param.IsReference, param.DefaultValue)
 	}
@@ -340,7 +340,7 @@ func nativeTypeSince(expr types.TypeExpr) token.Version {
 	}
 	onlyNullOrFalse := true
 	for _, member := range members {
-		name := strings.ToLower(member.Name + member.Literal)
+		name := token.FoldName(member.Name + member.Literal)
 		onlyNullOrFalse = onlyNullOrFalse && (name == "null" || name == "false")
 		switch {
 		case member.Kind == types.TypeKindIntersection && len(members) > 1, name == "true":
@@ -366,7 +366,7 @@ func nativeTypeDeclaration(expr types.TypeExpr, file *parser.FileNode, self stri
 		}
 		out = expr.Name
 		switch {
-		case self != "" && strings.EqualFold(out, "self"):
+		case self != "" && token.EqualFold(out, "self"):
 			out = classNameIn(self, file)
 		case !symbols.IsPHPBuiltinType(out):
 			out = classNameIn(out, file)
@@ -391,7 +391,7 @@ func nativeTypeDeclaration(expr types.TypeExpr, file *parser.FileNode, self stri
 		}
 		out = expr.Name
 	case types.TypeKindLiteral:
-		switch strings.ToLower(expr.Literal) {
+		switch token.FoldName(expr.Literal) {
 		case "null", "false", "true":
 			out = expr.Literal
 		default:

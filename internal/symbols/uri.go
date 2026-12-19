@@ -2,6 +2,7 @@ package symbols
 
 import (
 	"fmt"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"net/url"
 	"os"
 	"path"
@@ -85,7 +86,7 @@ func uriSlashPath(uri string, windows bool) (string, error) {
 	case u.User != nil:
 		return "", fmt.Errorf("%q is not a file URI: it names a user", uri)
 	}
-	host := FoldName(u.Host)
+	host := token.FoldName(u.Host)
 	switch {
 	case host == "" || host == localHost:
 		return fileURIPath(uri, u.Path, windows)
@@ -143,7 +144,7 @@ func win32Path(p string) (string, error) {
 }
 
 func extendedLengthPath(p, rest string) (string, error) {
-	if len(rest) >= len(uncShare) && EqualFold(rest[:len(uncShare)], uncShare) {
+	if len(rest) >= len(uncShare) && token.EqualFold(rest[:len(uncShare)], uncShare) {
 		unc := uncPrefix + rest[len(uncShare):]
 		if _, _, ok := splitUNC(unc); !ok {
 			return "", fmt.Errorf("%q is an extended-length path that names no share", p)
@@ -183,7 +184,7 @@ func splitUNC(p string) (host, rest string, ok bool) {
 		return "", "", false
 	}
 	host, rest, _ = strings.Cut(after, "/")
-	host = FoldName(host)
+	host = token.FoldName(host)
 	return host, "/" + rest, isUNCHost(host)
 }
 

@@ -3,6 +3,7 @@ package checks
 import (
 	"cmp"
 	"fmt"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"slices"
 	"strings"
 
@@ -81,7 +82,7 @@ func (r *InvalidOverrideRule) Check(file *parser.FileNode, _ string, index *symb
 	var findings []Finding
 	check := func(fqn string, ns *parser.NamespaceNode, methods []parser.MethodNode) {
 		for _, m := range methods {
-			if !hasOverrideAttribute(m.Attributes, ns) || strings.EqualFold(m.Name, "__toString") {
+			if !hasOverrideAttribute(m.Attributes, ns) || token.EqualFold(m.Name, "__toString") {
 				continue
 			}
 			if overrides, known := index.OverridesInherited(fqn, m.Name); known && !overrides {

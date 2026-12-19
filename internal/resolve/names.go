@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -32,7 +33,7 @@ func FunctionNamesIn(name, namespace string, uses []parser.UseNode) []string {
 		return []string{parser.ResolveImportedName(name, namespace, uses, "class")}
 	}
 	for _, u := range uses {
-		if u.Kind == "function" && strings.EqualFold(u.Alias, name) {
+		if u.Kind == "function" && token.EqualFold(u.Alias, name) {
 			return []string{u.FullName}
 		}
 	}
@@ -75,7 +76,7 @@ func (r *Resolver) typedFunction(name string, file *parser.FileNode, ns *parser.
 			return fn
 		}
 		for i := range file.Functions {
-			if strings.EqualFold(file.Functions[i].FullName, fqn) {
+			if token.EqualFold(file.Functions[i].FullName, fqn) {
 				return symbols.FunctionSymbol("", &file.Functions[i])
 			}
 		}

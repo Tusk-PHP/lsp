@@ -1,40 +1,8 @@
 package symbols
 
 import (
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"path/filepath"
-	"strings"
 	"testing"
 )
-
-func TestNamesFoldWithTheASCIIHelpersOnly(t *testing.T) {
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	fset := token.NewFileSet()
-	for _, name := range files {
-		if strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		f, err := parser.ParseFile(fset, name, nil, 0)
-		if err != nil {
-			t.Fatalf("parsing %s: %v", name, err)
-		}
-		ast.Inspect(f, func(n ast.Node) bool {
-			sel, ok := n.(*ast.SelectorExpr)
-			if !ok {
-				return true
-			}
-			if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "strings" && (sel.Sel.Name == "ToLower" || sel.Sel.Name == "EqualFold") {
-				t.Errorf("%s: strings.%s folds Unicode case; PHP names fold ASCII only (FoldName, FoldKey, EqualFold)", fset.Position(sel.Pos()), sel.Sel.Name)
-			}
-			return true
-		})
-	}
-}
 
 func TestMayNarrowFoldsASCIICaseOnly(t *testing.T) {
 	idx := NewIndex()

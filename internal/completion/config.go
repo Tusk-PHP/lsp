@@ -31,13 +31,13 @@ func (p *Provider) completeConfigKeys(configPath, partial, quote string) []proto
 	}
 
 	var items []protocol.CompletionItem
-	lpartial := strings.ToLower(partial)
+	lpartial := strings.ToLower(partial) // not a PHP name
 
 	for _, k := range keys {
 		if k.Key == "" {
 			continue
 		}
-		if lpartial != "" && !strings.HasPrefix(strings.ToLower(k.Key), lpartial) {
+		if lpartial != "" && !strings.HasPrefix(strings.ToLower(k.Key), lpartial) { // not a PHP name
 			continue
 		}
 

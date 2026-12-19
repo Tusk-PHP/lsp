@@ -252,7 +252,7 @@ func (r routeReader) attributes(groups []*ast.AttributeGroup) []routeAttribute {
 			}
 			line, col := r.lines.Position(attr.Name.Bounds().Start)
 			name := r.file.NamespaceAt(line, col).ResolveClassName(attr.Name.Bounds().Text(r.src))
-			if !slices.ContainsFunc(routeAttributeFQNs, func(fqn string) bool { return strings.EqualFold(name, fqn) }) {
+			if !slices.ContainsFunc(routeAttributeFQNs, func(fqn string) bool { return token.EqualFold(name, fqn) }) {
 				continue
 			}
 			route := routeAttribute{AttrRange: r.rangeOf(group.Span)}

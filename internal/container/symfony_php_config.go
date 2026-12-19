@@ -80,7 +80,7 @@ func (c configCalls) serviceCall(path string, call configCall, parameterBags map
 	if len(call.args) > 1 {
 		target = c.serviceName(call.args[1].Value)
 	}
-	alias := strings.EqualFold(call.method, "alias")
+	alias := token.EqualFold(call.method, "alias")
 	if alias && target == "" {
 		return serviceDefinition{}, false
 	}
@@ -99,7 +99,7 @@ func (c configCalls) returnedArray() (*ast.Array, bool) {
 		return nil, false
 	}
 	if call, isCall := value.(*ast.StaticCall); isCall && call.Class != nil && call.Name != nil &&
-		strings.EqualFold(lastSegment(c.text(call.Class)), "App") && strings.EqualFold(c.text(call.Name), "config") {
+		token.EqualFold(lastSegment(c.text(call.Class)), "App") && token.EqualFold(c.text(call.Name), "config") {
 		value = c.argument(call.Args, "config", 0)
 	}
 	array, ok := value.(*ast.Array)
@@ -256,7 +256,7 @@ func (c configCalls) serviceReference(e ast.Expr) (string, bool) {
 	if !ok || name.Name == nil {
 		return "", false
 	}
-	switch strings.ToLower(lastSegment(c.text(name.Name))) {
+	switch token.FoldName(lastSegment(c.text(name.Name))) {
 	case "service", "ref":
 		target := c.serviceName(c.argument(call.Args, "serviceId", 0))
 		return target, target != ""
@@ -270,7 +270,7 @@ func (c configCalls) boolValue(e ast.Expr) int {
 	if !ok || fetch.Name == nil {
 		return 0
 	}
-	switch strings.ToLower(lastSegment(c.text(fetch.Name))) {
+	switch token.FoldName(lastSegment(c.text(fetch.Name))) {
 	case "true":
 		return 1
 	case "false":
@@ -411,7 +411,7 @@ func (c configCalls) envTest(e ast.Expr) (envTest, bool) {
 // inArrayEnvTest reads in_array($container->env(), ['dev', 'test']).
 func (c configCalls) inArrayEnvTest(call *ast.Call) (envTest, bool) {
 	name, ok := call.Callee.(*ast.ConstFetch)
-	if !ok || name.Name == nil || !strings.EqualFold(lastSegment(c.text(name.Name)), "in_array") {
+	if !ok || name.Name == nil || !token.EqualFold(lastSegment(c.text(name.Name)), "in_array") {
 		return envTest{}, false
 	}
 	if !c.isEnvCall(c.argument(call.Args, "needle", 0)) {
@@ -449,7 +449,7 @@ func (c configCalls) isEnvCall(e ast.Expr) bool {
 		return false
 	}
 	name, ok := call.Name.(*ast.IdentifierExpr)
-	return ok && strings.EqualFold(c.text(name), "env")
+	return ok && token.EqualFold(c.text(name), "env")
 }
 
 func (c configCalls) readsEnv(e ast.Expr) bool {
