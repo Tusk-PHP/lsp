@@ -78,22 +78,31 @@ func filamentModel(idx *symbols.Index, class string) string {
 	}
 	switch {
 	case idx.IsSubtypeOf(class, filamentResource):
-		return staticClassProperty(idx, class, "$model")
+		return resourceModel(idx, class)
 	case idx.IsSubtypeOf(class, filamentRelationManager):
 		relationship, ok := parser.StringLiteral(staticPropertyValue(idx, class, "$relationship"))
 		if !ok || relationship == "" {
 			return ""
 		}
-		if owner := filamentModel(idx, resourceAbove(idx, class)); owner != "" {
+		if owner := resourceModel(idx, resourceAbove(idx, class)); owner != "" {
 			return RelatedModel(idx, owner, relationship)
 		}
 		return ""
 	case idx.IsSubtypeOf(class, filamentResourcePage):
-		if resource := staticClassProperty(idx, class, "$resource"); resource != "" {
-			return filamentModel(idx, resource)
+		if model := resourceModel(idx, staticClassProperty(idx, class, "$resource")); model != "" {
+			return model
 		}
 	}
-	return filamentModel(idx, resourceAbove(idx, class))
+	return resourceModel(idx, resourceAbove(idx, class))
+}
+
+// resourceModel is the $model of resource, or "" when resource isn't a
+// Filament resource.
+func resourceModel(idx *symbols.Index, resource string) string {
+	if resource == "" || !idx.IsSubtypeOf(resource, filamentResource) {
+		return ""
+	}
+	return staticClassProperty(idx, resource, "$model")
 }
 
 // resourceAbove is the resource class sits under: the one resource in the

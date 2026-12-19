@@ -172,3 +172,25 @@ function f(Other $o) { $o->each(fn ($record, $get) => $record); }`
 		}
 	}
 }
+
+// Pages whose $resource name each other, or a page rather than a resource,
+// lead nowhere: no type, and no endless lookup.
+func TestFilamentPagesNamingEachOtherLeadNowhere(t *testing.T) {
+	const pages = `<?php
+namespace App\Filament\Pages;
+use Filament\Tables\Columns\TextColumn;
+class A extends \Filament\Resources\Pages\Page {
+    protected static string $resource = B::class;
+    public function table() { TextColumn::make('x')->getStateUsing(fn ($record) => $record); }
+}
+class B extends \Filament\Resources\Pages\Page {
+    protected static string $resource = A::class;
+}`
+	e, _ := filamentProject(t, map[string]string{
+		"vendor/filament/Page.php":     "<?php\nnamespace Filament\\Resources\\Pages;\nabstract class Page extends \\Livewire\\Component {}\n",
+		"app/Filament/Pages/Pages.php": pages,
+	})
+	if got := closureParamType(t, e, pages, "getStateUsing", "$record"); got != "" {
+		t.Errorf("$record = %q", got)
+	}
+}
