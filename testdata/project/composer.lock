@@ -1,0 +1,31 @@
+{
+    "_readme": [
+        "Fixture lock file for the testdata/project workspace."
+    ],
+    "content-hash": "00000000000000000000000000000000",
+    "packages": [
+        {
+            "name": "monolog/monolog",
+            "version": "3.5.0",
+            "require": {
+                "php": ">=8.1"
+            },
+            "autoload": {
+                "psr-4": {
+                    "Monolog\\": "src/Monolog/"
+                }
+            },
+            "type": "library",
+            "license": [
+                "MIT"
+            ],
+            "description": "Sends your logs to files, sockets, inboxes, databases and various web services"
+        }
+    ],
+    "packages-dev": [],
+    "platform": {
+        "php": "^8.2"
+    },
+    "platform-dev": {},
+    "plugin-api-version": "2.6.0"
+}

@@ -20,6 +20,13 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
+// vendorURI returns the file URI of rel under root. Packages without an
+// install path in installed.json live at vendor/<name>, so vendor/used's
+// files sit under vendor/vendor/used.
+func vendorURI(root, rel string) string {
+	return symbols.PathToURI(filepath.Join(root, filepath.FromSlash(rel)))
+}
+
 // mustMarshal marshals v to a JSON string or fails the test.
 func mustMarshal(t *testing.T, v interface{}) string {
 	t.Helper()
@@ -83,11 +90,11 @@ func buildUsageTestRoot(t *testing.T) string {
 //   - UnusedPkg\Ghost (vendor/unused): present in index but never referenced
 //   - PartialPkg\Alpha (vendor/partial): referenced
 //   - PartialPkg\Beta (vendor/partial): NOT referenced (partial usage)
-func buildUsageTestIndex() *symbols.Index {
+func buildUsageTestIndex(root string) *symbols.Index {
 	idx := symbols.NewIndex()
 
 	// First-party class with references into vendor packages.
-	idx.IndexFileWithSource("file:///src/Service.php", `<?php
+	idx.IndexFileWithSource(vendorURI(root, "src/Service.php"), `<?php
 namespace App;
 
 use UsedPkg\Client;
@@ -100,23 +107,23 @@ class Service {
 `, symbols.SourceProject)
 
 	// vendor/used — one class, fully referenced.
-	idx.IndexFileWithSource("file:///vendor/used/Client.php", `<?php
+	idx.IndexFileWithSource(vendorURI(root, "vendor/vendor/used/Client.php"), `<?php
 namespace UsedPkg;
 class Client {}
 `, symbols.SourceVendor)
 
 	// vendor/unused — one class, never referenced by first-party code.
-	idx.IndexFileWithSource("file:///vendor/unused/Ghost.php", `<?php
+	idx.IndexFileWithSource(vendorURI(root, "vendor/vendor/unused/Ghost.php"), `<?php
 namespace UnusedPkg;
 class Ghost {}
 `, symbols.SourceVendor)
 
 	// vendor/partial — two classes; Alpha is referenced, Beta is not.
-	idx.IndexFileWithSource("file:///vendor/partial/Alpha.php", `<?php
+	idx.IndexFileWithSource(vendorURI(root, "vendor/vendor/partial/Alpha.php"), `<?php
 namespace PartialPkg;
 class Alpha {}
 `, symbols.SourceVendor)
-	idx.IndexFileWithSource("file:///vendor/partial/Beta.php", `<?php
+	idx.IndexFileWithSource(vendorURI(root, "vendor/vendor/partial/Beta.php"), `<?php
 namespace PartialPkg;
 class Beta {}
 `, symbols.SourceVendor)
@@ -189,7 +196,7 @@ func TestUsage_DivisionByZeroSafe(t *testing.T) {
 // (one exposed class, fully referenced → 100%).
 func TestUsage_UsedPackage(t *testing.T) {
 	root := buildUsageTestRoot(t)
-	idx := buildUsageTestIndex()
+	idx := buildUsageTestIndex(root)
 
 	result := Usage(idx, root)
 
@@ -215,7 +222,7 @@ func TestUsage_UsedPackage(t *testing.T) {
 // TouchedClasses=0 and Percent=0.
 func TestUsage_UnusedPackage(t *testing.T) {
 	root := buildUsageTestRoot(t)
-	idx := buildUsageTestIndex()
+	idx := buildUsageTestIndex(root)
 
 	result := Usage(idx, root)
 
@@ -241,7 +248,7 @@ func TestUsage_UnusedPackage(t *testing.T) {
 // 2 classes, 1 is referenced → 50%.
 func TestUsage_PartialPackage(t *testing.T) {
 	root := buildUsageTestRoot(t)
-	idx := buildUsageTestIndex()
+	idx := buildUsageTestIndex(root)
 
 	result := Usage(idx, root)
 
@@ -268,7 +275,7 @@ func TestUsage_PartialPackage(t *testing.T) {
 // name ascending.
 func TestUsage_SortedOutput(t *testing.T) {
 	root := buildUsageTestRoot(t)
-	idx := buildUsageTestIndex()
+	idx := buildUsageTestIndex(root)
 
 	result := Usage(idx, root)
 
@@ -284,7 +291,7 @@ func TestUsage_SortedOutput(t *testing.T) {
 // output even when some have zero usage.
 func TestUsage_AllPackagesPresent(t *testing.T) {
 	root := buildUsageTestRoot(t)
-	idx := buildUsageTestIndex()
+	idx := buildUsageTestIndex(root)
 
 	result := Usage(idx, root)
 
@@ -324,7 +331,7 @@ func TestUsage_DistinctFQNAcrossPrefixes(t *testing.T) {
 
 	idx := symbols.NewIndex()
 	// Index one class that matches the shorter prefix.
-	idx.IndexFileWithSource("file:///vendor/multi/Foo.php", `<?php
+	idx.IndexFileWithSource(vendorURI(root, "vendor/vendor/multi/Foo.php"), `<?php
 namespace Multi;
 class Foo {}
 `, symbols.SourceVendor)
@@ -369,20 +376,148 @@ func TestUsage_NoPSR4PackageOmitted(t *testing.T) {
 	}
 }
 
-// TestUsage_Float64DistinctSymbols verifies that Meta["distinctSymbols"] stored
-// as float64 (as it would be after JSON decode) is handled without panic.
-func TestUsage_Float64DistinctSymbols(t *testing.T) {
-	// This test exercises the defensive float64 branch in Usage by calling
-	// BuildReferences indirectly via the live index path, but since we cannot
-	// inject Meta directly through the public API we validate that Usage returns
-	// a coherent (non-panicking) result even for the index paths that may
-	// produce zero-count Meta values.
-	root := buildUsageTestRoot(t)
-	idx := buildUsageTestIndex()
+// TestUsage_ExposedCountsNestedNamespaces verifies that the denominator counts
+// every class-like under a package's PSR-4 prefix, including those in
+// sub-namespaces, and none from a sibling namespace that merely shares the
+// prefix's leading characters.
+func TestUsage_ExposedCountsNestedNamespaces(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "vendor", "composer", "installed.json"),
+		mustMarshal(t, map[string]interface{}{
+			"packages": []map[string]interface{}{
+				{
+					"name":     "vendor/deep",
+					"version":  "1.0.0",
+					"autoload": map[string]interface{}{"psr-4": map[string]interface{}{"Deep\\": "src/"}},
+				},
+			},
+		}),
+	)
 
-	// Must not panic.
+	idx := symbols.NewIndex()
+	idx.IndexFileWithSource(vendorURI(root, "src/Service.php"), `<?php
+namespace App;
+use Deep\Support\Str;
+class Service { public function run(Str $s): void {} }
+`, symbols.SourceProject)
+	idx.IndexFileWithSource(vendorURI(root, "vendor/vendor/deep/src/Root.php"), `<?php
+namespace Deep;
+class Root {}
+`, symbols.SourceVendor)
+	idx.IndexFileWithSource(vendorURI(root, "vendor/vendor/deep/src/Support/Str.php"), `<?php
+namespace Deep\Support;
+class Str {}
+interface Stringable {}
+trait Macroable {}
+enum Mode { case On; }
+function helper() {}
+`, symbols.SourceVendor)
+	idx.IndexFileWithSource(vendorURI(root, "vendor/vendor/deep/src/Support/Deeper/Arr.php"), `<?php
+namespace Deep\Support\Deeper;
+final class Arr {}
+`, symbols.SourceVendor)
+	idx.IndexFileWithSource(vendorURI(root, "vendor/other/Deeper.php"), `<?php
+namespace DeepOther;
+class NotOurs {}
+`, symbols.SourceVendor)
+
+	u := findUsage(Usage(idx, root), "vendor/deep")
+	if u == nil {
+		t.Fatal("expected PackageUsage for vendor/deep")
+	}
+	// Root, Str, Stringable, Macroable, Mode and Arr; not the function, not DeepOther\NotOurs.
+	if u.ExposedClasses != 6 {
+		t.Errorf("ExposedClasses = %d, want 6", u.ExposedClasses)
+	}
+	if u.TouchedClasses != 1 {
+		t.Errorf("TouchedClasses = %d, want 1", u.TouchedClasses)
+	}
+}
+
+// TestUsage_OnlyFirstPartyReferencesCount verifies that a class one vendor
+// package references from another doesn't count as touched, and that a nested
+// PSR-4 prefix owned by another package isn't counted in the outer package,
+// and that packages sharing a prefix each count only their own files.
+func TestUsage_OnlyFirstPartyReferencesCount(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "vendor", "composer", "installed.json"),
+		mustMarshal(t, map[string]interface{}{
+			"packages": []map[string]interface{}{
+				{"name": "vendor/outer", "autoload": map[string]interface{}{"psr-4": map[string]interface{}{"Outer\\": "src/"}}},
+				{"name": "vendor/inner", "autoload": map[string]interface{}{"psr-4": map[string]interface{}{"Outer\\Inner\\": "src/"}}},
+				{"name": "vendor/lib", "autoload": map[string]interface{}{"psr-4": map[string]interface{}{"Lib\\": "src/"}}},
+				// Same prefix as vendor/lib, as Filament's plugins share Filament\.
+				{"name": "vendor/plugin", "autoload": map[string]interface{}{"psr-4": map[string]interface{}{"Lib\\": "src/"}}},
+			},
+		}),
+	)
+
+	idx := symbols.NewIndex()
+	idx.IndexFileWithSource(vendorURI(root, "src/Service.php"), `<?php
+namespace App;
+use Outer\Front;
+class Service { public function run(Front $f): void {} }
+`, symbols.SourceProject)
+	idx.IndexFileWithSource(vendorURI(root, "vendor/vendor/outer/src/Front.php"), `<?php
+namespace Outer;
+use Lib\Helper;
+class Front { public function help(Helper $h): void {} }
+`, symbols.SourceVendor)
+	idx.IndexFileWithSource(vendorURI(root, "vendor/vendor/inner/src/Thing.php"), `<?php
+namespace Outer\Inner;
+class Thing {}
+class Other {}
+`, symbols.SourceVendor)
+	idx.IndexFileWithSource(vendorURI(root, "vendor/vendor/lib/src/Helper.php"), `<?php
+namespace Lib;
+class Helper {}
+`, symbols.SourceVendor)
+
+	// Outside every package's folder, though under vendor/lib's prefix.
+	idx.IndexFileWithSource(vendorURI(root, "vendor/stray/Stray.php"), `<?php
+namespace Lib;
+class Stray {}
+`, symbols.SourceVendor)
+	// In vendor/lib's folder but outside its PSR-4 prefix, and referenced.
+	idx.IndexFileWithSource(vendorURI(root, "vendor/vendor/lib/extra/Loose.php"), `<?php
+namespace Loose;
+class Loose {}
+`, symbols.SourceVendor)
+	idx.IndexFileWithSource(vendorURI(root, "src/Uses.php"), `<?php
+namespace App;
+class Uses { public function a(\Loose\Loose $l, \Lib\Stray $s, \Missing\Thing $m): void {} }
+`, symbols.SourceProject)
+	idx.IndexFileWithSource(vendorURI(root, "vendor/vendor/plugin/src/Plugin.php"), `<?php
+namespace Lib;
+class Plugin {}
+class Extra {}
+`, symbols.SourceVendor)
+
 	result := Usage(idx, root)
-	if result == nil {
-		t.Fatal("Usage must return non-nil slice")
+	for _, tc := range []struct {
+		pkg              string
+		touched, exposed int
+	}{
+		{"vendor/outer", 1, 1},
+		{"vendor/inner", 0, 2},
+		{"vendor/lib", 0, 1},
+		{"vendor/plugin", 0, 2},
+	} {
+		u := findUsage(result, tc.pkg)
+		if u == nil {
+			t.Fatalf("expected PackageUsage for %s", tc.pkg)
+		}
+		if u.TouchedClasses != tc.touched || u.ExposedClasses != tc.exposed {
+			t.Errorf("%s: touched/exposed = %d/%d, want %d/%d",
+				tc.pkg, u.TouchedClasses, u.ExposedClasses, tc.touched, tc.exposed)
+		}
+	}
+}
+
+// TestUsage_NoInstalledPackages returns an empty slice when vendor/composer
+// has no installed.json.
+func TestUsage_NoInstalledPackages(t *testing.T) {
+	if got := Usage(symbols.NewIndex(), t.TempDir()); got == nil || len(got) != 0 {
+		t.Errorf("Usage without installed.json = %v, want an empty slice", got)
 	}
 }

@@ -5,15 +5,17 @@
 //
 // # Approximation caveat
 //
-// Results are briefing-grade, not exhaustive. Two fundamental limits apply:
+// Results are briefing-grade, not exhaustive. Three limits apply:
 //
-//  1. The LSP symbol index is populated on-demand (vendor symbols are indexed
-//     lazily as files are opened or referenced). ExposedClasses counts only
-//     the symbols that happen to be present in the index at call time; it may
-//     under-count a package's true public surface. This is the L31 approximation
-//     documented in CURRENT_ISSUES.md.
+//  1. Only classes, interfaces, traits and enums under a package's PSR-4
+//     autoload prefixes are counted. Classes a package loads through
+//     `classmap` or `files` autoloading are not part of its surface here.
 //
-//  2. No code is executed. Dynamic usage patterns — service containers, runtime
+//  2. A class counts as touched when first-party code names it in a type:
+//     a signature, a property, extends or implements. `new`, static calls and
+//     facades don't count.
+//
+//  3. No code is executed. Dynamic usage patterns — service containers, runtime
 //     class-string references, facade aliases, auto-discovered bundles — are
 //     invisible to static analysis. Use the unuseddeps package for framework-aware
 //     unused-candidate detection.
@@ -23,7 +25,9 @@
 package deps
 
 import (
+	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/graph"
@@ -39,14 +43,13 @@ type PackageUsage struct {
 	// Version is the installed version string, e.g. "3.7.0".
 	Version string `json:"version"`
 
-	// TouchedClasses is the numerator: the number of distinct vendor class FQNs
-	// from this package that were reached by at least one first-party reference
-	// edge in the dependency-boundary reference graph.
+	// TouchedClasses is the numerator: the number of distinct class-likes from
+	// this package that first-party code references.
 	TouchedClasses int `json:"touchedClasses"`
 
-	// ExposedClasses is the denominator: the number of distinct KindClass symbols
-	// found under this package's PSR-4 prefixes in the symbol index. Due to
-	// lazy/on-demand vendor indexing, this may under-count the true surface.
+	// ExposedClasses is the denominator: the number of distinct classes,
+	// interfaces, traits and enums the package declares under its PSR-4
+	// prefixes, at any namespace depth.
 	ExposedClasses int `json:"exposedClasses"`
 
 	// Percent is TouchedClasses/ExposedClasses expressed as a value in [0, 100].
@@ -70,131 +73,97 @@ func Usage(idx *symbols.Index, rootPath string) []PackageUsage {
 		return []PackageUsage{}
 	}
 
-	// ── Numerator pass ────────────────────────────────────────────────────────
-	//
-	// Build a dependency-boundary reference graph. Each vendor package is
-	// collapsed into a single "dependency-boundary" node whose Meta carries:
-	//   "package"         – composer package name (string)
-	//   "version"         – installed version (string, may be absent)
-	//   "distinctSymbols" – number of distinct vendor FQNs collapsed into it (int)
-	//   "edgeCount"       – number of distinct first-party source nodes (int)
-	//
-	// A boundary node is "touched" when it appears as the To target of at least
-	// one edge (i.e. some first-party symbol references something in the package).
-	pkgResolver := composer.NewPackageResolver(rootPath)
-	g := graph.BuildReferences(idx, graph.Options{
-		Deps:     graph.DepsBoundary,
-		Packages: pkgResolver,
-	})
-
-	// Build the set of boundary node IDs that are edge targets.
-	reachedTo := make(map[string]struct{}, len(g.Edges))
-	for _, e := range g.Edges {
-		reachedTo[e.To] = struct{}{}
-	}
-
-	// Extract TouchedClasses (distinctSymbols) per composer package name.
-	// Meta["distinctSymbols"] is stored as a Go int by graph/deps.go (it is the
-	// result of len(...), which is int). When the graph is round-tripped through
-	// JSON encoding/decoding the value would be float64; we support both forms
-	// defensively so callers that deserialise a cached graph are not broken.
-	touchedByPkg := make(map[string]int)
-	for _, n := range g.Nodes {
-		if n.Kind != "dependency-boundary" {
-			continue
-		}
-		pkg, _ := n.Meta["package"].(string)
-		if pkg == "" {
-			continue
-		}
-		if _, reached := reachedTo[n.ID]; !reached {
-			// Not reached by any edge — TouchedClasses stays 0 for this package.
-			continue
-		}
-		// Defensively accept both int (live graph) and float64 (JSON-decoded).
-		var ds int
-		switch v := n.Meta["distinctSymbols"].(type) {
-		case int:
-			ds = v
-		case float64:
-			ds = int(v)
-		}
-		touchedByPkg[pkg] += ds
-	}
-
-	// ── Denominator pass ──────────────────────────────────────────────────────
-	//
-	// For each installed package, count distinct KindClass FQNs found under its
-	// PSR-4 prefixes in the current index. We dedupe FQNs across prefixes within
-	// the same package (a class could match multiple prefixes in theory).
 	installedPkgs := composer.InstalledPackages(rootPath)
 	if len(installedPkgs) == 0 {
 		return []PackageUsage{}
 	}
-
-	type pkgMeta struct {
-		version        string
-		hasPSR4        bool
-		exposedClasses int
+	// Each vendor class-like belongs to the package whose install directory
+	// holds its file. Several packages can share a PSR-4 prefix (Filament's
+	// plugins all declare Filament\\), so the namespace alone can't tell.
+	// Within its package, a class-like counts only under the package's PSR-4
+	// prefixes: its autoloaded surface.
+	byDir := make([]*composer.Package, 0, len(installedPkgs))
+	for i := range installedPkgs {
+		if installedPkgs[i].Dir != "" && len(installedPkgs[i].PSR4Prefixes) > 0 {
+			byDir = append(byDir, &installedPkgs[i])
+		}
 	}
-	metaByPkg := make(map[string]*pkgMeta, len(installedPkgs))
+	// Longest directory first, so a package nested in another's folder wins.
+	sort.Slice(byDir, func(i, j int) bool { return len(byDir[i].Dir) > len(byDir[j].Dir) })
+	packageOf := func(sym *symbols.Symbol) string {
+		if sym == nil || sym.Source != symbols.SourceVendor || !sym.IsClassLike() {
+			return ""
+		}
+		path, err := symbols.URIToPath(sym.URI)
+		if err != nil {
+			return ""
+		}
+		for _, p := range byDir {
+			if !strings.HasPrefix(path, p.Dir+string(filepath.Separator)) {
+				continue
+			}
+			for _, prefix := range p.PSR4Prefixes {
+				prefix = strings.TrimLeft(prefix, "\\")
+				if len(sym.FQN) > len(prefix) && strings.EqualFold(sym.FQN[:len(prefix)], prefix) {
+					return p.Name
+				}
+			}
+			return ""
+		}
+		return ""
+	}
 
-	for _, p := range installedPkgs {
-		if len(p.PSR4Prefixes) == 0 {
+	// ── Numerator ─────────────────────────────────────────────────────────────
+	//
+	// Distinct vendor class-likes that a first-party class-like references.
+	// References between vendor packages don't count.
+	g := graph.BuildReferences(idx, graph.Options{Deps: graph.DepsFull})
+	touched := make(map[string]map[string]struct{})
+	for _, e := range g.Edges {
+		from := idx.Lookup(e.From)
+		if from == nil || from.Source == symbols.SourceVendor || from.Source == symbols.SourceBuiltin {
 			continue
 		}
-		m := &pkgMeta{version: p.Version, hasPSR4: true}
-		metaByPkg[p.Name] = m
+		to := idx.Lookup(e.To)
+		pkg := packageOf(to)
+		if pkg == "" {
+			continue
+		}
+		if touched[pkg] == nil {
+			touched[pkg] = make(map[string]struct{})
+		}
+		touched[pkg][to.FQN] = struct{}{}
+	}
 
-		// Collect distinct KindClass FQNs across all PSR-4 prefixes for this package.
-		seen := make(map[string]struct{})
+	// ── Denominator ───────────────────────────────────────────────────────────
+	//
+	// Every class-like of the package under its PSR-4 prefixes, at any depth.
+	result := make([]PackageUsage, 0, len(installedPkgs))
+	for _, p := range installedPkgs {
+		if len(p.PSR4Prefixes) == 0 {
+			// No class surface to compute a percentage over (platform
+			// pseudo-packages, files-only packages).
+			continue
+		}
+		exposed := make(map[string]struct{})
 		for _, prefix := range p.PSR4Prefixes {
-			syms, _ := idx.SearchByFQNPrefix(prefix)
-			for _, sym := range syms {
-				if sym.Kind != symbols.KindClass {
-					continue
-				}
-				if _, already := seen[sym.FQN]; !already {
-					seen[sym.FQN] = struct{}{}
-					m.exposedClasses++
+			for _, sym := range idx.SymbolsWithFQNPrefix(strings.TrimLeft(prefix, "\\")) {
+				if packageOf(sym) == p.Name {
+					exposed[sym.FQN] = struct{}{}
 				}
 			}
 		}
-	}
 
-	// ── Assemble result ───────────────────────────────────────────────────────
-	//
-	// Emit one PackageUsage per package that has a PSR-4 surface. Packages with
-	// no PSR-4 autoload entries (e.g. platform pseudo-packages, pure-PHP-file
-	// packages) are omitted because there is no meaningful class surface to
-	// compute a percentage over.
-	result := make([]PackageUsage, 0, len(metaByPkg))
-	for pkg, m := range metaByPkg {
-		touched := touchedByPkg[pkg]
-		exposed := m.exposedClasses
-
-		// Briefing-grade reconciliation: vendor is indexed by-need, so the
-		// exposed-class denominator can under-count and even fall below the
-		// touched numerator (a class you reference must exist). Floor the
-		// denominator at the touched count so Percent stays within [0, 100]
-		// instead of reporting nonsensical >100% figures. See CURRENT_ISSUES
-		// L31 for the accuracy caveat.
-		if exposed < touched {
-			exposed = touched
+		u := PackageUsage{
+			Package:        p.Name,
+			Version:        p.Version,
+			TouchedClasses: len(touched[p.Name]),
+			ExposedClasses: len(exposed),
 		}
-
-		var pct float64
-		if exposed > 0 {
-			pct = float64(touched) / float64(exposed) * 100.0
+		if u.ExposedClasses > 0 {
+			u.Percent = float64(u.TouchedClasses) / float64(u.ExposedClasses) * 100.0
 		}
-
-		result = append(result, PackageUsage{
-			Package:        pkg,
-			Version:        m.version,
-			TouchedClasses: touched,
-			ExposedClasses: exposed,
-			Percent:        pct,
-		})
+		result = append(result, u)
 	}
 
 	sort.Slice(result, func(i, j int) bool {

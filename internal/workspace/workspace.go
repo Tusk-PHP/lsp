@@ -111,6 +111,13 @@ type Bootstrapped struct {
 }
 
 func New(opts Options) *Bootstrapped {
+	// File URIs are built from the root, so a relative root ("." from the
+	// command line) would give URIs like file:///vendor/... that point nowhere.
+	if opts.RootPath != "" {
+		if abs, err := filepath.Abs(opts.RootPath); err == nil {
+			opts.RootPath = abs
+		}
+	}
 	cfg := opts.Config
 	if cfg == nil {
 		cfg = config.DefaultConfig()

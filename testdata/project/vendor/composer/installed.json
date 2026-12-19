@@ -2,6 +2,8 @@
     "packages": [
         {
             "name": "monolog/monolog",
+            "version": "3.5.0",
+            "version_normalized": "3.5.0.0",
             "install-path": "../monolog/monolog",
             "autoload": {
                 "psr-4": {
@@ -11,6 +13,8 @@
         },
         {
             "name": "laravel/framework",
+            "version": "v11.0.0",
+            "version_normalized": "11.0.0.0",
             "install-path": "../laravel/framework",
             "autoload": {
                 "files": [

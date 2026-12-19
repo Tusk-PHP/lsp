@@ -1201,6 +1201,30 @@ func (idx *Index) SearchByFQNPrefix(prefix string) ([]*Symbol, []string) {
 	return syms, nsSegments
 }
 
+// SymbolsWithFQNPrefix returns every indexed class-like, function and
+// constant whose FQN starts with prefix (ASCII case-insensitive), at any
+// namespace depth. Unlike SearchByFQNPrefix, it does not stop at the next
+// namespace segment.
+func (idx *Index) SymbolsWithFQNPrefix(prefix string) []*Symbol {
+	idx.ensureSortedFQNs()
+
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+
+	lp := FoldName(prefix)
+	fqns := idx.sortedFQNs.keys
+	start := sort.Search(len(fqns), func(i int) bool {
+		return compareFold(fqns[i], lp) >= 0
+	})
+	var syms []*Symbol
+	for i := start; i < len(fqns) && hasFoldPrefix(fqns[i], lp); i++ {
+		if sym, ok := idx.symbols[fqns[i]]; ok {
+			syms = append(syms, sym)
+		}
+	}
+	return syms
+}
+
 // WarmSearchIndexes eagerly builds the sorted lookup slices used by prefix and
 // FQN-prefix search so serving reads can stay on the read lock path only.
 func (idx *Index) WarmSearchIndexes() {

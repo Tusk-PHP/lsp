@@ -169,3 +169,26 @@ func TestPrefixSearchFoldsASCIIOnly(t *testing.T) {
 		t.Errorf("SearchByFQNPrefix(NS\\Äp) = %v, want only Äpfel", syms)
 	}
 }
+
+// TestSymbolsWithFQNPrefix checks that every symbol under a namespace comes
+// back, at any depth and in any letter case, and nothing from a sibling
+// namespace that shares the prefix's leading letters.
+func TestSymbolsWithFQNPrefix(t *testing.T) {
+	idx := NewIndex()
+	idx.IndexFile("file:///a.php", "<?php\nnamespace Pkg;\nclass Top {}\nfunction helper() {}\n")
+	idx.IndexFile("file:///b.php", "<?php\nnamespace Pkg\\Sub\\Deep;\ninterface Inner {}\n")
+	idx.IndexFile("file:///c.php", "<?php\nnamespace PkgOther;\nclass Outside {}\n")
+
+	var got []string
+	for _, sym := range idx.SymbolsWithFQNPrefix(`pkg\`) {
+		got = append(got, sym.FQN)
+	}
+	slices.Sort(got)
+	want := []string{`Pkg\Sub\Deep\Inner`, `Pkg\Top`, `Pkg\helper`}
+	if !slices.Equal(got, want) {
+		t.Errorf(`SymbolsWithFQNPrefix(pkg\) = %v, want %v`, got, want)
+	}
+	if got := idx.SymbolsWithFQNPrefix(`Nope\`); len(got) != 0 {
+		t.Errorf(`SymbolsWithFQNPrefix(Nope\) = %v, want nothing`, got)
+	}
+}

@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -69,4 +70,33 @@ func TestBuildIndexesLaravelRoutes(t *testing.T) {
 
 func boolPtr(v bool) *bool {
 	return &v
+}
+
+// TestBuildWithRelativeRootGivesAbsoluteURIs checks that a relative root, as
+// `--root .` passes it, still gives file URIs that point at the real files.
+func TestBuildWithRelativeRootGivesAbsoluteURIs(t *testing.T) {
+	root := testdataPath(t, "project")
+	t.Chdir(root)
+	cfg := config.DefaultConfig()
+	cfg.DatabaseEnabled = boolPtr(false)
+
+	ws, err := Build(context.Background(), Options{
+		RootPath:       ".",
+		Config:         cfg,
+		BuiltinProfile: symbols.DefaultBuiltinProfile(),
+	})
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+	sym := ws.Index.Lookup(`Monolog\Logger`)
+	if sym == nil {
+		t.Fatal(`expected vendor symbol Monolog\Logger to be indexed`)
+	}
+	path, err := symbols.URIToPath(sym.URI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("Monolog\\Logger's URI %s doesn't point at its file: %v", sym.URI, err)
+	}
 }

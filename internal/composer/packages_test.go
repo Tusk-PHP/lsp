@@ -199,3 +199,27 @@ func TestNewPackageResolverMissing(t *testing.T) {
 	// Must not panic.
 	_, _, _ = resolve("")
 }
+
+// TestInstalledPackagesDir checks the install directory: Composer 2's
+// install-path, relative to vendor/composer, and vendor/<name> without one.
+func TestInstalledPackagesDir(t *testing.T) {
+	root := t.TempDir()
+	writeInstalledJSON(t, root, []map[string]interface{}{
+		{"name": "acme/moved", "install-path": "../custom/place"},
+		{"name": "acme/plain"},
+	})
+
+	got := map[string]string{}
+	for _, p := range InstalledPackages(root) {
+		got[p.Name] = p.Dir
+	}
+	want := map[string]string{
+		"acme/moved": filepath.Join(root, "vendor", "custom", "place"),
+		"acme/plain": filepath.Join(root, "vendor", "acme", "plain"),
+	}
+	for name, dir := range want {
+		if got[name] != dir {
+			t.Errorf("%s: Dir = %q, want %q", name, got[name], dir)
+		}
+	}
+}

@@ -3,6 +3,7 @@ package composer
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 )
@@ -13,6 +14,8 @@ type Package struct {
 	Name         string
 	Version      string
 	PSR4Prefixes []string
+	// Dir is the package's absolute install directory.
+	Dir string
 }
 
 // InstalledPackages reads vendor/composer/installed.json under rootPath and
@@ -40,9 +43,19 @@ func InstalledPackages(rootPath string) []Package {
 
 	packages := make([]Package, 0, len(raw))
 	for _, p := range raw {
+		installPath := p.InstallPath
+		if installPath == "" {
+			// Composer 1 records no install path; packages live at vendor/<name>.
+			installPath = filepath.Join("..", filepath.FromSlash(p.Name))
+		}
+		dir, err := filepath.Abs(filepath.Join(vendorComposerDir(rootPath), filepath.FromSlash(installPath)))
+		if err != nil {
+			dir = filepath.Join(vendorComposerDir(rootPath), filepath.FromSlash(installPath))
+		}
 		pkg := Package{
 			Name:    p.Name,
 			Version: p.Version,
+			Dir:     dir,
 		}
 		for ns := range p.Autoload.PSR4 {
 			pkg.PSR4Prefixes = append(pkg.PSR4Prefixes, ns)
