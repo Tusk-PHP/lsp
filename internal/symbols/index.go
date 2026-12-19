@@ -1770,11 +1770,23 @@ func resolveTypeName(name string, currentNs string, uses []parser.UseNode) strin
 		}
 		return prefix + sb.String()
 	}
-	// Built-in types are never namespace-qualified
-	if phpBuiltinTypes[token.FoldName(name)] {
+	// Built-in types are never namespace-qualified, except `resource`, which
+	// PHP itself doesn't reserve: a class imported under that name, such as
+	// Filament's Resource, is that class.
+	if folded := token.FoldName(name); phpBuiltinTypes[folded] && (folded != "resource" || !importsClass(uses, name)) {
 		return prefix + name
 	}
 	return prefix + parser.ResolveImportedName(name, currentNs, uses, "class")
+}
+
+// importsClass reports whether uses imports a class under the alias name.
+func importsClass(uses []parser.UseNode, name string) bool {
+	for _, u := range uses {
+		if u.Kind == "class" && token.EqualFold(u.Alias, name) {
+			return true
+		}
+	}
+	return false
 }
 
 func appendUnique(slice []string, item string) []string {
