@@ -205,6 +205,17 @@ func TestTemplatesTwigPaths(t *testing.T) {
 	write("emails/welcome.html.twig", "")
 	write("legacy/old/page.html.twig", "")
 	write("shared/base.html.twig", "shared wins over templates/")
+	// A link inside the project to a folder outside it.
+	outside := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(outside, "inner"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outside, "inner", "secret.html.twig"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "escape")); err != nil {
+		t.Fatal(err)
+	}
 	write("config/packages/twig.yaml", `twig:
     default_path: '%kernel.project_dir%/templates'
     paths:
@@ -214,6 +225,7 @@ func TestTemplatesTwigPaths(t *testing.T) {
         '%env(THEMES_DIR)%': theme
         '/': root
         '%kernel.project_dir%/../outside': outside
+        'escape/inner': escaped
 
 when@test:
     twig:
@@ -230,7 +242,7 @@ when@test:
 			t.Errorf("Find(%s) = %+v, want %s", name, got, rel)
 		}
 	}
-	for _, ns := range []string{"@root/", "@outside/"} {
+	for _, ns := range []string{"@root/", "@outside/", "@escaped/"} {
 		if got := templates.Matching(ns); len(got) != 0 {
 			t.Errorf("a folder outside the project was read: Matching(%s) = %+v", ns, got)
 		}

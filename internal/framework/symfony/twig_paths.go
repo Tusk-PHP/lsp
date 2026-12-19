@@ -98,11 +98,26 @@ func twigPathDir(root, dir string) string {
 		dir = filepath.Join(root, filepath.FromSlash(dir))
 	}
 	dir = filepath.Clean(dir)
-	rel, err := filepath.Rel(root, dir)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	if !inside(root, dir) {
+		return ""
+	}
+	// A link inside the project can still lead out of it: check where the
+	// folder really is. The path as written is kept, as the editor names it.
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return ""
+	}
+	realDir, err := filepath.EvalSymlinks(dir)
+	if err != nil || !inside(realRoot, realDir) {
 		return ""
 	}
 	return dir
+}
+
+// inside reports whether path is dir or under it.
+func inside(dir, path string) bool {
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // cutYAMLKey splits `key: value` at the colon that ends the key, which may
