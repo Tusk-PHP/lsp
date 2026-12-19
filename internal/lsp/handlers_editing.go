@@ -131,7 +131,7 @@ func (s *Server) handleRename(msg *jsonRPCMessage) {
 		return
 	}
 	s.answerInBackground(msg, req, func() any {
-		return p.workspaceEditOut(req.workspaceEdit(s.analyzer.Rename(req.uri, req.source, req.pos, params.NewName, s.getDocumentReader())))
+		return p.workspaceEditOut(req.workspaceEdit(s.analyzer.Rename(req.uri, req.source, req.pos, params.NewName, s.openDocumentReader())))
 	})
 }
 
