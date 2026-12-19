@@ -24,6 +24,7 @@ function run(): void { $g = fn (int $i): Person => new Person(); $g(1)->nope(); 
 }
 
 func TestMemberOwnerAgreesAcrossFeatures(t *testing.T) {
+	t.Parallel()
 	for _, tc := range memberOwnerCases {
 		t.Run(tc.name, func(t *testing.T) {
 			runPHPVersionCase(t, tc)

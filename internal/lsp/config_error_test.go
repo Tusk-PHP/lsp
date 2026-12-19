@@ -11,6 +11,7 @@ import (
 )
 
 func TestInvalidProjectConfigIsReported(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, ".tusk-php.json"), []byte(`{"diagnosticRules":{"unused-imports":false}}`), 0o644); err != nil {
 		t.Fatal(err)
@@ -31,6 +32,7 @@ func TestInvalidProjectConfigIsReported(t *testing.T) {
 }
 
 func TestSkippedIgnoreRuleIsReported(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, ".tusk-php.json"), []byte(`{"diagnosticIgnore":[{"message":"("}]}`), 0o644); err != nil {
 		t.Fatal(err)

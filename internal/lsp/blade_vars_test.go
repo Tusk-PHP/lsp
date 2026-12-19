@@ -80,6 +80,7 @@ func varsWorkspace(t *testing.T) (h *lspHarness, root, viewURI, layoutURI string
 }
 
 func TestBladeViewVariableHover(t *testing.T) {
+	t.Parallel()
 	h, _, viewURI, _ := varsWorkspace(t)
 	defer h.close()
 
@@ -98,6 +99,7 @@ func TestBladeViewVariableHover(t *testing.T) {
 }
 
 func TestBladeViewVariableCompletion(t *testing.T) {
+	t.Parallel()
 	h, _, viewURI, layoutURI := varsWorkspace(t)
 	defer h.close()
 
@@ -140,6 +142,7 @@ func hasFirst(items []struct{ Label, Detail, SortText string }, label string) bo
 }
 
 func TestBladeViewVariableDefinition(t *testing.T) {
+	t.Parallel()
 	h, root, viewURI, _ := varsWorkspace(t)
 	defer h.close()
 
@@ -153,6 +156,7 @@ func TestBladeViewVariableDefinition(t *testing.T) {
 }
 
 func TestBladeUndefinedVariableWhenRendersAreKnown(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	view := `@inject('metrics', 'App\Services\Metrics')
 <h1>{{ $user->name }}</h1>
@@ -229,6 +233,7 @@ class ProfileController
 }
 
 func TestBladeComponentAndMailableVariables(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	alertView := "<div class=\"{{ $type }}\">{{ $isActive() }} {{ $title }}</div>\n"
 	mailView := "Hello {{ $order->id }}\n"
@@ -314,6 +319,7 @@ class OrderShipped extends Mailable
 }
 
 func TestAssignedInFindsWhatATemplateAssignsItself(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		src  string
 		want bool

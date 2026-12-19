@@ -38,6 +38,7 @@ func copyWorkspaceEdit() *protocol.WorkspaceEdit {
 }
 
 func TestPositionConversionsLeaveTheProviderResultUnchanged(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		make    func() any
@@ -105,6 +106,7 @@ func TestPositionConversionsLeaveTheProviderResultUnchanged(t *testing.T) {
 }
 
 func TestPositionsConvertWithTheSourcesTheyAreGiven(t *testing.T) {
+	t.Parallel()
 	p := &positions{
 		enc:   document.UTF16,
 		text:  func(uri string) (string, bool) { t.Fatalf("%s was read again", uri); return "", false },
@@ -118,6 +120,7 @@ func TestPositionsConvertWithTheSourcesTheyAreGiven(t *testing.T) {
 }
 
 func TestCompletionRepeatedRanges(t *testing.T) {
+	t.Parallel()
 	span := func(start, end int) protocol.Range {
 		return protocol.Range{Start: protocol.Position{Character: start}, End: protocol.Position{Character: end}}
 	}

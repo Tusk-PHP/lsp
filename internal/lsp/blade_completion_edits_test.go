@@ -8,6 +8,7 @@ import (
 )
 
 func TestBladeCompletionEditsMoveToTheView(t *testing.T) {
+	t.Parallel()
 	doc := blade.Compile("@can('ed')\n")
 	line, col, ok := doc.PHPPosition(0, 6)
 	if !ok {

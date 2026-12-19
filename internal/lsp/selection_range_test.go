@@ -16,6 +16,7 @@ import (
 )
 
 func TestHandleSelectionRange(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -92,6 +93,7 @@ class UserService {
 }
 
 func TestHandleSelectionRangeMultiplePositions(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -133,6 +135,7 @@ class Foo {
 }
 
 func TestHandleSelectionRangeEmptyDocument(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -183,6 +186,7 @@ func assertSelectionChains(t *testing.T, source string, want map[protocol.Positi
 }
 
 func TestBuildSelectionChainsReadTheLexer(t *testing.T) {
+	t.Parallel()
 	class := []protocol.Range{selectionRng(1, 9, 5, 0), selectionRng(1, 8, 5, 1), selectionRng(1, 0, 5, 1), selectionRng(0, 0, 6, 0)}
 	method := append([]protocol.Range{selectionRng(3, 4, 4, 38), selectionRng(3, 0, 4, 38)}, class...)
 	assertSelectionChains(t, "<?php\nclass A {\n    public private(set) string $s = \"(x\";\n    #[Attr(1)]\n    function f() { return [$a, '{']; }\n}\n", map[protocol.Position][]protocol.Range{
@@ -208,6 +212,7 @@ func TestBuildSelectionChainsReadTheLexer(t *testing.T) {
 }
 
 func TestBuildSelectionChainsGrowThroughTheSyntaxTree(t *testing.T) {
+	t.Parallel()
 	source := "<?php\nclass A {\n    public function f(int $a)\n    {\n        $o = new class { public function g() { return 1; } };\n    }\n}\n"
 	g := strings.Index(strings.Split(source, "\n")[4], "return")
 	class := []protocol.Range{selectionRng(1, 9, 6, 0), selectionRng(1, 8, 6, 1), selectionRng(1, 0, 6, 1), selectionRng(0, 0, 7, 0)}
@@ -228,6 +233,7 @@ func TestBuildSelectionChainsGrowThroughTheSyntaxTree(t *testing.T) {
 }
 
 func TestBuildSelectionChainsNestAtEveryPosition(t *testing.T) {
+	t.Parallel()
 	syntax, err := os.ReadFile(filepath.Join("..", "php", "ast", "testdata", "syntax.php"))
 	if err != nil {
 		t.Fatal(err)
@@ -284,6 +290,7 @@ func assertSelectionChainsNest(t *testing.T, source string) {
 }
 
 func TestSelectionCrossedDelimiters(t *testing.T) {
+	t.Parallel()
 	src := "<?php #[A({[x)}]]"
 	cursors := selectionCursors{offsets: []uint32{12}, spans: make([][]ast.Span, 1)}
 	attachLexicalSpans(src, lexer.Lex(src, token.Latest), cursors)

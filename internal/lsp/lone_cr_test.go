@@ -17,6 +17,7 @@ const loneCRUse = "<?php\nuse App\\Shop;\n$shop = new Shop(); $shop->total();\n"
 const loneCRScript = "<?php\r// é\rmissingFn();\r"
 
 func TestLoneCRLineEndings(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		offered []string
@@ -133,6 +134,7 @@ func unknownFunctionAt(t *testing.T, h *lspHarness, uri string) [2]float64 {
 }
 
 func TestClosingADocumentWithLoneCRsOpenedAsOnDiskReadsNothingBack(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":    `{"require": {"php": "^8.1"}}`,
 		"app/Shop.php":     loneCRShop,

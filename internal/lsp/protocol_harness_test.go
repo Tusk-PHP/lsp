@@ -184,6 +184,7 @@ func initParams() map[string]interface{} {
 // TestProtocolLifecycle drives a full initialize → initialized → request →
 // shutdown sequence over real JSON-RPC framing and asserts capabilities.
 func TestProtocolLifecycle(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 
@@ -274,6 +275,7 @@ func TestProtocolLifecycle(t *testing.T) {
 // TestProtocolDocumentSync exercises didOpen → didChange → documentSymbol →
 // didClose and asserts the updated content is reflected.
 func TestProtocolDocumentSync(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -393,6 +395,7 @@ func probeAlive(t *testing.T, rh *rawHarness, probeID int) {
 // Content-Length.  The server should log the error, discard the line, and
 // continue serving.
 func TestRobustnessMalformedContentLength(t *testing.T) {
+	t.Parallel()
 	rh := startedRawHarness(t)
 	defer rh.close()
 
@@ -407,6 +410,7 @@ func TestRobustnessMalformedContentLength(t *testing.T) {
 // block with no Content-Length at all; the server returns an error and
 // carries on.
 func TestRobustnessAbsentContentLength(t *testing.T) {
+	t.Parallel()
 	rh := startedRawHarness(t)
 	defer rh.close()
 
@@ -419,6 +423,7 @@ func TestRobustnessAbsentContentLength(t *testing.T) {
 // TestRobustnessTruncatedJSON sends a Content-Length that claims more bytes
 // than are provided.  The server should hit an EOF on ReadFull and continue.
 func TestRobustnessTruncatedJSON(t *testing.T) {
+	t.Parallel()
 	rh := startedRawHarness(t)
 	defer rh.close()
 
@@ -433,6 +438,7 @@ func TestRobustnessTruncatedJSON(t *testing.T) {
 // TestRobustnessInvalidJSON sends a well-framed message whose body is not
 // valid JSON.
 func TestRobustnessInvalidJSON(t *testing.T) {
+	t.Parallel()
 	rh := startedRawHarness(t)
 	defer rh.close()
 
@@ -446,6 +452,7 @@ func TestRobustnessInvalidJSON(t *testing.T) {
 // TestRobustnessUnknownMethod sends a valid JSON-RPC request for an unknown
 // method and expects a method-not-found error response, not a crash.
 func TestRobustnessUnknownMethod(t *testing.T) {
+	t.Parallel()
 	rh := startedRawHarness(t)
 	defer rh.close()
 
@@ -467,6 +474,7 @@ func TestRobustnessUnknownMethod(t *testing.T) {
 // TestRobustnessRequestBeforeInitialize sends a request before initialize has
 // been called.  The server must not crash; providers are nil before init.
 func TestRobustnessRequestBeforeInitialize(t *testing.T) {
+	t.Parallel()
 	rh := newRawHarness(t) // deliberately NOT initialised
 	defer rh.close()
 
@@ -491,6 +499,7 @@ func TestRobustnessRequestBeforeInitialize(t *testing.T) {
 // TestRobustnessUnopenedDocument requests documentSymbol for a URI that was
 // never opened via didOpen.  The server must return a result (not a crash).
 func TestRobustnessUnopenedDocument(t *testing.T) {
+	t.Parallel()
 	rh := startedRawHarness(t)
 	defer rh.close()
 
@@ -511,6 +520,7 @@ func TestRobustnessUnopenedDocument(t *testing.T) {
 // position that is well beyond the end of the document.  The server must not
 // crash.
 func TestRobustnessPositionOutOfBounds(t *testing.T) {
+	t.Parallel()
 	rh := startedRawHarness(t)
 	defer rh.close()
 
@@ -564,6 +574,7 @@ func TestRobustnessPositionOutOfBounds(t *testing.T) {
 // The file is comment-heavy (low symbol density) so indexing completes quickly
 // while still exercising the parser and message-framing code on a large body.
 func TestRobustnessLargeDocument(t *testing.T) {
+	t.Parallel()
 	rh := startedRawHarness(t)
 	defer rh.close()
 
@@ -620,6 +631,7 @@ func TestRobustnessLargeDocument(t *testing.T) {
 // TestStrictModeRepanics verifies that when strict mode is on, recoverPanic
 // re-raises the original panic instead of swallowing it.
 func TestStrictModeRepanics(t *testing.T) {
+	t.Parallel()
 	logger := log.New(io.Discard, "", 0)
 	s := NewServer(strings.NewReader(""), io.Discard, logger)
 	s.SetStrict(true)
@@ -642,6 +654,7 @@ func TestStrictModeRepanics(t *testing.T) {
 // TestStrictModeOffSwallows verifies that when strict mode is off (the
 // default), recoverPanic swallows the panic and execution continues normally.
 func TestStrictModeOffSwallows(t *testing.T) {
+	t.Parallel()
 	logger := log.New(io.Discard, "", 0)
 	s := NewServer(strings.NewReader(""), io.Discard, logger)
 	// strict is false by default

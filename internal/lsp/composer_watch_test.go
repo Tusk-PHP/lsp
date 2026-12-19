@@ -39,6 +39,7 @@ func waitForLog(t *testing.T, h *lspHarness, prefix string) {
 }
 
 func TestComposerChangeReindexesVendorFiles(t *testing.T) {
+	t.Parallel()
 	h, root := startComposerProject(t)
 	waitForLog(t, h, "PHP LSP: Indexed 3 vendor files")
 
@@ -84,6 +85,7 @@ func TestComposerChangeReindexesVendorFiles(t *testing.T) {
 }
 
 func TestComposerChangesInQuickSuccessionReindexOnce(t *testing.T) {
+	t.Parallel()
 	h, root := startComposerProject(t)
 	waitForLog(t, h, "PHP LSP: Indexed 3 vendor files")
 
@@ -110,6 +112,7 @@ func TestComposerChangesInQuickSuccessionReindexOnce(t *testing.T) {
 }
 
 func TestAVendorFileClosedWithUnsavedEditsIsIndexedFromDiskAgain(t *testing.T) {
+	t.Parallel()
 	h, root := startComposerProject(t)
 	waitForLog(t, h, "PHP LSP: Indexed 3 vendor files")
 	index := h.server.index
@@ -135,6 +138,7 @@ func TestAVendorFileClosedWithUnsavedEditsIsIndexedFromDiskAgain(t *testing.T) {
 }
 
 func TestASavedVendorFileClosedInTheEditorIsAVendorFileAgain(t *testing.T) {
+	t.Parallel()
 	h, root := startComposerProject(t)
 	waitForLog(t, h, "PHP LSP: Indexed 3 vendor files")
 	index := h.server.index
@@ -153,6 +157,7 @@ func TestASavedVendorFileClosedInTheEditorIsAVendorFileAgain(t *testing.T) {
 }
 
 func TestVendorFileChangesWaitForComposerToFinish(t *testing.T) {
+	t.Parallel()
 	h, root := startComposerProject(t)
 	waitForLog(t, h, "PHP LSP: Indexed 3 vendor files")
 	index := h.server.index

@@ -112,6 +112,7 @@ func notifyWatched(h *lspHarness, root string, names ...string) {
 }
 
 func TestWatchedFilesAreRegisteredWithClientsThatCanRegisterWatchers(t *testing.T) {
+	t.Parallel()
 	files := map[string]string{"composer.json": `{"require": {"php": "^8.1"}}`}
 	h, _ := startWatchedProject(t, files, watchingClient(), nil)
 	var req map[string]interface{}
@@ -149,6 +150,7 @@ func TestWatchedFilesAreRegisteredWithClientsThatCanRegisterWatchers(t *testing.
 }
 
 func TestFilesChangedOutsideTheEditorReachTheIndex(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":    `{"require": {"php": "^8.1"}}`,
 		"app/Discount.php": "<?php\nnamespace App;\nclass Discount {}\n",
@@ -182,6 +184,7 @@ func TestFilesChangedOutsideTheEditorReachTheIndex(t *testing.T) {
 }
 
 func TestOpenDocumentsKeepTheEditorsText(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":   `{"require": {"php": "^8.1"}}`,
 		"app/Invoice.php": "<?php\nnamespace App;\nclass Invoice {}\n",
@@ -213,6 +216,7 @@ func TestOpenDocumentsKeepTheEditorsText(t *testing.T) {
 const usesPHP80 = "<?php\nfunction check(string $s): bool { return str_contains($s, 'x'); }\n"
 
 func TestComposerPHPVersionChangeAppliesWithoutARestart(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json": `{"require": {"php": "^8.1"}}`,
 	}, map[string]interface{}{}, nil)
@@ -230,6 +234,7 @@ func TestComposerPHPVersionChangeAppliesWithoutARestart(t *testing.T) {
 }
 
 func TestFilesIndexedBeforeAPHPVersionChangeGetTheNewGrammars(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json": `{"require": {"php": "~8.0.0"}}`,
 		"app/Suit.php":  "<?php\nnamespace App;\nenum Suit { case Hearts; }\nclass Ready {}\n",
@@ -249,6 +254,7 @@ func TestFilesIndexedBeforeAPHPVersionChangeGetTheNewGrammars(t *testing.T) {
 }
 
 func TestConfigFileAndClientSettingsChangeThePHPVersion(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":  `{"name": "app/app"}`,
 		".tusk-php.json": `{"phpVersion": "8.3"}`,
@@ -294,6 +300,7 @@ func notifyChanges(h *lspHarness, root string, changes map[string]int) {
 }
 
 func TestDeletedDirectoryLeavesTheIndex(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":               `{"require": {"php": "^8.1"}}`,
 		"app/Billing/Invoice.php":     "<?php\nnamespace App\\Billing;\nclass Invoice {}\n",
@@ -316,6 +323,7 @@ func TestDeletedDirectoryLeavesTheIndex(t *testing.T) {
 }
 
 func TestRenamedDirectoryResolvesAtTheNewPlace(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":         `{"require": {"php": "^8.1"}}`,
 		"app/Old/Shipment.php":  "<?php\nnamespace App\\Ship;\nclass Shipment {}\n",
@@ -370,6 +378,7 @@ func settleRefreshes(t *testing.T, h *lspHarness, root, class string) {
 }
 
 func TestClientSettingsMergeOverTheInitializationOptions(t *testing.T) {
+	t.Parallel()
 	h, _ := startWatchedProject(t, map[string]string{
 		"composer.json": `{"name": "app/app"}`,
 	}, map[string]interface{}{}, map[string]interface{}{"phpVersion": "7.4", "excludePaths": []string{"vendor", "legacy"}})
@@ -398,6 +407,7 @@ func TestClientSettingsMergeOverTheInitializationOptions(t *testing.T) {
 }
 
 func TestTuskSettingsIgnoresObjectsWithoutTuskKeys(t *testing.T) {
+	t.Parallel()
 	for raw, want := range map[string]bool{
 		``:                              false,
 		`null`:                          false,
@@ -420,6 +430,7 @@ func TestTuskSettingsIgnoresObjectsWithoutTuskKeys(t *testing.T) {
 }
 
 func TestAConfigFileWithASyntaxErrorKeepsTheLastGoodOne(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":  `{"name": "app/app"}`,
 		".tusk-php.json": `{"phpVersion": "7.4"}`,
@@ -442,6 +453,7 @@ func TestAConfigFileWithASyntaxErrorKeepsTheLastGoodOne(t *testing.T) {
 }
 
 func TestADocumentOpenedWhileItsDiskTextIsIndexedGetsTheEditorsTextBack(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":   `{"require": {"php": "^8.1"}}`,
 		"app/Invoice.php": "<?php\nnamespace App;\nclass Invoice {}\nclass WrittenOnDisk {}\n",
@@ -460,6 +472,7 @@ func TestADocumentOpenedWhileItsDiskTextIsIndexedGetsTheEditorsTextBack(t *testi
 }
 
 func TestMalformedOrEmptyChangeNotificationsChangeNothing(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json": `{"name": "app/app"}`,
 	}, map[string]interface{}{}, map[string]interface{}{"phpVersion": "8.2"})
@@ -482,6 +495,7 @@ func TestMalformedOrEmptyChangeNotificationsChangeNothing(t *testing.T) {
 }
 
 func TestSettingsOfTheWrongTypeAreReportedAndIgnored(t *testing.T) {
+	t.Parallel()
 	h, _ := startWatchedProject(t, map[string]string{
 		"composer.json": `{"name": "app/app"}`,
 	}, map[string]interface{}{}, map[string]interface{}{"phpVersion": "8.2"})
@@ -494,6 +508,7 @@ func TestSettingsOfTheWrongTypeAreReportedAndIgnored(t *testing.T) {
 }
 
 func TestAFileThatCannotBeReadIsReportedAndTheRestIndexed(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("file permissions don't stop this user from reading the file")
 	}
@@ -532,6 +547,7 @@ func TestAFileThatCannotBeReadIsReportedAndTheRestIndexed(t *testing.T) {
 }
 
 func TestANewAnonymousComponentIsOfferedAfterItIsWrittenOnDisk(t *testing.T) {
+	t.Parallel()
 	h, root, uri := componentsWorkspace(t, "<x-\n")
 	defer h.close()
 	names := func() string {
@@ -559,6 +575,7 @@ func TestANewAnonymousComponentIsOfferedAfterItIsWrittenOnDisk(t *testing.T) {
 }
 
 func TestAnOpenDocumentUnderAPathWithASpaceKeepsTheEditorsText(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name      string
 		editorURI func(path string) string
@@ -614,6 +631,7 @@ func diagnosticsPublishedFor(h *lspHarness, uri string, quiet time.Duration) int
 }
 
 func TestClosingADocumentReadsTheDiskBackOnlyWhenItHadUnsavedChanges(t *testing.T) {
+	t.Parallel()
 	const invoice = "<?php\nnamespace App;\nclass Invoice {}\n"
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":    `{"require": {"php": "^8.1"}}`,
@@ -662,6 +680,7 @@ func TestClosingADocumentReadsTheDiskBackOnlyWhenItHadUnsavedChanges(t *testing.
 }
 
 func TestClosingADocumentWhileItIsIndexedInTheBackgroundLetsTheDiskTextLandLast(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json": `{"require": {"php": "^8.1"}}`,
 		"app/Big.php":   "<?php\nnamespace App;\nclass OnDisk {}\n",
@@ -725,6 +744,7 @@ func showMessagesStarting(h *lspHarness, prefix string, quiet time.Duration) int
 }
 
 func TestAConfigurationProblemIsShownOnceUntilItChanges(t *testing.T) {
+	t.Parallel()
 	const broken = `{"diagnosticIgnore": [{"message": "("}]}`
 	const skipped = "Tusk PHP skipped part of its configuration"
 	h, root := startWatchedProject(t, map[string]string{
@@ -758,6 +778,7 @@ func TestAConfigurationProblemIsShownOnceUntilItChanges(t *testing.T) {
 }
 
 func TestClosingADocumentTheEditorSavedWithItsTextKeepsThatText(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":    `{"require": {"php": "^8.1"}}`,
 		"app/Invoice.php":  "<?php\nnamespace App;\nclass Invoice {}\n",

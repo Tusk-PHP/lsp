@@ -17,6 +17,7 @@ func laravelLSPTestdataPath() string {
 }
 
 func TestLaravelViewCompletionAndDefinition(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 

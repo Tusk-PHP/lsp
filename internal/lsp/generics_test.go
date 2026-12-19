@@ -221,6 +221,7 @@ function run(Box $b): void { $b->get()-><|> }`},
 }
 
 func TestGenerics(t *testing.T) {
+	t.Parallel()
 	for _, tc := range genericsCases {
 		t.Run(tc.name, func(t *testing.T) {
 			runPHPVersionCase(t, tc)
@@ -370,6 +371,7 @@ function run(\WeakMap $map, Person $p): void { $dog = $map[$p]; $dog-><|> }`},
 }
 
 func TestGenericsInheritance(t *testing.T) {
+	t.Parallel()
 	for _, tc := range inheritanceCases {
 		t.Run(tc.name, func(t *testing.T) {
 			runPHPVersionCase(t, tc)
@@ -473,6 +475,7 @@ function run(Box $box): void { $box->get()->anything(); }`},
 }
 
 func TestGenericsIterables(t *testing.T) {
+	t.Parallel()
 	for _, tc := range iterableCases {
 		t.Run(tc.name, func(t *testing.T) {
 			runPHPVersionCase(t, tc)
@@ -591,6 +594,7 @@ function run(Maker $m, array $args): void { $m->make(...$args)-><|> }`},
 }
 
 func TestGenericsCallables(t *testing.T) {
+	t.Parallel()
 	for _, tc := range callableCases {
 		t.Run(tc.name, func(t *testing.T) {
 			runPHPVersionCase(t, tc)
@@ -675,6 +679,7 @@ function run(Delegatee $d): void { $d->person()-><|> }`},
 }
 
 func TestGenericsConditionalAndClassStrings(t *testing.T) {
+	t.Parallel()
 	for _, tc := range conditionalCases {
 		t.Run(tc.name, func(t *testing.T) {
 			runPHPVersionCase(t, tc)
@@ -767,6 +772,7 @@ function run(): void { $bag = new Bag(); $bag->add(new Logger()); $bag->first()-
 }
 
 func TestGenericsNarrowing(t *testing.T) {
+	t.Parallel()
 	for _, tc := range narrowingCases {
 		t.Run(tc.name, func(t *testing.T) {
 			runPHPVersionCase(t, tc)
@@ -919,6 +925,7 @@ function run(PostType $type): void { $type->capabilities = []; echo count($type-
 }
 
 func TestGenericsFieldRun(t *testing.T) {
+	t.Parallel()
 	for _, tc := range fieldRunCases {
 		t.Run(tc.name, func(t *testing.T) {
 			runPHPVersionCase(t, tc)

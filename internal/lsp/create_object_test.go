@@ -24,6 +24,7 @@ func testdataSrcDirURI() string {
 }
 
 func TestBuildCreateObjectEdit_ClassInSubdir(t *testing.T) {
+	t.Parallel()
 	autoload := testdataAutoload()
 	dirURI := testdataSrcDirURI() + "/Models"
 
@@ -80,6 +81,7 @@ func TestBuildCreateObjectEdit_ClassInSubdir(t *testing.T) {
 }
 
 func TestBuildCreateObjectEdit_InterfaceInRoot(t *testing.T) {
+	t.Parallel()
 	autoload := testdataAutoload()
 	dirURI := testdataSrcDirURI() // src/ is the PSR-4 root for App\
 
@@ -105,6 +107,7 @@ func TestBuildCreateObjectEdit_InterfaceInRoot(t *testing.T) {
 }
 
 func TestBuildCreateObjectEdit_Enum(t *testing.T) {
+	t.Parallel()
 	autoload := testdataAutoload()
 	dirURI := testdataSrcDirURI() + "/Models"
 
@@ -124,6 +127,7 @@ func TestBuildCreateObjectEdit_Enum(t *testing.T) {
 }
 
 func TestBuildCreateObjectEdit_InvalidKind(t *testing.T) {
+	t.Parallel()
 	autoload := testdataAutoload()
 	dirURI := testdataSrcDirURI()
 
@@ -134,6 +138,7 @@ func TestBuildCreateObjectEdit_InvalidKind(t *testing.T) {
 }
 
 func TestBuildCreateObjectEdit_EmptyName(t *testing.T) {
+	t.Parallel()
 	autoload := testdataAutoload()
 	dirURI := testdataSrcDirURI()
 
@@ -144,6 +149,7 @@ func TestBuildCreateObjectEdit_EmptyName(t *testing.T) {
 }
 
 func TestBuildCreateObjectEdit_TrailingSlashDirURI(t *testing.T) {
+	t.Parallel()
 	autoload := testdataAutoload()
 	dirURI := testdataSrcDirURI() + "/Models/"
 
@@ -164,6 +170,7 @@ func TestBuildCreateObjectEdit_TrailingSlashDirURI(t *testing.T) {
 }
 
 func TestBuildCreateObjectEdit_NoNamespaceOutsidePSR4(t *testing.T) {
+	t.Parallel()
 	// A dirURI not under any PSR-4 root — namespace should be omitted.
 	edit := buildCreateObjectEdit("file:///tmp/random_dir", "class", "Foo", nil)
 	if edit == nil {
@@ -183,6 +190,7 @@ func TestBuildCreateObjectEdit_NoNamespaceOutsidePSR4(t *testing.T) {
 }
 
 func TestBuildCreateObjectEdit_ExistingFile(t *testing.T) {
+	t.Parallel()
 	// testdata/project/src/Service.php already exists; inserting a skeleton
 	// into it would corrupt the file.
 	edit := buildCreateObjectEdit(testdataSrcDirURI(), "class", "Service", testdataAutoload())
@@ -192,6 +200,7 @@ func TestBuildCreateObjectEdit_ExistingFile(t *testing.T) {
 }
 
 func TestBuildCreateObjectEdit_InvalidNames(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"../Foo", "Foo/Bar", "my-class", "Foo Bar", "1Foo", "Foo.php"} {
 		if edit := buildCreateObjectEdit(testdataSrcDirURI(), "class", name, testdataAutoload()); edit != nil {
 			t.Errorf("name %q: expected nil edit, got %#v", name, edit)

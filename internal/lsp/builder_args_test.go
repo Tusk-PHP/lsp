@@ -13,6 +13,7 @@ import (
 // the model doesn't have, and nothing about columns: the fixture's columns
 // come from migrations, which may not list every column.
 func TestUnknownRelationOnSave(t *testing.T) {
+	t.Parallel()
 	requireLaravelVendor(t)
 	root, err := filepath.Abs("../../testdata/laravel")
 	if err != nil {

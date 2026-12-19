@@ -74,6 +74,7 @@ func componentsWorkspace(t *testing.T, page string) (h *lspHarness, root, uri st
 }
 
 func TestBladeComponentCompletion(t *testing.T) {
+	t.Parallel()
 	page := "<x-\n<x-alert \n<x-card \n"
 	h, _, uri := componentsWorkspace(t, page)
 	defer h.close()
@@ -99,6 +100,7 @@ func TestBladeComponentCompletion(t *testing.T) {
 }
 
 func TestBladeComponentDefinitionAndHover(t *testing.T) {
+	t.Parallel()
 	h, root, uri := componentsWorkspace(t, componentPage)
 	defer h.close()
 
@@ -123,6 +125,7 @@ func TestBladeComponentDefinitionAndHover(t *testing.T) {
 }
 
 func TestBladeUnknownComponent(t *testing.T) {
+	t.Parallel()
 	h, _, uri := componentsWorkspace(t, componentPage)
 	defer h.close()
 

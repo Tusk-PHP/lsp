@@ -27,6 +27,7 @@ func posInSource(src, needle string) (line, character int) {
 // --- Direct analyzer tests (no LSP harness) ---
 
 func TestCopyReferenceClassSymbol(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	uri := "file:///tmp/copy_ref_class.php"
 	src := `<?php
@@ -62,6 +63,7 @@ class User {
 }
 
 func TestCopyReferenceMethodSymbol(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	uri := "file:///tmp/copy_ref_method.php"
 	src := `<?php
@@ -102,6 +104,7 @@ class User {
 }
 
 func TestCopyReferenceMemberKinds(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	uri := "file:///tmp/copy_ref_members.php"
 	src := `<?php
@@ -158,6 +161,7 @@ enum Status: string {
 }
 
 func TestCopyReferenceMethodNoReturnType(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	uri := "file:///tmp/copy_ref_no_ret.php"
 	src := `<?php
@@ -192,6 +196,7 @@ class Mailer {
 }
 
 func TestCopyReferenceMethodMultiParam(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	uri := "file:///tmp/copy_ref_multi_param.php"
 	src := `<?php
@@ -227,6 +232,7 @@ class Request {
 // --- LSP harness test (full round-trip through workspace/executeCommand) ---
 
 func TestExecuteCommandCopyReference(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 

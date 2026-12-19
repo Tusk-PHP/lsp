@@ -12,6 +12,7 @@ import (
 // commands are listed in the server capabilities returned by initialize,
 // and that executing each command does not return an RPC error.
 func TestExecuteCommandAdvertisement(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 
@@ -115,6 +116,7 @@ class User {}
 // tuskPhpLsp.debugDocument command: it must return a non-empty string that
 // contains the dump header marker and the class name of the seeded document.
 func TestExecuteCommandDebugDocument(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 

@@ -11,6 +11,7 @@ import (
 const usesMissingClass = "<?php\nnamespace App;\nfunction make() { return new Missing(); }\n"
 
 func TestDiagnosticRulesInTheConfigFileApplyWithoutARestart(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":  `{"require": {"php": "^8.1"}}`,
 		".tusk-php.json": `{}`,
@@ -33,6 +34,7 @@ func TestDiagnosticRulesInTheConfigFileApplyWithoutARestart(t *testing.T) {
 }
 
 func TestDisablingDiagnosticsClearsThem(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{"composer.json": `{"require": {"php": "^8.1"}}`}, map[string]interface{}{}, nil)
 	uri := symbols.PathToURI(filepath.Join(root, "app/make.php"))
 	openDocument(h, uri, usesMissingClass)
@@ -46,6 +48,7 @@ func TestDisablingDiagnosticsClearsThem(t *testing.T) {
 }
 
 func TestExcludePathsAndMaxIndexFilesApplyWithoutARestart(t *testing.T) {
+	t.Parallel()
 	h, _ := startWatchedProject(t, map[string]string{
 		"composer.json":        `{"require": {"php": "^8.1"}}`,
 		"app/Order.php":        "<?php\nnamespace App;\nclass Order {}\n",
@@ -71,6 +74,7 @@ func TestExcludePathsAndMaxIndexFilesApplyWithoutARestart(t *testing.T) {
 }
 
 func TestEmptyClientSettingsKeepTheInitializationOptions(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":       `{"require": {"php": "^8.1"}}`,
 		"legacy/OldOrder.php": "<?php\nnamespace Legacy;\nclass OldOrder {}\n",
@@ -95,6 +99,7 @@ func TestEmptyClientSettingsKeepTheInitializationOptions(t *testing.T) {
 }
 
 func TestAConfigFileWithASyntaxErrorKeepsItsExclusions(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":       `{"require": {"php": "^8.1"}}`,
 		".tusk-php.json":      `{"excludePaths": ["vendor", "legacy"], "diagnosticRules": {"unknown-class": "off"}}`,
@@ -116,6 +121,7 @@ func TestAConfigFileWithASyntaxErrorKeepsItsExclusions(t *testing.T) {
 }
 
 func TestSettingsWithoutTuskPHPKeysQueueNoRefresh(t *testing.T) {
+	t.Parallel()
 	h, _ := startWatchedProject(t, map[string]string{"composer.json": `{"require": {"php": "^8.1"}}`}, map[string]interface{}{}, nil)
 	<-h.server.indexed
 	for _, settings := range []interface{}{map[string]interface{}{}, map[string]interface{}{"editor.tabSize": 4}, nil} {

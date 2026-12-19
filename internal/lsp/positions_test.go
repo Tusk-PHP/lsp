@@ -143,6 +143,7 @@ func toFloat(v interface{}) float64 {
 }
 
 func TestPositionsAfterNonASCIIText(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		offered []string
@@ -305,6 +306,7 @@ func (c *positionsCase) checkCompletionAfterChange() {
 }
 
 func TestDefinitionInComposerJSONReadsTheClientColumn(t *testing.T) {
+	t.Parallel()
 	h := initHarnessWithOpts(t,
 		map[string]interface{}{"window": map[string]interface{}{"showDocument": map[string]interface{}{"support": true}}},
 		map[string]interface{}{"composer": map[string]interface{}{"openOnDefinition": true}})
@@ -334,6 +336,7 @@ func TestDefinitionInComposerJSONReadsTheClientColumn(t *testing.T) {
 }
 
 func TestPositionsOfAFileWithoutTextAreSentAsBytes(t *testing.T) {
+	t.Parallel()
 	var logged strings.Builder
 	s := NewServer(strings.NewReader(""), io.Discard, log.New(&logged, "", 0))
 	uri := symbols.PathToURI(filepath.Join(t.TempDir(), "missing.php"))
@@ -348,6 +351,7 @@ func TestPositionsOfAFileWithoutTextAreSentAsBytes(t *testing.T) {
 }
 
 func TestCopyReferenceCommandConversion(t *testing.T) {
+	t.Parallel()
 	command := func(arg string) *protocol.Command {
 		return &protocol.Command{Command: protocol.CommandCopyReference, Arguments: []json.RawMessage{json.RawMessage(`"App\\Foo"`), json.RawMessage(arg)}}
 	}
