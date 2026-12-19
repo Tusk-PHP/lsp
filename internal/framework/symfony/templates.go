@@ -23,10 +23,12 @@ type Template struct {
 	URI  string
 }
 
-// Templates lists the Twig templates of a Symfony app: templates/, and each
-// enabled bundle's templates under its `@Namespace`, which the app overrides
-// in templates/bundles/<Bundle>/. What it reads is kept until FilesChanged
-// reports a change that can add or remove a template, or Invalidate.
+// Templates lists the Twig templates of a Symfony app: the folders twig.paths
+// adds, templates/, and each enabled bundle's templates under its
+// `@Namespace`, which the app overrides in templates/bundles/<Bundle>/, and
+// under `@!Namespace`, which names the bundle's own template past the
+// override. What it reads is kept until FilesChanged reports a change that
+// can add or remove a template, or Invalidate.
 type Templates struct {
 	rootPath string
 	index    *symbols.Index
@@ -71,15 +73,17 @@ func (t *Templates) Invalidate() {
 }
 
 // FilesChanged forgets the templates read when one of paths, created,
-// changed or deleted, is config/bundles.php or a Twig file that was created
-// or deleted. Editing a template already known keeps them.
+// changed or deleted, is config/bundles.php, config/packages/twig.yaml or a
+// Twig file that was created or deleted. Editing a template already known
+// keeps them.
 func (t *Templates) FilesChanged(paths []string) {
 	if t == nil {
 		return
 	}
 	bundles := filepath.Join(t.rootPath, "config", "bundles.php")
+	twigConfig := twigConfigFile(t.rootPath)
 	for _, path := range paths {
-		if filepath.Clean(path) == bundles {
+		if clean := filepath.Clean(path); clean == bundles || clean == twigConfig {
 			t.Invalidate()
 			return
 		}
@@ -106,14 +110,19 @@ func (t *Templates) loaded() templateSet {
 }
 
 // Matching returns the templates whose name starts with prefix, sorted by
-// name.
+// name. A bundle's own templates under `@!Namespace` are offered only once
+// prefix starts with `@!`, as they repeat every bundle template.
 func (t *Templates) Matching(prefix string) []Template {
 	if t == nil {
 		return nil
 	}
 	set := t.loaded()
+	original := strings.HasPrefix(prefix, "@!")
 	var matches []Template
 	for i := sort.SearchStrings(set.names, prefix); i < len(set.names) && strings.HasPrefix(set.names[i], prefix); i++ {
+		if !original && strings.HasPrefix(set.names[i], "@!") {
+			continue
+		}
 		matches = append(matches, Template{Name: set.names[i], URI: set.byName[set.names[i]]})
 	}
 	return matches
@@ -164,6 +173,10 @@ func (t *Templates) readSet() templateSet {
 			return nil
 		})
 	}
+	// Symfony adds twig.paths first, so a name they hold wins.
+	for _, p := range readTwigPaths(t.rootPath) {
+		add(p.dir, p.namespace)
+	}
 	appTemplates := filepath.Join(t.rootPath, templatesDir)
 	add(appTemplates, "")
 	if t.index == nil {
@@ -176,6 +189,7 @@ func (t *Templates) readSet() templateSet {
 		add(filepath.Join(appTemplates, bundleOverrideDir, name), namespace)
 		for _, dir := range t.bundleTemplateDirs(b.Class) {
 			add(dir, namespace)
+			add(dir, "!"+namespace)
 		}
 	}
 	sort.Strings(set.names)
