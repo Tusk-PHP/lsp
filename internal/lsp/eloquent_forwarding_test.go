@@ -15,6 +15,7 @@ import (
 // Category::find() are forwarded to the query builder, which the index
 // already knows.
 func TestEloquentStaticCallsRightAfterStartup(t *testing.T) {
+	t.Parallel()
 	requireLaravelVendor(t)
 	root, err := filepath.Abs("../../testdata/laravel")
 	if err != nil {
@@ -76,6 +77,7 @@ func TestEloquentStaticCallsRightAfterStartup(t *testing.T) {
 // on local scopes, called statically on the model and on its query builder.
 // The model and the code using it are open, unsaved documents.
 func TestEloquentLocalScopesThroughTheServer(t *testing.T) {
+	t.Parallel()
 	root, err := filepath.Abs("../../testdata/laravel")
 	if err != nil {
 		t.Fatal(err)

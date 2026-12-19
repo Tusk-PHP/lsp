@@ -54,6 +54,7 @@ func saveOpenOrder(t *testing.T, latest bool) (*endedToolRuns, string) {
 }
 
 func TestASaveWhoseToolRunANewerSaveReplacedLeavesTheOnSaveRulesToIt(t *testing.T) {
+	t.Parallel()
 	analysis, _ := saveOpenOrder(t, false)
 	time.Sleep(200 * time.Millisecond)
 	if got := analysis.savedURIs(); len(got) != 0 {
@@ -62,6 +63,7 @@ func TestASaveWhoseToolRunANewerSaveReplacedLeavesTheOnSaveRulesToIt(t *testing.
 }
 
 func TestASaveWhoseToolRunNewSettingsStoppedStillRunsTheOnSaveRules(t *testing.T) {
+	t.Parallel()
 	analysis, uri := saveOpenOrder(t, true)
 	waitFor(t, "the on-save rules to run", func() bool { return slices.Contains(analysis.savedURIs(), uri) })
 }

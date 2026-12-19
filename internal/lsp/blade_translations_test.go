@@ -51,6 +51,7 @@ func bladeTranslationWorkspace(t *testing.T, view string) (h *lspHarness, viewUR
 }
 
 func TestBladeTranslationDirectivesComplete(t *testing.T) {
+	t.Parallel()
 	view := "<h1>@lang('messages.')</h1>\n<p>@choice(\n    'messages.',\n    $count\n)</p>\n"
 	h, viewURI, _ := bladeTranslationWorkspace(t, view)
 	defer h.close()
@@ -73,6 +74,7 @@ func TestBladeTranslationDirectivesComplete(t *testing.T) {
 }
 
 func TestBladeTranslationDirectivesGoToDefinition(t *testing.T) {
+	t.Parallel()
 	view := "<h1>@lang('messages.welcome')</h1>\n<p>@choice('messages.apples', $count)</p>\n<p>@lang(['name' => 'messages.welcome']) :name @endlang</p>\n"
 	h, viewURI, langPath := bladeTranslationWorkspace(t, view)
 	defer h.close()

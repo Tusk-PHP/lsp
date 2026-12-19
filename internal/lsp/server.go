@@ -96,6 +96,7 @@ type Server struct {
 	fileConfig                 atomic.Pointer[config.Config]
 	configProblems             reportedProblems
 	indexed                    chan struct{}
+	settled                    chan struct{} // closed once the documents open at the end of indexing are published again
 	modelsAnalyzed             chan struct{}
 	watch                      watchedFiles
 	coverageNotifications      bool
@@ -115,7 +116,7 @@ type Server struct {
 }
 
 func NewServer(reader io.Reader, writer io.Writer, logger *log.Logger) *Server {
-	s := &Server{index: symbols.NewIndex(), schemaCache: models.NewSchemaCache(), docs: document.NewStore(), indexed: make(chan struct{}), modelsAnalyzed: make(chan struct{}), diagSlots: make(chan struct{}, runtime.GOMAXPROCS(0)), reader: bufio.NewReader(reader), writer: writer, logger: logger, exitFunc: os.Exit}
+	s := &Server{index: symbols.NewIndex(), schemaCache: models.NewSchemaCache(), docs: document.NewStore(), indexed: make(chan struct{}), settled: make(chan struct{}), modelsAnalyzed: make(chan struct{}), diagSlots: make(chan struct{}, runtime.GOMAXPROCS(0)), reader: bufio.NewReader(reader), writer: writer, logger: logger, exitFunc: os.Exit}
 	s.cfg.Store(config.DefaultConfig())
 	return s
 }

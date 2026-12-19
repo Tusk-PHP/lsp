@@ -19,6 +19,7 @@ echo match(1);
 `
 
 func TestTheProjectsPHPVersionDecidesTheGrammar(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, constraint string
 		syntaxError      bool
@@ -63,6 +64,7 @@ func TestTheProjectsPHPVersionDecidesTheGrammar(t *testing.T) {
 }
 
 func TestAProjectThatAlsoRunsOnPHP8KeepsItsAttributes(t *testing.T) {
+	t.Parallel()
 	src := `<?php
 #[AllowDynamicProperties]
 class Skin {

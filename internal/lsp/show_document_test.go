@@ -28,6 +28,7 @@ func initHarnessWithCaps(t *testing.T, caps map[string]interface{}) *lspHarness 
 // TestShowDocumentCapabilityTrue asserts that when the client sends
 // window.showDocument.support = true, the server records it.
 func TestShowDocumentCapabilityTrue(t *testing.T) {
+	t.Parallel()
 	h := initHarnessWithCaps(t, map[string]interface{}{
 		"window": map[string]interface{}{
 			"showDocument": map[string]interface{}{
@@ -45,6 +46,7 @@ func TestShowDocumentCapabilityTrue(t *testing.T) {
 // TestShowDocumentCapabilityAbsent asserts that when the client omits the
 // window capability entirely, clientSupportsShowDocument is false.
 func TestShowDocumentCapabilityAbsent(t *testing.T) {
+	t.Parallel()
 	h := initHarnessWithCaps(t, map[string]interface{}{})
 	defer h.close()
 
@@ -56,6 +58,7 @@ func TestShowDocumentCapabilityAbsent(t *testing.T) {
 // TestShowDocumentCapabilityExplicitFalse asserts that when the client
 // explicitly sets window.showDocument.support = false, the server records false.
 func TestShowDocumentCapabilityExplicitFalse(t *testing.T) {
+	t.Parallel()
 	h := initHarnessWithCaps(t, map[string]interface{}{
 		"window": map[string]interface{}{
 			"showDocument": map[string]interface{}{
@@ -73,6 +76,7 @@ func TestShowDocumentCapabilityExplicitFalse(t *testing.T) {
 // TestSendServerRequestEmitsCorrectFraming calls sendServerRequest and asserts
 // the emitted message has correct JSON-RPC framing, method, id, and params.
 func TestSendServerRequestEmitsCorrectFraming(t *testing.T) {
+	t.Parallel()
 	h := initHarnessWithCaps(t, map[string]interface{}{
 		"window": map[string]interface{}{
 			"showDocument": map[string]interface{}{
@@ -138,6 +142,7 @@ func TestSendServerRequestEmitsCorrectFraming(t *testing.T) {
 // TestSendServerRequestMonotonicIDs asserts that two consecutive
 // sendServerRequest calls produce different, incrementing IDs.
 func TestSendServerRequestMonotonicIDs(t *testing.T) {
+	t.Parallel()
 	h := initHarnessWithCaps(t, map[string]interface{}{})
 	defer h.close()
 
@@ -176,6 +181,7 @@ func TestSendServerRequestMonotonicIDs(t *testing.T) {
 // the server and asserts the server does not crash and continues to serve
 // subsequent requests normally.
 func TestResponseDropSilent(t *testing.T) {
+	t.Parallel()
 	rh := startedRawHarness(t)
 	defer rh.close()
 

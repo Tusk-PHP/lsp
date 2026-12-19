@@ -5,6 +5,7 @@ import (
 )
 
 func TestTypeHierarchyThroughTheServer(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 	h.readResponse(h.send("initialize", initParams()))
@@ -42,6 +43,7 @@ func TestTypeHierarchyThroughTheServer(t *testing.T) {
 }
 
 func TestTypeHierarchyInBladeHTML(t *testing.T) {
+	t.Parallel()
 	h, _, viewURI := bladeWorkspace(t, bladeTestView)
 	defer h.close()
 	resp := h.readResponse(h.send("textDocument/prepareTypeHierarchy", map[string]interface{}{

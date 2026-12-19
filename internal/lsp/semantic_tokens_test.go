@@ -14,6 +14,7 @@ import (
 )
 
 func TestHandleSemanticTokensFull(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -73,6 +74,7 @@ class UserService {
 }
 
 func TestHandleSemanticTokensFullEmptyDocument(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -111,6 +113,7 @@ func TestHandleSemanticTokensFullEmptyDocument(t *testing.T) {
 }
 
 func TestHandleSemanticTokensAttributeDecorator(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -185,6 +188,7 @@ class UserController {
 }
 
 func TestHandleSemanticTokensFullAdvertisedInCapabilities(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	defer h.close()
 
@@ -239,6 +243,7 @@ func TestHandleSemanticTokensFullAdvertisedInCapabilities(t *testing.T) {
 }
 
 func TestSemanticTokensMarkEachNamespaceDeclarationsLastSegment(t *testing.T) {
+	t.Parallel()
 	type at struct{ line, char, length int }
 	for _, tc := range []struct {
 		name, source string
@@ -273,6 +278,7 @@ func TestSemanticTokensMarkEachNamespaceDeclarationsLastSegment(t *testing.T) {
 }
 
 func TestBuildSemanticTokensReadsTheLexer(t *testing.T) {
+	t.Parallel()
 	source := "<?php\nnamespace App\\Http;\n\n#[ORM\\Entity]\nclass A {\n    public private(set) int $n = 0x1F;\n    function f() { $o->class = `ls`; return fn() => 1.5e3; }\n}\n"
 	got := decodedSemanticTokens(source)
 	for key, want := range map[string]uint32{
@@ -311,6 +317,7 @@ func decodedSemanticTokens(source string) map[string]semToken {
 }
 
 func TestBuildSemanticTokensDeclarationsFromTheSyntaxTree(t *testing.T) {
+	t.Parallel()
 	source := `<?php
 final class
     Spaced { public function __construct(private int $id, int $plain) {} }
@@ -359,6 +366,7 @@ function () { function nested() {} };
 }
 
 func TestBuildSemanticTokensSkipsDeclarationsWithoutAName(t *testing.T) {
+	t.Parallel()
 	source := "<?php class A { public function () {} function __construct(private int) {} }\nfunction f(int"
 	got := decodedSemanticTokens(source)
 	for key, want := range map[string]uint32{"0:A": semTokClass, "0:__construct": semTokMethod, "1:f": semTokFunction} {

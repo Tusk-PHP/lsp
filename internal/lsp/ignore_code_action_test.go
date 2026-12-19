@@ -3,6 +3,7 @@ package lsp
 import "testing"
 
 func TestBladeViewOffersIgnoreQuickFix(t *testing.T) {
+	t.Parallel()
 	h, _, viewURI := bladeWorkspace(t, "<div>\n    {{ missing_helper() }}\n</div>\n")
 	defer h.close()
 

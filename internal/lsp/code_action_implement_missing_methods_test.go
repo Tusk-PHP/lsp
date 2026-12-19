@@ -6,6 +6,7 @@ import (
 )
 
 func TestHandleCodeActionImplementMissingMethods(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 

@@ -25,6 +25,7 @@ func initHarness(t *testing.T) *lspHarness {
 }
 
 func TestHandleDidOpenAndChange(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -63,6 +64,7 @@ class Foo {
 }
 
 func TestPublishDiagnosticsIncludesParserErrors(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -125,6 +127,7 @@ $name = "unterminated;
 }
 
 func TestPublishDiagnosticsIncludesStructuralParserErrorsOnChange(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -177,6 +180,7 @@ class Foo {
 }
 
 func TestPublishDiagnosticsIncludesSprint3BaselineDiagnostics(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -241,6 +245,7 @@ class Broken {
 }
 
 func TestHandleCompletion(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -268,6 +273,7 @@ $log->
 }
 
 func TestHandleDefinition(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -295,6 +301,7 @@ $log->info("hello");
 }
 
 func TestHandleTypeDefinition(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -330,6 +337,7 @@ $handler->handle(["message" => "hello"]);
 }
 
 func TestHandleImplementation(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -374,6 +382,7 @@ class RedisStore extends BaseStore {
 }
 
 func TestHandleImplementationIncludesEnumImplementors(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -413,6 +422,7 @@ enum Status: string implements StatusLabel {
 }
 
 func TestHandleReferences(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -444,6 +454,7 @@ class Foo {
 }
 
 func TestHandleDocumentHighlight(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -480,6 +491,7 @@ function run() {
 }
 
 func TestHandleWorkspaceSymbol(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -505,6 +517,7 @@ func TestHandleWorkspaceSymbol(t *testing.T) {
 }
 
 func TestHandleDocumentSymbol(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -535,6 +548,7 @@ class Foo {
 }
 
 func TestHandleFoldingRange(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -578,6 +592,7 @@ class Foo {
 }
 
 func TestHandleSignatureHelp(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -626,6 +641,7 @@ func assertHasFoldRange(t *testing.T, ranges []interface{}, startLine, endLine i
 }
 
 func TestHandleCodeAction(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -656,6 +672,7 @@ class User {}
 }
 
 func TestHandleCodeActionGenerateConstructor(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -733,6 +750,7 @@ class User {
 }
 
 func TestHandleCodeActionFiltersByOnlyKinds(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -854,6 +872,7 @@ class User {}
 }
 
 func TestHandleCodeActionExtractVariable(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -904,6 +923,7 @@ function run($user) {
 }
 
 func TestHandlePrepareRename(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -931,6 +951,7 @@ class Foo {
 }
 
 func TestHandleRename(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -962,6 +983,7 @@ class Foo {
 }
 
 func TestHandleExecuteCommand(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 
@@ -988,6 +1010,7 @@ class User {}
 }
 
 func TestHandleDidSave(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 

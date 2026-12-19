@@ -49,7 +49,9 @@ func newDependentsHarness(t *testing.T, aSrc, bSrc string) *dependentsHarness {
 		*uri = symbols.PathToURI(path)
 	}
 	h.initialize(root)
-	h.await("indexing", h.server.indexed)
+	// Wait for the re-publish that follows indexing too, so it can't be
+	// taken for a re-check the test caused.
+	h.await("indexing", h.server.settled)
 	for name, uri := range files {
 		h.notify("textDocument/didOpen", map[string]interface{}{
 			"textDocument": map[string]interface{}{"uri": *uri, "languageId": "php", "version": 1, "text": sources[name]},
@@ -74,6 +76,7 @@ func (h *dependentsHarness) save(uri, text string) {
 // whether it comes as typing or as a save with the new text: the error B
 // shows goes away when A is fixed, and comes back when A is changed back.
 func TestEditingASignatureRechecksOtherOpenFiles(t *testing.T) {
+	t.Parallel()
 	const broken = "<?php\nfunction make(int $id, int $other) {}\n"
 	const fixed = "<?php\nfunction make(int $id) {}\n"
 	for name, edit := range map[string]func(h *dependentsHarness, text string){
@@ -94,6 +97,7 @@ func TestEditingASignatureRechecksOtherOpenFiles(t *testing.T) {
 // A return type, a parent class and a method that B.php reads through are
 // part of A.php's surface too.
 func TestEditingATypeOrParentRechecksOtherOpenFiles(t *testing.T) {
+	t.Parallel()
 	const a = `<?php
 class Base { public function hello(): void {} }
 class Other {}
@@ -121,6 +125,7 @@ class Door { public function open(): void {} }
 // An edit inside a function body, or one to a comment, leaves what A.php
 // declares as it was, so B.php isn't checked again.
 func TestABodyOnlyEditDoesNotRecheckOtherOpenFiles(t *testing.T) {
+	t.Parallel()
 	const a = "<?php\nfunction make(int $id) {\n    return $id;\n}\n"
 	h := newDependentsHarness(t, a, "<?php\nmake(1);\n")
 	h.awaitDiagnostics(h.bURI, anyDiagnostics)
@@ -146,6 +151,7 @@ func TestABodyOnlyEditDoesNotRecheckOtherOpenFiles(t *testing.T) {
 // Adding a relation to a model in the editor re-checks another open, saved
 // file that eager-loads it: the on-save unknown-relation finding goes away.
 func TestEditingAModelRechecksAFileUsingItsRelations(t *testing.T) {
+	t.Parallel()
 	requireLaravelVendor(t)
 	root, err := filepath.Abs("../../testdata/laravel")
 	if err != nil {
@@ -205,6 +211,7 @@ class SupplierProbeController
 // With diagnostics turned off, an edit schedules no re-check, and before the
 // workspace is indexed neither does one: indexing publishes them all.
 func TestNoRecheckIsScheduledWithoutDiagnosticsOrBeforeIndexing(t *testing.T) {
+	t.Parallel()
 	s := newServerWithWorkspace(t, io.Discard)
 	pending := func() bool {
 		s.dependents.mu.Lock()

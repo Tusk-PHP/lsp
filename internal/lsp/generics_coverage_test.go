@@ -13,6 +13,7 @@ import (
 )
 
 func TestHandleInitializeWiresGenericResolvers(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	s := NewServer(strings.NewReader(""), &out, log.New(io.Discard, "", 0))
 

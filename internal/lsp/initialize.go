@@ -186,6 +186,7 @@ func (s *Server) handleInitialized(msg *jsonRPCMessage) {
 		close(s.indexed)
 		s.logInfo("PHP LSP: Index ready")
 		s.republishOpenDocuments()
+		close(s.settled)
 		releaseMemory()
 	})
 	s.watchFiles()

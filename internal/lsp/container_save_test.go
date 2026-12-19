@@ -22,6 +22,7 @@ func waitForBinding(t *testing.T, h *lspHarness, service string, bound bool) {
 }
 
 func TestSavingSymfonyServicesYAMLUpdatesTheContainer(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":        `{"require": {"symfony/framework-bundle": "^7.0"}}`,
 		"config/services.yaml": "services:\n    app.mailer:\n        class: App\\Mailer\n",
@@ -38,6 +39,7 @@ func TestSavingSymfonyServicesYAMLUpdatesTheContainer(t *testing.T) {
 }
 
 func TestSymfonyServicesYAMLChangedOutsideTheEditorUpdatesTheContainer(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json":        `{"require": {"symfony/framework-bundle": "^7.0"}}`,
 		"config/services.yaml": "services:\n    app.mailer:\n        class: App\\Mailer\n",
@@ -53,6 +55,7 @@ func TestSymfonyServicesYAMLChangedOutsideTheEditorUpdatesTheContainer(t *testin
 }
 
 func TestSavingAServicesConfigTheContainerCannotReadIsLogged(t *testing.T) {
+	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json": `{"require": {"symfony/framework-bundle": "^7.0"}}`,
 	}, map[string]interface{}{}, nil)

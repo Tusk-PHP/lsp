@@ -137,6 +137,7 @@ func drainMessages(h *lspHarness, defID int, timeout time.Duration) (defResp map
 // ---------------------------------------------------------------------------
 
 func TestDefinitionManual_DefaultNoCapNoFlag(t *testing.T) {
+	t.Parallel()
 	// No showDocument capability, no PHPManualOpenOnDefinition flag.
 	h := initHarnessWithOpts(t, map[string]interface{}{}, nil)
 	defer h.close()
@@ -171,6 +172,7 @@ func TestDefinitionManual_DefaultNoCapNoFlag(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestDefinitionManual_CapPresentFlagOff(t *testing.T) {
+	t.Parallel()
 	caps := map[string]interface{}{
 		"window": map[string]interface{}{
 			"showDocument": map[string]interface{}{"support": true},
@@ -209,6 +211,7 @@ func TestDefinitionManual_CapPresentFlagOff(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestDefinitionManual_FlagOnCapMissing(t *testing.T) {
+	t.Parallel()
 	// No showDocument capability.
 	opts := map[string]interface{}{
 		"phpManualOpenOnDefinition": true,
@@ -249,6 +252,7 @@ func TestDefinitionManual_FlagOnCapMissing(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestDefinitionManual_FlagOnCapOn_BuiltinFunction(t *testing.T) {
+	t.Parallel()
 	caps := map[string]interface{}{
 		"window": map[string]interface{}{
 			"showDocument": map[string]interface{}{"support": true},
@@ -304,6 +308,7 @@ func TestDefinitionManual_FlagOnCapOn_BuiltinFunction(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestDefinitionManual_FlagOnCapOn_ProjectSymbol(t *testing.T) {
+	t.Parallel()
 	caps := map[string]interface{}{
 		"window": map[string]interface{}{
 			"showDocument": map[string]interface{}{"support": true},
@@ -348,6 +353,7 @@ func TestDefinitionManual_FlagOnCapOn_ProjectSymbol(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestDefinitionManual_LocaleForwarded(t *testing.T) {
+	t.Parallel()
 	caps := map[string]interface{}{
 		"window": map[string]interface{}{
 			"showDocument": map[string]interface{}{"support": true},

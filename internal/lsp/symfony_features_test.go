@@ -64,6 +64,7 @@ func definitionURI(t *testing.T, h *lspHarness, uri string, pos map[string]inter
 }
 
 func TestSymfonyTranslationKeysThroughTheServer(t *testing.T) {
+	t.Parallel()
 	src := `<?php
 namespace App\Controller;
 
@@ -104,6 +105,7 @@ class ProbeController
 }
 
 func TestSymfonyConsoleCommandsThroughTheServer(t *testing.T) {
+	t.Parallel()
 	src := `<?php
 namespace App\Controller;
 

@@ -8,6 +8,7 @@ import (
 )
 
 func TestSavedTextWithLoneCRsIsIndexedOnItsLines(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	h := newHarness(t)
 	t.Cleanup(h.close)

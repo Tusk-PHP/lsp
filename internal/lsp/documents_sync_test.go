@@ -36,6 +36,7 @@ func (w *choppyWriter) Write(p []byte) (int, error) {
 
 // Messages sent from many goroutines at once arrive as whole frames.
 func TestConcurrentMessagesArriveWhole(t *testing.T) {
+	t.Parallel()
 	w := &choppyWriter{}
 	s := NewServer(strings.NewReader(""), w, log.New(io.Discard, "", 0))
 	const senders, each = 8, 25
@@ -77,6 +78,7 @@ func TestConcurrentMessagesArriveWhole(t *testing.T) {
 // A large document indexed in the background never overwrites a newer
 // version of it that was indexed meanwhile.
 func TestBackgroundIndexingKeepsTheNewestVersion(t *testing.T) {
+	t.Parallel()
 	s := newServerWithWorkspace(t, io.Discard)
 	uri := "file:///big.php"
 	large := "<?php\nclass OldName {}\n" + strings.Repeat("// filler\n", largeDocThreshold+10)
@@ -100,6 +102,7 @@ func TestBackgroundIndexingKeepsTheNewestVersion(t *testing.T) {
 // Diagnostics for a version of a document that has since changed, or for a
 // document that has closed, aren't published.
 func TestDiagnosticsArePublishedOnlyForTheCurrentVersion(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	s := newServerWithWorkspace(t, &out)
 	s.analysis = session.New(s.workspace, session.Options{})
@@ -142,6 +145,7 @@ func TestDiagnosticsArePublishedOnlyForTheCurrentVersion(t *testing.T) {
 }
 
 func TestSavedTextOfADocumentThatIsNotOpenIsNotKept(t *testing.T) {
+	t.Parallel()
 	var logs bytes.Buffer
 	s := newServerWithWorkspace(t, io.Discard)
 	s.logger = log.New(&logs, "", 0)
@@ -188,6 +192,7 @@ func newServerWithWorkspace(t testing.TB, out io.Writer) *Server {
 }
 
 func TestARejectedChangeReadsTheFileFromDiskUntilTheFullTextArrives(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	s := newServerWithWorkspace(t, &out)
 	path := filepath.Join(t.TempDir(), "a.json")
@@ -222,6 +227,7 @@ func TestARejectedChangeReadsTheFileFromDiskUntilTheFullTextArrives(t *testing.T
 }
 
 func TestAChangeToADocumentThatIsNotOpenIsOnlyLogged(t *testing.T) {
+	t.Parallel()
 	var out, logs bytes.Buffer
 	s := newServerWithWorkspace(t, &out)
 	s.logger = log.New(&logs, "", 0)
@@ -238,6 +244,7 @@ func TestAChangeToADocumentThatIsNotOpenIsOnlyLogged(t *testing.T) {
 }
 
 func TestSavingADivergedDocumentShowsTheDiskButKeepsWaitingForTheFullText(t *testing.T) {
+	t.Parallel()
 	s := newServerWithWorkspace(t, io.Discard)
 	path := filepath.Join(t.TempDir(), "a.json")
 	uri := symbols.PathToURI(path)
@@ -275,6 +282,7 @@ func changeMessage(t *testing.T, uri string, version int, changes ...map[string]
 }
 
 func TestAChangeWithoutEditsLeavesTheDocumentAsItWas(t *testing.T) {
+	t.Parallel()
 	s := newServerWithWorkspace(t, io.Discard)
 	uri := "file:///a.json"
 	before := s.openDocument(uri, 1, "{}\n")
@@ -285,6 +293,7 @@ func TestAChangeWithoutEditsLeavesTheDocumentAsItWas(t *testing.T) {
 }
 
 func TestSavingADivergedDocumentWhoseFileIsGoneKeepsItDiverged(t *testing.T) {
+	t.Parallel()
 	var logs bytes.Buffer
 	s := newServerWithWorkspace(t, io.Discard)
 	s.logger = log.New(&logs, "", 0)
@@ -305,6 +314,7 @@ func TestSavingADivergedDocumentWhoseFileIsGoneKeepsItDiverged(t *testing.T) {
 }
 
 func TestSavingAPHPDocumentThatIsNotOpenPublishesNoDiagnostics(t *testing.T) {
+	t.Parallel()
 	h := initHarness(t)
 	defer h.close()
 	uri := symbols.PathToURI(filepath.Join(testdataPath(), "app/NeverOpenedSave.php"))

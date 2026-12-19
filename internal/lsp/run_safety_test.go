@@ -17,6 +17,7 @@ func (r *failingReader) Read([]byte) (int, error) {
 }
 
 func TestRunStopsOnPersistentReadErrors(t *testing.T) {
+	t.Parallel()
 	var logs bytes.Buffer
 	reader := &failingReader{}
 	err := NewServer(reader, io.Discard, log.New(&logs, "", 0)).Run()
