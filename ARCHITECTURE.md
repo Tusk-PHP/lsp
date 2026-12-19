@@ -25,14 +25,16 @@ Every front end builds its analysis state the same way, through `workspace` (see
 
 ## Packages
 
-Packages are layered: a package imports only from its own layer or the ones above it. [AGENTS.md](AGENTS.md#architecture-today) holds the rule and the known exception.
+Packages are layered: a package imports only from its own layer or the ones above it. [AGENTS.md](AGENTS.md#architecture-today) holds the rule, and `TestLayerOrder` in `internal/conformance` enforces it.
 
 ```
 cmd/tusk-php/                 Entry point: flags, subcommands, stdio
 internal/
-├── protocol/                 1. LSP wire types, no logic
+├── textpos/ rule/ strict/    1. Positions and ranges, diagnostic codes, the strict switch
+├── protocol/                    LSP wire types, no logic
 │
-├── document/                 2. Open documents' text and version, edits, and columns in the client's position encoding
+├── php/                      2. PHP's own grammar: token, lexer, ast, parser
+├── document/                    Open documents' text and version, edits, and columns in the client's position encoding
 ├── parser/                      Declarations from the syntax tree (FileNode), PHPDoc, folding, import references
 ├── types/                       Type model primitives (named, union, intersection, generic, …)
 ├── phparray/                    PHP array literal helpers

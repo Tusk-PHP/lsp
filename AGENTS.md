@@ -82,7 +82,8 @@ above it in this list**, never from a later one:
    like `"$a[ b]"`), `parser` (`ParseFile` builds the declarations the index
    reads from `php/parser`; PHPDoc, folding ranges and import references),
    `types`, `phparray`, `stubs` (embedded builtin stubs by PHP version and
-   extension), `phpdetect`.
+   extension), `phpdetect`, `document` (open documents' text, versions and
+   column conversion).
 3. **Index and resolution:** `symbols` (the central index), `scope` (variables,
    closures, imports), `resolve` (types, PHPDoc, generics), `source` (what is under
    the cursor).
@@ -104,6 +105,10 @@ above it in this list**, never from a later one:
    on the editor side of the engine boundary, since it builds editor features).
 6. **Transports:** `lsp`, `mcpserver`.
 7. **Tests across everything:** `conformance`.
+
+`TestLayerOrder` in `internal/conformance` holds this list as a table and fails
+on an import from a later layer, or on a package that has no layer yet: give a
+new package its layer there and here in the same change.
 
 Builtins are registered in a fixed order, later layers overriding earlier ones:
 generated registry → PHP 7.4 core baseline → core version deltas up to the
