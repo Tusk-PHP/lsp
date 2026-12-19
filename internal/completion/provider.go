@@ -1,16 +1,17 @@
 package completion
 
 import (
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"sort"
 	"strings"
 	"sync/atomic"
 
+	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/container"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/models"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	sourcectx "github.com/Tusk-PHP/lsp/internal/source"
@@ -221,7 +222,7 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 			}
 		}
 	}
-	if p.framework == "symfony" && inArg {
+	if config.FeatureFramework(p.framework) == "symfony" && inArg {
 		if frameworksymfony.IsRouteNameArg(arg) {
 			return sanitizeCompletions(p.completeSymfonyRouteNames(arg.Partial, arg.Quote))
 		}
@@ -235,7 +236,7 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 			}
 		}
 	}
-	if p.framework == "symfony" && p.symfonyForms != nil {
+	if config.FeatureFramework(p.framework) == "symfony" && p.symfonyForms != nil {
 		if keyArg, ok := ctx.ArrayKeyArg(); ok {
 			receiverType := func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }
 			if formType, ok := frameworksymfony.FormOptionsArg(p.index, keyArg, receiverType, func(name string) string { return r.ResolveClassName(name, file) }); ok {
@@ -247,7 +248,7 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 			}
 		}
 	}
-	if p.framework == "symfony" {
+	if config.FeatureFramework(p.framework) == "symfony" {
 		parameterArg, ok := arg, inArg
 		if !ok {
 			parameterArg, ok = ctx.AttributeArg()

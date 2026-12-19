@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/Tusk-PHP/lsp/internal/config"
 	frameworkmagento "github.com/Tusk-PHP/lsp/internal/framework/magento"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -205,7 +206,7 @@ func (ca *ContainerAnalyzer) AnalyzeConstructorInjection(classFQN string) []Inje
 	// The Autowire list is indexed by parameter position (0-based) so it is
 	// independent of whether the AST parser correctly captures param names.
 	var autowireList []autowireAttr
-	if ca.framework == "symfony" {
+	if config.FeatureFramework(ca.framework) == "symfony" {
 		if data, err := symbols.ReadURIText(sym.URI); err == nil {
 			autowireList = constructorAutowire(data, sym.FQN, ca.index.GrammarOf(sym.URI))
 		}
@@ -298,7 +299,7 @@ func autowireOf(ns *parser.NamespaceNode, attrs []parser.AttributeDef) autowireA
 }
 
 func defaultBindings(framework string) []ServiceBinding {
-	switch framework {
+	switch config.FeatureFramework(framework) {
 	case "laravel":
 		return laravelDefaults
 	case "symfony":

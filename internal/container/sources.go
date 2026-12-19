@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/Tusk-PHP/lsp/internal/config"
 	frameworkmagento "github.com/Tusk-PHP/lsp/internal/framework/magento"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -72,14 +73,14 @@ func (ca *ContainerAnalyzer) Analyze() error {
 }
 
 func (ca *ContainerAnalyzer) readEnvironment() (string, error) {
-	if ca.framework != "symfony" {
+	if config.FeatureFramework(ca.framework) != "symfony" {
 		return "", nil
 	}
 	return frameworksymfony.Environment(ca.rootPath, ca.index.GrammarOf)
 }
 
 func (ca *ContainerAnalyzer) isDotenvFile(path string) bool {
-	return ca.framework == "symfony" && filepath.Dir(path) == filepath.Clean(ca.rootPath) && frameworksymfony.IsDotenvFile(filepath.Base(path))
+	return config.FeatureFramework(ca.framework) == "symfony" && filepath.Dir(path) == filepath.Clean(ca.rootPath) && frameworksymfony.IsDotenvFile(filepath.Base(path))
 }
 
 // readAll reads and parses every file the bindings come from. A Symfony
@@ -247,7 +248,7 @@ func (ca *ContainerAnalyzer) WatchGlobs() []string {
 	if ca.framework == "magento" {
 		return append([]string{"**/etc/di.xml", "**/etc/*/di.xml"}, frameworkmagento.LayoutWatchGlobs()...)
 	}
-	if ca.framework != "symfony" {
+	if config.FeatureFramework(ca.framework) != "symfony" {
 		return nil
 	}
 	globs := make([]string, 0, 2*len(symfonyServicesYAMLFiles))
@@ -260,7 +261,7 @@ func (ca *ContainerAnalyzer) WatchGlobs() []string {
 }
 
 func (ca *ContainerAnalyzer) sourceDirs() []string {
-	switch ca.framework {
+	switch config.FeatureFramework(ca.framework) {
 	case "laravel":
 		return []string{ca.laravelProvidersDir()}
 	case "symfony":
@@ -332,7 +333,7 @@ func (ca *ContainerAnalyzer) isSymfonyServicesYAML(path string) bool {
 
 func (ca *ContainerAnalyzer) phaseOf(path string) (sourcePhase, bool) {
 	php := filepath.Ext(path) == ".php"
-	switch ca.framework {
+	switch config.FeatureFramework(ca.framework) {
 	case "laravel":
 		if php && within(ca.laravelProvidersDir(), path) {
 			return phaseLaravelProvider, true
@@ -373,7 +374,7 @@ func within(dir, path string) bool {
 
 func (ca *ContainerAnalyzer) parse(phase sourcePhase, path, content string) []part {
 	parts := ca.parseParts(phase, path, content)
-	if ca.framework == "symfony" {
+	if config.FeatureFramework(ca.framework) == "symfony" {
 		parts = withMessenger(path, content, phase, parts)
 	}
 	return parts

@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/Tusk-PHP/lsp/internal/config"
 )
 
 type ProjectSummary struct {
@@ -74,7 +76,7 @@ func (s *Service) registerResources() {
 		})
 	}
 
-	if s.Framework == "symfony" {
+	if config.FeatureFramework(s.Framework) == "symfony" {
 		s.Server.AddResource(&mcp.Resource{
 			Name:        "symfony-routes",
 			Title:       "Symfony Routes",
@@ -92,7 +94,7 @@ func (s *Service) projectSummary() ProjectSummary {
 	var rc int
 	if ws.RouteIndex != nil {
 		rc = len(ws.RouteIndex.Names())
-	} else if ws.Framework == "symfony" {
+	} else if config.FeatureFramework(ws.Framework) == "symfony" {
 		rc = len(ws.SymfonyRoutes)
 	}
 	return ProjectSummary{

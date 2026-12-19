@@ -1,14 +1,15 @@
 package analyzer
 
 import (
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/container"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	sourcectx "github.com/Tusk-PHP/lsp/internal/source"
@@ -132,7 +133,7 @@ func (a *Analyzer) frameworkDefinition(r *resolve.Resolver, ctx *sourcectx.Curso
 		if l := a.definitionForCallArg(r, arg, ctx.File); l != nil {
 			return l
 		}
-	} else if arg, ok := ctx.AttributeArg(); ok && a.framework == "symfony" {
+	} else if arg, ok := ctx.AttributeArg(); ok && config.FeatureFramework(a.framework) == "symfony" {
 		if l := a.symfonyParameterDefinition(r, arg, ctx.File); l != nil {
 			return l
 		}
@@ -263,7 +264,7 @@ func (a *Analyzer) definitionForCallArg(r *resolve.Resolver, arg ast.CallArg, fi
 			return a.authNameDefinition(r, file, name)
 		}
 	}
-	if a.framework == "symfony" {
+	if config.FeatureFramework(a.framework) == "symfony" {
 		return a.symfonyCallArgDefinition(r, arg, file)
 	}
 	return nil
@@ -296,7 +297,7 @@ func (a *Analyzer) symfonyCallArgDefinition(r *resolve.Resolver, arg ast.CallArg
 // symfonyFormOptionDefinition is where the form type of an options array
 // defines the option whose key the cursor is on, or nil.
 func (a *Analyzer) symfonyFormOptionDefinition(r *resolve.Resolver, ctx *sourcectx.CursorContext) *protocol.Location {
-	if a.symfonyForms == nil || a.framework != "symfony" {
+	if a.symfonyForms == nil || config.FeatureFramework(a.framework) != "symfony" {
 		return nil
 	}
 	arg, ok := ctx.ArrayKeyArg()

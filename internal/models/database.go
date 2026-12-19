@@ -149,7 +149,7 @@ func InjectDatabaseSchema(index *symbols.Index, rootPath, framework string, sche
 		return
 	}
 
-	switch framework {
+	switch config.FeatureFramework(framework) {
 	case "laravel":
 		injectLaravelSchemaProperties(index, schema)
 	case "symfony":
@@ -209,7 +209,7 @@ func ScanSchema(rootPath, framework string, cfg *config.Config, logger *log.Logg
 }
 
 func resolveDatabaseConfig(rootPath, framework string) *config.DatabaseConfig {
-	switch framework {
+	switch config.FeatureFramework(framework) {
 	case "laravel":
 		return config.ParseLaravelDatabaseConfig(rootPath)
 	case "symfony":

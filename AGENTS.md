@@ -88,7 +88,7 @@ above it in this list**, never from a later one:
    closures, imports), `resolve` (types, PHPDoc, generics), `source` (what is under
    the cursor).
 4. **Project context:** `config`, `composer`, `coverage`, `framework/laravel`,
-   `framework/symfony`, `framework/magento`, `framework/drupal`, `framework/wordpress`, `container`, `models`,
+   `framework/symfony`, `framework/shopware`, `framework/magento`, `framework/drupal`, `framework/wordpress`, `container`, `models`,
    `indexing` (which files are indexed and how they're read: PHP sources,
    `excludePaths`, the `maxIndexFiles` budget, the vendor file set, the files
    whose change re-indexes the Composer dependencies, and the worker pool that

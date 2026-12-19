@@ -147,7 +147,7 @@ func New(opts Options) *Bootstrapped {
 	var handlers *frameworksymfony.MessageHandlers
 	var forms *frameworksymfony.FormTypes
 	var bundles *frameworksymfony.BundleCatalog
-	if opts.Framework == "symfony" {
+	if config.FeatureFramework(opts.Framework) == "symfony" {
 		commands = frameworksymfony.NewCommandIndex(index.GrammarOf)
 		templates = frameworksymfony.NewTemplates(opts.RootPath, index)
 		handlers = frameworksymfony.NewMessageHandlers()
@@ -522,7 +522,7 @@ func (ws *Bootstrapped) ScanRoutes() error {
 			return err
 		}
 	}
-	if ws.Framework == "symfony" {
+	if config.FeatureFramework(ws.Framework) == "symfony" {
 		ws.SymfonyRoutes = frameworksymfony.DiscoverRoutes(ws.Index, ws.SymfonyBundles)
 	}
 	return nil
@@ -537,7 +537,7 @@ func (ws *Bootstrapped) AnalyzeModelClasses() {
 	if ws == nil {
 		return
 	}
-	switch ws.Framework {
+	switch config.FeatureFramework(ws.Framework) {
 	case "laravel":
 		ws.castDependents.replaceAll(models.AnalyzeEloquentModels(ws.Index, ws.RootPath))
 	case "symfony":
