@@ -29,6 +29,9 @@ const (
 	// phaseSymfonyBundle is the app's bundles' own service configuration,
 	// applied first so the app's configuration overrides it.
 	phaseSymfonyBundle
+	// phaseSymfonyExtension is the parameters a bundle's extension sets in
+	// its DependencyInjection code, which the app's configuration overrides.
+	phaseSymfonyExtension
 	// phaseSymfonyPackageConfig is a YAML file under config/packages, read
 	// only for its Messenger configuration.
 	phaseSymfonyPackageConfig
@@ -370,6 +373,9 @@ func (ca *ContainerAnalyzer) phaseOf(path string) (sourcePhase, bool) {
 		if ca.isResourceConfiguration(path) {
 			return phaseResourceDefaults, true
 		}
+		if ca.isExtensionFile(path) {
+			return phaseSymfonyExtension, true
+		}
 		if ca.isPackageConfigYAML(path) {
 			return phaseSymfonyPackages, true
 		}
@@ -416,7 +422,15 @@ func (ca *ContainerAnalyzer) parseParts(phase sourcePhase, path, content string)
 	case phaseResourceDefaults:
 		return ca.parseResourceDefaults(path, content)
 	case phaseSymfonyPackages:
-		return parseResourceYAML(path, content, phase, ca.symfonyConfigFileWhen(path))
+		fileWhen := ca.symfonyConfigFileWhen(path)
+		return append(parseResourceYAML(path, content, phase, fileWhen), packageParameters(path, content, fileWhen)...)
+	case phaseSymfonyExtension:
+		parts := ca.parseExtensionParameters(path, content)
+		if within(ca.symfonySrcDir(), path) {
+			// The app's own classes are services too.
+			parts = append(parts, ca.parseSymfonyClasses(path, content)...)
+		}
+		return parts
 	case phaseSymfonyBundle:
 		return ca.parseBundleConfig(path, content)
 	case phaseSymfonyServicesYAML:

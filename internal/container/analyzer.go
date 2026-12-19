@@ -62,7 +62,8 @@ type ContainerAnalyzer struct {
 
 	// resourceDirs are the DependencyInjection folders of the app's
 	// bundles, whose Configuration.php declares Sylius resources
-	// (sylius_resources.go), found with bundleDirs.
+	// (sylius_resources.go) and whose extension sets parameters, found with
+	// bundleDirs.
 	resourceDirs atomic.Pointer[[]string]
 	// analyzed is set once Analyze has read the configuration.
 	analyzed atomic.Bool

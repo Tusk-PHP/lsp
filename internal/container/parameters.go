@@ -127,3 +127,45 @@ func (c configCalls) scalarText(e ast.Expr) string {
 	}
 	return ""
 }
+
+// packageParameters are the parameters a config/packages YAML file sets,
+// in its environment. They're applied before config/services.yaml, which
+// Symfony loads after config/packages and so overrides them.
+func packageParameters(path, content string, fileWhen when) []part {
+	var parts []part
+	for _, p := range parseSymfonyServicesYAML(path, content) {
+		if params, ok := p.contribution.(parameterDefinitions); ok {
+			parts = append(parts, part{phase: phaseSymfonyPackageConfig, when: fileWhen.and(p.when), contribution: params})
+		}
+	}
+	return parts
+}
+
+// parseExtensionParameters reads the parameters a bundle's extension sets
+// with `$container->setParameter('name', value)`: a literal name, and its
+// value when that's a literal too. Build parameters (.name) are left out.
+func (ca *ContainerAnalyzer) parseExtensionParameters(path, content string) []part {
+	calls := newConfigCalls(content, ca.index.GrammarOf(symbols.PathToURI(path)))
+	var params parameterDefinitions
+	for _, call := range calls.named("setParameter") {
+		if len(call.args) == 0 {
+			continue
+		}
+		name, ok := ast.StringValue(call.args[0].Value, calls.src)
+		if !ok || name == "" || strings.HasPrefix(name, ".") {
+			// A name starting with a dot is a build parameter, removed when
+			// the container is compiled: nothing reads it at runtime.
+			continue
+		}
+		var value string
+		if len(call.args) > 1 {
+			value = calls.scalarText(call.args[1].Value)
+		}
+		key := call.args[0].Value.Bounds()
+		params = append(params, newParameter(path, name, value, calls.position(call.args[0]), int(key.End-key.Start)))
+	}
+	if len(params) == 0 {
+		return nil
+	}
+	return []part{{phase: phaseSymfonyExtension, contribution: params}}
+}

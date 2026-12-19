@@ -32,12 +32,13 @@ const (
 )
 
 // resourceDIDirs lists the DependencyInjection folders of the bundles the
-// app enables, beside the bundle class, that hold a Configuration.php.
+// app enables, beside the bundle class: their Configuration.php may declare
+// Sylius resources, and their extension sets parameters (parameters.go).
 func resourceDIDirs(bundleClassFiles []string) []string {
 	var dirs []string
 	for _, file := range bundleClassFiles {
 		dir := filepath.Join(filepath.Dir(file), "DependencyInjection")
-		if info, err := os.Stat(filepath.Join(dir, "Configuration.php")); err == nil && !info.IsDir() {
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
 			dirs = append(dirs, dir)
 		}
 	}
@@ -60,6 +61,21 @@ func (ca *ContainerAnalyzer) resourceConfigurationOf(path string) string {
 
 // isResourceConfiguration reports whether path is the Configuration.php of
 // an enabled bundle's DependencyInjection folder.
+// isExtensionFile reports whether path is PHP code in an enabled bundle's
+// DependencyInjection folder other than its Configuration.php: its extension.
+func (ca *ContainerAnalyzer) isExtensionFile(path string) bool {
+	dirs := ca.resourceDirs.Load()
+	if dirs == nil || filepath.Ext(path) != ".php" || filepath.Base(path) == "Configuration.php" {
+		return false
+	}
+	for _, dir := range *dirs {
+		if within(dir, path) {
+			return true
+		}
+	}
+	return false
+}
+
 func (ca *ContainerAnalyzer) isResourceConfiguration(path string) bool {
 	dirs := ca.resourceDirs.Load()
 	if dirs == nil || filepath.Base(path) != "Configuration.php" {
