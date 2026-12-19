@@ -45,6 +45,9 @@ func NewEngine(index *symbols.Index, ca *ContainerAnalyzer) *resolve.Engine {
 			e.Preferences = ca.preferences
 			e.TemplateVar = ca.magentoTemplateVar
 		}
+		if ca.framework == "laravel" {
+			e.ClosureParam = laravel.FilamentClosureParam
+		}
 		if ca.framework == "wordpress" {
 			e.GlobalType = wordpress.GlobalType
 			if fn := ca.templateVar.Load(); fn != nil {

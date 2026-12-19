@@ -120,18 +120,29 @@ func (r *Resolver) closureExpectations(closure *scope.Scope, lines []string, fil
 	}
 	// Every $this and parameter in a closure asks the same question: answer
 	// it once per closure while the file doesn't change.
-	if m, found := r.closureMemoGet(lines, closure); found {
-		return m.expected, m.this, m.ok
-	}
-	expected, closureThis, ok = r.computeClosureExpectations(closure, lines, file)
-	r.closureMemoPut(lines, closure, closureMemo{expected: expected, this: closureThis, ok: ok})
-	return expected, closureThis, ok
+	m := r.closureContext(closure, lines, file)
+	return m.expected, m.this, m.ok
 }
 
-// closureMemo is what closureExpectations found for one closure.
+// closureContext is what the call closure is passed to tells about it,
+// worked out once per closure while the file doesn't change.
+func (r *Resolver) closureContext(closure *scope.Scope, lines []string, file *parser.FileNode) closureMemo {
+	if m, found := r.closureMemoGet(lines, closure); found {
+		return m
+	}
+	m := r.computeClosureExpectations(closure, lines, file)
+	r.closureMemoPut(lines, closure, m)
+	return m
+}
+
+// closureMemo is what closureExpectations found for one closure: the
+// expected type and $this when ok, and the callee and its receiver whenever
+// the call was found.
 type closureMemo struct {
 	expected, this ResolvedType
 	ok             bool
+	callee         *symbols.Symbol
+	receiver       ResolvedType
 }
 
 func (r *Resolver) closureMemoGet(lines []string, closure *scope.Scope) (closureMemo, bool) {
@@ -148,22 +159,23 @@ func (r *Resolver) closureMemoPut(lines []string, closure *scope.Scope, m closur
 	f.closureMemos.put(r.generation(), closure, m, maxClosureMemos)
 }
 
-func (r *Resolver) computeClosureExpectations(closure *scope.Scope, lines []string, file *parser.FileNode) (expected ResolvedType, closureThis ResolvedType, ok bool) {
+func (r *Resolver) computeClosureExpectations(closure *scope.Scope, lines []string, file *parser.FileNode) closureMemo {
 	key := "closure|" + itoa(closure.Range.Start.Line) + ":" + itoa(closure.Range.Start.Character)
 	exit, entered := r.enterResolution(key)
 	if !entered {
-		return ResolvedType{}, ResolvedType{}, false
+		return closureMemo{}
 	}
 	defer exit()
 
 	site, found := r.closureCall(lines, file, closure.Range.Start)
 	if !found {
-		return ResolvedType{}, ResolvedType{}, false
+		return closureMemo{}
 	}
 	member, receiver, found := r.calleeForClosure(site, lines, file)
 	if !found {
-		return ResolvedType{}, ResolvedType{}, false
+		return closureMemo{}
 	}
+	call := closureMemo{callee: member, receiver: receiver}
 	doc := r.parseDoc(member.DocComment)
 	params := r.paramPatterns(member, doc)
 	idx := -1
@@ -180,7 +192,7 @@ func (r *Resolver) computeClosureExpectations(closure *scope.Scope, lines []stri
 		}
 	}
 	if idx < 0 || idx >= len(params) {
-		return ResolvedType{}, ResolvedType{}, false
+		return call
 	}
 
 	owner := member.ParentFQN
@@ -205,13 +217,14 @@ func (r *Resolver) computeClosureExpectations(closure *scope.Scope, lines []stri
 	subst = r.fillUnbound(subst, member.Templates(), owner, file)
 	subst = r.fillUnbound(subst, r.templatesOf(member.ParentFQN), owner, file)
 	env := typeEnv{subst: subst, static: receiver, owner: owner, file: file}
-	expected = r.applyEnv(params[idx].pattern, env)
+	call.expected = r.applyEnv(params[idx].pattern, env)
 	for _, ct := range doc.ClosureThis {
 		if ct.Name == params[idx].name {
-			closureThis = r.applyEnv(r.parseType(ct.Type), env)
+			call.this = r.applyEnv(r.parseType(ct.Type), env)
 		}
 	}
-	return expected, closureThis, true
+	call.ok = true
+	return call
 }
 
 // closureParamIndex returns which parameter of its closure a binding is.

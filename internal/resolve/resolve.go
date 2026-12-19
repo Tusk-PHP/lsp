@@ -57,6 +57,12 @@ type Engine struct {
 	// URI.
 	TemplateVar func(r *Resolver, uri, name string) ResolvedType
 
+	// ClosureParam, when set, types a closure parameter declared without a
+	// type that the call the closure is passed to doesn't type either: a
+	// framework that injects parameters by name, such as Filament's $record
+	// and $get, knows them. It returns the empty type when it doesn't.
+	ClosureParam func(r *Resolver, site ClosureParamSite) ResolvedType
+
 	// files holds the recently used files' lines, scopes and remembered
 	// answers, since one request asks about many variables of a file.
 	files fileCache

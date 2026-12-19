@@ -51,7 +51,7 @@ internal/
 ├── coverage/                    Coverage reports from PHPUnit and Pest
 ├── container/                   Laravel and Symfony service container bindings
 ├── models/                      Eloquent, Doctrine, migrations, database schema, array shapes
-├── framework/laravel/           Routes, views and view data, translations, components, registrations
+├── framework/laravel/           Routes, views and view data, translations, components, registrations, Filament closure parameters
 │   └── blade/                   Blade templates as virtual PHP
 ├── framework/symfony/           Routes, translations, console commands; Sylius resource configuration
 ├── framework/shopware/          Whether a root is a Shopware 6 shop or plugin; the plugins a shop loads as bundles
