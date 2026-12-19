@@ -136,6 +136,9 @@ type Document struct {
 	fqns    map[*ast.Identifier]string
 	tokens  []lexer.Token
 	code    []lexer.Token
+	// quotes is where the tokens open and close strings, built the first
+	// time a name is asked for, so each later one starts at its own token.
+	quotes []quoteChange
 }
 
 func NewDocument(uri, source string, grammars phpparser.GrammarRange) *Document {
@@ -278,21 +281,78 @@ func (d *Document) nameAt(pos protocol.Position) (*NameContext, cursorDeclaratio
 		FunctionCall: called && accessKind == AccessNone,
 		Callback:     callback,
 		Declared:     declared,
-		InString:     inString(d.Tokens(), off),
+		InString:     d.inString(off),
 	}, at
 }
 
 // inString reports whether offset is inside a string literal: within the
 // quotes of a single-quoted string, its own text, a double-quoted string's
 // text or a heredoc's body, and not in a variable interpolated into one.
-func inString(tokens []lexer.Token, offset uint32) bool {
-	var open uint32
-	inQuotes := false
+// Only the tokens from the one at offset on can tell; whether a string is
+// open before them is read from d.quotes.
+func (d *Document) inString(offset uint32) bool {
+	tokens := d.Tokens()
+	if d.quotes == nil {
+		d.quotes = quoteChanges(tokens)
+	}
+	from := sort.Search(len(tokens), func(i int) bool { return tokens[i].End > offset })
+	var before quoteState
+	if c := sort.Search(len(d.quotes), func(i int) bool { return d.quotes[i].index >= from }); c > 0 {
+		before = d.quotes[c-1].after
+	}
+	return inStringFrom(tokens[from:], offset, before)
+}
+
+// quoteState is whether a double-quoted string, backtick command or
+// heredoc is open, and where its text starts.
+type quoteState struct {
+	open     bool
+	textFrom uint32
+}
+
+// next is the state after t.
+func (s quoteState) next(t lexer.Token) quoteState {
+	switch t.Kind {
+	case token.StartHeredoc:
+		return quoteState{open: true, textFrom: t.End}
+	case token.EndHeredoc:
+		return quoteState{}
+	case token.DoubleQuote, token.Backtick:
+		if s.open {
+			return quoteState{}
+		}
+		return quoteState{open: true, textFrom: t.End}
+	}
+	return s
+}
+
+// quoteChange is the quote state after tokens[index], a token that changes it.
+type quoteChange struct {
+	index int
+	after quoteState
+}
+
+// quoteChanges lists the tokens that open or close a string, never nil.
+func quoteChanges(tokens []lexer.Token) []quoteChange {
+	changes := []quoteChange{}
+	var s quoteState
+	for i, t := range tokens {
+		if next := s.next(t); next != s {
+			changes = append(changes, quoteChange{index: i, after: next})
+			s = next
+		}
+	}
+	return changes
+}
+
+// inStringFrom is inString for tokens from the first one that ends after
+// offset, with s the quote state before them.
+func inStringFrom(tokens []lexer.Token, offset uint32, s quoteState) bool {
 	for _, t := range tokens {
 		if t.Start > offset {
 			break
 		}
-		if inQuotes && t.Kind == token.Variable && offset < t.End {
+		if s.open && t.Kind == token.Variable && offset < t.End {
 			return false
 		}
 		switch t.Kind {
@@ -305,25 +365,14 @@ func inString(tokens []lexer.Token, offset uint32) bool {
 			if t.Start <= offset && offset < t.End {
 				return true
 			}
-		case token.StartHeredoc:
-			inQuotes, open = true, t.End
-		case token.EndHeredoc:
-			if inQuotes && open <= offset && offset <= t.Start {
+		case token.EndHeredoc, token.DoubleQuote, token.Backtick:
+			if s.open && s.textFrom <= offset && offset <= t.Start {
 				return true
 			}
-			inQuotes = false
-		case token.DoubleQuote, token.Backtick:
-			if inQuotes {
-				if open <= offset && offset <= t.Start {
-					return true
-				}
-				inQuotes = false
-				continue
-			}
-			inQuotes, open = true, t.End
 		}
+		s = s.next(t)
 	}
-	return inQuotes && open <= offset
+	return s.open && s.textFrom <= offset
 }
 
 func WordAt(source string, pos protocol.Position) (string, protocol.Range) {
