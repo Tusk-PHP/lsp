@@ -36,12 +36,8 @@ func (s *Server) scheduleDiagnostics(uri string) {
 	if d.timers == nil {
 		d.timers = make(map[string]*time.Timer)
 	}
-	delay := d.delay
-	if delay <= 0 {
-		delay = defaultDiagnosticsDelay
-	}
 	var t *time.Timer
-	t = time.AfterFunc(delay, func() {
+	t = time.AfterFunc(d.wait(), func() {
 		d.mu.Lock()
 		if d.timers[uri] != t {
 			// Rescheduled or cancelled after this timer fired.
@@ -55,6 +51,14 @@ func (s *Server) scheduleDiagnostics(uri string) {
 		}
 	})
 	d.timers[uri] = t
+}
+
+// wait is how long a diagnostics run waits for the next edit.
+func (d *diagDebouncer) wait() time.Duration {
+	if d.delay <= 0 {
+		return defaultDiagnosticsDelay
+	}
+	return d.delay
 }
 
 // publishDiagnosticsInBackground analyzes doc off the message loop as soon

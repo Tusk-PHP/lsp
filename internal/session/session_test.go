@@ -178,3 +178,18 @@ func TestSourceFilesListsIndexedFilesAndViewsButNoDocumentThatIsNotAFile(t *test
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+func TestRecheckSavedKeepsTheSavedFindings(t *testing.T) {
+	s := newSession(t, Options{})
+	s.ws.Index.IndexFile("file:///probe/Foo.php", "<?php\nclass Foo { public function bar(): Foo { return $this; } }\n")
+	const uri = "file:///probe/a.php"
+	src := "<?php\nfunction f(Foo $foo) {\n    $foo?->bar();\n}\n"
+	s.Saved(uri, src)
+	s.RecheckSaved()
+	for _, d := range s.Analyze(uri, src) {
+		if d.Code == string(rule.RedundantNullsafe) {
+			return
+		}
+	}
+	t.Error("the saved file's on-save findings are lost when they are worked out again")
+}

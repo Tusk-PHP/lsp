@@ -36,7 +36,7 @@ func (s *Server) indexDocumentMaybeAsync(uri, source string) {
 	q.mu.Lock()
 	if !q.running[uri] && strings.Count(source, "\n") <= largeDocThreshold {
 		q.mu.Unlock()
-		s.refreshModelsInBackground(s.workspace.IndexFile(uri, source))
+		s.refreshModelsInBackground(s.indexEditorText(uri, source))
 		return
 	}
 	start := q.queueLocked(uri, source)
@@ -90,7 +90,7 @@ func (s *Server) drainDocIndex(uri string) {
 
 func (s *Server) indexDocumentVersion(uri, source string) {
 	defer s.recoverPanic("indexFileByURI:" + uri)
-	s.workspace.RefreshModels(s.workspace.IndexFile(uri, source))
+	s.workspace.RefreshModels(s.indexEditorText(uri, source))
 }
 
 // refreshModelsInBackground re-analyses the model files uris, whose cast

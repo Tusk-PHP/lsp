@@ -193,6 +193,13 @@ func (s *Session) ReanalyzeSaved() {
 	s.diag.ReanalyzeSaved()
 }
 
+// RecheckSaved works out the on-save rules' findings again for every saved
+// file it holds findings for, against the index as it is now, after another
+// file's declarations changed; a newer save meanwhile keeps its own.
+func (s *Session) RecheckSaved() {
+	s.diag.RecheckSaved()
+}
+
 // Analyze returns a file's diagnostics while it is being edited: the fast
 // rules, plus the latest on-save and external-tool results for it.
 func (s *Session) Analyze(uri, source string) []diagnostics.Diagnostic {

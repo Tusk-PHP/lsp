@@ -641,6 +641,9 @@ func TestClosingADocumentReadsTheDiskBackOnlyWhenItHadUnsavedChanges(t *testing.
 		"contentChanges": []map[string]interface{}{{"text": invoice + "class Draft {}\n"}},
 	})
 	h.notify("textDocument/didSave", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}})
+	// The edit declared a class, which re-checks the open documents: let
+	// that pass before counting what closing does.
+	diagnosticsPublishedFor(h, other, 3*watchedFilesDelay)
 	close()
 	if n := diagnosticsPublishedFor(h, other, 3*watchedFilesDelay); n != 0 {
 		t.Errorf("closing a document right after saving it re-diagnoses the open documents %d times", n)
@@ -770,6 +773,9 @@ func TestClosingADocumentTheEditorSavedWithItsTextKeepsThatText(t *testing.T) {
 	openDocument(h, uri, "<?php\nnamespace App;\nclass Invoice {}\n")
 	h.notify("textDocument/didSave", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}, "text": saved})
 	waitForSymbols(t, h, "Saved", func(names []string) bool { return len(names) == 1 })
+	// The save declared a class, which re-checks the open documents: let
+	// that pass before counting what closing does.
+	diagnosticsPublishedFor(h, other, 3*watchedFilesDelay)
 	h.notify("textDocument/didClose", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}})
 
 	manifest := symbols.PathToURI(filepath.Join(root, "composer.json"))

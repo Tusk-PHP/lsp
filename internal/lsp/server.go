@@ -82,6 +82,9 @@ type Server struct {
 	shutdown     bool
 	strict       bool      // when true, recovered panics are re-raised after logging
 	exitFunc     func(int) // called by the "exit" notification handler; defaults to os.Exit
+	// dependents re-checks the other open documents after an edit changes
+	// what a file declares (see scheduleDependentsRecheck).
+	dependents dependentsRecheck
 	// vendorCacheDir is where the workspace keeps the index of its Composer
 	// dependencies between runs; see SetVendorCacheDir.
 	vendorCacheDir string

@@ -260,3 +260,22 @@ func TestSetConfigWithTheConfigurationInUseKeepsTheSavedFindings(t *testing.T) {
 		t.Error("the on-save findings stay when the configuration handed over is the one in use")
 	}
 }
+
+func TestRecheckSavedWorksOutTheSavedFindingsAgainUnderTheSameSettings(t *testing.T) {
+	const uri = "file:///t.php"
+	p := builderProvider(t, `{}`)
+	p.AnalyzeOnSave(uri, builderSource)
+	resolve := p.BuilderModelResolver
+	rechecked := false
+	p.BuilderModelResolver = func(file *parser.FileNode, receiver ast.Expr) frameworklaravel.QueriedModel {
+		rechecked = true
+		return resolve(file, receiver)
+	}
+	p.RecheckSaved()
+	if !rechecked {
+		t.Error("RecheckSaved works out the saved source's findings again, as another file's declarations may have changed")
+	}
+	if rels := filterByCode(p.Analyze(uri, builderSource), "unknown-relation"); len(rels) != 1 {
+		t.Errorf("the saved source keeps its on-save findings: %#v", rels)
+	}
+}
