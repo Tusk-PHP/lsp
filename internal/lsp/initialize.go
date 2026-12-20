@@ -111,6 +111,7 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 			ExecuteCommandProvider:     &protocol.ExecuteCommandOptions{Commands: protocol.Commands},
 			InlayHintProvider:          &protocol.InlayHintOptions{ResolveProvider: false},
 			SelectionRangeProvider:     true,
+			CallHierarchyProvider:      true,
 			SemanticTokensProvider: &protocol.SemanticTokensOptions{
 				Legend: SemanticTokensLegend,
 				Full:   protocol.SemanticTokensFullOptions{Delta: true},

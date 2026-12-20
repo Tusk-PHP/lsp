@@ -64,6 +64,12 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 		s.handleTypeHierarchyRelations(msg, s.analyzer.Supertypes)
 	case "typeHierarchy/subtypes":
 		s.handleTypeHierarchyRelations(msg, s.analyzer.Subtypes)
+	case "textDocument/prepareCallHierarchy":
+		s.handlePrepareCallHierarchy(msg)
+	case "callHierarchy/incomingCalls":
+		s.handleIncomingCalls(msg)
+	case "callHierarchy/outgoingCalls":
+		s.handleOutgoingCalls(msg)
 	case "textDocument/documentLink":
 		s.handleDocumentLink(msg)
 	case "textDocument/declaration":

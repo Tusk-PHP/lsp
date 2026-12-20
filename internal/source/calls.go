@@ -1,0 +1,89 @@
+package sourcectx
+
+import (
+	"strings"
+
+	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/parser/ast"
+)
+
+// Callable is a named function or method the document declares.
+type Callable struct {
+	// Name is where its name is written.
+	Name textpos.Range
+	// Range is the whole declaration, body included.
+	Range textpos.Range
+}
+
+// CallSite is where a call names what it calls: the function of a function
+// call, the method of a method or static call, or the class of `new`.
+type CallSite struct {
+	// Range is the name, its last segment when it's qualified.
+	Range textpos.Range
+	// New says the call is `new Class(…)`, which calls Class's constructor.
+	New bool
+}
+
+// Callables are the named functions and methods the document declares, in
+// source order, so one declared inside another comes after it. Closures and
+// arrow functions aren't among them: their calls belong to the declaration
+// around them.
+func (d *Document) Callables() []Callable {
+	var found []Callable
+	ast.Walk(d.tree, func(n ast.Node) bool {
+		var name *ast.Identifier
+		switch n := n.(type) {
+		case *ast.FunctionDecl:
+			name = n.Name
+		case *ast.Method:
+			name = n.Name
+		}
+		if name != nil && name.End > name.Start {
+			found = append(found, Callable{Name: d.rangeOf(name.Span), Range: d.rangeOf(n.Bounds())})
+		}
+		return true
+	})
+	return found
+}
+
+// CallSites are the calls in the document whose callee is written as a name,
+// in source order. Calls of a variable or an expression (`$f()`,
+// `$this->$name()`) aren't among them.
+func (d *Document) CallSites() []CallSite {
+	var found []CallSite
+	add := func(e ast.Expr, isNew bool) {
+		var span ast.Span
+		switch e := e.(type) {
+		case *ast.ConstFetch:
+			span = e.Name.Span
+		case *ast.IdentifierExpr:
+			span = e.Span
+		default:
+			return
+		}
+		if i := strings.LastIndexByte(span.Text(d.source), '\\'); i >= 0 {
+			span.Start += uint32(i) + 1
+		}
+		if span.End > span.Start {
+			found = append(found, CallSite{Range: d.rangeOf(span), New: isNew})
+		}
+	}
+	ast.Walk(d.tree, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.Call:
+			add(n.Callee, false)
+		case *ast.MethodCall:
+			add(n.Name, false)
+		case *ast.StaticCall:
+			add(n.Name, false)
+		case *ast.New:
+			add(n.Class, true)
+		}
+		return true
+	})
+	return found
+}
+
+func (d *Document) rangeOf(span ast.Span) textpos.Range {
+	return textpos.Range{Start: d.Position(span.Start), End: d.Position(span.End)}
+}

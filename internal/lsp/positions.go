@@ -312,6 +312,20 @@ func (p *positions) typeHierarchyOut(items []protocol.TypeHierarchyItem) []proto
 	return out
 }
 
+func (p *positions) callHierarchyItemOut(item protocol.CallHierarchyItem) protocol.CallHierarchyItem {
+	p.convertRange(item.URI, &item.Range)
+	p.convertRange(item.URI, &item.SelectionRange)
+	return item
+}
+
+func (p *positions) rangesOut(uri string, ranges []protocol.Range) []protocol.Range {
+	out := make([]protocol.Range, len(ranges))
+	for i, r := range ranges {
+		out[i] = p.rangeOut(uri, r)
+	}
+	return out
+}
+
 func (p *positions) prepareRenameOut(uri string, r *protocol.PrepareRenameResult) *protocol.PrepareRenameResult {
 	if r == nil {
 		return nil

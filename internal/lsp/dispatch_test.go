@@ -35,6 +35,7 @@ var capabilityRequests = map[string][]string{
 	"inlayHintProvider":          {"textDocument/inlayHint"},
 	"selectionRangeProvider":     {"textDocument/selectionRange"},
 	"semanticTokensProvider":     {"textDocument/semanticTokens/full", "textDocument/semanticTokens/full/delta", "textDocument/semanticTokens/range"},
+	"callHierarchyProvider":      {"textDocument/prepareCallHierarchy", "callHierarchy/incomingCalls", "callHierarchy/outgoingCalls"},
 }
 
 var capabilitiesWithoutRequests = map[string]bool{

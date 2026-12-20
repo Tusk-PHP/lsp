@@ -171,6 +171,7 @@ Open documents live in a `document.Store`: each one's text and version, the path
 | `textDocument/hover` | `hover` (`composer/cardhover` for `composer.json`) |
 | `textDocument/definition`, `declaration`, `typeDefinition`, `implementation`, `references` | `analyzer` |
 | `textDocument/prepareTypeHierarchy`, `typeHierarchy/supertypes`, `typeHierarchy/subtypes` | `analyzer` |
+| `textDocument/prepareCallHierarchy`, `callHierarchy/incomingCalls`, `callHierarchy/outgoingCalls` | `analyzer` |
 | `textDocument/documentSymbol`, `workspace/symbol` | `analyzer` |
 | `textDocument/documentHighlight`, `foldingRange` | `analyzer` |
 | `textDocument/documentLink` | `analyzer` (`framework/laravel` for the path helpers) |

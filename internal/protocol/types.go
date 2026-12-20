@@ -502,6 +502,7 @@ type ServerCapabilities struct {
 	SelectionRangeProvider     bool                      `json:"selectionRangeProvider,omitempty"`
 	SemanticTokensProvider     *SemanticTokensOptions    `json:"semanticTokensProvider,omitempty"`
 	Experimental               *ExperimentalCapabilities `json:"experimental,omitempty"`
+	CallHierarchyProvider      bool                      `json:"callHierarchyProvider"`
 }
 
 // ExperimentalCapabilities advertises the server's requests outside the LSP spec.
@@ -853,6 +854,24 @@ type TypeHierarchyData struct {
 
 type TypeHierarchyItemParams struct {
 	Item TypeHierarchyItem `json:"item"`
+}
+
+// CallHierarchyItem has the same shape as TypeHierarchyItem; its data names
+// the function or method, or nothing for a file's top-level code.
+type CallHierarchyItem = TypeHierarchyItem
+
+type CallHierarchyItemParams struct {
+	Item CallHierarchyItem `json:"item"`
+}
+
+type CallHierarchyIncomingCall struct {
+	From       CallHierarchyItem `json:"from"`
+	FromRanges []Range           `json:"fromRanges"`
+}
+
+type CallHierarchyOutgoingCall struct {
+	To         CallHierarchyItem `json:"to"`
+	FromRanges []Range           `json:"fromRanges"`
 }
 
 type DocumentLinkOptions struct {

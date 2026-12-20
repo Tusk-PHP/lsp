@@ -173,15 +173,17 @@ func (a *Analyzer) findSymbolOccurrences(ctx context.Context, r *resolve.Resolve
 	target := a.referenceTargetOf(sym)
 	locs := target.declarations()
 	sources := make(map[string]string)
+	docs := make(map[string]*sourcectx.Document)
 	uris := slices.DeleteFunc(a.index.GetAllFileURIs(), func(u string) bool { return strings.HasPrefix(u, "builtin://") })
 	for _, found := range a.occurrencesInFiles(ctx, r, uris, target, readDocument) {
 		if len(found.locs) > 0 {
 			locs = append(locs, found.locs...)
 			sources[found.locs[0].URI] = found.source
+			docs[found.locs[0].URI] = found.doc
 		}
 	}
 	locs = append(locs, a.templateOccurrences(ctx, r, target, readDocument, uri, source)...)
-	return References{Locations: deduplicateLocations(locs), Sources: sources}
+	return References{Locations: deduplicateLocations(locs), Sources: sources, docs: docs}
 }
 
 // References are the locations found for a symbol, with the source each
@@ -190,6 +192,8 @@ func (a *Analyzer) findSymbolOccurrences(ctx context.Context, r *resolve.Resolve
 type References struct {
 	Locations []protocol.Location
 	Sources   map[string]string
+	// docs are the parsed Sources, for a caller that reads them further.
+	docs map[string]*sourcectx.Document
 }
 
 // fileOccurrences are the locations of a symbol found in one file, with
@@ -197,6 +201,7 @@ type References struct {
 type fileOccurrences struct {
 	locs   []protocol.Location
 	source string
+	doc    *sourcectx.Document
 }
 
 // occurrencesInFiles finds target's occurrences in each file of uris. Each
@@ -222,7 +227,7 @@ func (a *Analyzer) occurrencesInFiles(ctx context.Context, r *resolve.Resolver, 
 					continue
 				}
 				doc := sourcectx.NewDocument(uris[i], src, a.index.GrammarOf(uris[i]))
-				found[i] = fileOccurrences{locs: locationsIn(uris[i], a.occurrencesInDocument(r, target, doc, src)), source: src}
+				found[i] = fileOccurrences{locs: locationsIn(uris[i], a.occurrencesInDocument(r, target, doc, src)), source: src, doc: doc}
 			}
 		})
 	}
