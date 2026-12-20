@@ -28,9 +28,12 @@ class Signup {
         $mailer = new Mailer(new Logger());
         $mailer->send('b');
         $f = function () use ($mailer) { $mailer->send('c'); };
+        array_map([$this, 'fmt'], []);
     }
+    public function fmt(): void {}
 }
 helper();
+$action = [Mailer::class, 'send'];
 `
 	a, _ := setupRenameAnalyzer(map[string]string{"file:///service.php": service, "file:///use.php": use})
 	at := func(src, needle string) protocol.Position {
@@ -67,8 +70,9 @@ helper();
 		t.Errorf("prepare on a call: %+v", send)
 	}
 	// The interface's call reaches the implementation, as find references does;
-	// the closure's call belongs to the method around it.
-	if got := incoming(send); !slices.Equal(got, []string{"handle×|||"}) {
+	// the closure's call belongs to the method around it; a callable array
+	// in top-level code (a route action, say) calls it from the file.
+	if got := incoming(send); !slices.Equal(got, []string{"handle×|||", "use.php×|"}) {
 		t.Errorf("incoming calls of send: %v", got)
 	}
 	if got := outgoing(send); !slices.Equal(got, []string{`App\Logger::info`, `App::helper`}) {
@@ -88,8 +92,13 @@ helper();
 		t.Errorf("incoming calls of the constructor: %v (only `new`, not the type hint)", got)
 	}
 	handle := prepare(use, "file:///use.php", "handle(")
-	if got := outgoing(handle); !slices.Equal(got, []string{`App\Notifier::send`, `App\Mailer::__construct`, `App\Mailer::send`}) {
+	if got := outgoing(handle); !slices.Equal(got, []string{`App\Notifier::send`, `App\Mailer::__construct`, `App\Mailer::send`, `App\Signup::fmt`}) {
 		t.Errorf("outgoing calls of handle: %v", got)
+	}
+
+	fmt := prepare(use, "file:///use.php", "fmt'")
+	if got := incoming(fmt); !slices.Equal(got, []string{"handle×|"}) {
+		t.Errorf("incoming calls through a callable array: %v", got)
 	}
 
 	if got := a.PrepareCallHierarchy("file:///use.php", use, at(use, "Notifier $n")); got != nil {

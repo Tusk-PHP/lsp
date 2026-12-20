@@ -1,10 +1,13 @@
 package sourcectx
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 	"github.com/Tusk-PHP/parser/ast"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // Callable is a named function or method the document declares.
@@ -16,9 +19,12 @@ type Callable struct {
 }
 
 // CallSite is where a call names what it calls: the function of a function
-// call, the method of a method or static call, or the class of `new`.
+// call, the method of a method or static call, the class of `new`, or the
+// method a callable array names (`[$this, 'method']`), which is called
+// wherever the array is passed.
 type CallSite struct {
-	// Range is the name, its last segment when it's qualified.
+	// Range is the name, its last segment when it's qualified; for a callable
+	// array, the method name inside its quotes.
 	Range textpos.Range
 	// New says the call is `new Class(…)`, which calls Class's constructor.
 	New bool
@@ -47,8 +53,8 @@ func (d *Document) Callables() []Callable {
 }
 
 // CallSites are the calls in the document whose callee is written as a name,
-// in source order. Calls of a variable or an expression (`$f()`,
-// `$this->$name()`) aren't among them.
+// and the callable arrays, in source order. Calls of a variable or an
+// expression (`$f()`, `$this->$name()`) aren't among them.
 func (d *Document) CallSites() []CallSite {
 	var found []CallSite
 	add := func(e ast.Expr, isNew bool) {
@@ -80,6 +86,15 @@ func (d *Document) CallSites() []CallSite {
 			add(n.Class, true)
 		}
 		return true
+	})
+	tokens := d.codeTokens()
+	for _, tok := range tokens {
+		if tok.Kind == token.ConstantString && tok.End-tok.Start > 2 && d.callbackAt(tokens, tok.Start+1, tok.End-1) != nil {
+			found = append(found, CallSite{Range: d.rangeOf(ast.Span{Start: tok.Start + 1, End: tok.End - 1})})
+		}
+	}
+	slices.SortFunc(found, func(x, y CallSite) int {
+		return cmp.Or(cmp.Compare(x.Range.Start.Line, y.Range.Start.Line), cmp.Compare(x.Range.Start.Character, y.Range.Start.Character))
 	})
 	return found
 }
