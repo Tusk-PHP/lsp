@@ -17,7 +17,7 @@ jobs:
         php: ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6']
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
@@ -36,7 +36,7 @@ jobs:
           php scripts/generate-builtins/dumps/constants.php > "dumps/${{ runner.os }}-${{ matrix.php }}.json"
 
       - name: Upload the dump
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: constants-${{ runner.os }}-${{ matrix.php }}
           path: dumps/${{ runner.os }}-${{ matrix.php }}.json
@@ -48,7 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
@@ -57,14 +57,14 @@ jobs:
           coverage: none
 
       - name: Download the macOS dumps
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: constants-macOS-*
           path: dumps/darwin
           merge-multiple: true
 
       - name: Download the Windows dumps
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: constants-Windows-*
           path: dumps/windows
@@ -79,7 +79,7 @@ jobs:
           git diff --stat
 
       - name: Upload the values
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: platform-constants
           path: scripts/generate-builtins/platform-constants/*.json

@@ -47,10 +47,10 @@ jobs:
 
     steps:
       - name: Checkout the harness
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Checkout the release
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ inputs.tag }}
           path: .release-src
@@ -63,18 +63,18 @@ jobs:
           coverage: none
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
 
       - name: Cache the reference app
         if: ${{ !contains(fromJSON('["symfony", "diagnostics"]'), matrix.workspace) }}
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: testdata/${{ matrix.workspace }}
           key: field-${{ matrix.workspace }}-${{ hashFiles('testdata/field/manifest.json', 'testdata/field/locks/**', format('scripts/fetch-{0}.sh', matrix.workspace), 'scripts/lib/reference-app.sh') }}
@@ -133,7 +133,7 @@ jobs:
 
       - name: Upload the results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bench-${{ inputs.tag }}-${{ matrix.workspace }}
           path: bench/results/

@@ -39,10 +39,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -61,7 +61,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
@@ -76,7 +76,7 @@ jobs:
           composer install --working-dir testdata/symfony --no-interaction --no-progress --prefer-dist --no-scripts
 
       - name: Cache Composer downloads for the Filament workspace
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/composer
           key: composer-filament-${{ hashFiles('scripts/fetch-filament.sh') }}
@@ -85,7 +85,7 @@ jobs:
         run: bash scripts/fetch-filament.sh
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -119,7 +119,7 @@ jobs:
         run: go test -v -timeout 600s -coverprofile=coverage-php.out -covermode=atomic ./internal/php/...
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: coverage.out,coverage-php.out
           token: ${{ secrets.CODECOV_TOKEN }}
