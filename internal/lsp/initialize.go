@@ -32,6 +32,7 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 	s.clientWatchesFiles = params.Capabilities.Workspace.DidChangeWatchedFiles.DynamicRegistration
 	s.clientRefreshesTokens = params.Capabilities.Workspace.SemanticTokens.RefreshSupport
 	s.clientSupportsWorkDoneProgress = params.Capabilities.Window.WorkDoneProgress
+	s.clientRegistersFormatting = params.Capabilities.TextDocument.Formatting.DynamicRegistration
 	if !s.clientSupportsShowDocument {
 		s.logger.Printf("PHP LSP: client does not advertise window/showDocument support; builtin Cmd+Click → manual will be disabled if enabled in config")
 	}
@@ -117,7 +118,7 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 				Full:   protocol.SemanticTokensFullOptions{Delta: true},
 				Range:  true,
 			},
-			DocumentFormattingProvider: s.session.CanFormat(),
+			DocumentFormattingProvider: !s.clientRegistersFormatting && s.session.CanFormat(),
 			Experimental:               &protocol.ExperimentalCapabilities{TuskCoverage: true},
 		},
 		ServerInfo: protocol.ServerInfo{Name: ServerName, Version: ServerVersion},
@@ -201,6 +202,7 @@ func (s *Server) handleInitialized(msg *jsonRPCMessage) {
 		releaseMemory()
 	})
 	s.watchFiles()
+	s.syncFormatting()
 	s.goSafe("container.Analyze", func() {
 		if err := s.workspace.Container.Analyze(); err != nil {
 			s.logger.Printf("container: %v", err)

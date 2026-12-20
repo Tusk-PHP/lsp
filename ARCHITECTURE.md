@@ -182,7 +182,7 @@ Open documents live in a `document.Store`: each one's text and version, the path
 | `textDocument/codeAction` | `analyzer`: import fixes, unknown-class fixes, implement missing methods, constructor and getter/setter generation, extract and inline variable |
 | `textDocument/inlayHint` | `inlayhint` |
 | `textDocument/semanticTokens/full`, `full/delta`, `range` | `lsp`; sends `workspace/semanticTokens/refresh` once indexing finishes |
-| `textDocument/formatting` | `diagnostics` (Laravel Pint on a temporary copy), through `session`; advertised only when Pint is available and enabled at startup |
+| `textDocument/formatting` | `diagnostics` (Laravel Pint on a temporary copy), through `session`; offered while Pint is available and enabled: registered and unregistered as Composer changes or settings change, for clients that register it dynamically, otherwise decided at `initialize` |
 | `workspace/executeCommand` | `lsp`: `tuskPhpLsp.namespaceForPath`, `copyNamespace`, `moveToNamespace`, `createObject`, `copyReference`, `debugDocument` |
 | `tusk/coverageReport`, `tusk/fileCoverage` | `coverage` |
 

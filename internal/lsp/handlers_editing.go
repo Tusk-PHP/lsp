@@ -171,26 +171,3 @@ func (s *Server) handleInlayHint(msg *jsonRPCMessage) {
 	}
 	s.sendResponse(msg.ID, filtered)
 }
-
-// handleFormatting answers Format Document with the edits Laravel Pint makes
-// to the open text. Pint runs off the message loop, on a temporary copy;
-// templates are left alone, as Pint would reformat their markup.
-func (s *Server) handleFormatting(msg *jsonRPCMessage) {
-	params, ok := s.decodeParams[protocol.DocumentFormattingParams](msg)
-	if !ok {
-		return
-	}
-	uri := params.TextDocument.URI
-	if !s.isPHPDocument(uri) || indexing.IsTemplate(uri) || !s.session.CanFormat() {
-		s.sendResponse(msg.ID, []protocol.TextEdit{})
-		return
-	}
-	source := s.getDocument(uri)
-	s.answerInBackground(msg, bladeRequest{uri: uri, source: source}, func(ctx context.Context) any {
-		edits, _ := s.positionsOf(uri, source).convertTextEdits(uri, s.session.Format(ctx, source))
-		if edits == nil {
-			return []protocol.TextEdit{}
-		}
-		return edits
-	})
-}

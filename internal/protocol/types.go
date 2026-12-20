@@ -273,6 +273,9 @@ type InitializeParams struct {
 					} `json:"resolveSupport"`
 				} `json:"completionItem"`
 			} `json:"completion"`
+			Formatting struct {
+				DynamicRegistration bool `json:"dynamicRegistration"`
+			} `json:"formatting"`
 		} `json:"textDocument"`
 		General struct {
 			PositionEncodings []string `json:"positionEncodings"`
@@ -302,6 +305,23 @@ type Registration struct {
 	ID              string `json:"id"`
 	Method          string `json:"method"`
 	RegisterOptions any    `json:"registerOptions,omitempty"`
+}
+
+type UnregistrationParams struct {
+	// Unregisterations is spelled as the LSP spells it.
+	Unregisterations []Unregistration `json:"unregisterations"`
+}
+
+type Unregistration struct {
+	ID     string `json:"id"`
+	Method string `json:"method"`
+}
+
+// TextDocumentRegistrationOptions registers a request for the documents
+// DocumentSelector picks; nil sends null, which leaves it to the client's own
+// document selector.
+type TextDocumentRegistrationOptions struct {
+	DocumentSelector any `json:"documentSelector"`
 }
 
 type DidChangeWatchedFilesRegistrationOptions struct {

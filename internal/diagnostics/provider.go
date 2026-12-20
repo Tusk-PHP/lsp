@@ -109,6 +109,17 @@ func (p *Provider) SetConfig(cfg *config.Config) {
 	if current := p.settings.Load(); current != nil && current.cfg == cfg {
 		return
 	}
+	p.setTools(cfg)
+}
+
+// FindTools looks for PHPStan and Pint again under the current settings:
+// after Composer changed the project's packages, one may have been installed
+// or removed.
+func (p *Provider) FindTools() {
+	p.setTools(p.settings.Load().cfg)
+}
+
+func (p *Provider) setTools(cfg *config.Config) {
 	next := &settings{cfg: cfg, phpstan: newPHPStanRunner(p.rootPath, cfg, p.logger), pint: newPintRunner(p.rootPath, cfg, p.logger)}
 	prev := p.settings.Swap(next)
 	if prev == nil || prev.sameTools(next) {

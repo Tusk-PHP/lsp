@@ -298,6 +298,12 @@ func (s *Session) Blade() *blade.Features { return s.blade }
 // app.
 func (s *Session) ViewTypes() *frameworklaravel.ViewTypes { return s.viewTypes }
 
+// FindTools looks for the external tools (PHPStan, Pint) again, after
+// Composer changed the project's packages.
+func (s *Session) FindTools() {
+	s.diag.FindTools()
+}
+
 // CanFormat reports whether Format can run: the project has Pint and
 // pintEnabled is on.
 func (s *Session) CanFormat() bool {

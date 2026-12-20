@@ -184,6 +184,13 @@ func (s *Server) refreshWorkspace() {
 			break
 		}
 	}
+	if result.Composer {
+		// Composer may have installed or removed PHPStan or Pint.
+		s.session.FindTools()
+	}
+	if configChanged || result.Composer {
+		s.syncFormatting()
+	}
 	if configChanged {
 		s.session.ReanalyzeSaved()
 	}

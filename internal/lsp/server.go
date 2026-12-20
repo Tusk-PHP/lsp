@@ -114,6 +114,12 @@ type Server struct {
 	// window/workDoneProgress/create, so indexing can report its progress.
 	clientSupportsWorkDoneProgress bool
 
+	// clientRegistersFormatting is whether the client takes formatting
+	// through client/registerCapability, so it can follow Pint being
+	// installed, removed, turned on or off; see syncFormatting.
+	clientRegistersFormatting bool
+	formatting                formattingRegistration
+
 	// requestIDCounter generates unique IDs for server-to-client requests.
 	// Accessed via atomic operations.
 	requestIDCounter int64
