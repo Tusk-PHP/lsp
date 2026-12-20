@@ -503,6 +503,9 @@ type ServerCapabilities struct {
 	SemanticTokensProvider     *SemanticTokensOptions    `json:"semanticTokensProvider,omitempty"`
 	Experimental               *ExperimentalCapabilities `json:"experimental,omitempty"`
 	CallHierarchyProvider      bool                      `json:"callHierarchyProvider"`
+	// DocumentFormattingProvider is advertised only when the project has
+	// Laravel Pint and pintEnabled is on.
+	DocumentFormattingProvider bool `json:"documentFormattingProvider,omitempty"`
 }
 
 // ExperimentalCapabilities advertises the server's requests outside the LSP spec.
@@ -615,6 +618,12 @@ type PrepareRenameResult struct {
 }
 
 // --- Workspace edit types ---
+
+// DocumentFormattingParams are the params of textDocument/formatting. The
+// formatting options are not read: the project's Pint configuration decides.
+type DocumentFormattingParams struct {
+	TextDocument TextDocumentIdentifier `json:"textDocument"`
+}
 
 // TextEdit is a textual edit applicable to a text document.
 type TextEdit struct {

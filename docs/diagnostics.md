@@ -53,8 +53,10 @@ again before it ends; see [PHPStan and Pint runs](configuration.md#phpstan-and-p
 ## Laravel Pint
 
 When you save a PHP file, the server runs `pint --test` on that file and marks
-what Pint would change. It doesn't change your file: format with Pint as you
-normally do. Blade and other templates are skipped.
+what Pint would change. It doesn't change your file: run Format Document (or
+turn on format on save) to apply Pint's changes, as described in
+[Formatting with Pint](configuration.md#formatting-with-pint). Blade and other
+templates are skipped.
 
 It uses `vendor/bin/pint`, otherwise `pint` on your `PATH`, and Pint's own
 `pint.json`. `pintPath` and `pintConfig` point it elsewhere. A run is stopped

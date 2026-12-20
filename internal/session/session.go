@@ -22,6 +22,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/hover"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/inlayhint"
+	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
@@ -296,3 +297,26 @@ func (s *Session) Blade() *blade.Features { return s.blade }
 // ViewTypes types the variables Blade views receive; nil outside a Laravel
 // app.
 func (s *Session) ViewTypes() *frameworklaravel.ViewTypes { return s.viewTypes }
+
+// CanFormat reports whether Format can run: the project has Pint and
+// pintEnabled is on.
+func (s *Session) CanFormat() bool {
+	return s.diag.CanFormat()
+}
+
+// Format returns the edits Pint makes to a document's text, under the
+// project's Pint configuration, with columns in bytes. Pint runs on a
+// temporary copy, so the file on disk is never touched. Without Pint, or when
+// it fails, there are no edits; failures go to the log.
+func (s *Session) Format(ctx context.Context, source string) []protocol.TextEdit {
+	formatted, ok := s.diag.Format(ctx, source)
+	if !ok {
+		return nil
+	}
+	edits := diagnostics.FormatEdits(source, formatted)
+	out := make([]protocol.TextEdit, len(edits))
+	for i, e := range edits {
+		out[i] = protocol.TextEdit{Range: e.Range, NewText: e.NewText}
+	}
+	return out
+}

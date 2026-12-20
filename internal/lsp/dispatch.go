@@ -106,6 +106,8 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 		s.handleSemanticTokensDelta(msg)
 	case "textDocument/semanticTokens/range":
 		s.handleSemanticTokensRange(msg)
+	case "textDocument/formatting":
+		s.handleFormatting(msg)
 	case "workspace/symbol":
 		s.handleWorkspaceSymbol(msg)
 	case "workspace/executeCommand":

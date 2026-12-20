@@ -78,7 +78,7 @@ Zed (as a dev extension for now), Windows, building from source and every other 
 
 **Catch mistakes**
 - [Built-in checks](docs/checks.md) as you type: unknown classes and members, undefined and unused variables, wrong arguments, code PHP won't compile, dead code and more.
-- PHPStan and Laravel Pint on save, when your project has them. Every check can be re-graded, turned off or ignored on one line ([Diagnostics](docs/diagnostics.md)).
+- PHPStan and Laravel Pint on save, when your project has them; Format Document runs Pint under your `pint.json` ([Formatting with Pint](docs/configuration.md#formatting-with-pint)). Every check can be re-graded, turned off or ignored on one line ([Diagnostics](docs/diagnostics.md)).
 - `tusk-php check` reports the same findings in the terminal and CI, with a baseline so CI fails only on new ones ([Command line](docs/command-line.md)).
 
 **Modern PHP**

@@ -1,0 +1,80 @@
+//go:build unix
+
+package diagnostics
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// fakePint writes its arguments to args next to it, then formats the file it
+// is given (its last argument) in place: two spaces become one.
+func fakePint(t *testing.T, dir string) string {
+	t.Helper()
+	return writeScript(t, dir, "pint", `d=$(dirname "$0")
+echo "$@" > "$d/args"
+for last; do :; done
+sed 's/  / /g' "$last" > "$last.tmp" && mv "$last.tmp" "$last"
+`)
+}
+
+func TestFormatRunsPintOnACopyWithTheProjectsConfig(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "pint.json"), []byte(`{"preset": "laravel"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(root, "Order.php")
+	onDisk := "<?php\necho  1;\n"
+	if err := os.WriteFile(file, []byte(onDisk), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pint := fakePint(t, t.TempDir())
+	p := newTestProvider()
+	p.rootPath = root
+	cfg := *p.settings.Load().cfg
+	enabled := true
+	cfg.PintEnabled, cfg.PintPath = &enabled, pint
+	p.SetConfig(&cfg)
+
+	if !p.CanFormat() {
+		t.Fatal("a project with Pint can format")
+	}
+	formatted, ok := p.Format(context.Background(), "<?php\necho  2;\n")
+	if !ok || formatted != "<?php\necho 2;\n" {
+		t.Errorf("Format gives Pint's output for the buffer, got %q, %v", formatted, ok)
+	}
+	args, err := os.ReadFile(filepath.Join(filepath.Dir(pint), "args"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(args); !strings.Contains(got, "--config="+filepath.Join(root, "pint.json")) || strings.Contains(got, "--test") || strings.Contains(got, file) {
+		t.Errorf("Pint fixes a copy under the project's pint.json, got arguments %q", got)
+	}
+	if got, _ := os.ReadFile(file); string(got) != onDisk {
+		t.Errorf("the file on disk is not touched, got %q", got)
+	}
+}
+
+func TestFormatWithAFailingPintGivesNothingAndLogsWhy(t *testing.T) {
+	dir := t.TempDir()
+	p, logs := toolsProvider(t, "", writeScript(t, dir, "pint", "echo 'config is broken' >&2\nexit 2\n"))
+	if formatted, ok := p.Format(context.Background(), "<?php\necho  1;\n"); ok {
+		t.Errorf("a failing Pint formats nothing, got %q", formatted)
+	}
+	if got := logs.String(); !strings.Contains(got, "failed (exit 2): config is broken") {
+		t.Errorf("the log says why, got %q", got)
+	}
+}
+
+func TestFormatWithoutPintGivesNothing(t *testing.T) {
+	p := newTestProvider()
+	if p.CanFormat() {
+		t.Error("with Pint turned off there is no formatting")
+	}
+	if formatted, ok := p.Format(context.Background(), "<?php\n"); ok {
+		t.Errorf("without Pint Format gives nothing, got %q", formatted)
+	}
+}

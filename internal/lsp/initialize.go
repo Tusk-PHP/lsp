@@ -117,7 +117,8 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 				Full:   protocol.SemanticTokensFullOptions{Delta: true},
 				Range:  true,
 			},
-			Experimental: &protocol.ExperimentalCapabilities{TuskCoverage: true},
+			DocumentFormattingProvider: s.session.CanFormat(),
+			Experimental:               &protocol.ExperimentalCapabilities{TuskCoverage: true},
 		},
 		ServerInfo: protocol.ServerInfo{Name: ServerName, Version: ServerVersion},
 	})

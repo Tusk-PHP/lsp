@@ -78,6 +78,12 @@ PHPStan and Pint run when you save a PHP file, one run per file at a time: savin
 
 Both are read from `.tusk-php.json` and from the client's `initializationOptions`. `0` keeps the default; a negative value is reported, and the default applies. A run stopped at its timeout is written to the log. Which binaries and configuration the tools use is in [Diagnostics](diagnostics.md#phpstan).
 
+### Formatting with Pint
+
+When the project has Laravel Pint (`vendor/bin/pint`, `pint` on your `PATH`, or `pintPath`) and `pintEnabled` is on, the server offers Format Document (`textDocument/formatting`), so the editor's format command and format on save run Pint. Pint formats a temporary copy of the text in the editor, unsaved changes included, under the project's `pint.json` (or `pintConfig`); the file on disk isn't touched, and only the lines Pint changes are replaced. The editor's own formatting options, such as tab size, are ignored: Pint's configuration decides. Blade and other templates are left alone, as Pint would reformat their markup.
+
+When Pint fails or takes longer than `pintTimeoutMs`, the document is left as it is and the reason is written to the log, without a message in the editor. Format Selection isn't offered: Pint has no way to format only part of a file. Whether formatting is offered is decided when the server starts, so after installing Pint, or turning `pintEnabled` on, restart the server; turning `pintEnabled` off takes effect from the next request.
+
 ### What applies without a restart
 
 Save `.tusk-php.json`, or have the client send `workspace/didChangeConfiguration` with settings shaped like `initializationOptions` (Zed and Neovim send their `settings` this way), and the server reads its configuration again. Those settings apply over `initializationOptions` instead of replacing them, and settings with no Tusk PHP option in them, such as the empty object Zed sends when its `settings` are unset, change nothing; a client that sends no settings still makes the server read the file again. A `.tusk-php.json` that can't be read, such as a half-edited save with a syntax error, is reported and the last version that could be read stays in use. Open files are checked again with the new settings. These apply straight away:
@@ -87,7 +93,7 @@ Save `.tusk-php.json`, or have the client send `workspace/didChangeConfiguration
 | `phpVersion`, `extensions`, `phpBinary`, `phpDetectTimeoutMs` | The PHP profile: builtins, completion, hover and `builtin-unavailable`. Changes to `"php"` or `ext-*` in `composer.json` apply the same way. |
 | `diagnosticsEnabled` | Turning it off clears the open files' diagnostics; turning it on checks them again. |
 | `diagnosticRules`, `diagnosticIgnore` | Which findings are reported, and with which severity. Findings of the on-save rules are worked out again for files you have saved. |
-| `phpstanEnabled`, `phpstanPath`, `phpstanLevel`, `phpstanConfig`, `phpstanTimeoutMs`, `pintEnabled`, `pintPath`, `pintConfig`, `pintTimeoutMs` | The next save runs the tools with the new settings. Runs still going are stopped, and findings from the old settings are dropped. |
+| `phpstanEnabled`, `phpstanPath`, `phpstanLevel`, `phpstanConfig`, `phpstanTimeoutMs`, `pintEnabled`, `pintPath`, `pintConfig`, `pintTimeoutMs` | The next save runs the tools with the new settings, and the next Format Document runs Pint with them. Runs still going are stopped, and findings from the old settings are dropped. Whether Format Document is offered at all is decided at startup ([Formatting with Pint](#formatting-with-pint)). |
 | `excludePaths`, `maxIndexFiles` | The index, in the background: files in a newly excluded directory or past the new limit leave it, and files now included are indexed. A file open in the editor stays, and so do files that Composer's autoloader loads, such as `vendor` packages. |
 | `ai.denyPaths`, `ai.allowedRoots` | Which files the MCP tools read and return, from the next tool call. |
 | `inlayHints`, `autoImport.aliasStyle`, `php_manual_locale`, `php_manual_open_on_definition`, `composer.hover.enable`, `composer.openOnDefinition`, `introspection.verbosity` | The next request. |
