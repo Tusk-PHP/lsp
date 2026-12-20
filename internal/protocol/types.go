@@ -406,6 +406,14 @@ type SelectionRange struct {
 	Parent *SelectionRange `json:"parent,omitempty"`
 }
 
+// LinkedEditingRanges are the ranges that change together as one is edited,
+// the result of textDocument/linkedEditingRange. WordPattern is the regular
+// expression (JavaScript syntax) the new text must match.
+type LinkedEditingRanges struct {
+	Ranges      []Range `json:"ranges"`
+	WordPattern string  `json:"wordPattern,omitempty"`
+}
+
 // SemanticTokensLegend defines the token types and modifiers for semantic tokens.
 type SemanticTokensLegend struct {
 	TokenTypes     []string `json:"tokenTypes"`
@@ -431,29 +439,30 @@ type SemanticTokensParams struct {
 
 // ServerCapabilities declares server capabilities.
 type ServerCapabilities struct {
-	PositionEncoding          string                    `json:"positionEncoding"`
-	TextDocumentSync          TextDocumentSyncOptions   `json:"textDocumentSync"`
-	CompletionProvider        *CompletionOptions        `json:"completionProvider,omitempty"`
-	HoverProvider             bool                      `json:"hoverProvider"`
-	DefinitionProvider        bool                      `json:"definitionProvider"`
-	TypeHierarchyProvider     bool                      `json:"typeHierarchyProvider"`
-	DocumentLinkProvider      *DocumentLinkOptions      `json:"documentLinkProvider,omitempty"`
-	DeclarationProvider       bool                      `json:"declarationProvider"`
-	TypeDefinitionProvider    bool                      `json:"typeDefinitionProvider"`
-	ImplementationProvider    bool                      `json:"implementationProvider"`
-	ReferencesProvider        bool                      `json:"referencesProvider"`
-	DocumentSymbolProvider    bool                      `json:"documentSymbolProvider"`
-	DocumentHighlightProvider bool                      `json:"documentHighlightProvider"`
-	FoldingRangeProvider      bool                      `json:"foldingRangeProvider"`
-	WorkspaceSymbolProvider   bool                      `json:"workspaceSymbolProvider"`
-	SignatureHelpProvider     *SignatureHelpOptions     `json:"signatureHelpProvider,omitempty"`
-	RenameProvider            *RenameOptions            `json:"renameProvider,omitempty"`
-	CodeActionProvider        *CodeActionOptions        `json:"codeActionProvider,omitempty"`
-	ExecuteCommandProvider    *ExecuteCommandOptions    `json:"executeCommandProvider,omitempty"`
-	InlayHintProvider         *InlayHintOptions         `json:"inlayHintProvider,omitempty"`
-	SelectionRangeProvider    bool                      `json:"selectionRangeProvider,omitempty"`
-	SemanticTokensProvider    *SemanticTokensOptions    `json:"semanticTokensProvider,omitempty"`
-	Experimental              *ExperimentalCapabilities `json:"experimental,omitempty"`
+	PositionEncoding           string                    `json:"positionEncoding"`
+	TextDocumentSync           TextDocumentSyncOptions   `json:"textDocumentSync"`
+	CompletionProvider         *CompletionOptions        `json:"completionProvider,omitempty"`
+	HoverProvider              bool                      `json:"hoverProvider"`
+	DefinitionProvider         bool                      `json:"definitionProvider"`
+	TypeHierarchyProvider      bool                      `json:"typeHierarchyProvider"`
+	LinkedEditingRangeProvider bool                      `json:"linkedEditingRangeProvider"`
+	DocumentLinkProvider       *DocumentLinkOptions      `json:"documentLinkProvider,omitempty"`
+	DeclarationProvider        bool                      `json:"declarationProvider"`
+	TypeDefinitionProvider     bool                      `json:"typeDefinitionProvider"`
+	ImplementationProvider     bool                      `json:"implementationProvider"`
+	ReferencesProvider         bool                      `json:"referencesProvider"`
+	DocumentSymbolProvider     bool                      `json:"documentSymbolProvider"`
+	DocumentHighlightProvider  bool                      `json:"documentHighlightProvider"`
+	FoldingRangeProvider       bool                      `json:"foldingRangeProvider"`
+	WorkspaceSymbolProvider    bool                      `json:"workspaceSymbolProvider"`
+	SignatureHelpProvider      *SignatureHelpOptions     `json:"signatureHelpProvider,omitempty"`
+	RenameProvider             *RenameOptions            `json:"renameProvider,omitempty"`
+	CodeActionProvider         *CodeActionOptions        `json:"codeActionProvider,omitempty"`
+	ExecuteCommandProvider     *ExecuteCommandOptions    `json:"executeCommandProvider,omitempty"`
+	InlayHintProvider          *InlayHintOptions         `json:"inlayHintProvider,omitempty"`
+	SelectionRangeProvider     bool                      `json:"selectionRangeProvider,omitempty"`
+	SemanticTokensProvider     *SemanticTokensOptions    `json:"semanticTokensProvider,omitempty"`
+	Experimental               *ExperimentalCapabilities `json:"experimental,omitempty"`
 }
 
 // ExperimentalCapabilities advertises the server's requests outside the LSP spec.

@@ -185,3 +185,18 @@ func (s *Server) handleWorkspaceSymbol(msg *jsonRPCMessage) {
 	}
 	s.sendResponse(msg.ID, s.positions().symbolInformationOut(s.analyzer.GetWorkspaceSymbols(params.Query)))
 }
+
+func (s *Server) handleLinkedEditingRange(msg *jsonRPCMessage) {
+	params, ok := s.decodeParams[protocol.TextDocumentPositionParams](msg)
+	if !ok {
+		return
+	}
+	uri := params.TextDocument.URI
+	p := s.positions()
+	req, ok := s.phpRequest(uri, p.posIn(uri, params.Position))
+	if !ok {
+		s.sendResponse(msg.ID, nil)
+		return
+	}
+	s.sendResponse(msg.ID, p.linkedEditingOut(uri, req.linkedEditing(s.analyzer.LinkedEditingRanges(req.uri, req.source, req.pos))))
+}

@@ -72,6 +72,7 @@ Zed (as a dev extension for now), Windows, building from source and every other 
 
 **Refactor**
 - Rename variables, classes, methods and properties across the workspace, Blade views included.
+- Linked editing: edit a local variable or parameter and its other occurrences in the function, closure or arrow function change as you type.
 - Move a class to another namespace, file and references with it; organize imports.
 - Generate constructors, getters and setters, implement missing methods, extract or inline a variable.
 

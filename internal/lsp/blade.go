@@ -243,6 +243,22 @@ func (r bladeRequest) highlights(hs []protocol.DocumentHighlight) []protocol.Doc
 	return out
 }
 
+// linkedEditing moves linked ranges to the view, all of them or none.
+func (r bladeRequest) linkedEditing(linked *protocol.LinkedEditingRanges) *protocol.LinkedEditingRanges {
+	if r.doc == nil || linked == nil {
+		return linked
+	}
+	ranges := make([]protocol.Range, 0, len(linked.Ranges))
+	for _, rng := range linked.Ranges {
+		view, ok := r.toView(rng)
+		if !ok {
+			return nil
+		}
+		ranges = append(ranges, view)
+	}
+	return &protocol.LinkedEditingRanges{Ranges: ranges, WordPattern: linked.WordPattern}
+}
+
 func (r bladeRequest) inlayHints(hints []protocol.InlayHint) []protocol.InlayHint {
 	if r.doc == nil {
 		return hints

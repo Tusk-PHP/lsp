@@ -175,6 +175,7 @@ Open documents live in a `document.Store`: each one's text and version, the path
 | `textDocument/selectionRange` | `lsp` |
 | `textDocument/signatureHelp` | `analyzer` |
 | `textDocument/prepareRename`, `rename` | `analyzer` |
+| `textDocument/linkedEditingRange` | `analyzer`: a local variable's or parameter's occurrences in its function, from `scope` |
 | `textDocument/codeAction` | `analyzer`: import fixes, unknown-class fixes, implement missing methods, constructor and getter/setter generation, extract and inline variable |
 | `textDocument/inlayHint` | `inlayhint` |
 | `textDocument/semanticTokens/full` | `lsp` |

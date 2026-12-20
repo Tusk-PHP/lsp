@@ -76,6 +76,8 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 		s.handleDocumentSymbol(msg)
 	case "textDocument/foldingRange":
 		s.handleFoldingRange(msg)
+	case "textDocument/linkedEditingRange":
+		s.handleLinkedEditingRange(msg)
 	case "textDocument/documentHighlight":
 		s.handleDocumentHighlight(msg)
 	case "textDocument/signatureHelp":
