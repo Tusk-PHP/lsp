@@ -1,5 +1,6 @@
 build/
 *.exe
+*.test
 *.log
 node_modules/
 out/
