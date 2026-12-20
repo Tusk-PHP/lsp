@@ -42,7 +42,7 @@ make field-run ROOT=../framework PATHS=src   # diagnostics over a real project, 
 make field-baseline   # frameworks and reference apps against testdata/field/*.baseline (NAME=laravel for one)
 make field-baseline-update   # rewrite those baselines after an intended change
 make vendor-hash      # sync nix/package.nix's vendorHash after go.mod or go.sum changes (needs Nix)
-make reference-apps   # fetch the reference apps: Filament demo, Sylius, WooCommerce, Mage-OS, Drupal CMS
+make reference-apps   # fetch the reference apps: Filament demo, Sylius, WooCommerce, Mage-OS, Drupal CMS, Shopware
 make bench-reference  # benchmark this server on them against bench/passmarks.json
 
 go test -v -race -run TestHoverMethodChain ./internal/hover/   # one test
@@ -258,7 +258,7 @@ cross-file answer on a 9,700-file Laravel app. Every change must keep it.
   what the server would: run it before and after, or keep a `--write-baseline`
   from `main` and check against it with `--baseline`. CI holds Laravel,
   Symfony, WordPress and Magento 2, and a reference app for each (the Filament
-  demo, Sylius, WooCommerce, Mage-OS, Drupal CMS), at pinned versions to the baselines in
+  demo, Sylius, WooCommerce, Mage-OS, Drupal CMS, Shopware), at pinned versions to the baselines in
   `testdata/field/`: when a change adds or removes findings there, look at
   each one, then run `make field-baseline-update` and commit the result.
 - The parser must stay fault-tolerant: bail-out conditions, progress guards,

@@ -110,5 +110,19 @@
       "phpstan_rules",
       "coding_standards"
     ]
+  },
+  {
+    "name": "shopware",
+    "fetch": "scripts/fetch-shopware.sh",
+    "root": "testdata/shopware",
+    "paths": [
+      "vendor/shopware/core",
+      "custom/plugins"
+    ],
+    "exclude": [
+      "Test",
+      "DevOps",
+      "vendor-bin"
+    ]
   }
 ]

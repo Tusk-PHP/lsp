@@ -1,0 +1,81 @@
+custom/plugins/FroshTools/src/Components/CacheAdapter.php	builtin-unavailable	Class 'APCUIterator' requires ext-apcu
+custom/plugins/FroshTools/src/Components/CacheAdapter.php	unknown-class	Unknown class 'CacheDecorator'
+custom/plugins/SwagMigrationAssistant/.danger.php	unknown-class	Unknown class 'Condition'
+custom/plugins/SwagMigrationAssistant/.danger.php	unknown-class	Unknown class 'Config'
+custom/plugins/SwagMigrationAssistant/.danger.php	unknown-class	Unknown class 'Config'
+custom/plugins/SwagMigrationAssistant/.danger.php	unknown-class	Unknown class 'Gitlab'
+custom/plugins/SwagMigrationAssistant/.danger.php	unknown-class	Unknown class 'GitlabFile'
+custom/plugins/SwagMigrationAssistant/src/DependencyInjection/shopware6.php	unknown-class	Unknown class 'DocumentBaseConfigDefinition'
+custom/plugins/SwagMigrationAssistant/src/DependencyInjection/shopware6.php	unknown-class	Unknown class 'DocumentDefinition'
+custom/plugins/SwagMigrationAssistant/src/DependencyInjection/writer.php	unknown-class	Unknown class 'DocumentDefinition'
+custom/plugins/SwagMigrationAssistant/src/Profile/Shopware/Converter/OrderDocumentConverter.php	unknown-class	Unknown class 'DocumentDefinition'
+custom/plugins/SwagMigrationAssistant/src/Profile/Shopware/Converter/OrderDocumentConverter.php	unknown-class	Unknown class 'DocumentDefinition'
+custom/plugins/SwagMigrationAssistant/src/Profile/Shopware/Converter/OrderDocumentConverter.php	unknown-class	Unknown class 'DocumentDefinition'
+custom/plugins/SwagMigrationAssistant/src/Profile/Shopware6/Converter/DocumentBaseConfigConverter.php	unknown-class	Unknown class 'DocumentBaseConfigDefinition'
+custom/plugins/SwagMigrationAssistant/src/Profile/Shopware6/Converter/DocumentConverter.php	unknown-class	Unknown class 'DocumentDefinition'
+custom/plugins/SwagPayPal/src/Checkout/ExpressCheckout/ExpressCheckoutSubscriber.php	unknown-class	Unknown class 'QuickviewPageletLoadedEvent'
+custom/plugins/SwagPayPal/src/Checkout/ExpressCheckout/ExpressCheckoutSubscriber.php	unknown-class	Unknown class 'QuickviewPageletLoadedEvent'
+custom/plugins/SwagPayPal/src/Checkout/ExpressCheckout/ExpressCheckoutSubscriber.php	unknown-class	Unknown class 'QuickviewPageletLoadedEvent'
+custom/plugins/SwagPayPal/src/Checkout/ExpressCheckout/ExpressCheckoutSubscriber.php	unknown-class	Unknown class 'QuickviewPageletLoadedEvent'
+custom/plugins/SwagPayPal/src/Checkout/Payment/Service/VaultTokenService.php	unknown-class	Unknown class 'SubscriptionCollection'
+custom/plugins/SwagPayPal/src/Checkout/Payment/Service/VaultTokenService.php	unknown-class	Unknown class 'SubscriptionRecurringDataStruct'
+custom/plugins/SwagPayPal/src/Installment/Banner/InstallmentBannerSubscriber.php	unknown-class	Unknown class 'QuickviewPageletLoadedEvent'
+custom/plugins/SwagPayPal/src/Installment/Banner/InstallmentBannerSubscriber.php	unknown-class	Unknown class 'QuickviewPageletLoadedEvent'
+custom/plugins/SwagPayPal/src/OrdersApi/Builder/Util/CustomIdProvider.php	unknown-class	Unknown class 'SwagCommercial'
+custom/plugins/SwagPayPal/src/OrdersApi/Builder/Util/CustomIdProvider.php	unknown-class	Unknown class 'SwagCommercial'
+vendor/shopware/core/Checkout/Cart/CartCompressor.php	builtin-unavailable	Function 'zstd_compress' requires ext-zstd
+vendor/shopware/core/Checkout/Cart/CartCompressor.php	builtin-unavailable	Function 'zstd_uncompress' requires ext-zstd
+vendor/shopware/core/Checkout/DependencyInjection/cart.php	builtin-unavailable	Class 'Redis' requires ext-redis
+vendor/shopware/core/Checkout/Document/DocumentConfigurationFactory.php	unused-import	Unused import 'Shopware\Core\Framework\DataAbstractionLayer\Entity'
+vendor/shopware/core/Checkout/Payment/Cart/Token/PaymentTokenGenerator.php	unknown-member	Unknown member 'salesChannelId' on 'JWTStruct'
+vendor/shopware/core/Content/Cms/Command/CreatePageCommand.php	unknown-class	Unknown class 'Factory'
+vendor/shopware/core/Content/Media/Thumbnail/Processor/ImagickThumbnailProcessor.php	builtin-unavailable	Class 'Imagick' requires ext-imagick
+vendor/shopware/core/Content/Media/Thumbnail/Processor/ImagickThumbnailProcessor.php	builtin-unavailable	Class 'Imagick' requires ext-imagick
+vendor/shopware/core/Content/Media/Thumbnail/Processor/ImagickThumbnailProcessor.php	builtin-unavailable	Class 'Imagick' requires ext-imagick
+vendor/shopware/core/Content/Media/Thumbnail/Processor/ImagickThumbnailProcessor.php	builtin-unavailable	Class 'Imagick' requires ext-imagick
+vendor/shopware/core/Content/Media/Thumbnail/Processor/ImagickThumbnailProcessor.php	builtin-unavailable	Class 'Imagick' requires ext-imagick
+vendor/shopware/core/Content/Media/Thumbnail/Processor/ImagickThumbnailProcessor.php	builtin-unavailable	Class 'Imagick' requires ext-imagick
+vendor/shopware/core/Content/Media/Thumbnail/Processor/ImagickThumbnailProcessor.php	builtin-unavailable	Class 'Imagick' requires ext-imagick
+vendor/shopware/core/Content/Media/Thumbnail/Processor/ImagickThumbnailProcessor.php	builtin-unavailable	Class 'ImagickPixel' requires ext-imagick
+vendor/shopware/core/Content/Media/Thumbnail/Processor/ImagickThumbnailProcessor.php	builtin-unavailable	Class 'ImagickPixel' requires ext-imagick
+vendor/shopware/core/Content/Media/Upload/PresignedUploadUrlGenerator.php	unknown-class	Unknown class 'DeleteObjectRequest'
+vendor/shopware/core/Content/Media/Upload/PresignedUploadUrlGenerator.php	unknown-class	Unknown class 'HeadObjectRequest'
+vendor/shopware/core/Content/Media/Upload/PresignedUploadUrlGenerator.php	unknown-class	Unknown class 'PutObjectRequest'
+vendor/shopware/core/Content/Newsletter/NewsletterException.php	unused-import	Unused import 'Shopware\Core\Framework\RateLimiter\RateLimiterException'
+vendor/shopware/core/Content/Product/Hook/Pricing/ProductProxy.php	unused-import	Unused import 'Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CalculatedCheapestPrice'
+vendor/shopware/core/Framework/Adapter/Cache/CacheValueCompressor.php	builtin-unavailable	Function 'zstd_compress' requires ext-zstd
+vendor/shopware/core/Framework/Adapter/Cache/CacheValueCompressor.php	builtin-unavailable	Function 'zstd_uncompress' requires ext-zstd
+vendor/shopware/core/Framework/Adapter/Cache/RedisConnectionFactory.php	builtin-unavailable	Class 'Redis' requires ext-redis
+vendor/shopware/core/Framework/Adapter/Doctrine/Patch/AbstractAsset.php	unused-variable	Variable $namespace is assigned but never read
+vendor/shopware/core/Framework/Adapter/Filesystem/Adapter/AsyncAwsS3WriteBatchAdapter.php	unknown-class	Unknown class 'AsyncAwsS3Adapter'
+vendor/shopware/core/Framework/Adapter/Filesystem/Adapter/AwsS3v3Factory.php	unknown-class	Unknown class 'PortableVisibilityConverter'
+vendor/shopware/core/Framework/Adapter/Filesystem/Adapter/GoogleStorageFactory.php	unknown-class	Unknown class 'StorageClient'
+vendor/shopware/core/Framework/Adapter/Filesystem/Adapter/S3ClientFactory.php	unknown-class	Unknown class 'S3Client'
+vendor/shopware/core/Framework/Adapter/Twig/EntityTemplateLoader.php	unused-import	Unused import 'Shopware\Core\Framework\DependencyInjection\CompilerPass\TwigLoaderConfigCompilerPass'
+vendor/shopware/core/Framework/DataAbstractionLayer/Dbal/FieldResolver/TranslationFieldResolver.php	unused-import	Unused import 'Shopware\Core\Framework\DataAbstractionLayer\Field\Field'
+vendor/shopware/core/Framework/DataAbstractionLayer/Exception/InvalidPriceFieldTypeException.php	unused-import	Unused import 'Shopware\Core\Checkout\Cart\CartException'
+vendor/shopware/core/Framework/Demodata/Command/DemodataCommand.php	unknown-class	Unknown class 'Commerce'
+vendor/shopware/core/Framework/Demodata/Command/DemodataCommand.php	unknown-class	Unknown class 'Factory'
+vendor/shopware/core/Framework/Demodata/DemodataService.php	unknown-class	Unknown class 'Factory'
+vendor/shopware/core/Framework/Demodata/Faker/Commerce.php	unknown-class	Unknown class 'FakerCommerce'
+vendor/shopware/core/Framework/DependencyInjection/cache.php	builtin-unavailable	Class 'Redis' requires ext-redis
+vendor/shopware/core/Framework/Increment/RedisIncrementer.php	builtin-unavailable	Class 'Redis' requires ext-redis
+vendor/shopware/core/Framework/Rule/Exception/UnsupportedValueException.php	unused-import	Unused import 'Shopware\Core\Checkout\Cart\CartException'
+vendor/shopware/core/Profiling/Doctrine/BacktraceDebugDataHolder.php	unknown-class	Unknown class 'DebugDataHolder'
+vendor/shopware/core/Profiling/Doctrine/ConnectionProfiler.php	unknown-class	Unknown class 'ObjectParameter'
+vendor/shopware/core/Profiling/Doctrine/ProfilingMiddleware.php	unknown-class	Unknown class 'DebugDriver'
+vendor/shopware/core/Profiling/Integration/Tideways.php	unknown-class	Unknown class 'Profiler'
+vendor/shopware/core/Profiling/Twig/DoctrineExtension.php	unknown-class	Unknown class 'HtmlHighlighter'
+vendor/shopware/core/Profiling/Twig/DoctrineExtension.php	unknown-class	Unknown class 'HtmlHighlighter'
+vendor/shopware/core/Profiling/Twig/DoctrineExtension.php	unknown-class	Unknown class 'HtmlHighlighter'
+vendor/shopware/core/Profiling/Twig/DoctrineExtension.php	unknown-class	Unknown class 'HtmlHighlighter'
+vendor/shopware/core/Profiling/Twig/DoctrineExtension.php	unknown-class	Unknown class 'HtmlHighlighter'
+vendor/shopware/core/Profiling/Twig/DoctrineExtension.php	unknown-class	Unknown class 'HtmlHighlighter'
+vendor/shopware/core/Profiling/Twig/DoctrineExtension.php	unknown-class	Unknown class 'HtmlHighlighter'
+vendor/shopware/core/Profiling/Twig/DoctrineExtension.php	unknown-class	Unknown class 'HtmlHighlighter'
+vendor/shopware/core/Profiling/Twig/DoctrineExtension.php	unknown-class	Unknown class 'HtmlHighlighter'
+vendor/shopware/core/Profiling/Twig/DoctrineExtension.php	unknown-class	Unknown class 'HtmlHighlighter'
+vendor/shopware/core/Profiling/Twig/DoctrineExtension.php	unknown-class	Unknown class 'HtmlHighlighter'
+vendor/shopware/core/Profiling/Twig/DoctrineExtension.php	unknown-class	Unknown class 'NullHighlighter'
+vendor/shopware/core/Profiling/Twig/DoctrineExtension.php	unknown-class	Unknown class 'SqlFormatter'
+vendor/shopware/core/System/DependencyInjection/number_range.php	builtin-unavailable	Class 'Redis' requires ext-redis

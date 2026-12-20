@@ -23,6 +23,7 @@ testdata/sylius/
 testdata/woocommerce/
 testdata/mageos/
 testdata/drupal/
+testdata/shopware/
 testdata/.downloads/
 
 # Nix

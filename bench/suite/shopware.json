@@ -1,0 +1,282 @@
+{
+  "workspace": "shopware",
+  "root": "testdata/shopware",
+  "description": "Shopware 6.7.17.1 (shopware/production) with SwagPlatformDemoData, SwagMigrationAssistant, SwagPayPal and FroshTools in custom/plugins (Shopware reference app): ~21k PHP files with Shopware's core, storefront and administration under vendor/; fetched with `make reference-apps`",
+  "readyProbe": "wsym.index-complete",
+  "waitForIndex": true,
+  "comment": "Cases tagged shopware need Shopware knowledge (DAL repositories and criteria, plugin config: Tusk-PHP/lsp#744); the rest ask plain PHP and Symfony questions of Shopware code. Each anchor occurs once in its file.",
+  "openFiles": [
+    "custom/plugins/SwagPayPal/src/Webhook/Handler/VaultPaymentTokenDeleted.php",
+    "custom/plugins/FroshTools/src/Controller/ScheduledTaskController.php",
+    "custom/plugins/FroshTools/src/Components/Security/Activity/ActivityCleanupTaskHandler.php",
+    "custom/plugins/FroshTools/src/FroshTools.php"
+  ],
+  "cases": [
+    {
+      "id": "wsym.index-complete",
+      "feature": "workspaceSymbol",
+      "desc": "readiness probe: a plugin class only an indexed workspace can find (no open file names it, no import reaches it)",
+      "file": "custom/plugins/SwagPlatformDemoData/src/DemoDataService.php",
+      "query": "VaultTokenDefinition",
+      "comment": "Classes resolve lazily through the Composer class loader long before the index is built; this probe waits for the index, so the reference, implementation and workspace-symbol cases after it run against a full one.",
+      "expect": {
+        "items": [
+          "VaultTokenDefinition"
+        ]
+      },
+      "tags": [
+        "plugin"
+      ]
+    },
+    {
+      "id": "def.extends-core",
+      "feature": "definition",
+      "desc": "a plugin's `extends ScheduledTaskHandler` into Shopware's core",
+      "file": "custom/plugins/FroshTools/src/Components/Security/Activity/ActivityCleanupTaskHandler.php",
+      "anchor": "class ActivityCleanupTaskHandler extends ScheduledTaskHandler",
+      "offset": 42,
+      "expect": {
+        "targetFile": "MessageQueue/ScheduledTask/ScheduledTaskHandler.php",
+        "targetSymbol": "abstract class ScheduledTaskHandler"
+      },
+      "tags": [
+        "cross-file",
+        "inheritance",
+        "plugin"
+      ]
+    },
+    {
+      "id": "def.parent-construct",
+      "feature": "definition",
+      "desc": "`parent::__construct()` into the core base class",
+      "file": "custom/plugins/FroshTools/src/Components/Security/Activity/ActivityCleanupTaskHandler.php",
+      "anchor": "parent::__construct($scheduledTaskRepository, $logger);",
+      "offset": 8,
+      "expect": {
+        "targetFile": "MessageQueue/ScheduledTask/ScheduledTaskHandler.php",
+        "targetSymbol": "function __construct"
+      },
+      "tags": [
+        "inheritance",
+        "static"
+      ]
+    },
+    {
+      "id": "def.repository-search",
+      "feature": "definition",
+      "desc": "`search()` on a DAL repository injected into a controller",
+      "file": "custom/plugins/FroshTools/src/Controller/ScheduledTaskController.php",
+      "anchor": "return $this->scheduledTaskRepository->search($criteria, $context)->getEntities()->first();",
+      "offset": 39,
+      "expect": {
+        "targetFile": "DataAbstractionLayer/EntityRepository.php",
+        "targetSymbol": "function search("
+      },
+      "tags": [
+        "method-chain",
+        "dal"
+      ]
+    },
+    {
+      "id": "hover.repository-generic",
+      "feature": "hover",
+      "desc": "a repository typed `EntityRepository<PluginCollection>` in PHPDoc gives its entity through `search()->getEntities()->first()`",
+      "file": "custom/plugins/FroshTools/src/Command/ExtensionChecksumCheckCommand.php",
+      "anchor": "$extension = $this->pluginRepository->search($criteria, $context)->getEntities()->first();",
+      "offset": 1,
+      "expect": {
+        "contains": [
+          "PluginEntity"
+        ]
+      },
+      "tags": [
+        "generics",
+        "method-chain",
+        "dal"
+      ]
+    },
+    {
+      "id": "completion.criteria-methods",
+      "feature": "completion",
+      "desc": "members of a `Criteria`",
+      "file": "custom/plugins/SwagPayPal/src/Webhook/Handler/VaultPaymentTokenDeleted.php",
+      "anchor": "$criteria->addFilter(new EqualsFilter('token'",
+      "offset": 11,
+      "expect": {
+        "items": [
+          "addFilter",
+          "addAssociation",
+          "addSorting",
+          "setLimit"
+        ]
+      },
+      "tags": [
+        "dal"
+      ]
+    },
+    {
+      "id": "sig.equals-filter",
+      "feature": "signatureHelp",
+      "desc": "parameters of `new EqualsFilter()`",
+      "file": "custom/plugins/SwagPayPal/src/Webhook/Handler/VaultPaymentTokenDeleted.php",
+      "anchor": "$criteria->addFilter(new EqualsFilter('token'",
+      "offset": 38,
+      "expect": {
+        "contains": [
+          "field",
+          "value"
+        ]
+      },
+      "tags": [
+        "dal"
+      ]
+    },
+    {
+      "id": "impl.webhook-handler",
+      "feature": "implementation",
+      "desc": "a plugin's abstract webhook handler and its handlers",
+      "file": "custom/plugins/SwagPayPal/src/Webhook/Handler/AbstractWebhookHandler.php",
+      "anchor": "abstract class AbstractWebhookHandler implements",
+      "offset": 15,
+      "expect": {
+        "files": [
+          "Webhook/Handler/VaultPaymentTokenDeleted.php"
+        ]
+      },
+      "tags": [
+        "inheritance",
+        "plugin"
+      ]
+    },
+    {
+      "id": "refs.service-config",
+      "feature": "references",
+      "desc": "references to a plugin class include its registration in the plugin's PHP service config",
+      "file": "custom/plugins/SwagPayPal/src/Webhook/Handler/VaultPaymentTokenDeleted.php",
+      "anchor": "class VaultPaymentTokenDeleted extends",
+      "offset": 6,
+      "expect": {
+        "minCount": 2,
+        "files": [
+          "Resources/config/services/webhook.php"
+        ]
+      },
+      "tags": [
+        "services",
+        "plugin"
+      ]
+    },
+    {
+      "id": "completion.container-get-class",
+      "feature": "completion",
+      "desc": "members of a service fetched from the container by class, registered in the plugin's `services.xml`",
+      "file": "custom/plugins/SwagPlatformDemoData/src/SwagPlatformDemoData.php",
+      "anchor": "$this->container->get(DemoDataService::class)->generate(",
+      "offset": 47,
+      "expect": {
+        "items": [
+          "generate",
+          "delete"
+        ]
+      },
+      "tags": [
+        "services",
+        "xml-services"
+      ]
+    },
+    {
+      "id": "hover.repository-from-service-config",
+      "feature": "hover",
+      "desc": "a repository without PHPDoc generics is typed from the service the plugin's config injects (`swag_paypal_vault_token.repository`)",
+      "file": "custom/plugins/SwagPayPal/src/Webhook/Handler/VaultPaymentTokenDeleted.php",
+      "anchor": "$ids = $this->vaultTokenRepository->searchIds($criteria, $context)->getIds();",
+      "offset": 15,
+      "expect": {
+        "contains": [
+          "VaultTokenCollection"
+        ]
+      },
+      "tags": [
+        "shopware",
+        "dal",
+        "services",
+        "framework-depth"
+      ]
+    },
+    {
+      "id": "hover.container-get-repository",
+      "feature": "hover",
+      "desc": "`$this->container->get('integration.repository')` is the integration entity's repository",
+      "file": "custom/plugins/FroshTools/src/FroshTools.php",
+      "anchor": "$integrationRepository = $this->container->get('integration.repository');",
+      "offset": 1,
+      "expect": {
+        "contains": [
+          "IntegrationCollection"
+        ]
+      },
+      "tags": [
+        "shopware",
+        "dal",
+        "services",
+        "framework-depth"
+      ]
+    },
+    {
+      "id": "def.autowire-repository",
+      "feature": "definition",
+      "desc": "a `#[Autowire]` repository id jumps to its entity definition",
+      "file": "custom/plugins/FroshTools/src/Components/Security/Activity/ActivityCleanupTaskHandler.php",
+      "anchor": "#[Autowire(service: 'scheduled_task.repository')]",
+      "offset": 21,
+      "expect": {
+        "targetFile": "ScheduledTask/ScheduledTaskDefinition.php",
+        "targetSymbol": "class ScheduledTaskDefinition"
+      },
+      "tags": [
+        "shopware",
+        "dal",
+        "services",
+        "framework-depth"
+      ]
+    },
+    {
+      "id": "completion.criteria-field",
+      "feature": "completion",
+      "desc": "field names of the entity a `Criteria` filter is searched on",
+      "file": "custom/plugins/SwagPayPal/src/Webhook/Handler/VaultPaymentTokenDeleted.php",
+      "anchor": "$criteria->addFilter(new EqualsFilter('token'",
+      "offset": 39,
+      "expect": {
+        "items": [
+          "token",
+          "customerId",
+          "paymentMethodId",
+          "identifier"
+        ]
+      },
+      "tags": [
+        "shopware",
+        "dal",
+        "framework-depth"
+      ]
+    },
+    {
+      "id": "def.config-key",
+      "feature": "definition",
+      "desc": "a plugin config key read through `SystemConfigService` jumps to its field in the plugin's `config.xml`",
+      "file": "custom/plugins/FroshTools/src/Components/Health/Checker/HealthChecker/TaskChecker.php",
+      "anchor": "getInt('FroshTools.config.monitorTaskGraceTime')",
+      "offset": 27,
+      "expect": {
+        "targetFile": "FroshTools/src/Resources/config/config.xml",
+        "targetSymbol": "<name>monitorTaskGraceTime</name>"
+      },
+      "tags": [
+        "shopware",
+        "config",
+        "framework-depth"
+      ]
+    }
+  ]
+}

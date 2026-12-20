@@ -72,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [laravel, symfony, wordpress, magento, filament, sylius, woocommerce, mageos, drupal]
+        name: [laravel, symfony, wordpress, magento, filament, sylius, woocommerce, mageos, drupal, shopware]
 
     steps:
       - name: Checkout repository
@@ -117,7 +117,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [filament, sylius, woocommerce, mageos, drupal]
+        name: [filament, sylius, woocommerce, mageos, drupal, shopware]
 
     steps:
       - name: Checkout repository
