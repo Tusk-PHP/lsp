@@ -30,6 +30,7 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 	s.encoding = document.Negotiate(params.Capabilities.General.PositionEncodings)
 	s.clientSupportsShowDocument = params.Capabilities.Window.ShowDocument.Support
 	s.clientWatchesFiles = params.Capabilities.Workspace.DidChangeWatchedFiles.DynamicRegistration
+	s.clientRefreshesTokens = params.Capabilities.Workspace.SemanticTokens.RefreshSupport
 	if !s.clientSupportsShowDocument {
 		s.logger.Printf("PHP LSP: client does not advertise window/showDocument support; builtin Cmd+Click → manual will be disabled if enabled in config")
 	}
@@ -111,7 +112,8 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 			SelectionRangeProvider:     true,
 			SemanticTokensProvider: &protocol.SemanticTokensOptions{
 				Legend: SemanticTokensLegend,
-				Full:   true,
+				Full:   protocol.SemanticTokensFullOptions{Delta: true},
+				Range:  true,
 			},
 			Experimental: &protocol.ExperimentalCapabilities{TuskCoverage: true},
 		},
@@ -187,6 +189,9 @@ func (s *Server) handleInitialized(msg *jsonRPCMessage) {
 		close(s.indexed)
 		s.logInfo("PHP LSP: Index ready")
 		s.republishOpenDocuments()
+		if s.clientRefreshesTokens {
+			s.sendServerRequest("workspace/semanticTokens/refresh", nil)
+		}
 		close(s.settled)
 		releaseMemory()
 	})

@@ -286,6 +286,9 @@ type InitializeParams struct {
 			DidChangeWatchedFiles struct {
 				DynamicRegistration bool `json:"dynamicRegistration"`
 			} `json:"didChangeWatchedFiles"`
+			SemanticTokens struct {
+				RefreshSupport bool `json:"refreshSupport"`
+			} `json:"semanticTokens"`
 		} `json:"workspace"`
 	} `json:"capabilities"`
 }
@@ -422,19 +425,54 @@ type SemanticTokensLegend struct {
 
 // SemanticTokensOptions configures semantic tokens support.
 type SemanticTokensOptions struct {
-	Legend SemanticTokensLegend `json:"legend"`
-	Full   bool                 `json:"full"`
-	Range  bool                 `json:"range"`
+	Legend SemanticTokensLegend      `json:"legend"`
+	Full   SemanticTokensFullOptions `json:"full"`
+	Range  bool                      `json:"range"`
 }
 
-// SemanticTokens is the response for textDocument/semanticTokens/full.
+// SemanticTokensFullOptions is the full option of SemanticTokensOptions:
+// Delta advertises textDocument/semanticTokens/full/delta.
+type SemanticTokensFullOptions struct {
+	Delta bool `json:"delta"`
+}
+
+// SemanticTokens is the response for textDocument/semanticTokens/full and
+// /range, and for /full/delta when it sends the whole result.
 type SemanticTokens struct {
-	Data []uint32 `json:"data"`
+	ResultID string   `json:"resultId,omitempty"`
+	Data     []uint32 `json:"data"`
 }
 
 // SemanticTokensParams is the params for textDocument/semanticTokens/full.
 type SemanticTokensParams struct {
 	TextDocument TextDocumentIdentifier `json:"textDocument"`
+}
+
+// SemanticTokensRangeParams is the params for textDocument/semanticTokens/range.
+type SemanticTokensRangeParams struct {
+	TextDocument TextDocumentIdentifier `json:"textDocument"`
+	Range        Range                  `json:"range"`
+}
+
+// SemanticTokensDeltaParams is the params for textDocument/semanticTokens/full/delta.
+type SemanticTokensDeltaParams struct {
+	TextDocument     TextDocumentIdentifier `json:"textDocument"`
+	PreviousResultID string                 `json:"previousResultId"`
+}
+
+// SemanticTokensDelta is the response for textDocument/semanticTokens/full/delta
+// when the previous result is known: edits to its data.
+type SemanticTokensDelta struct {
+	ResultID string               `json:"resultId,omitempty"`
+	Edits    []SemanticTokensEdit `json:"edits"`
+}
+
+// SemanticTokensEdit replaces DeleteCount numbers of the previous data,
+// starting at Start, with Data.
+type SemanticTokensEdit struct {
+	Start       uint32   `json:"start"`
+	DeleteCount uint32   `json:"deleteCount"`
+	Data        []uint32 `json:"data,omitempty"`
 }
 
 // ServerCapabilities declares server capabilities.

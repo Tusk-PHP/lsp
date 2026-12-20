@@ -94,15 +94,18 @@ type Server struct {
 
 	clientSupportsShowDocument bool
 	clientWatchesFiles         bool
-	initOptions                *config.ClientOptions
-	clientSettings             atomic.Pointer[config.ClientOptions]
-	fileConfig                 atomic.Pointer[config.Config]
-	configProblems             reportedProblems
-	indexed                    chan struct{}
-	settled                    chan struct{} // closed once the documents open at the end of indexing are published again
-	modelsAnalyzed             chan struct{}
-	watch                      watchedFiles
-	coverageNotifications      bool
+	clientRefreshesTokens      bool // the client takes workspace/semanticTokens/refresh
+	// semanticResults keeps each open document's last semantic tokens, for delta requests.
+	semanticResults       semanticResults
+	initOptions           *config.ClientOptions
+	clientSettings        atomic.Pointer[config.ClientOptions]
+	fileConfig            atomic.Pointer[config.Config]
+	configProblems        reportedProblems
+	indexed               chan struct{}
+	settled               chan struct{} // closed once the documents open at the end of indexing are published again
+	modelsAnalyzed        chan struct{}
+	watch                 watchedFiles
+	coverageNotifications bool
 
 	// requestIDCounter generates unique IDs for server-to-client requests.
 	// Accessed via atomic operations.

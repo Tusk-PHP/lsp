@@ -111,6 +111,7 @@ func (s *Server) handleDidClose(msg *jsonRPCMessage) {
 	s.blade.forget(uri)
 	s.cancelDiagnostics(uri)
 	s.publishes.forget(uri)
+	s.semanticResults.forget(uri)
 	if s.analysis != nil {
 		s.analysis.Closed(uri)
 	}

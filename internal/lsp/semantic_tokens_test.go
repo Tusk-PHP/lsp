@@ -214,8 +214,11 @@ func TestHandleSemanticTokensFullAdvertisedInCapabilities(t *testing.T) {
 		t.Fatalf("expected semanticTokensProvider in capabilities, got %T", caps["semanticTokensProvider"])
 	}
 
-	if semTokenProv["full"] != true {
-		t.Errorf("expected semanticTokensProvider.full to be true, got %v", semTokenProv["full"])
+	if full, _ := semTokenProv["full"].(map[string]interface{}); full["delta"] != true {
+		t.Errorf("expected semanticTokensProvider.full.delta to be true, got %v", semTokenProv["full"])
+	}
+	if semTokenProv["range"] != true {
+		t.Errorf("expected semanticTokensProvider.range to be true, got %v", semTokenProv["range"])
 	}
 
 	legend, ok := semTokenProv["legend"].(map[string]interface{})

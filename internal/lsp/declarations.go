@@ -26,7 +26,9 @@ type declaration struct {
 	static bool
 }
 
-func declarationsOf(src string, file *ast.File) []declaration {
+// declarationsOf returns the declarations in file whose node overlaps
+// within, skipping the parts of the tree outside it.
+func declarationsOf(src string, file *ast.File, within ast.Span) []declaration {
 	var out []declaration
 	add := func(kind declarationKind, name *ast.Identifier, node ast.Span) {
 		if name != nil {
@@ -34,6 +36,9 @@ func declarationsOf(src string, file *ast.File) []declaration {
 		}
 	}
 	ast.Walk(file, func(n ast.Node) bool {
+		if bounds := n.Bounds(); bounds.End < within.Start || bounds.Start > within.End {
+			return false
+		}
 		switch n := n.(type) {
 		case *ast.ClassDecl:
 			add(declaredClass, n.Name, n.Span)

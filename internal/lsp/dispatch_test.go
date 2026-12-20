@@ -34,7 +34,7 @@ var capabilityRequests = map[string][]string{
 	"executeCommandProvider":     {"workspace/executeCommand"},
 	"inlayHintProvider":          {"textDocument/inlayHint"},
 	"selectionRangeProvider":     {"textDocument/selectionRange"},
-	"semanticTokensProvider":     {"textDocument/semanticTokens/full"},
+	"semanticTokensProvider":     {"textDocument/semanticTokens/full", "textDocument/semanticTokens/full/delta", "textDocument/semanticTokens/range"},
 }
 
 var capabilitiesWithoutRequests = map[string]bool{

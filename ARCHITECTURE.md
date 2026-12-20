@@ -178,7 +178,7 @@ Open documents live in a `document.Store`: each one's text and version, the path
 | `textDocument/linkedEditingRange` | `analyzer`: a local variable's or parameter's occurrences in its function, from `scope` |
 | `textDocument/codeAction` | `analyzer`: import fixes, unknown-class fixes, implement missing methods, constructor and getter/setter generation, extract and inline variable |
 | `textDocument/inlayHint` | `inlayhint` |
-| `textDocument/semanticTokens/full` | `lsp` |
+| `textDocument/semanticTokens/full`, `full/delta`, `range` | `lsp`; sends `workspace/semanticTokens/refresh` once indexing finishes |
 | `workspace/executeCommand` | `lsp`: `tuskPhpLsp.namespaceForPath`, `copyNamespace`, `moveToNamespace`, `createObject`, `copyReference`, `debugDocument` |
 | `tusk/coverageReport`, `tusk/fileCoverage` | `coverage` |
 
