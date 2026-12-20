@@ -153,12 +153,14 @@ func (s *Server) refreshWorkspace() {
 		cfg = s.loadConfig()
 		s.applyConfig(cfg)
 	}
+	stopProgress := s.reportIndexing("Re-indexing", false)
 	result, err := s.workspace.Refresh(workspace.Refresh{
 		Paths:      paths,
 		Profile:    configChanged,
 		Config:     func() (*config.Config, error) { return cfg, nil },
 		EditorOwns: s.isOpenAt,
 	})
+	stopProgress()
 	if err != nil {
 		s.logger.Printf("workspace refresh: %v", err)
 		s.sendNotification("window/logMessage", map[string]interface{}{

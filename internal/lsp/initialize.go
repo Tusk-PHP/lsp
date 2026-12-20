@@ -31,6 +31,7 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 	s.clientSupportsShowDocument = params.Capabilities.Window.ShowDocument.Support
 	s.clientWatchesFiles = params.Capabilities.Workspace.DidChangeWatchedFiles.DynamicRegistration
 	s.clientRefreshesTokens = params.Capabilities.Workspace.SemanticTokens.RefreshSupport
+	s.clientSupportsWorkDoneProgress = params.Capabilities.Window.WorkDoneProgress
 	if !s.clientSupportsShowDocument {
 		s.logger.Printf("PHP LSP: client does not advertise window/showDocument support; builtin Cmd+Click → manual will be disabled if enabled in config")
 	}
@@ -164,6 +165,7 @@ func (s *Server) handleInitialized(msg *jsonRPCMessage) {
 	s.index.SetClassLoader(s.workspace.ClassLoader())
 	var indexWg sync.WaitGroup
 	indexWg.Add(2)
+	stopProgress := s.reportIndexing("Indexing", true)
 	s.goSafe("indexWorkspace", func() {
 		defer indexWg.Done()
 		indexed := s.workspace.IndexWorkspace()
@@ -182,6 +184,7 @@ func (s *Server) handleInitialized(msg *jsonRPCMessage) {
 	})
 	s.goSafe("postIndexSettle", func() {
 		indexWg.Wait()
+		stopProgress()
 		// A template list read while vendor was being indexed lacks the
 		// bundles whose classes weren't indexed yet.
 		s.workspace.SymfonyTemplates.Invalidate()

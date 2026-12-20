@@ -281,6 +281,7 @@ type InitializeParams struct {
 			ShowDocument struct {
 				Support bool `json:"support"`
 			} `json:"showDocument"`
+			WorkDoneProgress bool `json:"workDoneProgress"`
 		} `json:"window"`
 		Workspace struct {
 			DidChangeWatchedFiles struct {
@@ -865,4 +866,39 @@ type DocumentLinkParams struct {
 type DocumentLink struct {
 	Range  Range  `json:"range"`
 	Target string `json:"target"`
+}
+
+// WorkDoneProgressParams is the token a client may send with a request for
+// the server to report that request's progress on. It is a string or an
+// integer, echoed back as it came.
+type WorkDoneProgressParams struct {
+	WorkDoneToken json.RawMessage `json:"workDoneToken,omitempty"`
+}
+
+type WorkDoneProgressCreateParams struct {
+	Token any `json:"token"`
+}
+
+// ProgressParams is a $/progress notification; Value is a
+// WorkDoneProgressBegin, WorkDoneProgressReport or WorkDoneProgressEnd. The
+// server sends no percentage: see the lsp package's reportIndexing.
+type ProgressParams struct {
+	Token any `json:"token"`
+	Value any `json:"value"`
+}
+
+type WorkDoneProgressBegin struct {
+	Kind    string `json:"kind"` // "begin"
+	Title   string `json:"title"`
+	Message string `json:"message,omitempty"`
+}
+
+type WorkDoneProgressReport struct {
+	Kind    string `json:"kind"` // "report"
+	Message string `json:"message,omitempty"`
+}
+
+type WorkDoneProgressEnd struct {
+	Kind    string `json:"kind"` // "end"
+	Message string `json:"message,omitempty"`
 }

@@ -107,6 +107,10 @@ type Server struct {
 	watch                 watchedFiles
 	coverageNotifications bool
 
+	// clientSupportsWorkDoneProgress is whether the client takes
+	// window/workDoneProgress/create, so indexing can report its progress.
+	clientSupportsWorkDoneProgress bool
+
 	// requestIDCounter generates unique IDs for server-to-client requests.
 	// Accessed via atomic operations.
 	requestIDCounter int64

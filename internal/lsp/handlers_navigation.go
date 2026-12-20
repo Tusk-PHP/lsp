@@ -126,12 +126,17 @@ func (s *Server) handleReferences(msg *jsonRPCMessage) {
 }
 
 // answerInBackground answers a request whose cost grows with the workspace
-// off the message loop. The answer is sent only if the document it was asked
+// off the message loop, reporting its progress on the workDoneToken the
+// client sent with it. The answer is sent only if the document it was asked
 // on is still the same text, open or, once closed, on disk; otherwise its
 // positions may be stale, and the client is told the content changed.
 func (s *Server) answerInBackground(msg *jsonRPCMessage, req bladeRequest, answer func() any) {
 	s.goSafe(msg.Method, func() {
-		result := answer()
+		result := func() any {
+			progress := s.beginRequestProgress(msg)
+			defer progress.end("")
+			return answer()
+		}()
 		if s.getDocumentReader()(req.uri) != req.text() {
 			s.sendError(msg.ID, codeContentModified, msg.Method+": "+req.uri+" changed while the request ran")
 			return
@@ -183,7 +188,10 @@ func (s *Server) handleWorkspaceSymbol(msg *jsonRPCMessage) {
 	if !ok {
 		return
 	}
-	s.sendResponse(msg.ID, s.positions().symbolInformationOut(s.analyzer.GetWorkspaceSymbols(params.Query)))
+	progress := s.beginRequestProgress(msg)
+	symbols := s.positions().symbolInformationOut(s.analyzer.GetWorkspaceSymbols(params.Query))
+	progress.end("")
+	s.sendResponse(msg.ID, symbols)
 }
 
 func (s *Server) handleLinkedEditingRange(msg *jsonRPCMessage) {

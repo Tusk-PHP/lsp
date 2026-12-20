@@ -103,6 +103,9 @@ type Bootstrapped struct {
 	autoloadEntries []composer.AutoloadEntry
 	projectFiles    *indexing.Budget
 	vendorFiles     indexing.VendorFiles
+	// filesIndexed counts the files the project and Composer passes have
+	// put in the index since the workspace was made; see FilesIndexed.
+	filesIndexed atomic.Int64
 
 	// modelMu guards what model analysis read, for re-analysing one file
 	// later: Schema once AnalyzeModels has set it, and the following.
@@ -303,7 +306,10 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 							ws.ViewData.IndexFile(uri, content)
 						}
 					}
-					return func() { ws.Index.AddTemplateFile(uri) }
+					return func() {
+						ws.Index.AddTemplateFile(uri)
+						ws.filesIndexed.Add(1)
+					}
 				})
 				return
 			}
@@ -321,7 +327,10 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 				ws.WordPressTemplates.IndexFile(uri, content)
 				ws.ValidationExtensions.IndexFile(uri, content)
 				ws.ValidationHelpers.IndexFile(uri, content)
-				return func() { ws.Index.CommitFile(prepared) }
+				return func() {
+					ws.Index.CommitFile(prepared)
+					ws.filesIndexed.Add(1)
+				}
 			})
 		})
 	})
@@ -340,6 +349,18 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 	count := ws.projectFiles.Finish()
 	ws.logf("Indexed %d PHP files", count)
 	return IndexedFiles{Count: count, Truncated: !complete}
+}
+
+// FilesIndexed is how many files IndexWorkspace and the Composer pass have
+// put in the index since the workspace was made, both counted as each file
+// is committed. It only grows, so a caller reporting progress reads it at the
+// start and subtracts. The total isn't known ahead: the walk runs only a few
+// files ahead of the parsing.
+func (ws *Bootstrapped) FilesIndexed() int64 {
+	if ws == nil {
+		return 0
+	}
+	return ws.filesIndexed.Load()
 }
 
 func (ws *Bootstrapped) WalkSources(dir string, visit func(path string, info fs.FileInfo) error) {
@@ -406,6 +427,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 							commit()
 							cached++
 							vendorFiles[uri] = struct{}{}
+							ws.filesIndexed.Add(1)
 						}
 					}
 				}
@@ -425,6 +447,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 				return func() {
 					ws.Index.CommitFile(prepared)
 					vendorFiles[uri] = struct{}{}
+					ws.filesIndexed.Add(1)
 					if cacheable {
 						cache.Add(path, stamp, flags, payload)
 					}
@@ -447,7 +470,10 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 					prepared := ws.Index.PrepareFile(uri, content, symbols.SourceProject)
 					ws.ValidationExtensions.IndexFile(uri, content)
 					ws.ValidationHelpers.IndexFile(uri, content)
-					return func() { ws.Index.CommitFile(prepared) }
+					return func() {
+						ws.Index.CommitFile(prepared)
+						ws.filesIndexed.Add(1)
+					}
 				})
 			case entry.IsVendor:
 				indexing.WalkFiles(entry.Path, indexing.Workers(), func(path string, _ fs.DirEntry) {
