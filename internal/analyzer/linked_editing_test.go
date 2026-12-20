@@ -66,6 +66,8 @@ func TestLinkedEditingRanges(t *testing.T) {
 	}{
 		{"parameter", linkedAt(t, "$name", 0, 1), "name", 3},
 		{"parameter, braced in a string too", linkedAt(t, "$qty", 1, 1), "qty", 6},
+		{"cursor on a braced ${x}", linkedAt(t, "${qty}", 0, 3), "qty", 6},
+		{"cursor at the end of a braced ${x}", linkedAt(t, "${qty}", 0, 5), "qty", 6},
 		{"local", linkedAt(t, "$total", 0, 2), "total", 5},
 		{"closure use", linkedAt(t, "$total", 3, 1), "total", 5},
 		{"inside the closure", linkedAt(t, "$qty", 3, 1), "qty", 6},

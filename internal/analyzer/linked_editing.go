@@ -19,16 +19,24 @@ const variableNamePattern = `[a-zA-Z_\x80-\uffff][a-zA-Z0-9_\x80-\uffff]*`
 // variables in a scope that reaches them by name (compact(), extract(), $$x),
 // where renaming some occurrences could break the code.
 func (a *Analyzer) LinkedEditingRanges(uri, source string, pos protocol.Position) *protocol.LinkedEditingRanges {
-	ctx := sourcectx.IndexedDocument(a.index, uri, source).NameAt(pos)
-	if ctx == nil || !a.mayBeLocalVariable(ctx) {
-		return nil
-	}
 	doc := scope.Collect(source)
 	binding := doc.BindingAt(pos)
-	if !isPrepareRenameVariableBindingSupported(binding, ctx.SymbolText) || !linkableFamily(doc, binding) {
+	if binding == nil {
 		return nil
 	}
 	occurrences := doc.Occurrences(binding)
+	if !onBracedOccurrence(occurrences, pos) {
+		// The cursor on `$name` is checked the way rename checks it; on the
+		// name of `${name}`, which `source` reads as a bare identifier, the
+		// binding scope found is what it names.
+		ctx := sourcectx.IndexedDocument(a.index, uri, source).NameAt(pos)
+		if ctx == nil || !a.mayBeLocalVariable(ctx) || binding.Name != ctx.SymbolText {
+			return nil
+		}
+	}
+	if !isPrepareRenameVariableBindingSupported(binding, binding.Name) || !linkableFamily(doc, binding) {
+		return nil
+	}
 	ranges := make([]protocol.Range, 0, len(occurrences))
 	for _, occurrence := range occurrences {
 		rng := occurrence.Range
@@ -65,4 +73,15 @@ func bindingRoot(b *scope.Binding) *scope.Binding {
 		b = b.Origin
 	}
 	return b
+}
+
+// onBracedOccurrence reports whether pos is on one of occurrences written
+// `${name}`.
+func onBracedOccurrence(occurrences []scope.Occurrence, pos protocol.Position) bool {
+	for _, occurrence := range occurrences {
+		if occurrence.Braced && containsRange(occurrence.Range, protocol.Range{Start: pos, End: pos}) {
+			return true
+		}
+	}
+	return false
 }
