@@ -1,6 +1,6 @@
 package symbols
 
-import "github.com/Tusk-PHP/lsp/internal/php/token"
+import "github.com/Tusk-PHP/parser/token"
 
 // Prototype returns the topmost declaration of member: the interface, parent
 // class or trait member it implements or overrides, as PHP sees it. A parent

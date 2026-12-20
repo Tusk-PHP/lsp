@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 func modelFile(version, classes, methods int) string {

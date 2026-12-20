@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // boxSource is the shared fixture for class-string<T> binding tests.

@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	phpparser "github.com/Tusk-PHP/parser/parser"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 func TestReferencesComeFromTheSyntaxTree(t *testing.T) {

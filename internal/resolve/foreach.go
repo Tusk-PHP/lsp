@@ -2,8 +2,8 @@ package resolve
 
 import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 // enclosingReturnType is the declared return type of the method or function

@@ -6,10 +6,10 @@ import (
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/scope"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/parser/ast"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // A local variable's type at a read is the type of the writes that can reach

@@ -2,8 +2,8 @@ package checks
 
 import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 // TypeResolver gives the type of an expression node of file, written as the

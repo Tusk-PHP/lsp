@@ -3,8 +3,8 @@ package symboltest
 import (
 	"testing"
 
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 func PinToPHP74(t testing.TB, idx *symbols.Index, uri, source string) {

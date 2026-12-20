@@ -33,8 +33,7 @@ internal/
 ├── textpos/ rule/ strict/    1. Positions and ranges, diagnostic codes, the strict switch
 ├── protocol/                    LSP wire types, no logic
 │
-├── php/                      2. PHP's own grammar: token, lexer, ast, parser
-├── document/                    Open documents' text and version, edits, and columns in the client's position encoding
+├── document/                 2. Open documents' text and version, edits, and columns in the client's position encoding
 ├── parser/                      Declarations from the syntax tree (FileNode), PHPDoc, folding, import references
 ├── types/                       Type model primitives (named, union, intersection, generic, …)
 ├── phparray/                    PHP array literal helpers
@@ -222,6 +221,8 @@ Three sources, kept apart:
 The packages the editor doesn't need to analyse code (everything under `internal/` except the transports, the editor features, `session` and the CLI-only tools) are the analysis engine. They never import `protocol`, the transports or the editor features: they use `textpos` positions, read client settings as `config.ClientOptions` and return `diagnostics.Diagnostic`, and `session.LSPDiagnostics` gives those the LSP's shape at the edge. `TestEngineBoundary` in `conformance` fails when an engine package imports across.
 
 The engine stays in this module. Moving it into a module or repository of its own was planned and dropped ([#527](https://github.com/Tusk-PHP/lsp/issues/527)): it would have to publish nearly the whole core as API that [#140](https://github.com/Tusk-PHP/lsp/issues/140) is about to change, and turn most fixes, which touch the core and an editor feature together, into two changes and a version bump.
+
+PHP's own lexer, syntax tree and parser are the exception: they live in [Tusk-PHP/parser](https://github.com/Tusk-PHP/parser), a module of their own so other tools can reuse them ([#798](https://github.com/Tusk-PHP/lsp/issues/798)). They change less often than the engine, depend on nothing in it, and are compared with PHP itself in that repository's CI.
 
 ## Project context
 

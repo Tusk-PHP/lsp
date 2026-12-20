@@ -15,13 +15,13 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/container"
 	"github.com/Tusk-PHP/lsp/internal/hover"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
-	"github.com/Tusk-PHP/lsp/internal/php/lexer"
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/workspace"
+	"github.com/Tusk-PHP/parser/ast"
+	"github.com/Tusk-PHP/parser/lexer"
+	phpparser "github.com/Tusk-PHP/parser/parser"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // corpusEntry holds a collected PHP file with its URI and source.

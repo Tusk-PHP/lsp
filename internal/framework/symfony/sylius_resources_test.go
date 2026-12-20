@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	phpparser "github.com/Tusk-PHP/parser/parser"
 )
 
 const shopConfiguration = `<?php

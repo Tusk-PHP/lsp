@@ -2,9 +2,9 @@ package checks
 
 import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 // UnreachableCodeRule detects statements after unconditional return, throw,

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
+	phpparser "github.com/Tusk-PHP/parser/parser"
 )
 
 // unusedImportsBenchmarkSource is a controller importing 40 classes and 4

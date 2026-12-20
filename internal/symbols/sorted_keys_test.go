@@ -2,7 +2,7 @@ package symbols
 
 import (
 	"fmt"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/parser/token"
 	"math/rand/v2"
 	"slices"
 	"strings"

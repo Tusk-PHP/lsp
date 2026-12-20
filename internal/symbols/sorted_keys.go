@@ -2,7 +2,7 @@ package symbols
 
 import (
 	"cmp"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/parser/token"
 	"slices"
 	"sort"
 	"strings"

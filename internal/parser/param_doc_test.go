@@ -3,7 +3,7 @@ package parser
 import (
 	"testing"
 
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // PHP 8.6 attaches a doc comment to a parameter, written before it or after

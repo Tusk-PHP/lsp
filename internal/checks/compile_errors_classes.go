@@ -3,8 +3,8 @@ package checks
 import (
 	"slices"
 
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/parser/ast"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 func (c *compileChecker) classDecl(n *ast.ClassDecl) {

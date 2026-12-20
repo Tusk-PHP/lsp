@@ -4,13 +4,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tusk-PHP/lsp/internal/php/lexer"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/scope"
 	sourcectx "github.com/Tusk-PHP/lsp/internal/source"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/parser/lexer"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 type referenceTarget struct {

@@ -6,10 +6,10 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/container"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	phpparser "github.com/Tusk-PHP/parser/parser"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // itemsAtMarker completes at the | in src, which is removed first.

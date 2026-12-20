@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // tokenSpan is a range of tokens [start, end).

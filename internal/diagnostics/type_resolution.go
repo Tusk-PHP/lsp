@@ -4,7 +4,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/container"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 // ResolveTypes turns on the type-aware rules (unknown members, argument

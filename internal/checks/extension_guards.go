@@ -1,10 +1,10 @@
 package checks
 
 import (
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/parser/token"
 	"strings"
 
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 // extensionGuards holds what a file checks for before using it. Code guarded

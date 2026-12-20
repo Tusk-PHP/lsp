@@ -3,7 +3,7 @@ package scope
 import (
 	"strings"
 
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // readsVariablesByName reports whether the code at token i reaches the

@@ -3,8 +3,8 @@ package symbols
 import (
 	"testing"
 
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	phpparser "github.com/Tusk-PHP/parser/parser"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 func TestIndexParsesWithTheGrammarsItWasMadeFor(t *testing.T) {

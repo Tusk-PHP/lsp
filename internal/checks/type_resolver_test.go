@@ -2,7 +2,7 @@ package checks
 
 import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 func typesByText(types func(expr string) string) TypeResolver {

@@ -1,3 +1,0 @@
-go test fuzz v1
-string("<?php class C { use T { m Wϊ\xba\x11,\xb2as; } }")
-byte('\x05')

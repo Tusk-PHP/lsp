@@ -1,7 +1,7 @@
 package checks
 
 import (
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/parser/token"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"

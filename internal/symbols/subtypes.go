@@ -1,6 +1,6 @@
 package symbols
 
-import "github.com/Tusk-PHP/lsp/internal/php/token"
+import "github.com/Tusk-PHP/parser/token"
 
 // Walks down the type hierarchy. Each one follows the reverse maps kept up to
 // date as files are indexed, re-indexed and removed (childrenMap,

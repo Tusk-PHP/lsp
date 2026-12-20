@@ -1,6 +1,6 @@
 package resolve
 
-import "github.com/Tusk-PHP/lsp/internal/php/ast"
+import "github.com/Tusk-PHP/parser/ast"
 
 type closureNode struct {
 	params []*ast.Param

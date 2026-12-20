@@ -4,9 +4,9 @@ import (
 	"fmt"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/lexer"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/parser/lexer"
 )
 
 // UnusedImportsRule detects use statements whose imported symbol is never

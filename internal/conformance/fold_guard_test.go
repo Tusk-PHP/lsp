@@ -1,4 +1,4 @@
-package token
+package conformance
 
 import (
 	"go/ast"
@@ -12,9 +12,9 @@ import (
 
 // The packages that compare PHP names. In them, strings.ToLower and
 // strings.EqualFold (which fold Unicode) are allowed only on a line marked
-// "// not a PHP name"; PHP names go through FoldName, FoldKey and EqualFold.
+// "// not a PHP name"; PHP names go through the parser module's
+// token.FoldName, token.FoldKey and token.EqualFold.
 var foldGuardedPackages = []string{
-	"internal/php/...",
 	"internal/parser",
 	"internal/types",
 	"internal/symbols",
@@ -31,7 +31,7 @@ var foldGuardedPackages = []string{
 const notAPHPName = "// not a PHP name"
 
 func TestNamesFoldWithTheASCIIHelpersOnly(t *testing.T) {
-	root := filepath.Join("..", "..", "..")
+	root := filepath.Join("..", "..")
 	fset := gotoken.NewFileSet()
 	for _, pkg := range foldGuardedPackages {
 		dir, recursive := strings.CutSuffix(pkg, "/...")

@@ -5,8 +5,8 @@ import (
 	"sync"
 
 	"github.com/Tusk-PHP/lsp/internal/models"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // castDependents knows which model files' attribute cast types were read

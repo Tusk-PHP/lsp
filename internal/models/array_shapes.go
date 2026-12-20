@@ -8,11 +8,11 @@ import (
 	"sync/atomic"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
 	"github.com/Tusk-PHP/lsp/internal/phparray"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 	"github.com/Tusk-PHP/lsp/internal/types"
+	phpparser "github.com/Tusk-PHP/parser/parser"
 )
 
 // FrameworkArrayResolver provides array key suggestions for framework-specific

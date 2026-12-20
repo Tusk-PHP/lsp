@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 // Symfony's XML service configuration, which bundles for Symfony 7.3 and

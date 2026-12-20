@@ -4,10 +4,10 @@ import (
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/types"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 func (p *Provider) completeArrayKeys(r *resolve.Resolver, file *parser.FileNode, dim ast.StringDim) []protocol.CompletionItem {

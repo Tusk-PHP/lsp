@@ -8,8 +8,8 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/checks"
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 func unusedImportCodeActionDiagnostic(line, end int, message string) protocol.Diagnostic {

@@ -2,7 +2,7 @@ package symbols
 
 import (
 	"fmt"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/parser/token"
 	"net/url"
 	"os"
 	"path"

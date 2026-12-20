@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
+	phpparser "github.com/Tusk-PHP/parser/parser"
 )
 
 func latest(string) phpparser.GrammarRange { return phpparser.GrammarRange{} }

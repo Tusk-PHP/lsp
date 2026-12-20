@@ -5,10 +5,10 @@ import (
 	"strings"
 
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/parser/ast"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // A Symfony app registers Messenger handlers in service configuration too,

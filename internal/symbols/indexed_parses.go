@@ -2,7 +2,7 @@ package symbols
 
 import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 const keptParses = 4

@@ -2,11 +2,11 @@ package parser
 
 import (
 	"fmt"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/parser/token"
 	"math/bits"
 	"strings"
 
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 type importKinds uint8

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	phpparser "github.com/Tusk-PHP/parser/parser"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // deprecatedSyntaxBenchSource is a long class with closures, try/finally and

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
+	phpparser "github.com/Tusk-PHP/parser/parser"
 )
 
 func noGrammar(string) phpparser.GrammarRange { return phpparser.GrammarRange{} }

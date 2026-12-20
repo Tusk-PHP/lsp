@@ -3,7 +3,7 @@ package stubs
 import (
 	"embed"
 	"fmt"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/parser/token"
 	"io/fs"
 	"path"
 	"sort"

@@ -5,11 +5,11 @@ import (
 	"slices"
 
 	"github.com/Tusk-PHP/lsp/internal/document"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
-	"github.com/Tusk-PHP/lsp/internal/php/lexer"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	sourcectx "github.com/Tusk-PHP/lsp/internal/source"
+	"github.com/Tusk-PHP/parser/ast"
+	"github.com/Tusk-PHP/parser/lexer"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // Semantic token type indices (must match the advertised legend order)

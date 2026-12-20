@@ -1,6 +1,6 @@
 package symbols
 
-import "github.com/Tusk-PHP/lsp/internal/php/token"
+import "github.com/Tusk-PHP/parser/token"
 
 // MemberFamily returns the declarations that share member's name across its
 // hierarchy and must keep it together: member, the members of its ancestors

@@ -8,7 +8,7 @@
 package introspect
 
 import (
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/parser/token"
 	"sort"
 	"strings"
 

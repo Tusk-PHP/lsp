@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
-	"github.com/Tusk-PHP/lsp/internal/php/lexer"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
+	"github.com/Tusk-PHP/parser/ast"
+	"github.com/Tusk-PHP/parser/lexer"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 func TestHandleSelectionRange(t *testing.T) {
@@ -234,7 +234,7 @@ func TestBuildSelectionChainsGrowThroughTheSyntaxTree(t *testing.T) {
 
 func TestBuildSelectionChainsNestAtEveryPosition(t *testing.T) {
 	t.Parallel()
-	syntax, err := os.ReadFile(filepath.Join("..", "php", "ast", "testdata", "syntax.php"))
+	syntax, err := os.ReadFile(filepath.Join("testdata", "syntax.php"))
 	if err != nil {
 		t.Fatal(err)
 	}

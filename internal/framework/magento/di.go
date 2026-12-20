@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // DIConfig is what the project's di.xml files say about classes: the class

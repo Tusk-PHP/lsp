@@ -1,14 +1,14 @@
 package symbols
 
 import (
-	"github.com/Tusk-PHP/lsp/internal/php/token"
+	"github.com/Tusk-PHP/parser/token"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
 	"github.com/Tusk-PHP/lsp/internal/stubs"
+	phpparser "github.com/Tusk-PHP/parser/parser"
 )
 
 type builtinFunction struct {

@@ -7,10 +7,10 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/composer"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	phpparser "github.com/Tusk-PHP/parser/parser"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 func setupLaravelAuthAnalyzer(t *testing.T) (*Analyzer, string) {

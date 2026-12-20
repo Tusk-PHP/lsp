@@ -2,8 +2,8 @@ package resolve
 
 import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/scope"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 // frameworkGlobalType types a variable that a `global` statement brings into

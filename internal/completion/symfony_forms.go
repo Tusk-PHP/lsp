@@ -1,8 +1,8 @@
 package completion
 
 import (
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 // completeSymfonyFormOptions offers the options form type formType accepts

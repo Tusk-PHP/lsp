@@ -7,9 +7,9 @@ import (
 	"strings"
 	"sync"
 
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	phpparser "github.com/Tusk-PHP/parser/parser"
 )
 
 type RouteName struct {

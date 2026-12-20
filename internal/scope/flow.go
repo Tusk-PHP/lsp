@@ -3,8 +3,8 @@ package scope
 import (
 	"sort"
 
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // The collector records enough of a file's control flow to tell which writes

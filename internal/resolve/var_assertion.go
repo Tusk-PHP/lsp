@@ -4,8 +4,8 @@ import (
 	"sort"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 // varAssertion returns the type an inline `/** @var Type $name */` gives

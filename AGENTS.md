@@ -46,7 +46,6 @@ make reference-apps   # fetch the reference apps: Filament demo, Sylius, WooComm
 make bench-reference  # benchmark this server on them against bench/passmarks.json
 
 go test -v -race -run TestHoverMethodChain ./internal/hover/   # one test
-TUSK_PHP_TOKENIZERS='php;docker run --rm -i -v /tmp:/tmp:ro php:7.4-cli php' go test ./internal/php/lexer/   # lexer against each PHP's token_get_all
 php scripts/generate-builtins.php registry --output=internal/symbols/builtin_registry_generated.go
 php scripts/generate-builtins.php stubs --output=/tmp/php-builtins.generated.php
 php scripts/generate-builtins.php constants --php='docker run --rm php:7.4-cli php;docker run --rm php:8.0-cli php;…;docker run --rm php:8.6-cli php' --extensions-php='/path/to/php-with-extensions-8.4/bin/php;…'   # internal/symbols/builtin_constants_generated.go
@@ -74,13 +73,13 @@ above it in this list**, never from a later one:
    (diagnostic codes, severities and sources: every code a finding carries is a
    `rule.Code` constant listed in `rule.All`), `strict` (whether a recovered
    panic is raised again: `-strict` or `TUSK_STRICT`).
-2. **Language core:** `php/token`, `php/lexer`, `php/ast` and `php/parser` (a
-   lossless lexer and a full fault-tolerant parser that match the tokenizer and
-   parser of PHP 7.4 and 8.0 to 8.6, with `short_open_tag` off, so `<?` is
-   inline HTML; see issue #140; the lexer leaves out the empty
-   `T_ENCAPSED_AND_WHITESPACE` PHP emits for a space in an unquoted string offset
-   like `"$a[ b]"`), `parser` (`ParseFile` builds the declarations the index
-   reads from `php/parser`; PHPDoc, folding ranges and import references),
+2. **Language core:** PHP's own lexer, syntax tree and parser come from the
+   [`github.com/Tusk-PHP/parser`](https://github.com/Tusk-PHP/parser) module
+   (`token`, `lexer`, `ast`, `parser`: lossless and fault-tolerant, matching
+   PHP 7.4 and 8.0 to 8.6); changes to them go to that repository, and a
+   release there is bumped in `go.mod` here. In this module: `parser`
+   (`ParseFile` builds the declarations the index reads from the parser
+   module's tree; PHPDoc, folding ranges and import references),
    `types`, `phparray`, `stubs` (embedded builtin stubs by PHP version and
    extension), `phpdetect`, `document` (open documents' text, versions and
    column conversion).
@@ -130,7 +129,6 @@ internal/
 ├── document/         open documents: versions, immutable snapshots, edits, column conversion
 ├── indexing/         when and what to (re)index: scheduling, invalidation, caches
 ├── workspace/        roots, Composer discovery, project profile
-├── php/              token, lexer, ast, parser: PHP's own grammar, version by version (issue #140)
 ├── parser/ types/ symbols/ scope/ resolve/ source/      language core (no transport types over time)
 ├── completion/ hover/ analyzer/ inlayhint/ checks/ diagnostics/   features
 ├── framework/

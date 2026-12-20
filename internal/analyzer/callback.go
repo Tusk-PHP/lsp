@@ -2,10 +2,10 @@ package analyzer
 
 import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	sourcectx "github.com/Tusk-PHP/lsp/internal/source"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 func callbackMethod(r *resolve.Resolver, ctx *sourcectx.NameContext) (resolve.ResolvedType, *symbols.Symbol) {

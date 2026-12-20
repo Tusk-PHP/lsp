@@ -3,7 +3,7 @@ package diagnostics
 import (
 	"github.com/Tusk-PHP/lsp/internal/checks"
 	"github.com/Tusk-PHP/lsp/internal/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/ast"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 // MemoizeTypeResolver returns a type resolver that remembers its answers for

@@ -6,11 +6,11 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/config"
-	phpparser "github.com/Tusk-PHP/lsp/internal/php/parser"
-	"github.com/Tusk-PHP/lsp/internal/php/token"
 	"github.com/Tusk-PHP/lsp/internal/phpdetect"
 	"github.com/Tusk-PHP/lsp/internal/stubs"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	phpparser "github.com/Tusk-PHP/parser/parser"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 func ResolveBuiltinProfileWithConfig(rootPath, phpBinary string, timeout time.Duration, cfg *config.Config, logf func(string)) (symbols.BuiltinProfile, string) {

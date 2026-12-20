@@ -24,7 +24,6 @@ var packageLayers = map[string]int{
 	"strict":   1,
 
 	// 2. Language core.
-	"php":       2,
 	"parser":    2,
 	"types":     2,
 	"phparray":  2,
