@@ -84,7 +84,7 @@ When the project has Laravel Pint (`vendor/bin/pint`, `pint` on your `PATH`, or 
 
 When Pint fails or takes longer than `pintTimeoutMs`, the document is left as it is and the reason is written to the log, without a message in the editor. Format Selection isn't offered: Pint has no way to format only part of a file.
 
-Format Document follows Pint as it comes and goes: after Composer installs or removes Pint (the server sees `composer.lock` or `vendor/composer/installed.json` change), or `pintEnabled` or `pintPath` changes, the editor offers it or stops offering it, with no restart. This needs a client that lets servers register formatting while running, as VS Code and Neovim do. With other clients, whether it's offered is decided when the server starts: restart it after installing Pint. A Pint installed outside the project, on your `PATH`, is found on the next settings change or restart.
+Format Document follows Pint as it comes and goes: after Composer installs or removes Pint (the server sees `composer.lock` or `vendor/composer/installed.json` change), or `pintEnabled` or `pintPath` changes, the editor offers it or stops offering it, with no restart. This needs a client that lets servers register formatting while running, as VS Code, Zed and Neovim do. With other clients, whether it's offered is decided when the server starts: restart it after installing Pint. A Pint installed outside the project, on your `PATH`, is found on the next settings change or restart.
 
 ### What applies without a restart
 
