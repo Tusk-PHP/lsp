@@ -198,7 +198,7 @@ func TestReferencesResolveEachOccurrenceThroughItsNamespaceBlock(t *testing.T) {
 			}
 
 			var renamed []string
-			for uri, edits := range a.Rename(blocksURI, tc.source, pos, "Dependency", read).Changes {
+			for uri, edits := range a.Rename(t.Context(), blocksURI, tc.source, pos, "Dependency", read).Changes {
 				for _, e := range edits {
 					renamed = append(renamed, fmt.Sprintf("%s %d:%d", uri, e.Range.Start.Line, e.Range.Start.Character))
 				}
@@ -238,7 +238,7 @@ func TestTemplateReferencesResolveTheirClassNames(t *testing.T) {
 	a.index.AddTemplateFile(other)
 	sym := a.index.Lookup("B\\Dep")
 	var got []string
-	for _, loc := range a.findSymbolOccurrences(a.engine.Resolver(), sym, func(uri string) string { return templates[uri] }, view, blade.Compile(templates[view]).PHP).Locations {
+	for _, loc := range a.findSymbolOccurrences(t.Context(), a.engine.Resolver(), sym, func(uri string) string { return templates[uri] }, view, blade.Compile(templates[view]).PHP).Locations {
 		if loc.URI == other {
 			got = append(got, fmt.Sprintf("%s %d", loc.URI, loc.Range.Start.Line))
 		} else if loc.URI == view {

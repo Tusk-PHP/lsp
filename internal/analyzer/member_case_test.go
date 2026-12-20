@@ -190,7 +190,7 @@ func TestAPropertyFetchInAnotherCaseNamesNoMethod(t *testing.T) {
 	if want := []int{5, 8}; !slices.Equal(refs, want) {
 		t.Errorf("references of area(): lines %v, want %v", refs, want)
 	}
-	edit := a.Rename(uri, roomFetchSource, call, "size", read)
+	edit := a.Rename(t.Context(), uri, roomFetchSource, call, "size", read)
 	if edit == nil {
 		t.Fatal("area() can be renamed")
 	}

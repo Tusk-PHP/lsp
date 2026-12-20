@@ -75,7 +75,7 @@ func TestDefinitionOfACallableArraysMethodFollowsItsReceiver(t *testing.T) {
 
 func TestRenameOfAMethodRenamesTheCallableArraysThatNameIt(t *testing.T) {
 	a, read := setupRenameAnalyzer(map[string]string{"file:///Shop.php": callbackShop})
-	edit := a.Rename("file:///Shop.php", callbackShop, positionOf(t, callbackShop, "loaded' ));"), "ready", read)
+	edit := a.Rename(t.Context(), "file:///Shop.php", callbackShop, positionOf(t, callbackShop, "loaded' ));"), "ready", read)
 	if edit == nil {
 		t.Fatal("Shop::loaded can be renamed from its callback")
 	}

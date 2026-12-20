@@ -1,6 +1,7 @@
 package analyzer
 
 import (
+	"context"
 	"runtime"
 	"slices"
 	"strings"
@@ -26,26 +27,31 @@ func (a *Analyzer) FindReferences(uri, source string, pos protocol.Position) []p
 // the workspace. readDocument is used to read file contents; if nil, falls back
 // to reading from the index's stored file URIs via disk.
 func (a *Analyzer) FindAllReferences(uri, source string, pos protocol.Position, readDocument func(string) string) []protocol.Location {
-	return a.References(uri, source, pos, readDocument).Locations
+	return a.References(context.Background(), uri, source, pos, readDocument).Locations
 }
 
 // References is FindAllReferences with the sources the locations were found in.
-func (a *Analyzer) References(uri, source string, pos protocol.Position, readDocument func(string) string) References {
+// Once ctx is done the workspace scan stops taking files and References
+// returns no locations.
+func (a *Analyzer) References(ctx context.Context, uri, source string, pos protocol.Position, readDocument func(string) string) References {
 	r := a.engine.ResolverFor(uri, source)
-	ctx := sourcectx.IndexedDocument(a.index, uri, source).NameAt(pos)
-	if ctx == nil || ctx.SymbolText == "" {
+	name := sourcectx.IndexedDocument(a.index, uri, source).NameAt(pos)
+	if name == nil || name.SymbolText == "" {
 		return References{}
 	}
-	if a.mayBeLocalVariable(ctx) {
-		if locs := a.findVariableReferences(uri, source, pos, ctx.SymbolText); locs != nil {
+	if a.mayBeLocalVariable(name) {
+		if locs := a.findVariableReferences(uri, source, pos, name.SymbolText); locs != nil {
 			return References{Locations: locs}
 		}
 	}
-	sym := a.resolveSymbolAt(r, ctx, source)
+	sym := a.resolveSymbolAt(r, name, source)
 	if sym == nil || symbols.IsBuiltin(sym) {
 		return References{}
 	}
-	refs := a.findSymbolOccurrences(r, sym, readDocument, uri, source)
+	refs := a.findSymbolOccurrences(ctx, r, sym, readDocument, uri, source)
+	if ctx.Err() != nil {
+		return References{}
+	}
 	refs.Locations = append(refs.Locations, a.diMentions(sym)...)
 	return refs
 }
@@ -160,18 +166,21 @@ func (a *Analyzer) findVariableReferences(uri, source string, pos protocol.Posit
 // uri and source are the document the request came from. When it's a template,
 // source is its virtual PHP and its locations are positions in that PHP, which
 // the caller maps back; locations in other templates are mapped here.
-func (a *Analyzer) findSymbolOccurrences(r *resolve.Resolver, sym *symbols.Symbol, readDocument func(string) string, uri, source string) References {
+//
+// Once ctx is done it stops taking files and returns what it found so far:
+// the caller checks ctx before using the result.
+func (a *Analyzer) findSymbolOccurrences(ctx context.Context, r *resolve.Resolver, sym *symbols.Symbol, readDocument func(string) string, uri, source string) References {
 	target := a.referenceTargetOf(sym)
 	locs := target.declarations()
 	sources := make(map[string]string)
 	uris := slices.DeleteFunc(a.index.GetAllFileURIs(), func(u string) bool { return strings.HasPrefix(u, "builtin://") })
-	for _, found := range a.occurrencesInFiles(r, uris, target, readDocument) {
+	for _, found := range a.occurrencesInFiles(ctx, r, uris, target, readDocument) {
 		if len(found.locs) > 0 {
 			locs = append(locs, found.locs...)
 			sources[found.locs[0].URI] = found.source
 		}
 	}
-	locs = append(locs, a.templateOccurrences(r, target, readDocument, uri, source)...)
+	locs = append(locs, a.templateOccurrences(ctx, r, target, readDocument, uri, source)...)
 	return References{Locations: deduplicateLocations(locs), Sources: sources}
 }
 
@@ -194,8 +203,9 @@ type fileOccurrences struct {
 // file is read, filtered and checked on its own, so they run on one worker
 // per CPU, each with its own fork of r and lexing
 // into one buffer: most files the word filter lets through don't mention
-// target, and their tokens aren't kept.
-func (a *Analyzer) occurrencesInFiles(r *resolve.Resolver, uris []string, target referenceTarget, readDocument func(string) string) []fileOccurrences {
+// target, and their tokens aren't kept. Once ctx is done the workers stop
+// taking files.
+func (a *Analyzer) occurrencesInFiles(ctx context.Context, r *resolve.Resolver, uris []string, target referenceTarget, readDocument func(string) string) []fileOccurrences {
 	found := make([]fileOccurrences, len(uris))
 	next := atomic.Int64{}
 	var wg sync.WaitGroup
@@ -203,7 +213,7 @@ func (a *Analyzer) occurrencesInFiles(r *resolve.Resolver, uris []string, target
 		wg.Go(func() {
 			r := r.Fork()
 			var buf []lexer.Token
-			for i := int(next.Add(1) - 1); i < len(uris); i = int(next.Add(1) - 1) {
+			for i := int(next.Add(1) - 1); i < len(uris) && ctx.Err() == nil; i = int(next.Add(1) - 1) {
 				src := a.sourceOf(uris[i], target.sym, readDocument)
 				if !mayMention(src, target.sym) {
 					continue
@@ -297,19 +307,22 @@ func locationsIn(uri string, ranges []protocol.Range) []protocol.Location {
 	return locs
 }
 
-func (a *Analyzer) templateOccurrences(r *resolve.Resolver, target referenceTarget, readDocument func(string) string, uri, source string) []protocol.Location {
+func (a *Analyzer) templateOccurrences(ctx context.Context, r *resolve.Resolver, target referenceTarget, readDocument func(string) string, uri, source string) []protocol.Location {
 	templates := a.index.TemplateFileURIs()
 	if indexing.IsBlade(uri) {
 		locs := locationsIn(uri, a.occurrencesIn(r, target, uri, source))
 		templates = slices.DeleteFunc(templates, func(t string) bool { return t == uri })
-		return append(locs, a.otherTemplateOccurrences(r, target, readDocument, templates)...)
+		return append(locs, a.otherTemplateOccurrences(ctx, r, target, readDocument, templates)...)
 	}
-	return a.otherTemplateOccurrences(r, target, readDocument, templates)
+	return a.otherTemplateOccurrences(ctx, r, target, readDocument, templates)
 }
 
-func (a *Analyzer) otherTemplateOccurrences(r *resolve.Resolver, target referenceTarget, readDocument func(string) string, templates []string) []protocol.Location {
+func (a *Analyzer) otherTemplateOccurrences(ctx context.Context, r *resolve.Resolver, target referenceTarget, readDocument func(string) string, templates []string) []protocol.Location {
 	var locs []protocol.Location
 	for _, t := range templates {
+		if ctx.Err() != nil {
+			return locs
+		}
 		var src string
 		if readDocument != nil {
 			src = readDocument(t)

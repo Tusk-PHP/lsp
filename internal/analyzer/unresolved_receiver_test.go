@@ -165,7 +165,7 @@ func TestRenameUnresolvedReceiverNoFalsePositive(t *testing.T) {
 		}
 		return ""
 	}
-	edit := a.Rename(uri, source, pos, "newHandle", reader)
+	edit := a.Rename(t.Context(), uri, source, pos, "newHandle", reader)
 	if edit != nil && len(edit.Changes) > 0 {
 		t.Errorf("expected nil/empty WorkspaceEdit for member access with unresolved receiver, got %d change sets", len(edit.Changes))
 		for fileURI, edits := range edit.Changes {

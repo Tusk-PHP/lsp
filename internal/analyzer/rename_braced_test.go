@@ -1,6 +1,7 @@
 package analyzer
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -32,7 +33,7 @@ func TestRenameFromBracedVariable(t *testing.T) {
 	}
 
 	for _, newName := range []string{"count", "$count"} {
-		edit := a.Rename(uri, renameBracedSource, onName, newName, read)
+		edit := a.Rename(context.Background(), uri, renameBracedSource, onName, newName, read)
 		if edit == nil {
 			t.Fatalf("no rename to %s", newName)
 		}

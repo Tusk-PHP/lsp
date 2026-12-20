@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -37,7 +38,7 @@ func TestBackgroundAnswerLeavesTheLoopFreeAndChecksTheDocument(t *testing.T) {
 	}{{"900", false, false}, {"901", true, false}, {"902", false, true}, {"903", true, true}} {
 		release := make(chan struct{})
 		id := json.RawMessage(c.id)
-		h.server.answerInBackground(&jsonRPCMessage{ID: &id, Method: "textDocument/references"}, bladeRequest{uri: uri, source: "<?php\n"}, func() any {
+		h.server.answerInBackground(&jsonRPCMessage{ID: &id, Method: "textDocument/references"}, bladeRequest{uri: uri, source: "<?php\n"}, func(context.Context) any {
 			<-release
 			return []string{"answer"}
 		})

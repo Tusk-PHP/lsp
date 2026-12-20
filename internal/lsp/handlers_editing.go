@@ -1,6 +1,8 @@
 package lsp
 
 import (
+	"context"
+
 	"github.com/Tusk-PHP/lsp/internal/analyzer"
 	"github.com/Tusk-PHP/lsp/internal/composer/cardhover"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
@@ -130,8 +132,8 @@ func (s *Server) handleRename(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, nil)
 		return
 	}
-	s.answerInBackground(msg, req, func() any {
-		return p.workspaceEditOut(req.workspaceEdit(s.analyzer.Rename(req.uri, req.source, req.pos, params.NewName, s.openDocumentReader())))
+	s.answerInBackground(msg, req, func(ctx context.Context) any {
+		return p.workspaceEditOut(req.workspaceEdit(s.analyzer.Rename(ctx, req.uri, req.source, req.pos, params.NewName, s.openDocumentReader())))
 	})
 }
 

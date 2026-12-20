@@ -82,7 +82,7 @@ func TestReferencesOfANameThatResolvesToNothing(t *testing.T) {
 func TestRenameEditsOnlyTheResolvedUses(t *testing.T) {
 	sources := map[string]string{"file:///Room.php": referencesRoom, "file:///Shape.php": referencesShape, "file:///use.php": referencesUse}
 	a, read := setupRenameAnalyzer(sources)
-	edit := a.Rename("file:///Room.php", referencesRoom, positionOf(t, referencesRoom, "area(): float"), "size", read)
+	edit := a.Rename(t.Context(), "file:///Room.php", referencesRoom, positionOf(t, referencesRoom, "area(): float"), "size", read)
 	if edit == nil {
 		t.Fatal("Room::area can be renamed")
 	}
@@ -154,7 +154,7 @@ func TestReferencesAndRenameFollowTheMethodsHierarchy(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("references of Room::area are Shape::area, its overrides and implementations and their calls, never Plain::area:\n got %v\nwant %v", got, want)
 	}
-	edit := a.Rename("file:///Room.php", sources["file:///Room.php"], pos, "size", read)
+	edit := a.Rename(t.Context(), "file:///Room.php", sources["file:///Room.php"], pos, "size", read)
 	if edit == nil {
 		t.Fatal("Room::area can be renamed")
 	}
@@ -175,7 +175,7 @@ func TestRenameRefusesAMethodThatImplementsAVendorInterface(t *testing.T) {
 	if got := a.PrepareRename("file:///Bag.php", src, pos); got != nil {
 		t.Errorf("Vendor\\Sized::size can't be renamed, so neither can Bag::size: %+v", got)
 	}
-	if got := a.Rename("file:///Bag.php", src, pos, "count", read); got != nil {
+	if got := a.Rename(t.Context(), "file:///Bag.php", src, pos, "count", read); got != nil {
 		t.Errorf("rename of Bag::size: %+v", got)
 	}
 }
@@ -208,7 +208,7 @@ func TestReferencesOfAPromotedPropertyAreTheProperty(t *testing.T) {
 
 func TestRenameOfAPromotedPropertyRenamesTheParameterInTheConstructor(t *testing.T) {
 	a, read := setupRenameAnalyzer(map[string]string{"file:///Plot.php": referencesPlot})
-	edit := a.Rename("file:///Plot.php", referencesPlot, positionOf(t, referencesPlot, "$area)"), "$size", read)
+	edit := a.Rename(t.Context(), "file:///Plot.php", referencesPlot, positionOf(t, referencesPlot, "$area)"), "$size", read)
 	if edit == nil {
 		t.Fatal("the promoted property can be renamed")
 	}
@@ -228,7 +228,7 @@ func TestRenameOfALocalNamedLikeAPropertyIsTheLocal(t *testing.T) {
 	if got := a.PrepareRename("file:///Plot.php", referencesPlot, pos); got == nil || got.Placeholder != "$area" {
 		t.Errorf("prepare-rename of the local: %+v", got)
 	}
-	edit := a.Rename("file:///Plot.php", referencesPlot, pos, "$size", read)
+	edit := a.Rename(t.Context(), "file:///Plot.php", referencesPlot, pos, "$size", read)
 	if edit == nil {
 		t.Fatal("the local can be renamed")
 	}
@@ -272,7 +272,7 @@ class Show {
 	if !slices.Equal(got, want) {
 		t.Errorf("the class's references include the PHPDoc types that resolve to it, not the description or another User:\n got %v\nwant %v", got, want)
 	}
-	edit := a.Rename("file:///User.php", sources["file:///User.php"], positionOf(t, sources["file:///User.php"], "User {}"), "Member", read)
+	edit := a.Rename(t.Context(), "file:///User.php", sources["file:///User.php"], positionOf(t, sources["file:///User.php"], "User {}"), "Member", read)
 	if edit == nil || len(edit.Changes["file:///use.php"]) != 3 {
 		t.Errorf("rename edits the import and both PHPDoc types: %+v", edit)
 	}
@@ -342,7 +342,7 @@ func TestReferencesFromABladeTemplateIncludeItsOwnAndTheOtherFiles(t *testing.T)
 func renamedAt(t *testing.T, sources map[string]string, uri, needle, newName string) []string {
 	t.Helper()
 	a, read := setupRenameAnalyzer(sources)
-	edit := a.Rename(uri, sources[uri], positionOf(t, sources[uri], needle), newName, read)
+	edit := a.Rename(t.Context(), uri, sources[uri], positionOf(t, sources[uri], needle), newName, read)
 	if edit == nil {
 		t.Fatalf("rename at %q in %s was refused", needle, uri)
 	}
@@ -393,7 +393,7 @@ func TestRenameRefusesAMethodAnAliasOverrides(t *testing.T) {
 	if got := a.PrepareRename("file:///C.php", src, pos); got != nil {
 		t.Errorf("Loud::speak is an alias of Talks::talk, so Speaker::speak can't be renamed alone: %+v", got)
 	}
-	if got := a.Rename("file:///C.php", src, pos, "say", read); got != nil {
+	if got := a.Rename(t.Context(), "file:///C.php", src, pos, "say", read); got != nil {
 		t.Errorf("rename of Speaker::speak: %+v", got)
 	}
 }

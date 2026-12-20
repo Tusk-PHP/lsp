@@ -1,6 +1,7 @@
 package analyzer
 
 import (
+	"context"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/protocol"
@@ -134,38 +135,47 @@ func bracedVariableAt(doc *scope.Document, pos protocol.Position) (*scope.Bindin
 
 // Rename performs a rename of the symbol at the given position.
 // readDocument is used to read file contents for files not open in the editor.
-func (a *Analyzer) Rename(uri, source string, pos protocol.Position, newName string, readDocument func(string) string) *protocol.WorkspaceEdit {
-	r := a.engine.ResolverFor(uri, source)
-	ctx := sourcectx.Analyze(a.index, uri, source, pos)
-	if ctx == nil {
+// Once ctx is done the workspace scan stops taking files and Rename returns nil.
+func (a *Analyzer) Rename(ctx context.Context, uri, source string, pos protocol.Position, newName string, readDocument func(string) string) *protocol.WorkspaceEdit {
+	edit := a.rename(ctx, uri, source, pos, newName, readDocument)
+	if ctx.Err() != nil {
 		return nil
 	}
-	word := ctx.SymbolText
+	return edit
+}
+
+func (a *Analyzer) rename(ctx context.Context, uri, source string, pos protocol.Position, newName string, readDocument func(string) string) *protocol.WorkspaceEdit {
+	r := a.engine.ResolverFor(uri, source)
+	at := sourcectx.Analyze(a.index, uri, source, pos)
+	if at == nil {
+		return nil
+	}
+	word := at.SymbolText
 	if word == "" || word == "$this" {
 		return nil
 	}
 
-	if a.mayBeLocalVariable(ctx.Name()) {
-		if edit := a.renameVariable(uri, source, scope.Collect(source), pos, word, newName, readDocument); edit != nil {
+	if a.mayBeLocalVariable(at.Name()) {
+		if edit := a.renameVariable(ctx, uri, source, scope.Collect(source), pos, word, newName, readDocument); edit != nil {
 			return edit
 		}
 	}
-	if ctx.SymbolKind == sourcectx.ContextSymbolIdentifier {
+	if at.SymbolKind == sourcectx.ContextSymbolIdentifier {
 		doc := scope.Collect(source)
 		if binding, _, ok := bracedVariableAt(doc, pos); ok {
 			if !isPrepareRenameVariableBindingSupported(binding, binding.Name) {
 				return nil
 			}
-			return a.renameVariable(uri, source, doc, pos, binding.Name, newName, readDocument)
+			return a.renameVariable(ctx, uri, source, doc, pos, binding.Name, newName, readDocument)
 		}
 	}
 
-	sym := a.resolveSymbolAt(r, ctx.Name(), source)
+	sym := a.resolveSymbolAt(r, at.Name(), source)
 	if sym != nil {
 		if !a.referenceTargetOf(sym).renamable() {
 			return nil
 		}
-		return a.renameSymbol(r, sym, newName, readDocument, uri, source)
+		return a.renameSymbol(ctx, r, sym, newName, readDocument, uri, source)
 	}
 
 	return nil
@@ -173,7 +183,7 @@ func (a *Analyzer) Rename(uri, source string, pos protocol.Position, newName str
 
 // renameVariable renames a variable within its enclosing function scope, and
 // a function's or method's parameter in the named arguments that pass it.
-func (a *Analyzer) renameVariable(uri, source string, doc *scope.Document, pos protocol.Position, oldName, newName string, readDocument func(string) string) *protocol.WorkspaceEdit {
+func (a *Analyzer) renameVariable(ctx context.Context, uri, source string, doc *scope.Document, pos protocol.Position, oldName, newName string, readDocument func(string) string) *protocol.WorkspaceEdit {
 	if !strings.HasPrefix(newName, "$") {
 		newName = "$" + newName
 	}
@@ -192,15 +202,15 @@ func (a *Analyzer) renameVariable(uri, source string, doc *scope.Document, pos p
 	}
 	changes := map[string][]protocol.TextEdit{uri: edits}
 	if owner := a.parameterOwner(uri, binding); owner != nil {
-		mergeEdits(changes, a.namedArgumentEdits(owner, oldName, newName, readDocument, uri, source))
+		mergeEdits(changes, a.namedArgumentEdits(ctx, owner, oldName, newName, readDocument, uri, source))
 	}
 	return &protocol.WorkspaceEdit{Changes: changes}
 }
 
 // renameSymbol renames a class, method, property, function, interface, enum, or trait
 // across the entire workspace by finding all occurrences and generating TextEdits.
-func (a *Analyzer) renameSymbol(r *resolve.Resolver, sym *symbols.Symbol, newName string, readDocument func(string) string, uri, source string) *protocol.WorkspaceEdit {
-	locs := a.findSymbolOccurrences(r, sym, readDocument, uri, source).Locations
+func (a *Analyzer) renameSymbol(ctx context.Context, r *resolve.Resolver, sym *symbols.Symbol, newName string, readDocument func(string) string, uri, source string) *protocol.WorkspaceEdit {
+	locs := a.findSymbolOccurrences(ctx, r, sym, readDocument, uri, source).Locations
 	if len(locs) == 0 {
 		return nil
 	}
@@ -232,7 +242,7 @@ func (a *Analyzer) renameSymbol(r *resolve.Resolver, sym *symbols.Symbol, newNam
 		})
 	}
 	if ctor := a.promotedParameterOwner(sym, uri, source); ctor != nil {
-		mergeEdits(changes, a.namedArgumentEdits(ctor, sym.Name, newName, readDocument, uri, source))
+		mergeEdits(changes, a.namedArgumentEdits(ctx, ctor, sym.Name, newName, readDocument, uri, source))
 	}
 
 	return &protocol.WorkspaceEdit{Changes: changes}

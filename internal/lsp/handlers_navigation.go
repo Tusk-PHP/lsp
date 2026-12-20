@@ -1,6 +1,8 @@
 package lsp
 
 import (
+	"context"
+
 	"github.com/Tusk-PHP/lsp/internal/composer/cardhover"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 )
@@ -118,8 +120,8 @@ func (s *Server) handleReferences(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, []protocol.Location{})
 		return
 	}
-	s.answerInBackground(msg, req, func() any {
-		refs := s.analyzer.References(req.uri, req.source, req.pos, s.openDocumentReader())
+	s.answerInBackground(msg, req, func(ctx context.Context) any {
+		refs := s.analyzer.References(ctx, req.uri, req.source, req.pos, s.openDocumentReader())
 		p.known = refs.Sources
 		return p.locationsOut(req.locations(refs.Locations))
 	})
@@ -130,18 +132,18 @@ func (s *Server) handleReferences(msg *jsonRPCMessage) {
 // client sent with it. The answer is sent only if the document it was asked
 // on is still the same text, open or, once closed, on disk; otherwise its
 // positions may be stale, and the client is told the content changed.
-func (s *Server) answerInBackground(msg *jsonRPCMessage, req bladeRequest, answer func() any) {
-	s.goSafe(msg.Method, func() {
+// $/cancelRequest cancels answer's context (see answerCancellable).
+func (s *Server) answerInBackground(msg *jsonRPCMessage, req bladeRequest, answer func(ctx context.Context) any) {
+	s.answerCancellable(msg, func(ctx context.Context) (any, *rpcError) {
 		result := func() any {
 			progress := s.beginRequestProgress(msg)
 			defer progress.end("")
-			return answer()
+			return answer(ctx)
 		}()
 		if s.getDocumentReader()(req.uri) != req.text() {
-			s.sendError(msg.ID, codeContentModified, msg.Method+": "+req.uri+" changed while the request ran")
-			return
+			return nil, &rpcError{Code: codeContentModified, Message: msg.Method + ": " + req.uri + " changed while the request ran"}
 		}
-		s.sendResponse(msg.ID, result)
+		return result, nil
 	})
 }
 

@@ -65,6 +65,9 @@ type Server struct {
 	writeMu sync.Mutex
 	// publishes orders diagnostics publishes (see publishDiagnostics).
 	publishes diagnosticsPublishes
+	// requests are the requests answered off the message loop, which
+	// $/cancelRequest can cancel (see answerCancellable).
+	requests inflightRequests
 	// docIndex orders background indexing of open documents.
 	docIndex docIndexQueue
 	// edits holds back indexing while a burst of edits is queued (see

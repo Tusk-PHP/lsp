@@ -24,6 +24,8 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 		s.indexHeldBack()
 	}
 	switch msg.Method {
+	case "$/cancelRequest":
+		s.handleCancelRequest(msg)
 	case "initialized":
 		s.handleInitialized(msg)
 	case "shutdown":

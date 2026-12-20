@@ -27,7 +27,7 @@ function perimeter(int $w, int $h): float { return 0.0; }
 	if got := a.PrepareRename("file:///Room.php", room, bare); got != nil {
 		t.Errorf("rename of a bare call with no such function: got %+v, want none", got)
 	}
-	if got := a.Rename("file:///Room.php", room, bare, "size", read); got != nil && len(got.Changes) != 0 {
+	if got := a.Rename(t.Context(), "file:///Room.php", room, bare, "size", read); got != nil && len(got.Changes) != 0 {
 		t.Errorf("rename of a bare call renames nothing, got %+v", got)
 	}
 

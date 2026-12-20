@@ -36,7 +36,7 @@ class Room {
 	if got := a.FindReferences("file:///Room.php", src, pos); len(got) != 2 {
 		t.Errorf("references from the declaration of &area: got %+v, want the declaration and the call", got)
 	}
-	if got := a.Rename("file:///Room.php", src, pos, "size", nil); got == nil || len(got.Changes["file:///Room.php"]) != 2 {
+	if got := a.Rename(t.Context(), "file:///Room.php", src, pos, "size", nil); got == nil || len(got.Changes["file:///Room.php"]) != 2 {
 		t.Errorf("rename from the declaration of &area: got %+v, want both names edited", got)
 	}
 }
