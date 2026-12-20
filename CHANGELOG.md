@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-20
+
+### Added
+
+- **Filament closures:** untyped `$record`, `$get`, `$set`, `$livewire`, `$component` and a toggle's `$state` in closures passed to Filament components get the type Filament injects, so completion, hover and go to definition work on them. `$record` is the model of the resource or relation manager the code belongs to.
+- **Filament `$get()` and `$set()`:** the field path completes with the names of the form fields in the same schema (after `../` steps out of a repeater too), and go to definition lands on the field's `make()` call.
+- **Symfony XML services:** services configured in `services.xml`, by the app, a bundle or a Shopware plugin, are known. `get()` of their ids is typed and the ids go to their definition, with the app's own configuration overriding a bundle's.
+- **Symfony parameters** set in `config/packages` YAML and by bundles' extensions (`setParameter()`) complete and go to their definition in `getParameter()`, `param()` and `#[Autowire(param: …)]`.
+- **Twig template names** from folders added with `twig.paths` in `config/packages/twig.yaml` complete and go to the template under their namespace, and `@!Namespace/…` names a bundle's own template past the app's override.
+- **Shopware 6 detection:** shops, and plugins opened on their own, are detected and get every Symfony feature, with a plugin's PHP, YAML and XML service configuration read as a bundle's. `framework` also accepts `shopware`.
+- **Drupal PHP files:** in a Drupal project, `.module`, `.install`, `.theme`, `.inc`, `.profile` and `.engine` files are indexed and watched like `.php`, so their functions resolve, go to definition and aren't flagged as unknown, and they're analysed when the editor sends them as PHP.
+- **Go to implementation** finds classes that implement an interface through a sub-interface, and works on traits and trait methods.
+
+### Changed
+
+- **Faster startup on large projects:** the project's files and its Composer dependencies are read and parsed on several cores at once, and Doctrine entities and Eloquent models are analysed in parallel. The first cross-file answer on a Magento 2 (Mage-OS) install arrives in about 1.8 s instead of 4.2 s, and on Sylius in about 0.6 s instead of 1.6 s.
+- **Reopening a project is much faster:** the language server and `tusk-php mcp` keep the index of the project's Composer dependencies on disk and read back the `vendor` files that haven't changed instead of parsing them again. A Magento 2 project is ready in about 0.75 s instead of 1.5 s. The cache lives under the user cache directory (`~/Library/Caches/tusk-php` on macOS, `~/.cache/tusk-php` on Linux), starts over after a server update or a Composer install, and `--cache-dir` moves it (`--cache-dir=` turns it off).
+- After `composer install` or `composer update`, the dependencies are indexed once, when Composer has finished, and only the packages that changed are parsed again. On Windows the dependency cache still starts over after a Composer change.
+- **Lower memory use:** the index takes about a quarter less memory on large projects, and the server, `tusk-php mcp` and `tusk-php check` collect garbage more often (`GOGC=50`) on machines with more than two CPUs, cutting peak memory at startup by about a quarter (Mage-OS 890 → 640 MB, Sylius 440 → 340 MB). The server and `tusk-php mcp` hand unused memory back to the system once indexing finishes. Set `GOGC` or `GOMEMLIMIT` in the server's environment to tune it yourself; when either is set, Tusk PHP leaves Go's collector alone.
+- Find references and rename are several times faster on widely used symbols in large projects (about 330 ms → 60 ms for a common exception class across Magento 2's 48,000 files), and document highlights, references and rename are faster on long files.
+- Go to implementation, and the hover that lists implementations, are much faster on large projects (an interface with a thousand implementations on Magento 2: 180 ms → under 1 ms).
+- Completion, hover and other requests sent right after a fast burst of typing answer sooner: the edited file is re-indexed once for the burst instead of once per keystroke.
+- The MCP tool `laravel_model_schema` reads only the requested model's relations, so a call on a project with hundreds of models takes about 1 ms instead of hundreds of milliseconds.
+- Class, function and method names with non-ASCII letters match the way PHP matches them: only the letters A–Z ignore case, so `Ätna` and `ätna` are different names in completion, navigation and diagnostics.
+
+### Fixed
+
+- Open files update their diagnostics when you change a signature, type, parent class, method or model relation in another file, after you pause typing or save, instead of keeping stale errors until they are edited themselves.
+- Classes that extend a class imported as `Resource` inherit from it.
+- "Move to namespace" is offered in files that declare only a trait, and "Copy Namespace" there copies the trait's full name.
+- `tusk-php deps usage` counts every class a package declares, including those in sub-namespaces, and only your own code's references to it, so packages no longer show as 100% used and packages that share a namespace get their own counts. `--root .` works the same as an absolute path.
+
 ## [0.21.0] - 2026-12-17
 
 ### Added
