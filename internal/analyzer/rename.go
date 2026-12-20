@@ -28,6 +28,14 @@ func (a *Analyzer) PrepareRename(uri, source string, pos protocol.Position) *pro
 	if a.mayBeLocalVariable(ctx.Name()) && isPrepareRenameVariableBindingSupported(scope.Collect(source).BindingAt(pos), word) {
 		return &protocol.PrepareRenameResult{Range: wordRange, Placeholder: word}
 	}
+	if ctx.SymbolKind == sourcectx.ContextSymbolIdentifier {
+		if binding, occurrence, ok := bracedVariableAt(scope.Collect(source), pos); ok {
+			if !isPrepareRenameVariableBindingSupported(binding, binding.Name) {
+				return nil
+			}
+			return &protocol.PrepareRenameResult{Range: occurrence.Range, Placeholder: strings.TrimPrefix(binding.Name, "$")}
+		}
+	}
 
 	sym := a.resolveSymbolAt(r, ctx.Name(), source)
 
@@ -107,6 +115,23 @@ func isPrepareRenameVariableBindingSupported(binding *scope.Binding, word string
 	}
 }
 
+// bracedVariableAt returns the variable whose occurrence at pos is written
+// `${name}`, and that occurrence (its range is the name, without `$`).
+// `source` reads such a name as a bare identifier, so a caller looks here
+// before taking it for a constant or a function.
+func bracedVariableAt(doc *scope.Document, pos protocol.Position) (*scope.Binding, scope.Occurrence, bool) {
+	binding := doc.BindingAt(pos)
+	if binding == nil {
+		return nil, scope.Occurrence{}, false
+	}
+	for _, occurrence := range doc.Occurrences(binding) {
+		if occurrence.Braced && containsRange(occurrence.Range, protocol.Range{Start: pos, End: pos}) {
+			return binding, occurrence, true
+		}
+	}
+	return nil, scope.Occurrence{}, false
+}
+
 // Rename performs a rename of the symbol at the given position.
 // readDocument is used to read file contents for files not open in the editor.
 func (a *Analyzer) Rename(uri, source string, pos protocol.Position, newName string, readDocument func(string) string) *protocol.WorkspaceEdit {
@@ -121,8 +146,17 @@ func (a *Analyzer) Rename(uri, source string, pos protocol.Position, newName str
 	}
 
 	if a.mayBeLocalVariable(ctx.Name()) {
-		if edit := a.renameVariable(uri, source, pos, word, newName, readDocument); edit != nil {
+		if edit := a.renameVariable(uri, source, scope.Collect(source), pos, word, newName, readDocument); edit != nil {
 			return edit
+		}
+	}
+	if ctx.SymbolKind == sourcectx.ContextSymbolIdentifier {
+		doc := scope.Collect(source)
+		if binding, _, ok := bracedVariableAt(doc, pos); ok {
+			if !isPrepareRenameVariableBindingSupported(binding, binding.Name) {
+				return nil
+			}
+			return a.renameVariable(uri, source, doc, pos, binding.Name, newName, readDocument)
 		}
 	}
 
@@ -139,11 +173,10 @@ func (a *Analyzer) Rename(uri, source string, pos protocol.Position, newName str
 
 // renameVariable renames a variable within its enclosing function scope, and
 // a function's or method's parameter in the named arguments that pass it.
-func (a *Analyzer) renameVariable(uri, source string, pos protocol.Position, oldName, newName string, readDocument func(string) string) *protocol.WorkspaceEdit {
+func (a *Analyzer) renameVariable(uri, source string, doc *scope.Document, pos protocol.Position, oldName, newName string, readDocument func(string) string) *protocol.WorkspaceEdit {
 	if !strings.HasPrefix(newName, "$") {
 		newName = "$" + newName
 	}
-	doc := scope.Collect(source)
 	binding := doc.BindingAt(pos)
 	if binding == nil || binding.Name != oldName {
 		return nil

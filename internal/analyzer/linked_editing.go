@@ -24,8 +24,7 @@ func (a *Analyzer) LinkedEditingRanges(uri, source string, pos protocol.Position
 	if binding == nil {
 		return nil
 	}
-	occurrences := doc.Occurrences(binding)
-	if !onBracedOccurrence(occurrences, pos) {
+	if _, _, braced := bracedVariableAt(doc, pos); !braced {
 		// The cursor on `$name` is checked the way rename checks it; on the
 		// name of `${name}`, which `source` reads as a bare identifier, the
 		// binding scope found is what it names.
@@ -37,6 +36,7 @@ func (a *Analyzer) LinkedEditingRanges(uri, source string, pos protocol.Position
 	if !isPrepareRenameVariableBindingSupported(binding, binding.Name) || !linkableFamily(doc, binding) {
 		return nil
 	}
+	occurrences := doc.Occurrences(binding)
 	ranges := make([]protocol.Range, 0, len(occurrences))
 	for _, occurrence := range occurrences {
 		rng := occurrence.Range
@@ -73,15 +73,4 @@ func bindingRoot(b *scope.Binding) *scope.Binding {
 		b = b.Origin
 	}
 	return b
-}
-
-// onBracedOccurrence reports whether pos is on one of occurrences written
-// `${name}`.
-func onBracedOccurrence(occurrences []scope.Occurrence, pos protocol.Position) bool {
-	for _, occurrence := range occurrences {
-		if occurrence.Braced && containsRange(occurrence.Range, protocol.Range{Start: pos, End: pos}) {
-			return true
-		}
-	}
-	return false
 }
