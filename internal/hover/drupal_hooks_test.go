@@ -100,7 +100,7 @@ func drupalHoverAt(t *testing.T, p *Provider, uri, src, at string) string {
 func TestDrupalHookHover(t *testing.T) {
 	p, _, file := drupalHookHover(t)
 	for _, c := range []struct {
-		file, at string
+		file, at   string
 		implements bool // the card says which hook the symbol implements
 		hookCard   bool // the card is hook_cron()'s own
 	}{
