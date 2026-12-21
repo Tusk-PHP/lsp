@@ -40,6 +40,36 @@ class C {
 	}
 }
 
+// A promoted property without a docblock of its own takes its type from the
+// constructor's @param, as PHPStan does.
+func TestPromotedPropertyTakesConstructorParam(t *testing.T) {
+	file := ParseFile(`<?php
+class C {
+    /**
+     * @param Repository<Item> $items
+     * @param list<int> $plain
+     */
+    public function __construct(
+        private Repository $items,
+        /** @var Repository<Other> */
+        private Repository $documented,
+        private int $untyped,
+        $plain,
+    ) {}
+}
+`, token.Latest)
+	props := file.Classes[0].Properties
+	want := []string{"/** @var Repository<Item> */", "/** @var Repository<Other> */", ""}
+	if len(props) != len(want) {
+		t.Fatalf("properties: %+v", props)
+	}
+	for i, p := range props {
+		if p.DocComment != want[i] {
+			t.Errorf("%s: doc %q, want %q", p.Name, p.DocComment, want[i])
+		}
+	}
+}
+
 func propertySummary(props []PropertyNode) string {
 	var parts []string
 	for _, p := range props {

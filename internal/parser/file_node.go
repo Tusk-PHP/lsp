@@ -459,7 +459,7 @@ func (b *fileNodeBuilder) body(members []ast.Member, readonly bool) classBody {
 			method := b.method(m)
 			body.methods = append(body.methods, method)
 			if token.EqualFold(method.Name, "__construct") {
-				body.properties = append(body.properties, b.promoted(m.Params, readonly)...)
+				body.properties = append(body.properties, b.promoted(m.Params, readonly, method.DocComment)...)
 			}
 		case *ast.Property:
 			body.properties = append(body.properties, b.properties(m, readonly)...)
@@ -575,12 +575,29 @@ func (b *fileNodeBuilder) properties(p *ast.Property, readonly bool) []PropertyN
 	return nodes
 }
 
-func (b *fileNodeBuilder) promoted(params []*ast.Param, readonly bool) []PropertyNode {
+// promoted are the properties a constructor promotes. One with no docblock
+// of its own takes the type the constructor's @param gives its parameter, as
+// PHPStan reads it: `@param EntityRepository<ProductCollection> $products`.
+func (b *fileNodeBuilder) promoted(params []*ast.Param, readonly bool, ctorDoc string) []PropertyNode {
 	var nodes []PropertyNode
+	var docParams []DocParam
 	for _, p := range params {
 		mods := modifiers(p.Modifiers)
 		if !mods.promotes || p.Var == nil {
 			continue
+		}
+		doc := b.doc(p.Doc)
+		if doc == "" && ctorDoc != "" {
+			if docParams == nil {
+				docParams = append(ParseDocBlock(ctorDoc).Params, DocParam{})
+			}
+			name := b.text(p.Var)
+			for _, dp := range docParams {
+				if dp.Name == name && dp.Type != "" {
+					doc = "/** @var " + dp.Type + " */"
+					break
+				}
+			}
 		}
 		line, col := b.position(p.Var.Start)
 		nodes = append(nodes, PropertyNode{
@@ -591,7 +608,7 @@ func (b *fileNodeBuilder) promoted(params []*ast.Param, readonly bool) []Propert
 			SetVisibility: mods.setVisibility,
 			IsReadonly:    mods.readonly || readonly,
 			Attributes:    b.attributes(p.Attrs),
-			DocComment:    b.doc(p.Doc),
+			DocComment:    doc,
 			StartLine:     line,
 			StartCol:      col,
 			Hooks:         b.hooks(p.Hooks),
