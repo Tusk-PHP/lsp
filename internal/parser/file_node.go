@@ -580,7 +580,6 @@ func (b *fileNodeBuilder) properties(p *ast.Property, readonly bool) []PropertyN
 // PHPStan reads it: `@param EntityRepository<ProductCollection> $products`.
 func (b *fileNodeBuilder) promoted(params []*ast.Param, readonly bool, ctorDoc string) []PropertyNode {
 	var nodes []PropertyNode
-	var docParams []DocParam
 	for _, p := range params {
 		mods := modifiers(p.Modifiers)
 		if !mods.promotes || p.Var == nil {
@@ -588,16 +587,7 @@ func (b *fileNodeBuilder) promoted(params []*ast.Param, readonly bool, ctorDoc s
 		}
 		doc := b.doc(p.Doc)
 		if doc == "" && ctorDoc != "" {
-			if docParams == nil {
-				docParams = append(ParseDocBlock(ctorDoc).Params, DocParam{})
-			}
-			name := b.text(p.Var)
-			for _, dp := range docParams {
-				if dp.Name == name && dp.Type != "" {
-					doc = "/** @var " + dp.Type + " */"
-					break
-				}
-			}
+			doc = promotedParamDoc(ctorDoc, b.text(p.Var))
 		}
 		line, col := b.position(p.Var.Start)
 		nodes = append(nodes, PropertyNode{
