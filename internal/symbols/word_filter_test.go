@@ -2,6 +2,7 @@ package symbols
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -76,6 +77,9 @@ func TestWordFilterOfAnUnusuallyLargeFileIsBuiltButItsScratchIsNotKept(t *testin
 		if cap(scratch.hashes) > maxPooledWordHashes {
 			t.Fatalf("pool kept scratch of %d hashes, limit %d", cap(scratch.hashes), maxPooledWordHashes)
 		}
+		if cap(scratch.seen) > 2*maxPooledWordHashes {
+			t.Fatalf("pool kept a dedupe table of %d slots, limit %d", cap(scratch.seen), 2*maxPooledWordHashes)
+		}
 	}
 }
 
@@ -91,5 +95,47 @@ func BenchmarkNewWordFilter(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		newWordFilter(source)
+	}
+}
+
+// The filter is the same set of bits whichever way repeated words are
+// dropped: built here from the sorted distinct hashes, as a reference.
+func TestWordFilterMatchesOneBuiltFromDistinctHashes(t *testing.T) {
+	var many strings.Builder
+	for i := range 5000 {
+		fmt.Fprintf(&many, "word%d Word%d ", i%1700, i%300)
+	}
+	for _, src := range []string{
+		"", "  {} ", "<?php", "<?php echo $a; echo $A; echo $b;",
+		strings.Repeat("echo $value; ", 1000), many.String(),
+	} {
+		hashes := slices.Compact(slices.Sorted(slices.Values(appendWordHashes(nil, src))))
+		var want wordFilter
+		if len(hashes) > 0 {
+			bits := make([]byte, (len(hashes)*wordFilterBitsPerWord+7)/8)
+			m := uint32(len(bits) * 8)
+			for _, h := range hashes {
+				h1, h2 := filterHashes(h)
+				for i := range uint32(wordFilterHashes) {
+					bit := (h1 + i*h2) % m
+					bits[bit/8] |= 1 << (bit % 8)
+				}
+			}
+			want = wordFilter(bits)
+		}
+		if got := newWordFilter(src); got != want {
+			t.Errorf("filter of %.40q differs from the one built from its distinct hashes", src)
+		}
+	}
+}
+
+func TestDistinctHashesKeepsEachHashOnceInFirstSeenOrder(t *testing.T) {
+	var scratch filterScratch
+	got := distinctHashes(&scratch, []uint64{7, 0, 6, 7, 0, 1 << 63, 6, 3})
+	if want := []uint64{7, 0, 6, 1 << 63, 3}; !slices.Equal(got, want) {
+		t.Errorf("distinctHashes() = %v, want %v", got, want)
+	}
+	if got := distinctHashes(&scratch, nil); len(got) != 0 {
+		t.Errorf("distinctHashes(nil) = %v, want none", got)
 	}
 }

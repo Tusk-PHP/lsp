@@ -39,6 +39,8 @@ var wordFold = func() (fold [256]byte) {
 type filterScratch struct {
 	hashes []uint64
 	bits   []byte
+	// seen is the open-addressing set distinctHashes drops repeats with.
+	seen []uint64
 }
 
 const maxPooledWordHashes = 1 << 16
@@ -48,13 +50,11 @@ var filterScratches = sync.Pool{New: func() any { return new(filterScratch) }}
 func newWordFilter(source string) wordFilter {
 	scratch := filterScratches.Get().(*filterScratch)
 	defer func() {
-		if cap(scratch.hashes) <= maxPooledWordHashes {
+		if cap(scratch.hashes) <= maxPooledWordHashes && cap(scratch.seen) <= 2*maxPooledWordHashes {
 			filterScratches.Put(scratch)
 		}
 	}()
-	hashes := appendWordHashes(scratch.hashes[:0], source)
-	slices.Sort(hashes)
-	hashes = slices.Compact(hashes)
+	hashes := distinctHashes(scratch, appendWordHashes(scratch.hashes[:0], source))
 	scratch.hashes = hashes
 	if len(hashes) == 0 {
 		return ""
@@ -72,6 +72,63 @@ func newWordFilter(source string) wordFilter {
 		}
 	}
 	return wordFilter(bits)
+}
+
+// distinctHashes drops the repeats from hashes, in place, keeping each
+// hash's first occurrence. The filter's bits don't depend on the order, so
+// this replaces sorting every occurrence of every word, which cost more than
+// building the filter. Its set grows with the distinct words, which a file
+// has far fewer of than occurrences.
+func distinctHashes(scratch *filterScratch, hashes []uint64) []uint64 {
+	seen := slices.Grow(scratch.seen[:0], minSeenSlots)[:minSeenSlots]
+	clear(seen)
+	distinct, zero := 0, false
+	out := hashes[:0]
+	for _, h := range hashes {
+		if h == 0 { // 0 marks an empty slot
+			if !zero {
+				zero = true
+				out = append(out, h)
+			}
+			continue
+		}
+		if 2*(distinct+1) > len(seen) {
+			seen = rehashSeen(seen)
+		}
+		if insertSeen(seen, h) {
+			distinct++
+			out = append(out, h)
+		}
+	}
+	scratch.seen = seen
+	return out
+}
+
+const minSeenSlots = 256
+
+// insertSeen adds h to the set seen, a power-of-two table of nonzero
+// hashes, and reports whether it was missing.
+func insertSeen(seen []uint64, h uint64) bool {
+	mask := uint64(len(seen) - 1)
+	for i := (h * 0x9E3779B97F4A7C15 >> 32) & mask; ; i = (i + 1) & mask {
+		switch seen[i] {
+		case 0:
+			seen[i] = h
+			return true
+		case h:
+			return false
+		}
+	}
+}
+
+func rehashSeen(seen []uint64) []uint64 {
+	grown := make([]uint64, 2*len(seen))
+	for _, h := range seen {
+		if h != 0 {
+			insertSeen(grown, h)
+		}
+	}
+	return grown
 }
 
 // appendWordHashes appends the hash of each word of source, as many times
