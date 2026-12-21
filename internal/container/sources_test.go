@@ -39,7 +39,7 @@ func seed(ca *ContainerAnalyzer, bindings ...ServiceBinding) {
 	ca.view.Store(next)
 }
 
-func writeProjectFile(t *testing.T, root, rel, content string) string {
+func writeProjectFile(t testing.TB, root, rel, content string) string {
 	t.Helper()
 	path := filepath.Join(root, filepath.FromSlash(rel))
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

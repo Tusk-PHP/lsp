@@ -83,3 +83,17 @@ return static function ($container) {
 		}
 	}
 }
+
+// Typing a property read on a repository a constructor gets, as every
+// completion and hover after $this->products-> does.
+func BenchmarkShopwareInjectedRepository(b *testing.B) {
+	ca, idx, _ := shopwareShop(b, nil)
+	e := NewEngine(idx, ca)
+	src := swagPlugin["custom/plugins/SwagExample/src/Service/Exporter.php"]
+	b.ReportAllocs()
+	for b.Loop() {
+		if got := typeAt(e, src, 11); got != `?Shopware\Core\Content\Product\ProductEntity` {
+			b.Fatal(got)
+		}
+	}
+}

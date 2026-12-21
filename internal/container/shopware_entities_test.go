@@ -165,7 +165,7 @@ class Exporter {
 
 // shopwareShop writes a shop with Shopware's DAL, the plugin, and the
 // files given, indexes their PHP and analyzes the container.
-func shopwareShop(t *testing.T, files map[string]string) (*ContainerAnalyzer, *symbols.Index, map[string]string) {
+func shopwareShop(t testing.TB, files map[string]string) (*ContainerAnalyzer, *symbols.Index, map[string]string) {
 	t.Helper()
 	root := t.TempDir()
 	writeProjectFile(t, root, "composer.json", `{"require":{"shopware/core":"~6.7.0"}}`)
