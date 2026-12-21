@@ -393,8 +393,12 @@ func (r *Resolver) ancestorArgs(classFQN string, args []ResolvedType, ancestor s
 			}
 			parentArgs = make([]ResolvedType, len(st.Args))
 			env := typeEnv{subst: own, owner: classFQN}
+			aliases := len(sym.TypeAliases()) > 0
 			for i, raw := range st.Args {
-				parentArgs[i] = r.applyEnv(r.parseType(r.expandTypeAliases(raw, classFQN, nil)), env)
+				if aliases {
+					raw = r.expandTypeAliases(raw, classFQN, nil)
+				}
+				parentArgs[i] = r.applyEnv(r.parseType(raw), env)
 			}
 			break
 		}
