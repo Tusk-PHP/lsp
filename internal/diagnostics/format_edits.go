@@ -94,13 +94,10 @@ func splitLinesKeepEnds(text string) []string {
 // lineHunk replaces lines a[aStart:aEnd] with b[bStart:bEnd].
 type lineHunk struct{ aStart, aEnd, bStart, bEnd int }
 
-// lineHunks is a shortest line diff of a and b (Myers), as runs of changed
-// lines. Past maxDiffSteps differences it gives up and replaces all of a.
+// lineHunks is a shortest line diff of a and b (Myers), which differ, as runs
+// of changed lines. Past maxDiffSteps differences it gives up and replaces all of a.
 func lineHunks(a, b []string) []lineHunk {
 	n, m := len(a), len(b)
-	if n == 0 && m == 0 {
-		return nil
-	}
 	whole := []lineHunk{{0, n, 0, m}}
 	limit := min(n+m, maxDiffSteps)
 	off := limit + 1

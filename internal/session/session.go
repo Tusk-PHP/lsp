@@ -313,11 +313,12 @@ func (s *Session) CanFormat() bool {
 // Format returns the edits Pint makes to a document's text, under the
 // project's Pint configuration, with columns in bytes. Pint runs on a
 // temporary copy, so the file on disk is never touched. Without Pint, or when
-// it fails, there are no edits; failures go to the log.
+// it fails, there are no edits; failures go to the log. The result is never
+// nil, so no edits is an empty list.
 func (s *Session) Format(ctx context.Context, source string) []protocol.TextEdit {
 	formatted, ok := s.diag.Format(ctx, source)
 	if !ok {
-		return nil
+		return []protocol.TextEdit{}
 	}
 	edits := diagnostics.FormatEdits(source, formatted)
 	out := make([]protocol.TextEdit, len(edits))

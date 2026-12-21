@@ -26,13 +26,12 @@ func (p *Provider) Format(ctx context.Context, source string) (formatted string,
 
 func (r *pintRunner) format(ctx context.Context, source string) (string, bool) {
 	dir, err := os.MkdirTemp("", "tusk-pint-")
-	if err != nil {
-		r.logger.Printf("Pint: no temporary copy to format: %v", err)
-		return "", false
-	}
-	defer os.RemoveAll(dir)
 	copyPath := filepath.Join(dir, "format.php")
-	if err := os.WriteFile(copyPath, []byte(source), 0o600); err != nil {
+	if err == nil {
+		defer os.RemoveAll(dir)
+		err = os.WriteFile(copyPath, []byte(source), 0o600)
+	}
+	if err != nil {
 		r.logger.Printf("Pint: no temporary copy to format: %v", err)
 		return "", false
 	}

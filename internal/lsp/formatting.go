@@ -73,9 +73,6 @@ func (s *Server) handleFormatting(msg *jsonRPCMessage) {
 	source := s.getDocument(uri)
 	s.answerInBackground(msg, bladeRequest{uri: uri, source: source}, func(ctx context.Context) any {
 		edits, _ := s.positionsOf(uri, source).convertTextEdits(uri, s.session.Format(ctx, source))
-		if edits == nil {
-			return []protocol.TextEdit{}
-		}
 		return edits
 	})
 }

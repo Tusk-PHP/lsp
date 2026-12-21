@@ -3,6 +3,7 @@
 package session
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/diagnostics"
+	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -63,5 +65,31 @@ func TestRunToolsKeepsFindingsUntilStopToolsStopsARun(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("StopTools didn't stop the run")
+	}
+}
+
+func TestFormatGivesPintsEditsAsTextEdits(t *testing.T) {
+	s := newSession(t, Options{})
+	pint := filepath.Join(t.TempDir(), "pint")
+	if err := os.WriteFile(pint, []byte("#!/bin/sh\nfor last; do :; done\nsed 's/  / /g' \"$last\" > \"$last.tmp\" && mv \"$last.tmp\" \"$last\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if s.CanFormat() {
+		t.Fatal("a session without Pint can't format")
+	}
+	if edits := s.Format(context.Background(), "<?php\necho  1;\n"); edits == nil || len(edits) != 0 {
+		t.Errorf("without Pint there are no edits, as an empty list, got %#v", edits)
+	}
+	cfg := *s.Config()
+	enabled := true
+	cfg.PintEnabled, cfg.PintPath = &enabled, pint
+	s.SetConfig(&cfg)
+	s.FindTools()
+	if !s.CanFormat() {
+		t.Fatal("a session with Pint can format")
+	}
+	want := []protocol.TextEdit{{Range: protocol.Range{Start: protocol.Position{Line: 2}, End: protocol.Position{Line: 3}}, NewText: "echo 1;\n"}}
+	if got := s.Format(context.Background(), "<?php\n\necho  1;\n"); !slices.Equal(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }

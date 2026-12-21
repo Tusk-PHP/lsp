@@ -204,3 +204,20 @@ func TestTurningPintOffAndOnUnregistersAndRegistersFormatting(t *testing.T) {
 	h.notify("workspace/didChangeConfiguration", map[string]interface{}{"settings": map[string]interface{}{"pintEnabled": true}})
 	h.readServerRequest("client/registerCapability")
 }
+
+func TestFormatDocumentOfFormattedTextIsNoEdits(t *testing.T) {
+	t.Parallel()
+	h, root, _ := startFormattingProject(t, map[string]string{"app/Order.php": "<?php\necho 1;\n"}, nil)
+	uri := symbols.PathToURI(filepath.Join(root, "app/Order.php"))
+	h.notify("textDocument/didOpen", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri, "languageId": "php", "version": 1, "text": "<?php\necho 1;\n"}})
+	resp := h.readResponse(h.send("textDocument/formatting", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}}))
+	if edits, ok := resp["result"].([]interface{}); !ok || len(edits) != 0 {
+		t.Errorf("text Pint leaves alone gets an empty list of edits, got %+v", resp)
+	}
+}
+
+func TestFormatDocumentWithMalformedParamsIsRejected(t *testing.T) {
+	t.Parallel()
+	h, _, _ := startFormattingProject(t, map[string]string{}, nil)
+	assertInvalidParams(t, h.readResponse(h.send("textDocument/formatting", "not an object")), "textDocument/formatting")
+}

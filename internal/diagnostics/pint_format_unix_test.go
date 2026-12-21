@@ -78,3 +78,47 @@ func TestFormatWithoutPintGivesNothing(t *testing.T) {
 		t.Errorf("without Pint Format gives nothing, got %q", formatted)
 	}
 }
+
+func TestFormatWithoutATemporaryDirectoryGivesNothingAndLogsWhy(t *testing.T) {
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+	p, logs := toolsProvider(t, "", fakePint(t, t.TempDir()))
+	if formatted, ok := p.Format(context.Background(), "<?php\necho  1;\n"); ok {
+		t.Errorf("with no temporary copy there is nothing to format, got %q", formatted)
+	}
+	if got := logs.String(); !strings.Contains(got, "Pint: no temporary copy to format") {
+		t.Errorf("the log says why, got %q", got)
+	}
+}
+
+func TestFormatWithAPintThatLosesTheCopyGivesNothingAndLogsWhy(t *testing.T) {
+	p, logs := toolsProvider(t, "", writeScript(t, t.TempDir(), "pint", "for last; do :; done\nrm \"$last\"\n"))
+	if formatted, ok := p.Format(context.Background(), "<?php\necho  1;\n"); ok {
+		t.Errorf("a copy Pint removed formats nothing, got %q", formatted)
+	}
+	if got := logs.String(); !strings.Contains(got, "Pint: could not read the formatted copy") {
+		t.Errorf("the log says why, got %q", got)
+	}
+}
+
+func TestFindToolsSeesAPintComposerInstalled(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	root := t.TempDir()
+	p := newTestProvider()
+	p.rootPath = root
+	cfg := *p.settings.Load().cfg
+	enabled := true
+	cfg.PintEnabled = &enabled
+	p.SetConfig(&cfg)
+	if p.CanFormat() {
+		t.Fatal("a project without Pint can't format")
+	}
+	vendorBin := filepath.Join(root, "vendor", "bin")
+	if err := os.MkdirAll(vendorBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fakePint(t, vendorBin)
+	p.FindTools()
+	if !p.CanFormat() {
+		t.Error("FindTools finds the Pint Composer put in vendor/bin")
+	}
+}
