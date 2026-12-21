@@ -10,6 +10,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/container"
 	"github.com/Tusk-PHP/lsp/internal/coverage"
+	frameworkdrupal "github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	"github.com/Tusk-PHP/lsp/internal/models"
@@ -35,6 +36,7 @@ type Provider struct {
 	validation    *frameworklaravel.ValidationRules
 	// shopwareConfig is nil unless the framework is Shopware.
 	shopwareConfig *frameworkshopware.ConfigKeys
+	drupalHooks    *frameworkdrupal.Hooks
 }
 
 func NewProvider(index *symbols.Index, ca *container.ContainerAnalyzer, framework string) *Provider {
@@ -114,6 +116,10 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 				return p.hoverAuthName(r, file, name)
 			}
 		}
+	}
+
+	if h := p.drupalHookNameHover(r, ctx); h != nil {
+		return h
 	}
 
 	// Check for config key hover: config('database.connections.mysql')
@@ -216,7 +222,7 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 		if fn == nil {
 			return nil
 		}
-		return &protocol.Hover{Contents: protocol.MarkupContent{Kind: "markdown", Value: p.formatHover(fn)}}
+		return &protocol.Hover{Contents: protocol.MarkupContent{Kind: "markdown", Value: p.formatHover(fn) + p.drupalHookDoc(fn)}}
 	}
 
 	if ctx.Declared {
@@ -224,7 +230,7 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 		if declared == nil {
 			return nil
 		}
-		return &protocol.Hover{Contents: protocol.MarkupContent{Kind: "markdown", Value: p.formatHover(declared)}}
+		return &protocol.Hover{Contents: protocol.MarkupContent{Kind: "markdown", Value: p.formatHover(declared) + p.drupalHookDoc(declared)}}
 	}
 
 	// Resolve the word via use statements
