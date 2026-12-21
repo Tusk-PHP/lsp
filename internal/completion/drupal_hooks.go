@@ -42,37 +42,26 @@ func (p *Provider) drupalHookArg(r *resolve.Resolver, ctx *sourcectx.CursorConte
 // replaced.
 func (p *Provider) completeDrupalHooks(hook frameworkdrupal.HookArg) []protocol.CompletionItem {
 	partial := strings.ToLower(hook.Partial) // not a PHP name
-	wrap := "'"
-	if hook.Quote == `"` {
-		wrap = `"`
-	}
 	var items []protocol.CompletionItem
 	for _, decl := range p.drupalHooks.Declarations() {
 		name := decl.Name
 		if hook.Alter {
 			var ok bool
-			if name, ok = strings.CutSuffix(name, "_alter"); !ok || name == "" {
+			if name, ok = strings.CutSuffix(name, "_alter"); !ok {
 				continue
 			}
 		}
-		if partial != "" && !strings.HasPrefix(strings.ToLower(name), partial) { // not a PHP name
+		if !strings.HasPrefix(strings.ToLower(name), partial) { // not a PHP name
 			continue
 		}
-		insert := name
-		if hook.Quote == "" {
-			insert = wrap + name + wrap
-		}
 		item := protocol.CompletionItem{
-			Label:      name,
-			Kind:       protocol.CompletionItemKindEvent,
-			Detail:     decl.Function + "()",
-			InsertText: insert,
-			SortText:   "0" + name,
+			Label:    name,
+			Kind:     protocol.CompletionItemKindEvent,
+			Detail:   decl.Function + "()",
+			SortText: "0" + name,
 		}
 		if fn := p.index.Lookup(decl.Function); fn != nil {
-			if summary := parser.ParseDocBlock(fn.DocComment).Summary; summary != "" {
-				item.Documentation = summary
-			}
+			item.Documentation = parser.ParseDocBlock(fn.DocComment).Summary
 		}
 		items = append(items, item)
 	}

@@ -70,7 +70,7 @@ func HookNameArg(index *symbols.Index, arg ast.CallArg, resolveClass func(string
 		}
 		return out, true
 	}
-	if arg.Receiver == nil || arg.Static || receiverType == nil {
+	if arg.Receiver == nil || arg.Static {
 		return HookArg{}, false
 	}
 	want, ok := moduleHandlerHookArgs[strings.ToLower(arg.Method)]
