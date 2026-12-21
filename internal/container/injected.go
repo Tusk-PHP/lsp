@@ -31,7 +31,7 @@ func (ca *ContainerAnalyzer) injectedProperty(r *resolve.Resolver, property *sym
 		return resolve.ResolvedType{}, false
 	}
 	binding := ca.ResolveDependency(id)
-	if binding == nil || len(binding.TypeArgs) == 0 || strings.Contains(property.DocComment, "@var") {
+	if binding == nil || len(binding.TypeArgs) == 0 || documentsTypeArgs(property.DocComment) {
 		return resolve.ResolvedType{}, false
 	}
 	if property.Type != "" {
@@ -44,6 +44,20 @@ func (ca *ContainerAnalyzer) injectedProperty(r *resolve.Resolver, property *sym
 		}
 	}
 	return bindingType(binding), true
+}
+
+// documentsTypeArgs reports whether a property's docblock gives it type
+// arguments itself, which win over the container's.
+func documentsTypeArgs(doc string) bool {
+	if doc == "" || !strings.Contains(doc, "@var") {
+		return false
+	}
+	for _, v := range parser.ParseDocBlock(doc).Vars {
+		if strings.Contains(v.Type, "<") {
+			return true
+		}
+	}
+	return false
 }
 
 // autowiredService is the service #[Autowire] on a promoted property names:
