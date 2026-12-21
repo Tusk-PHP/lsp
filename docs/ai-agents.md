@@ -15,6 +15,8 @@ Install the binary first ([Homebrew](installation.md#macos-and-linux) on macOS a
 /plugin install tusk-php@tusk
 ```
 
+The plugin runs `tusk-php` from your `PATH` and indexes the project Claude Code was opened in. If Anthropic's `php-lsp` plugin is enabled too, disable it (`/plugin disable php-lsp`): both handle `.php` files, and Claude Code uses only the first one registered.
+
 Or, without the plugin, register only the MCP server for the current project (writes a project-scoped `.mcp.json`):
 
 ```bash

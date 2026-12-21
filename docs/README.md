@@ -12,6 +12,6 @@ agents over MCP and checks a project from the command line.
 - **[Diagnostics](diagnostics.md)**: PHPStan and Pint, severities, and ignoring a finding.
 - **[PHP support](php-support.md)**: the PHP versions and PHPDoc types it understands.
 - **[Command line](command-line.md)**: `tusk-php check` for the terminal and CI.
-- **[AI agents](ai-agents.md)**: the MCP server for Claude Code, Codex, Cursor and others.
+- **[AI agents](ai-agents.md)**: the MCP server for Claude Code (with its plugin), Codex, Cursor and others.
 
 How the numbers in the README are measured is in [Benchmarks](../bench/README.md).

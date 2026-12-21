@@ -32,7 +32,7 @@
 | ⚡ **First answer in 116 ms** | On the 23,800-file Filament demo app, Tusk PHP answers its first cross-file request in 116 ms and peaks at 279 MB. Intelephense needs 5.7 s and 1118 MB. [See the benchmarks](#benchmarks). |
 | 🧠 **Understands your framework** | `app('request')->`, `$container->get(...)`, `#[Autowire]` and interface bindings resolve to the concrete class, for completion, hover and go-to-definition. |
 | 🌍 **Works where you work** | Local projects, **Remote SSH** in VS Code and Zed, **vscode.dev** (in the browser, through WebAssembly), and any editor that speaks LSP. |
-| 🤖 **Talks to your AI agent** | `tusk-php mcp` gives Claude Code, Codex and Cursor the same index your editor uses: symbols, diagnostics, routes, models, test coverage and your database schema. |
+| 🤖 **Talks to your AI agent** | `tusk-php mcp` gives Claude Code, Codex and Cursor the same index your editor uses: symbols, diagnostics, routes, models, test coverage and your database schema. Claude Code gets it all from one [plugin](https://github.com/Tusk-PHP/claude-plugin). |
 
 ## Get it
 
@@ -60,10 +60,11 @@ winget install OpenSoutheners.TuskPHP
 nix profile install github:Tusk-PHP/lsp
 ```
 
-**AI agents**: with the binary installed, for Claude Code ([other agents](docs/ai-agents.md)):
+**Claude Code**: with the binary installed, the [Tusk PHP plugin](https://github.com/Tusk-PHP/claude-plugin) adds the MCP server, Tusk as Claude's PHP language server, and a skill for its tools ([other agents](docs/ai-agents.md)):
 
-```bash
-claude mcp add tusk-php -- tusk-php mcp --root "$(pwd)"
+```
+/plugin marketplace add Tusk-PHP/claude-plugin
+/plugin install tusk-php@tusk
 ```
 
 Zed (as a dev extension for now), installing without a package manager, building from source and every other option are in [Installation](docs/installation.md). Then see [Editor setup](docs/editors.md) and [Configuration](docs/configuration.md), or the [documentation](docs/README.md) for everything.
