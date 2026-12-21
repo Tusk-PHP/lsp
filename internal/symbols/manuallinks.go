@@ -37,9 +37,7 @@ func PHPManualURL(sym *Symbol, owner *Symbol, locale string) string {
 	if sym == nil || sym.Name == "" {
 		return ""
 	}
-	// Only PHP's own builtins are in the PHP manual, not a framework's
-	// built-in stubs.
-	if !IsBuiltin(sym) || strings.HasPrefix(sym.URI, "builtin://") && !isPHPBuiltinURI(sym.URI) {
+	if !inPHPManual(sym) {
 		return ""
 	}
 
@@ -95,6 +93,12 @@ func PHPManualURL(sym *Symbol, owner *Symbol, locale string) string {
 }
 
 // fqnOrName returns the FQN if non-empty, else the Name.
+// inPHPManual reports whether sym is one of PHP's own builtins, which the PHP
+// manual documents, and not a framework's built-in stubs.
+func inPHPManual(sym *Symbol) bool {
+	return IsBuiltin(sym) && (!strings.HasPrefix(sym.URI, "builtin://") || isPHPBuiltinURI(sym.URI))
+}
+
 func fqnOrName(sym *Symbol) string {
 	if sym.FQN != "" {
 		return sym.FQN

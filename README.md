@@ -140,3 +140,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and guidelines.
 ## License
 
 [MIT](LICENSE)
+
+Hover cards quote the descriptions of PHP's builtin functions and methods from the [PHP Manual](https://www.php.net/manual/), copyright the PHP Documentation Group, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).

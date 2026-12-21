@@ -249,21 +249,24 @@ func (p *Provider) formatDocBlockDetails(doc *parser.DocBlock) string {
 	if len(doc.Params) > 0 {
 		sb.WriteString("\n**Params**\n")
 		for _, param := range doc.Params {
-			line := "- "
+			parts := make([]string, 0, 3)
 			if param.Name != "" {
-				line += "`" + param.Name + "` "
+				parts = append(parts, "`"+param.Name+"`")
 			}
 			if param.Type != "" {
-				line += "`" + types.RenderTypeExpr(param.Type) + "`"
+				parts = append(parts, "`"+types.RenderTypeExpr(param.Type)+"`")
 			}
 			if param.Description != "" {
-				line += " — " + param.Description
+				parts = append(parts, "— "+param.Description)
 			}
-			sb.WriteString(line + "\n")
+			sb.WriteString("- " + strings.Join(parts, " ") + "\n")
 		}
 	}
-	if doc.Return.Type != "" {
-		ret := fmt.Sprintf("\n**Returns** `%s`", types.RenderTypeExpr(doc.Return.Type))
+	if doc.Return.Type != "" || doc.Return.Description != "" {
+		ret := "\n**Returns**"
+		if doc.Return.Type != "" {
+			ret += " `" + types.RenderTypeExpr(doc.Return.Type) + "`"
+		}
 		if doc.Return.Description != "" {
 			ret += " — " + doc.Return.Description
 		}

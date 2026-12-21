@@ -103,6 +103,7 @@ Options:
                  these builds have needs its extension in the project's profile.
   --dumps=DIR    Directory of JSON dumps that builds wrote themselves, for the
                  modes that read builds the generator can't run.
+  --docs=DIR     A checkout of https://github.com/php/doc-en, for the manual mode.
   --phpstan=TAG  The phpstan-src tag whose resources/functionMap*.php
                  signatures mode fetches from GitHub, such as 2.3.7.
   -h, --help     Show this help.
@@ -111,11 +112,11 @@ TXT;
 }
 
 /**
- * @return array{output:?string, keep:?string, php:string, extensions-php:string, pecl-php:string, dumps:?string, phpstan:?string}
+ * @return array{output:?string, keep:?string, php:string, extensions-php:string, pecl-php:string, dumps:?string, phpstan:?string, docs:?string}
  */
 function parseOptions(array $argv): array
 {
-    $options = ['output' => null, 'keep' => null, 'php' => '', 'extensions-php' => '', 'pecl-php' => '', 'dumps' => null, 'phpstan' => null];
+    $options = ['output' => null, 'keep' => null, 'php' => '', 'extensions-php' => '', 'pecl-php' => '', 'dumps' => null, 'phpstan' => null, 'docs' => null];
 
     foreach ($argv as $arg) {
         if (str_starts_with($arg, '--output=')) {
@@ -130,6 +131,11 @@ function parseOptions(array $argv): array
 
         if (str_starts_with($arg, '--keep=')) {
             $options['keep'] = substr($arg, strlen('--keep='));
+            continue;
+        }
+
+        if (str_starts_with($arg, '--docs=')) {
+            $options['docs'] = substr($arg, strlen('--docs='));
             continue;
         }
 
