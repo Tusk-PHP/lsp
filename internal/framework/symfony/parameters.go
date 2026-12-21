@@ -210,8 +210,9 @@ func AutowireService(arg ast.CallArg) (string, bool) {
 	case arg.Name == "service" || arg.Name == "" && arg.Index == 1:
 		return arg.Text, arg.Text != ""
 	case arg.Name == autowireValueArgName || arg.Name == "" && arg.Index == 0:
-		id, ok := strings.CutPrefix(arg.Text, "@")
-		return id, ok && id != "" && !strings.HasPrefix(id, "@")
+		if id, ok := strings.CutPrefix(arg.Text, "@"); ok && id != "" && !strings.HasPrefix(id, "@") {
+			return id, true
+		}
 	}
 	return "", false
 }
