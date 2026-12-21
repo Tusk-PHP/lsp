@@ -431,6 +431,26 @@ func (idx *Index) CommitFile(p *PreparedFile) {
 	}
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
+	idx.commitLocked(p)
+}
+
+// CommitFiles commits prepared files in order under one lock, as CommitFile
+// would one at a time; nil entries are skipped. Taking the lock once per
+// file stalls the indexing workers, whose PrepareFile reads under it.
+func (idx *Index) CommitFiles(prepared []*PreparedFile) {
+	if len(prepared) == 0 {
+		return
+	}
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	for _, p := range prepared {
+		if p != nil {
+			idx.commitLocked(p)
+		}
+	}
+}
+
+func (idx *Index) commitLocked(p *PreparedFile) {
 	if _, already := idx.indexedAlreadyLocked(p.uri, p.indexed, p.disk); already {
 		return
 	}

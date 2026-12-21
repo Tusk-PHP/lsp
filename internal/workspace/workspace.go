@@ -427,6 +427,10 @@ func (ws *Bootstrapped) indexComposerDependenciesCached(editorOwns func(path str
 // register Laravel validation rules: it is read again when it is read back.
 const mayRegisterValidation = 1
 
+// vendorCommitBatch is how many vendor files are committed to the index
+// under one lock.
+const vendorCommitBatch = 256
+
 func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) bool, cache *indexing.VendorCache) int {
 
 	if ws.Aliases != nil {
@@ -435,6 +439,16 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 
 	vendorFiles := map[string]struct{}{}
 	cached := 0
+	// Files are committed in batches, in walk order: one lock per file
+	// keeps the workers, which read the index before parsing, waiting.
+	batch := make([]*symbols.PreparedFile, 0, vendorCommitBatch)
+	commit := func(p *symbols.PreparedFile) {
+		batch = append(batch, p)
+		if len(batch) == vendorCommitBatch {
+			ws.Index.CommitFiles(batch)
+			batch = batch[:0]
+		}
+	}
 	indexing.InOrder(indexing.Workers(), func(submit func(func() func())) {
 		indexVendorFile := func(path string) {
 			uri := symbols.PathToURI(path)
@@ -451,9 +465,9 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 					stamp, cacheable = indexing.StampOf(path)
 				}
 				if cacheable {
-					if commit := ws.readCachedVendorFile(cache, path, uri, stamp); commit != nil {
+					if read := ws.readCachedVendorFile(cache, path, uri, stamp, commit); read != nil {
 						return func() {
-							commit()
+							read()
 							cached++
 							vendorFiles[uri] = struct{}{}
 							ws.filesIndexed.Add(1)
@@ -474,7 +488,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 					payload, cacheable = symbols.EncodePrepared(prepared)
 				}
 				return func() {
-					ws.Index.CommitFile(prepared)
+					commit(prepared)
 					vendorFiles[uri] = struct{}{}
 					ws.filesIndexed.Add(1)
 					if cacheable {
@@ -500,7 +514,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 					ws.ValidationExtensions.IndexFile(uri, content)
 					ws.ValidationHelpers.IndexFile(uri, content)
 					return func() {
-						ws.Index.CommitFile(prepared)
+						commit(prepared)
 						ws.filesIndexed.Add(1)
 					}
 				})
@@ -513,6 +527,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 			}
 		}
 	})
+	ws.Index.CommitFiles(batch)
 	removed := ws.Index.RemoveVendorFilesExcept(vendorFiles)
 	for uri := range ws.vendorFiles.Replace(vendorFiles) {
 		if _, kept := vendorFiles[uri]; !kept {
@@ -526,7 +541,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 
 // readCachedVendorFile reads the file at path back from cache when it holds
 // it with stamp, and returns what commits it, or nil.
-func (ws *Bootstrapped) readCachedVendorFile(cache *indexing.VendorCache, path, uri string, stamp indexing.Stamp) func() {
+func (ws *Bootstrapped) readCachedVendorFile(cache *indexing.VendorCache, path, uri string, stamp indexing.Stamp, commit func(*symbols.PreparedFile)) func() {
 	cached := cache.Lookup(path, stamp)
 	if cached == nil {
 		return nil
@@ -543,7 +558,7 @@ func (ws *Bootstrapped) readCachedVendorFile(cache *indexing.VendorCache, path, 
 		ws.ValidationExtensions.IndexFile(uri, content)
 	}
 	return func() {
-		ws.Index.CommitFile(prepared)
+		commit(prepared)
 		cache.Hit(path)
 	}
 }

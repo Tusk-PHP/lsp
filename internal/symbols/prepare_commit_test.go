@@ -47,3 +47,43 @@ func TestPrepareFileSkipsTextIndexedAlready(t *testing.T) {
 		t.Error("A was dropped")
 	}
 }
+
+// A batch committed under one lock ends up as committing its files one at a
+// time does: in order, a file met twice kept once, and nil entries skipped.
+func TestCommitFilesMatchesCommittingOneAtATime(t *testing.T) {
+	const a, b = "file:///vendor/a/bootstrap.php", "file:///vendor/a/bootstrap80.php"
+	src := `<?php function polyfilled() {} class Shared {}`
+	const c, other = "file:///vendor/b/Other.php", `<?php class Other {}`
+
+	for _, from := range []SymbolSource{SourceVendor, SourceProject} {
+		single := NewIndex()
+		for _, p := range []*PreparedFile{
+			single.PrepareFile(a, src, from), single.PrepareFile(b, src, from),
+			single.PrepareFile(a, src, from), single.PrepareFile(c, other, from),
+		} {
+			single.CommitFile(p)
+		}
+
+		batched := NewIndex()
+		batched.CommitFiles([]*PreparedFile{
+			batched.PrepareFile(a, src, from), batched.PrepareFile(b, src, from), nil,
+			batched.PrepareFile(a, src, from), batched.PrepareFile(c, other, from),
+		})
+
+		for _, fqn := range []string{"polyfilled", "Shared", "Other"} {
+			want, got := single.Lookup(fqn), batched.Lookup(fqn)
+			if want == nil || got == nil {
+				t.Fatalf("source %v: %s not indexed", from, fqn)
+			}
+			if want.URI != got.URI {
+				t.Errorf("source %v: %s resolves to %s, want %s", from, fqn, got.URI, want.URI)
+			}
+		}
+		if from == SourceProject {
+			if _, _, ok := batched.IndexedParse(c, other); !ok {
+				t.Errorf("a project file committed in a batch keeps no parse")
+			}
+		}
+	}
+	NewIndex().CommitFiles(nil)
+}
