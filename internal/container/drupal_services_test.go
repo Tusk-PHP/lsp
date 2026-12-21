@@ -150,6 +150,9 @@ func TestDrupalServiceCallType(t *testing.T) {
 		"function create(\\Symfony\\Component\\DependencyInjection\\ContainerInterface $container) {\n    return $container->get('current_user');\n}": `Drupal\Core\Session\AccountProxy`,
 		`\Drupal::service('unknown.service')`:    "mixed", // its declared return type
 		`\Other::service('entity_type.manager')`: "",
+		// get() on what isn't known to be the container, such as an entity's
+		// field or a typed data object, isn't a service.
+		`$untyped->get('current_user')`: "",
 	} {
 		t.Run(code, func(t *testing.T) {
 			src := "<?php\nnamespace Drupal\\greeting;\n" + code + ";\n"

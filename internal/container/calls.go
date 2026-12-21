@@ -5,6 +5,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/framework/wordpress"
 	"github.com/Tusk-PHP/parser/token"
 	"slices"
+	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -63,13 +64,10 @@ func (ca *ContainerAnalyzer) CallType(r *resolve.Resolver, src string, file *par
 	if cfg, ok := laravel.ParseConfigCall(src, call); ok {
 		return ca.configType(cfg)
 	}
+	if !ca.ResolvesFromContainer(r, src, file, call) {
+		return resolve.ResolvedType{}, false
+	}
 	args := ResolvingArgs(src, call)
-	if args == nil || len(args.Args) == 0 {
-		return resolve.ResolvedType{}, false
-	}
-	if m, ok := call.(*ast.MethodCall); ok && !ca.mayBeContainer(r.ReceiverNodeType(file, m.Object)) {
-		return resolve.ResolvedType{}, false
-	}
 	abstract, ok := AbstractOf(r, src, file, args.Args[0].Value)
 	if !ok {
 		return resolve.ResolvedType{}, false
@@ -117,10 +115,28 @@ func ResolvingArgs(src string, call ast.Expr) *ast.ArgList {
 	return nil
 }
 
+// ResolvesFromContainer reports whether call resolves a service from the
+// container: ResolvingArgs gives its arguments, it has one, and a get() or
+// make() is called on what may be the container.
+func (ca *ContainerAnalyzer) ResolvesFromContainer(r *resolve.Resolver, src string, file *parser.FileNode, call ast.Expr) bool {
+	args := ResolvingArgs(src, call)
+	if args == nil || len(args.Args) == 0 {
+		return false
+	}
+	m, ok := call.(*ast.MethodCall)
+	return !ok || ca.mayBeContainer(r.ReceiverNodeType(file, m.Object))
+}
+
 // mayBeContainer reports whether a receiver of type rt may be the
 // container: its type is unknown, or a part of it is a container type, a
-// class that implements one, or a class the index doesn't know.
+// class that implements one, or a class the index doesn't know. In Drupal,
+// where get() on an entity, a field list or a config object is everywhere
+// and their names are often service ids too ('settings', 'path', 'state'),
+// only a container type or a class that implements one is.
 func (ca *ContainerAnalyzer) mayBeContainer(rt resolve.ResolvedType) bool {
+	if ca.isDrupal() {
+		return ca.isContainerType(rt)
+	}
 	if rt.IsEmpty() {
 		return true
 	}
@@ -132,6 +148,26 @@ func (ca *ContainerAnalyzer) mayBeContainer(rt resolve.ResolvedType) bool {
 		}
 		if ca.index.Lookup(fqn) == nil {
 			return true
+		}
+		for _, container := range containerTypes {
+			if ca.index.IsSubtypeOf(fqn, container) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// isContainerType reports whether a part of rt is a container type or a
+// class the index knows implements one.
+func (ca *ContainerAnalyzer) isContainerType(rt resolve.ResolvedType) bool {
+	for _, part := range rt.Parts() {
+		fqn := strings.TrimPrefix(part.BaseFQN(), `\`)
+		if slices.ContainsFunc(containerTypes, func(c string) bool { return token.EqualFold(c, fqn) }) {
+			return true
+		}
+		if fqn == "" || ca.index.Lookup(fqn) == nil {
+			continue
 		}
 		for _, container := range containerTypes {
 			if ca.index.IsSubtypeOf(fqn, container) {

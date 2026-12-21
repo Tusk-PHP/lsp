@@ -412,7 +412,7 @@ func (a *Analyzer) definitionForVariable(r *resolve.Resolver, varName string, so
 func (a *Analyzer) definitionForContainerArg(r *resolve.Resolver, ctx *sourcectx.CursorContext, preferType bool) *protocol.Location {
 	file := ctx.File
 	call, args := ast.CallAt(file.Tree, ctx.Offset)
-	if call == nil || len(args.Args) == 0 || container.ResolvingArgs(file.Source, call) == nil {
+	if call == nil || len(args.Args) == 0 || !a.container.ResolvesFromContainer(r, file.Source, file, call) {
 		return nil
 	}
 	first := args.Args[0].Value
