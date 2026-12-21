@@ -191,6 +191,9 @@ func (s *Server) handleInitialized(msg *jsonRPCMessage) {
 		// A template list read while vendor was being indexed lacks the
 		// bundles whose classes weren't indexed yet.
 		s.workspace.SymfonyTemplates.Invalidate()
+		// Shopware's entity repositories are typed from the index, so they
+		// are read before it is reported ready (tens of milliseconds).
+		s.workspace.ScanShopwareEntities()
 		s.index.MarkReady()
 		close(s.indexed)
 		s.logInfo("PHP LSP: Index ready")
@@ -228,7 +231,6 @@ func (s *Server) handleInitialized(msg *jsonRPCMessage) {
 		indexWg.Wait()
 		s.workspace.ScanSymfonyCommands()
 		s.workspace.ScanSymfonyMessageHandlers()
-		s.workspace.ScanShopwareEntities()
 		s.workspace.ScanSymfonyBundles()
 		s.workspace.ScanDrupalHooks()
 	})
