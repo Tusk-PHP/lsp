@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/container"
+	frameworkdrupal "github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
@@ -36,6 +37,7 @@ type Provider struct {
 	symfonyForms        *frameworksymfony.FormTypes
 	symfonyBundles      *frameworksymfony.BundleCatalog
 	shopwareConfig      *frameworkshopware.ConfigKeys
+	drupalHooks         *frameworkdrupal.Hooks
 	validation          *frameworklaravel.ValidationRules
 	// lazyDocumentation and lazyDetail leave those properties of member
 	// items to completionItem/resolve, for clients that ask for them later.
@@ -181,6 +183,9 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 		if items, ok := p.completeValidationRules(source, pos, file); ok {
 			return sanitizeCompletions(items)
 		}
+	}
+	if hook, ok := p.drupalHookArg(r, ctx); ok {
+		return sanitizeCompletions(p.completeDrupalHooks(hook))
 	}
 	rk := newNameRanker(file.Namespace, file.Uses)
 

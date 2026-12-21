@@ -37,14 +37,14 @@ var moduleHandlerHookArgs = map[string]hookArgument{
 
 // HookArg is a string argument that names a hook: Name is the hook's name
 // (form_alter for alter('form')), Text what the string holds and Partial the
-// part of it before the cursor. Attribute is set for #[Hook('…')], where a
-// hook's full name is written and completion offers every documented hook.
+// part of it before the cursor. Alter is set when the string is an alter
+// type (alter('form')), whose hook is Name.
 type HookArg struct {
-	Name      string
-	Text      string
-	Partial   string
-	Quote     string
-	Attribute bool
+	Name    string
+	Text    string
+	Partial string
+	Quote   string
+	Alter   bool
 }
 
 // HookNameArg recognizes a string argument that names a hook:
@@ -68,7 +68,6 @@ func HookNameArg(index *symbols.Index, arg ast.CallArg, resolveClass func(string
 			!(arg.Name == "hook" || arg.Name == "" && arg.Index == 0) {
 			return HookArg{}, false
 		}
-		out.Attribute = true
 		return out, true
 	}
 	if arg.Receiver == nil || arg.Static || receiverType == nil {
@@ -89,7 +88,7 @@ func HookNameArg(index *symbols.Index, arg ast.CallArg, resolveClass func(string
 		return HookArg{}, false
 	}
 	if want.alter {
-		out.Name = AlterHook(arg.Text)
+		out.Name, out.Alter = AlterHook(arg.Text), true
 	}
 	return out, true
 }

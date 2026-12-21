@@ -115,6 +115,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.completion.SetSymfonyForms(ws.SymfonyForms)
 	s.completion.SetSymfonyBundles(ws.SymfonyBundles)
 	s.completion.SetShopwareConfig(ws.ShopwareConfig)
+	s.completion.SetDrupalHooks(ws.DrupalHooks)
 	if ws.Authorization != nil {
 		s.diag.Authorization, s.diag.AuthNames = ws.Authorization, s.completion
 	}
