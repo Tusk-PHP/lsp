@@ -16,6 +16,7 @@ import (
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	frameworkmagento "github.com/Tusk-PHP/lsp/internal/framework/magento"
+	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	frameworkwordpress "github.com/Tusk-PHP/lsp/internal/framework/wordpress"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
@@ -86,6 +87,9 @@ type Bootstrapped struct {
 	// routes and translations they bring; nil unless the framework is
 	// Symfony. Filled by ScanSymfonyBundles once vendor/ is indexed.
 	SymfonyBundles *frameworksymfony.BundleCatalog
+	// ShopwareConfig knows the settings the config.xml files of a Shopware
+	// shop or plugin declare; nil unless the framework is Shopware.
+	ShopwareConfig *frameworkshopware.ConfigKeys
 	SchemaCache    *models.SchemaCache
 	Schema         *models.Schema
 	// Views, Translations, ArrayKeys and EnvKeys read what a Laravel app
@@ -153,6 +157,10 @@ func New(opts Options) *Bootstrapped {
 	var handlers *frameworksymfony.MessageHandlers
 	var forms *frameworksymfony.FormTypes
 	var bundles *frameworksymfony.BundleCatalog
+	var shopwareConfig *frameworkshopware.ConfigKeys
+	if opts.Framework == "shopware" {
+		shopwareConfig = frameworkshopware.NewConfigKeys(opts.RootPath)
+	}
 	if config.FeatureFramework(opts.Framework) == "symfony" {
 		commands = frameworksymfony.NewCommandIndex(index.GrammarOf)
 		templates = frameworksymfony.NewTemplates(opts.RootPath, index)
@@ -199,6 +207,7 @@ func New(opts Options) *Bootstrapped {
 		SymfonyMessageHandlers: handlers,
 		SymfonyForms:           forms,
 		SymfonyBundles:         bundles,
+		ShopwareConfig:         shopwareConfig,
 		SchemaCache:            models.NewSchemaCache(),
 		Views:                  frameworklaravel.NewViews(opts.RootPath),
 		Translations:           frameworklaravel.NewTranslationResolver(opts.RootPath),

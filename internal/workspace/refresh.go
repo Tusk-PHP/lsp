@@ -191,16 +191,17 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 }
 
 // NamesChanged forgets the views, translation keys, package config files,
-// dotenv keys and Symfony routes read, when paths, created, changed or
-// deleted, can change them, and reads the app's bundles again when
-// config/bundles.php changed. Refresh
-// calls it; a transport calls it alone for files it learns changed without a
-// refresh, such as a file the editor saved.
+// dotenv keys, Symfony routes and Shopware settings read, when paths,
+// created, changed or deleted, can change them, and reads the app's bundles
+// again when config/bundles.php changed. Refresh calls it; a transport calls
+// it alone for files it learns changed without a refresh, such as a file
+// the editor saved.
 func (ws *Bootstrapped) NamesChanged(paths []string) {
 	ws.Views.FilesChanged(paths)
 	ws.Translations.FilesChanged(paths)
 	ws.EnvKeys.FilesChanged(paths)
 	ws.SymfonyTemplates.FilesChanged(paths)
+	ws.ShopwareConfig.FilesChanged(paths)
 	ws.SymfonyBundles.RouteFilesChanged(paths)
 	bundlesFile := filepath.Join(ws.RootPath, "config", "bundles.php")
 	if slices.ContainsFunc(paths, func(path string) bool { return filepath.Clean(path) == bundlesFile }) {
@@ -210,6 +211,7 @@ func (ws *Bootstrapped) NamesChanged(paths []string) {
 	if slices.ContainsFunc(paths, func(path string) bool { return slices.Contains(vendorState, filepath.Clean(path)) }) {
 		ws.Views.Invalidate()
 		ws.SymfonyTemplates.Invalidate()
+		ws.ShopwareConfig.Invalidate()
 		ws.SymfonyForms.Invalidate()
 		ws.ArrayKeys.InvalidateVendorConfigs()
 	}
