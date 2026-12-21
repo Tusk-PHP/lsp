@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
@@ -43,6 +44,9 @@ func NewEngine(index *symbols.Index, ca *ContainerAnalyzer) *resolve.Engine {
 	e := resolve.NewEngine(index)
 	if ca != nil {
 		e.ContainerCall = ca.CallType
+		if config.FeatureFramework(ca.framework) == "symfony" {
+			e.InjectedProperty = ca.injectedProperty
+		}
 		if ca.framework == "magento" {
 			e.Preferences = ca.preferences
 			e.TemplateVar = ca.magentoTemplateVar

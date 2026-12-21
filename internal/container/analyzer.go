@@ -34,6 +34,9 @@ type ServiceBinding struct {
 	// TypeArgs are the type arguments of a generic Concrete, such as the
 	// model of a Sylius resource's repository.
 	TypeArgs []string
+	// Arguments are the services the configuration passes to Concrete's
+	// constructor, by the parameter's position ("0") or name ("$repo").
+	Arguments map[string]string
 }
 
 type ContainerAnalyzer struct {
@@ -536,6 +539,7 @@ func parseSymfonyServicesYAML(path, content string) []part {
 
 type configCall struct {
 	at     uint32
+	nameAt uint32
 	method string
 	owner  ast.Expr
 	args   []*ast.Arg
@@ -570,7 +574,7 @@ func (c configCalls) named(methods ...string) []configCall {
 		}
 		method := c.text(name)
 		if slices.ContainsFunc(methods, func(m string) bool { return token.EqualFold(m, method) }) {
-			calls = append(calls, configCall{at: call.Start, method: method, owner: call.Object, args: call.Args.Args})
+			calls = append(calls, configCall{at: call.Start, nameAt: name.Start, method: method, owner: call.Object, args: call.Args.Args})
 		}
 		return true
 	})

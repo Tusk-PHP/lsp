@@ -1,8 +1,10 @@
 package container
 
 import (
+	"cmp"
 	"encoding/xml"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
@@ -15,8 +17,9 @@ import (
 // older and Shopware 6 plugins (services.xml) still use. Symfony 7.4
 // deprecated it and 8.0 removed it, so this reads what existing code has and
 // no more than the YAML reader does: services (class, alias, parent, shared,
-// tags), parameters and prototypes, by environment (<when env>). Arguments and
-// <defaults> change no binding, so they aren't read. A file whose root isn't
+// tags, the services passed as constructor arguments), parameters and
+// prototypes, by environment (<when env>). <defaults> change no binding, so
+// they aren't read. A file whose root isn't
 // <container> (routing, Doctrine mapping, validation) is no service file.
 
 // parseSymfonyServicesXML reads one services XML file.
@@ -81,6 +84,16 @@ func (ca *ContainerAnalyzer) parseSymfonyServicesXML(path, content string, phase
 			case name == "prototype" && parent == "services":
 				current = -1
 				sections[at].defs = append(sections[at].defs, ca.xmlPrototype(path, pos, xmlAttr(t, "namespace"), xmlAttr(t, "resource"))...)
+			case name == "argument" && parent == "service" && current >= 0:
+				def := &sections[at].defs[current]
+				key := cmp.Or(xmlAttr(t, "key"), xmlAttr(t, "index"))
+				if key == "" {
+					key = strconv.Itoa(def.argCount)
+					def.argCount++
+				}
+				if xmlAttr(t, "type") == "service" {
+					def.setArgument(key, xmlAttr(t, "id"))
+				}
 			case name == "tag" && parent == "service" && current >= 0:
 				def := &sections[at].defs[current]
 				tag := xmlAttr(t, "name")

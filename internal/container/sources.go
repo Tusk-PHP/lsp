@@ -514,6 +514,7 @@ func (ca *ContainerAnalyzer) rebuild() *bindingSet {
 	if ca.isDrupal() {
 		set.forgetAlteredClasses()
 	}
+	set.indexInjections()
 	set.sortParameters()
 	set.resolveHandlerTags()
 	return set
@@ -559,6 +560,9 @@ type bindingSet struct {
 	// definition changes: a decorator, or a Drupal service provider
 	// (drupal_services.go).
 	altered map[string]bool
+	// injections are the service arguments the configuration passes each
+	// class's constructor (injected.go).
+	injections map[string]map[string]string
 }
 
 func newBindingSet(defaults []ServiceBinding) *bindingSet {
@@ -688,6 +692,10 @@ type serviceDefinition struct {
 	// its messenger.message_handler tags (messenger_tags.go).
 	parent      string
 	handlerTags []handlerTag
+	// args are the services the configuration passes the constructor
+	// (injected.go), and argCount how many positional arguments it has.
+	args     map[string]string
+	argCount int
 }
 
 func (d *serviceDefinition) setAlias(target string) {
@@ -744,4 +752,7 @@ func (set *bindingSet) define(d serviceDefinition) {
 		b.Singleton = false
 	}
 	b.Tags = append(b.Tags, d.tags...)
+	if len(d.args) > 0 {
+		b.Arguments = d.args
+	}
 }

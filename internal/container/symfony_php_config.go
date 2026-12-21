@@ -23,6 +23,7 @@ func (ca *ContainerAnalyzer) parseSymfonyPHPConfigFile(path, content string) []p
 	fileWhen = fileWhen.and(calls.configuratorWhen())
 	branches := calls.envBranches()
 	parameterBags := calls.parameterBags()
+	arguments := calls.phpArguments()
 
 	var (
 		parts   []part
@@ -56,6 +57,9 @@ func (ca *ContainerAnalyzer) parseSymfonyPHPConfigFile(path, content string) []p
 		if isParam {
 			params = append(params, param)
 		} else {
+			for key, id := range arguments[call.nameAt] {
+				def.setArgument(key, id)
+			}
 			defs = append(defs, def)
 		}
 	}
