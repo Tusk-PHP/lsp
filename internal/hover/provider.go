@@ -201,6 +201,16 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 		if sym != nil {
 			content := p.formatHover(sym)
 
+			// A property read shows the type arguments the chain gives it:
+			// its PHPDoc's, or those of the service the container injects.
+			if sym.Kind == symbols.KindProperty && ctx.AccessKind != sourcectx.AccessStatic {
+				if rt := r.PropertyTypeAt(source, pos, file); rt.IsGeneric() {
+					typed := *sym
+					typed.Type = rt.String()
+					content = p.formatHover(&typed)
+				}
+			}
+
 			// Enhance with generic return type if available
 			if sym.Kind == symbols.KindMethod {
 				if rt := r.CallTypeAt(source, pos, file); rt.IsGeneric() || (rt.Nullable && rt.FQN != "") {
