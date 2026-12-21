@@ -7,7 +7,7 @@
     "cmd": ["{{root}}/build/tusk-php", "--stdio", "--cache-dir", "{{storage}}"],
     "versionCmd": ["{{root}}/build/tusk-php", "--version"],
     "readySignals": [
-      { "type": "logMessage", "pattern": "Indexed [0-9]+ files" }
+      { "type": "logMessage", "pattern": "^PHP LSP: Index ready$" }
     ],
     "readyTimeoutSec": 180,
     "indexDone": {

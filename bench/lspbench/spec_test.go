@@ -88,3 +88,41 @@ func TestRedactRunCoversEveryField(t *testing.T) {
 		t.Errorf("no secret changed the run: %+v", same)
 	}
 }
+
+// Tusk PHP logs "Indexed N files" once for the project's own code, long before
+// the vendor index ends, so its own ready signal must wait for "Index ready".
+func TestTuskReadySignalIsTheFinishedIndex(t *testing.T) {
+	specs, err := LoadServers("../servers.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tusk *ServerSpec
+	for i := range specs {
+		if specs[i].ID == "tusk-php" {
+			tusk = &specs[i]
+		}
+	}
+	if tusk == nil || len(tusk.ReadySignals) == 0 {
+		t.Fatal("servers.json has no ready signal for tusk-php")
+	}
+	log := func(msg string) Notification {
+		params, _ := json.Marshal(map[string]interface{}{"type": 3, "message": msg})
+		return Notification{Method: "window/logMessage", Params: params}
+	}
+	matches := func(n Notification) bool {
+		for i := range tusk.ReadySignals {
+			if tusk.ReadySignals[i].Matches(n) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, early := range []string{"PHP LSP: Indexed 76 files (symfony framework)", "PHP LSP: Indexed 23664 vendor files"} {
+		if matches(log(early)) {
+			t.Errorf("ready signal matches %q, which comes before the index is done", early)
+		}
+	}
+	if !matches(log("PHP LSP: Index ready")) {
+		t.Error("ready signal doesn't match \"PHP LSP: Index ready\"")
+	}
+}
