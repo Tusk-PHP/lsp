@@ -229,5 +229,6 @@ func (s *Server) handleInitialized(msg *jsonRPCMessage) {
 		s.workspace.ScanSymfonyCommands()
 		s.workspace.ScanSymfonyMessageHandlers()
 		s.workspace.ScanSymfonyBundles()
+		s.workspace.ScanDrupalHooks()
 	})
 }

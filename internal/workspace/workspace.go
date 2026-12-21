@@ -13,6 +13,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/container"
+	frameworkdrupal "github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	frameworkmagento "github.com/Tusk-PHP/lsp/internal/framework/magento"
@@ -90,8 +91,12 @@ type Bootstrapped struct {
 	// ShopwareConfig knows the settings the config.xml files of a Shopware
 	// shop or plugin declare; nil unless the framework is Shopware.
 	ShopwareConfig *frameworkshopware.ConfigKeys
-	SchemaCache    *models.SchemaCache
-	Schema         *models.Schema
+	// DrupalHooks knows the hooks a Drupal site documents and their
+	// implementations; nil unless the framework is Drupal. Filled by
+	// ScanDrupalHooks, then kept current file by file.
+	DrupalHooks *frameworkdrupal.Hooks
+	SchemaCache *models.SchemaCache
+	Schema      *models.Schema
 	// Views, Translations, ArrayKeys and EnvKeys read what a Laravel app
 	// names outside its classes: views, translation keys, config files and
 	// dotenv keys. Refresh forgets what they read when it changes.
@@ -139,6 +144,10 @@ func New(opts Options) *Bootstrapped {
 	index.SetTemplateMappings(frameworklaravel.TemplateMappings())
 	if opts.Framework == "magento" {
 		index.SetClassGenerator(frameworkmagento.GeneratedClasses{})
+	}
+	var drupalHooks *frameworkdrupal.Hooks
+	if opts.Framework == "drupal" {
+		drupalHooks = frameworkdrupal.NewHooks()
 	}
 	var wpTemplates *frameworkwordpress.TemplateData
 	if opts.Framework == "wordpress" {
@@ -208,6 +217,7 @@ func New(opts Options) *Bootstrapped {
 		SymfonyForms:           forms,
 		SymfonyBundles:         bundles,
 		ShopwareConfig:         shopwareConfig,
+		DrupalHooks:            drupalHooks,
 		SchemaCache:            models.NewSchemaCache(),
 		Views:                  frameworklaravel.NewViews(opts.RootPath),
 		Translations:           frameworklaravel.NewTranslationResolver(opts.RootPath),
@@ -279,6 +289,7 @@ func (ws *Bootstrapped) Load(ctx context.Context) error {
 	ws.AnalyzeModels()
 	ws.ScanSymfonyCommands()
 	ws.ScanSymfonyMessageHandlers()
+	ws.ScanDrupalHooks()
 	ws.Index.WarmSearchIndexes()
 	ws.Index.MarkReady()
 	return nil
@@ -641,6 +652,16 @@ func (ws *Bootstrapped) ScanSymfonyMessageHandlers() {
 	ws.SymfonyMessageHandlers.ReplaceWith(frameworksymfony.DiscoverMessageHandlers(ws.Index))
 }
 
+// ScanDrupalHooks finds the hooks a Drupal site documents in its *.api.php
+// files and the functions and methods that implement them. It reads the
+// index only, so it runs once indexing is done.
+func (ws *Bootstrapped) ScanDrupalHooks() {
+	if ws == nil || ws.DrupalHooks == nil {
+		return
+	}
+	ws.DrupalHooks.ReplaceWith(frameworkdrupal.DiscoverHooks(ws.Index))
+}
+
 // UpdateFile keeps what the workspace derives file by file current after
 // uri was re-indexed with source: the models it declares, its console
 // commands and its Messenger handlers. Its work grows with the file only.
@@ -655,6 +676,7 @@ func (ws *Bootstrapped) UpdateFile(uri, source string) {
 	ws.SymfonyCommands.UpdateFile(uri, source)
 	ws.SymfonyMessageHandlers.UpdateFile(ws.Index, uri)
 	ws.SymfonyForms.UpdateFile(uri)
+	ws.DrupalHooks.UpdateFile(ws.Index, uri)
 }
 
 // AnalyzeModelFile re-runs model analysis for the models declared in one file

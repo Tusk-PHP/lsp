@@ -177,6 +177,7 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 		out.VendorFiles = ws.indexComposerDependenciesCached(r.editorOwns)
 		ws.AnalyzeModels()
 		ws.ScanSymfonyMessageHandlers()
+		ws.ScanDrupalHooks()
 		// The bundles' classes are indexed again: a new bundle's routes and
 		// translations are read now.
 		ws.ScanSymfonyBundles()
