@@ -46,8 +46,9 @@ func TestPromotedPropertyTakesConstructorParam(t *testing.T) {
 	file := ParseFile(`<?php
 class C {
     /**
-     * @param Repository<Item, Key> $items the items
      * @param Repository<Wrong> $itemsById
+     * @param Repository<Item, Key> $items the items
+     * @param Repository<Order> $orders kept apart from $tokens
      * @param list<int> $plain
      * @param Repository $byPhpstan
      * @phpstan-param Repository<Item> $byPhpstan
@@ -59,12 +60,13 @@ class C {
         /** @var Repository<Other> */
         private Repository $documented,
         private int $untyped,
+        private Repository $tokens,
         $plain,
     ) {}
 }
 `, token.Latest)
 	props := file.Classes[0].Properties
-	want := []string{"/** @var Repository<Item, Key> */", "/** @var Repository<Wrong> */", "/** @var Repository<Item> */", "/** @var Repository<Other> */", ""}
+	want := []string{"/** @var Repository<Item, Key> */", "/** @var Repository<Wrong> */", "/** @var Repository<Item> */", "/** @var Repository<Other> */", "", ""}
 	if len(props) != len(want) {
 		t.Fatalf("properties: %+v", props)
 	}

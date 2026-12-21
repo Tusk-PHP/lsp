@@ -46,6 +46,8 @@ class Mailer extends \Symfony\Bundle\FrameworkBundle\Controller\AbstractControll
         private ContainerBagInterface $params,
         #[Autowire(service: 'app.transport')] object $transport,
         #[Autowire('@app.transport')] object $sameTransport,
+        #[Autowire(service: 'app.unknown')] object $unknown,
+        #[Autowire('@@app.transport')] string $literal,
     ) {}
     public function send() {
         $this->getParameter('app.admin_email');
@@ -76,8 +78,12 @@ class Mailer extends \Symfony\Bundle\FrameworkBundle\Controller\AbstractControll
 			t.Errorf("%s: got %+v, want %s line %d", anchor, loc, want.uri, want.line)
 		}
 	}
-	if loc := a.FindDefinition(uri, src, at("getParameter('app.unknown")); loc != nil {
-		t.Errorf("an undefined parameter went to %+v", loc)
+	// An undefined parameter or service, and a string escaping its @, go
+	// nowhere.
+	for _, anchor := range []string{"getParameter('app.unknown", "service: 'app.unknown", "Autowire('@@app.transport"} {
+		if loc := a.FindDefinition(uri, src, at(anchor)); loc != nil {
+			t.Errorf("%s went to %+v", anchor, loc)
+		}
 	}
 }
 
