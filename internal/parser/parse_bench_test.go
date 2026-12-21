@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -22,6 +23,19 @@ final class Service%s extends Base implements Contract {
     }
 }
 `, 200),
+	// Constructors whose @param tags type the properties they promote.
+	"promoted": "<?php\nnamespace App;\n\n" + numbered(`final class Handler%s {
+    /**
+     * @param EntityRepository<ProductCollection> $products
+     * @param list<string> $names
+     */
+    public function __construct(
+        private readonly EntityRepository $products,
+        private readonly Logger $logger,
+        array $names = [],
+    ) {}
+}
+`, 200),
 	"template": strings.Repeat(`<div class="wrap">
 <?php foreach ( $posts as $post ) : ?>
 	<h2><?php echo esc_html( $post->post_title ); ?></h2>
@@ -31,6 +45,15 @@ final class Service%s extends Base implements Contract {
 <?php endforeach; ?>
 </div>
 `, 400),
+}
+
+// numbered repeats tmpl n times, %s in it numbered so each class is valid.
+func numbered(tmpl string, n int) string {
+	var sb strings.Builder
+	for i := range n {
+		sb.WriteString(strings.ReplaceAll(tmpl, "%s", strconv.Itoa(i)))
+	}
+	return sb.String()
 }
 
 func BenchmarkFileNodeOf(b *testing.B) {
