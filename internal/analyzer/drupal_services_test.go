@@ -31,7 +31,7 @@ func TestDefinitionDrupalServiceID(t *testing.T) {
 	write("web/modules/custom/greeting/greeting.info.yml", "name: Greeting\ntype: module\ncore_version_requirement: ^11\n")
 	servicesURI := write("web/modules/custom/greeting/greeting.services.yml", "services:\n  greeting.greeter:\n    class: Drupal\\greeting\\Greeter\n")
 	write("web/modules/custom/shout/shout.info.yml", "name: Shout\ntype: module\ncore_version_requirement: ^11\n")
-	yamlSrc := "services:\n  shout.shouter:\n    class: Drupal\\shout\\Shouter\n    arguments: ['@greeting.greeter', '@?current_user', '@@literal']\n"
+	yamlSrc := "services:\n  shout.shouter:\n    class: Drupal\\shout\\Shouter\n    arguments: ['@greeting.greeter', '@?current_user', '@@literal', '@missing.service']\n"
 	yamlURI := write("web/modules/custom/shout/shout.services.yml", yamlSrc)
 
 	idx := symbols.NewIndex()
@@ -73,7 +73,7 @@ class Shouter {
 	if loc := a.FindYAMLDefinition(yamlURI, yamlSrc, at(yamlSrc, "@?current_us")); loc == nil || !strings.HasSuffix(loc.URI, "core.services.yml") {
 		t.Errorf("@?current_user: got %+v", loc)
 	}
-	for _, none := range []string{"@@liter", "Drupal\\shou"} {
+	for _, none := range []string{"@@liter", "Drupal\\shou", "@missing.serv"} {
 		if loc := a.FindYAMLDefinition(yamlURI, yamlSrc, at(yamlSrc, none)); loc != nil {
 			t.Errorf("%s: got %+v", none, loc)
 		}

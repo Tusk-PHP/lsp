@@ -22,6 +22,7 @@ func TestYAMLServiceAt(t *testing.T) {
 		"    # arguments: ['@commen|ted']":                "",
 		"    arguments: ['# not a comment', '@ser|vice']": "service ser",
 		"    arguments: ['%app.para|m%']":                 "",
+		`    arguments: ["a \" # b", '@ser|vice']`:        "service ser",
 	} {
 		col := strings.IndexByte(line, '|')
 		ref, ok := YAMLServiceAt(strings.Replace(line, "|", "", 1), col)
@@ -36,5 +37,13 @@ func TestYAMLServiceAt(t *testing.T) {
 	src := "services:\n  a:\n    arguments: ['@b.c']\n"
 	if ref, ok := YAMLServiceIn(src, textpos.Position{Line: 2, Character: 20}); !ok || ref.Name != "b.c" || ref.Partial != "b." {
 		t.Errorf("YAMLServiceIn: got %+v, %v", ref, ok)
+	}
+	if ref, ok := YAMLServiceIn(src, textpos.Position{Line: 5, Character: 0}); ok {
+		t.Errorf("YAMLServiceIn past the last line: got %+v", ref)
+	}
+	for _, col := range []int{-1, 100} {
+		if ref, ok := YAMLServiceAt("  a: '@b'", col); ok {
+			t.Errorf("YAMLServiceAt column %d: got %+v", col, ref)
+		}
 	}
 }

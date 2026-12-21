@@ -156,3 +156,38 @@ func TestIsServiceCall(t *testing.T) {
 		}
 	}
 }
+
+// Files of other kinds are none of the container's, whatever folder they're
+// in, and the watcher sees every services file.
+func TestContainerFileKinds(t *testing.T) {
+	root := writeTree(t, map[string]string{
+		"greet/greet.info.yml":               "type: module\ncore_version_requirement: ^11\n",
+		"greet/greet.services.yml":           "services: {}\n",
+		"greet/greet.routing.yml":            "{}\n",
+		"greet/src/Hook/README.md":           "hooks\n",
+		"greet/src/GreetServiceProvider.txt": "",
+	})
+	at := func(rel string) string { return filepath.Join(root, rel) }
+	if IsServicesFile(at("greet/greet.routing.yml")) || !IsServicesFile(at("greet/greet.services.yml")) {
+		t.Error("IsServicesFile: a routing file, or not the services file")
+	}
+	if IsHookFile(at("greet/src/Hook/README.md")) {
+		t.Error("IsHookFile: a Markdown file")
+	}
+	if IsServiceProviderFile(at("greet/src/GreetServiceProvider.txt")) {
+		t.Error("IsServiceProviderFile: not a PHP file")
+	}
+	for uri, want := range map[string]bool{
+		"file:///site/web/modules/greet/greet.services.yml": true,
+		"file:///site/web/core/core.services.yml":           true,
+		"file:///site/web/modules/greet/greet.routing.yml":  false,
+		"file:///app/config/services.yaml":                  false,
+	} {
+		if got := IsServicesYAML(uri); got != want {
+			t.Errorf("IsServicesYAML(%s) = %v", uri, got)
+		}
+	}
+	if got := ServicesWatchGlobs(); !reflect.DeepEqual(got, []string{"**/*.services.yml"}) {
+		t.Errorf("watch globs = %v", got)
+	}
+}

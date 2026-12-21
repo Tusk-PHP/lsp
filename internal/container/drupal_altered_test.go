@@ -58,6 +58,7 @@ class LanguageServiceProvider {
 	web("core/modules/workspaces/workspaces.services.yml", "services:\n  workspaces.entity.repository:\n    class: Drupal\\workspaces\\EntityRepository\n    decorates: entity.repository\n")
 	idx.IndexFile("file:///Language.php", "<?php\nnamespace Drupal\\Core\\Language;\ninterface LanguageManagerInterface {}\nclass LanguageManager implements LanguageManagerInterface {}\n")
 	idx.IndexFile("file:///EntityRepository.php", "<?php\nnamespace Drupal\\Core\\Entity;\ninterface EntityRepositoryInterface {}\nclass EntityRepository implements EntityRepositoryInterface {}\n")
+	idx.IndexFile("file:///MyContainer.php", "<?php\nnamespace Drupal\\ckeditor5;\nclass MyContainer implements \\Symfony\\Component\\DependencyInjection\\ContainerInterface {}\nclass NotAContainer {}\n")
 	idx.IndexFile("file:///Settings.php", "<?php\nnamespace Drupal\\Core\\Site;\nfinal class Settings {}\n")
 	idx.IndexFile("file:///Twig.php", "<?php\nnamespace Drupal\\Core\\Template;\nclass TwigEnvironment {}\n")
 	idx.IndexFile("file:///Context.php", "<?php\nnamespace Drupal\\ckeditor5;\nclass Context {\n    /** @return mixed */\n    public function getRoot() {}\n}\n")
@@ -77,6 +78,9 @@ class LanguageServiceProvider {
 		`\Drupal::service('twig')`:                                                `Drupal\Core\Template\TwigEnvironment`,
 		`\Drupal::service('settings')`:                                            `Drupal\Core\Site\Settings`,
 		`(new Context())->getRoot()->get('settings')`:                             "",
+		"function a(MyContainer $c) {\n    return $c->get('settings');\n}":        `Drupal\Core\Site\Settings`,
+		"function b(NotAContainer $c) {\n    return $c->get('settings');\n}":      "",
+		"function c(\\Unknown\\Thing $c) {\n    return $c->get('settings');\n}":   "",
 		`$untyped->get('settings')`:                                               "",
 		"function create(\\Symfony\\Component\\DependencyInjection\\ContainerInterface $container) {\n    return $container->get('settings');\n}": `Drupal\Core\Site\Settings`,
 	} {

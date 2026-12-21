@@ -29,7 +29,7 @@ func TestDrupalServiceIDCompletion(t *testing.T) {
 	write("web/core/lib/Drupal.php", "<?php\nclass Drupal {}\n")
 	write("web/core/core.services.yml", "services:\n  entity_type.manager:\n    class: Drupal\\Core\\Entity\\EntityTypeManager\n  entity.repository:\n    class: Drupal\\Core\\Entity\\EntityRepository\n")
 	write("web/modules/custom/greeting/greeting.info.yml", "name: Greeting\ntype: module\ncore_version_requirement: ^11\n")
-	yamlSrc := "services:\n  greeting.greeter:\n    class: Drupal\\greeting\\Greeter\n    arguments: ['@entity']\n"
+	yamlSrc := "services:\n  greeting.greeter:\n    class: Drupal\\greeting\\Greeter\n    arguments: ['@entity', '@Drupal\\Core']\n  Drupal\\Core\\Entity\\EntityRepositoryInterface: '@entity.repository'\n"
 	yamlURI := write("web/modules/custom/greeting/greeting.services.yml", yamlSrc)
 	idx := symbols.NewIndex()
 	ca := container.NewContainerAnalyzer(idx, root, "drupal")
@@ -74,6 +74,15 @@ class Greeter {
 	slices.Sort(got)
 	if strings.Join(got, " ") != "entity.repository=entity.repository entity_type.manager=entity_type.manager" {
 		t.Errorf("@ argument: got %v", got)
+	}
+	// A class-named id sorts after the dotted ones.
+	classItems := p.GetYAMLCompletions(yamlURI, yamlSrc, pos(yamlSrc, "'@Drupal\\Core"))
+	if len(classItems) != 1 || classItems[0].Label != `Drupal\Core\Entity\EntityRepositoryInterface` || classItems[0].SortText[0] != '1' || classItems[0].Detail != `-> Drupal\Core\Entity\EntityRepository` {
+		t.Errorf("class-named id: got %+v", classItems)
+	}
+	// Without a container there is nothing to offer.
+	if got := NewProvider(idx, nil, "drupal").GetYAMLCompletions(yamlURI, yamlSrc, pos(yamlSrc, "'@entity")); got != nil {
+		t.Errorf("no container: got %v", labels(got))
 	}
 	if got := p.GetYAMLCompletions(symbols.PathToURI(filepath.Join(root, "web/core/.ddev.yml")), yamlSrc, pos(yamlSrc, "'@entity")); got != nil {
 		t.Errorf("a YAML file that isn't a services file: got %v", labels(got))
