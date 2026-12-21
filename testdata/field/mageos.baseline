@@ -220,7 +220,6 @@ vendor/mage-os/module-asynchronous-operations/Model/ResourceModel/Operation/Chec
 vendor/mage-os/module-asynchronous-operations/Model/ResourceModel/Operation/Create.php	unused-import	Unused import 'Magento\Framework\Phrase'
 vendor/mage-os/module-authorization/Setup/Patch/Data/InitializeAuthRoles.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
 vendor/mage-os/module-automatic-translation/Model/Config/CatalogCron.php	unknown-class	Unknown class 'Exception'
-vendor/mage-os/module-automatic-translation/Model/Translator/OpenAI.php	unknown-member	Unknown member 'client' on 'OpenAI'
 vendor/mage-os/module-automatic-translation/Ui/DataProvider/Category/Form/Modifier/TranslationStores.php	unknown-member	Unknown member 'getId' on 'Store'
 vendor/mage-os/module-automatic-translation/Ui/DataProvider/Category/Form/Modifier/TranslationStores.php	unknown-member	Unknown member 'getId' on 'Store'
 vendor/mage-os/module-automatic-translation/Ui/DataProvider/Category/Form/Modifier/TranslationStores.php	unknown-member	Unknown member 'getId' on 'Store'
