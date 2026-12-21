@@ -71,9 +71,6 @@ func (ca *ContainerAnalyzer) parseDrupalHooks(path, content string) []part {
 	calls := newConfigCalls(content, ca.index.GrammarOf(uri))
 	bindings := make(classBindings, 0, len(calls.file.Classes))
 	for _, cls := range calls.file.Classes {
-		if cls.FullName == "" {
-			continue
-		}
 		bindings = append(bindings, ServiceBinding{Abstract: cls.FullName, Concrete: cls.FullName, Singleton: true, Source: path, DefinitionURI: uri})
 	}
 	if len(bindings) == 0 {

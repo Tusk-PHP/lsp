@@ -30,7 +30,13 @@ func TestSymfonyYAMLParentClass(t *testing.T) {
         abstract: true
     app.orphan:
         parent: app.no_class
+    app.redefined:
+        class: App\Mail\OldMailer
 `)
+	// The dev environment redefines app.redefined with a parent and no
+	// class: the new definition replaces the old one's class too.
+	writeProjectFile(t, root, "config/services_dev.yaml", "services:\n    app.redefined:\n        parent: app.base_mailer\n")
+	writeProjectFile(t, root, ".env", "APP_ENV=dev\n")
 	ca := NewContainerAnalyzer(symbols.NewIndex(), root, "symfony")
 	if err := ca.Analyze(); err != nil {
 		t.Fatal(err)
@@ -41,6 +47,7 @@ func TestSymfonyYAMLParentClass(t *testing.T) {
 		"app.own_class":  `App\Mail\BulkMailer`,
 		"app.loop_a":     "app.loop_a",
 		"app.orphan":     "app.orphan",
+		"app.redefined":  `App\Mail\Mailer`,
 	} {
 		if got := concreteOf(ca, id); got != want {
 			t.Errorf("%s = %q, want %q", id, got, want)

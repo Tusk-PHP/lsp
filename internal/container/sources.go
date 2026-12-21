@@ -591,9 +591,6 @@ func (set *bindingSet) resolve(name string, seen map[string]bool) *ServiceBindin
 func (set *bindingSet) resolveParents() {
 	for id, parent := range set.parents {
 		child := set.bindings[id]
-		if child == nil || child.Concrete != id {
-			continue
-		}
 		seen := map[string]bool{id: true}
 		for parent != "" && !seen[parent] {
 			seen[parent] = true
@@ -730,6 +727,8 @@ func (set *bindingSet) define(d serviceDefinition) {
 		b.Concrete = d.class
 		delete(set.parents, d.id)
 	} else if d.parent != "" {
+		// A definition replaces the one before: the class is the parent's.
+		b.Concrete = d.id
 		set.parents[d.id] = d.parent
 	}
 	if d.decorates != "" {
