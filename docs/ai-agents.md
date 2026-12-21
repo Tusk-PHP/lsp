@@ -8,7 +8,14 @@ There's nothing to launch manually. The agent spawns `tusk-php mcp` itself over 
 
 ## Claude Code
 
-Register the server for the current project (writes a project-scoped `.mcp.json`):
+Install the binary first ([Homebrew](installation.md#macos-and-linux) on macOS and Linux, [winget](installation.md#windows) on Windows), then the [Tusk PHP plugin](https://github.com/Tusk-PHP/claude-plugin), which adds the MCP server, Tusk as Claude Code's PHP language server, and a skill that tells Claude when to use the tools:
+
+```
+/plugin marketplace add Tusk-PHP/claude-plugin
+/plugin install tusk-php@tusk
+```
+
+Or, without the plugin, register only the MCP server for the current project (writes a project-scoped `.mcp.json`):
 
 ```bash
 claude mcp add tusk-php --scope project -- tusk-php mcp --root "$(pwd)"

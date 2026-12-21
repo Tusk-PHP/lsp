@@ -26,7 +26,14 @@ the right binary for your platform. Settings are in [Editor setup](editors.md#ze
 
 ## macOS and Linux
 
-The latest release into `~/.local/bin` (make sure it's on your `PATH`):
+With [Homebrew](https://brew.sh):
+
+```bash
+brew install tusk-php/tap/tusk-php
+```
+
+`brew upgrade tusk-php` updates it. Without Homebrew, put the latest release into
+`~/.local/bin` (make sure it's on your `PATH`):
 
 ```bash
 OS=$(uname -s | tr '[:upper:]' '[:lower:]'); ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
@@ -37,7 +44,14 @@ chmod +x ~/.local/bin/tusk-php
 
 ## Windows
 
-In PowerShell, the latest release into your user's programs folder, added to your `PATH`:
+With [winget](https://learn.microsoft.com/windows/package-manager/winget/):
+
+```powershell
+winget install OpenSoutheners.TuskPHP
+```
+
+`winget upgrade OpenSoutheners.TuskPHP` updates it. Without winget, put the latest
+release into your user's programs folder and add it to your `PATH`, in PowerShell:
 
 ```powershell
 $dir = "$env:LOCALAPPDATA\Programs\tusk-php"

@@ -42,11 +42,16 @@
 code --install-extension open-southeners.tusk-php
 ```
 
-**macOS and Linux**: the binary for Neovim, other editors, AI agents and CI.
+**macOS and Linux**: the binary for Neovim, other editors, AI agents and CI, with [Homebrew](https://brew.sh).
 
 ```bash
-OS=$(uname -s | tr '[:upper:]' '[:lower:]'); ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
-mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/tusk-php "https://github.com/Tusk-PHP/lsp/releases/latest/download/tusk-php-$OS-$ARCH" && chmod +x ~/.local/bin/tusk-php
+brew install tusk-php/tap/tusk-php
+```
+
+**Windows**: the same binary with winget.
+
+```powershell
+winget install OpenSoutheners.TuskPHP
 ```
 
 **Nix**
@@ -61,7 +66,7 @@ nix profile install github:Tusk-PHP/lsp
 claude mcp add tusk-php -- tusk-php mcp --root "$(pwd)"
 ```
 
-Zed (as a dev extension for now), Windows, building from source and every other option are in [Installation](docs/installation.md). Then see [Editor setup](docs/editors.md) and [Configuration](docs/configuration.md), or the [documentation](docs/README.md) for everything.
+Zed (as a dev extension for now), installing without a package manager, building from source and every other option are in [Installation](docs/installation.md). Then see [Editor setup](docs/editors.md) and [Configuration](docs/configuration.md), or the [documentation](docs/README.md) for everything.
 
 ## What it does
 

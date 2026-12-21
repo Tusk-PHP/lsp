@@ -103,6 +103,83 @@ jobs:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
+  # Updates the tusk-php formula in Tusk-PHP/homebrew-tap (macOS and Linux)
+  # to this release's binaries. HOMEBREW_TAP_TOKEN can push to that repository.
+  homebrew:
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkout the tap
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Tusk-PHP/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: homebrew-tap
+
+      - name: Write and push the formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern checksums.txt --dir "$RUNNER_TEMP"
+          scripts/homebrew-formula.sh "$TAG" "$RUNNER_TEMP/checksums.txt" > homebrew-tap/Formula/tusk-php.rb
+          cd homebrew-tap
+          if git diff --quiet; then
+            echo "The formula is already at $TAG."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "tusk-php $TAG"
+          git push
+
+  # Opens the pull request that adds this release to winget (microsoft/winget-pkgs)
+  # as OpenSoutheners.TuskPHP. WINGET_TOKEN is a classic token with the
+  # public_repo scope, whose account has a fork of winget-pkgs.
+  winget:
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      KOMAC_VERSION: 2.17.2
+      KOMAC_SHA256: b03b020eec98acfb0b53e284a6e21815b884be33de6785b97e7a120f0e748966
+    steps:
+      - name: Install Komac
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="komac-${KOMAC_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/russellbanks/Komac/releases/download/v${KOMAC_VERSION}/${archive}"
+          echo "${KOMAC_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" komac
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Submit to winget
+        env:
+          GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          KOMAC_CREATED_WITH: Tusk PHP release workflow
+          KOMAC_CREATED_WITH_URL: ${{ github.server_url }}/${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          komac sync-fork
+          komac update OpenSoutheners.TuskPHP \
+            --version "$TAG" \
+            --urls "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/tusk-php-windows-amd64.exe" \
+            --release-notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
+            --submit
+
   # Benchmarks run once per release, and only when the release can change the
   # numbers: tag it with `[bench]` in the tag message
   # (git tag -a 0.20.0 -m "0.20.0 [bench]").
