@@ -35,6 +35,10 @@ func TestContainerFilesOfSite(t *testing.T) {
 	root := writeTree(t, map[string]string{
 		"web/core/lib/Drupal.php":                                   "<?php\n",
 		"web/core/core.services.yml":                                "services: {}\n",
+		"web/core/lib/Drupal/Core/CoreServiceProvider.php":          "<?php\n",
+		"web/core/modules/node/src/NodeServiceProvider.php":         "<?php\n",
+		"web/core/modules/node/src/Sub/NotServiceProvider.php":      "<?php\n",
+		"web/libraries/x/src/XServiceProvider.php":                  "<?php\n",
 		"web/core/modules/node/node.info.yml":                       info,
 		"web/core/modules/node/node.services.yml":                   "services: {}\n",
 		"web/core/modules/node/src/Hook/NodeHooks.php":              "<?php\n",
@@ -60,7 +64,8 @@ func TestContainerFilesOfSite(t *testing.T) {
 		"web/libraries/somelib/src/Hook/NotAnExtension.php":         "<?php\n",
 		"web/modules/custom/greet/node_modules/a/src/Hook/Nope.php": "<?php\n",
 	})
-	services, hooks := ContainerFiles(root)
+	files := ContainerFiles(root)
+	services, hooks := files.Services, files.Hooks
 	wantServices := []string{
 		"web/core/core.services.yml",
 		"web/core/modules/node/node.services.yml",
@@ -75,6 +80,20 @@ func TestContainerFilesOfSite(t *testing.T) {
 	wantHooks := []string{"web/core/modules/node/src/Hook/NodeHooks.php", "web/modules/custom/greet/src/Hook/Sub/GreetHooks.php"}
 	if got := relative(t, root, hooks); !reflect.DeepEqual(got, wantHooks) {
 		t.Errorf("hooks = %v\nwant %v", got, wantHooks)
+	}
+	wantProviders := []string{"web/core/lib/Drupal/Core/CoreServiceProvider.php", "web/core/modules/node/src/NodeServiceProvider.php"}
+	if got := relative(t, root, files.Providers); !reflect.DeepEqual(got, wantProviders) {
+		t.Errorf("providers = %v\nwant %v", got, wantProviders)
+	}
+	for path, want := range map[string]bool{
+		"web/core/lib/Drupal/Core/CoreServiceProvider.php":     true,
+		"web/core/modules/node/src/NodeServiceProvider.php":    true,
+		"web/core/modules/node/src/Sub/NotServiceProvider.php": false,
+		"web/libraries/x/src/XServiceProvider.php":             false,
+	} {
+		if got := IsServiceProviderFile(filepath.Join(root, path)); got != want {
+			t.Errorf("IsServiceProviderFile(%s) = %v", path, got)
+		}
 	}
 	if !IsServicesFile(filepath.Join(root, "web/modules/contrib/token/token.services.yml")) || IsServicesFile(filepath.Join(root, "web/modules/custom/greet/other.services.yml")) {
 		t.Error("IsServicesFile doesn't tell an extension's services file from another")
@@ -98,7 +117,8 @@ func TestContainerFilesOfExtension(t *testing.T) {
 		"vendor/acme/lib/lib.info.yml":                      info,
 		"vendor/acme/lib/lib.services.yml":                  "services: {}\n",
 	})
-	services, hooks := ContainerFiles(root)
+	files := ContainerFiles(root)
+	services, hooks := files.Services, files.Hooks
 	want := []string{"vendor/drupal/core/core.services.yml", "vendor/drupal/core/modules/node/node.services.yml", "greet.services.yml"}
 	if got := relative(t, root, services); !reflect.DeepEqual(got, want) {
 		t.Errorf("services = %v, want %v", got, want)

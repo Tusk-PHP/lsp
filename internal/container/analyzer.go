@@ -489,6 +489,8 @@ func parseSymfonyServicesYAML(path, content string) []part {
 			def.setAlias(value)
 		case "parent":
 			def.parent = value
+		case "decorates":
+			def.decorates = value
 		case "shared":
 			def.sharing = sharingShared
 			if value == "false" {

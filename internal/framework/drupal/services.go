@@ -16,6 +16,8 @@ import (
 // (core.extension), which Tusk PHP doesn't read: every extension present is
 // read. Since Drupal 11.1 a module's hook classes, in its src/Hook folder,
 // are services too, registered by class name and autowired with no YAML.
+// An extension's service provider, src/<Name>ServiceProvider.php, and core's
+// CoreServiceProvider may change a service's class in code.
 
 // ServiceClass and ServiceMethod are the static call that fetches a service
 // from the global container: \Drupal::service('id').
@@ -29,7 +31,22 @@ const (
 	infoSuffix     = ".info.yml"
 	// coreServices is core's own services file, in core/.
 	coreServices = "core.services.yml"
+	// providerSuffix ends the name of a service provider's file, in an
+	// extension's src/ folder; coreProvider is core's, in core/lib.
+	providerSuffix = "ServiceProvider.php"
+	coreProvider   = "core/lib/Drupal/Core/CoreServiceProvider.php"
 )
+
+// Files are the files Drupal's container is built from, each in walk order.
+type Files struct {
+	// Services are core's core.services.yml and every extension's
+	// <name>.services.yml.
+	Services []string
+	// Hooks are the PHP files of every extension's src/Hook folder.
+	Hooks []string
+	// Providers are core's and every extension's service provider.
+	Providers []string
+}
 
 // ServicesWatchGlobs are the file watcher globs for the services files.
 func ServicesWatchGlobs() []string {
@@ -46,12 +63,10 @@ var extensionRoots = []string{"core", "modules", "profiles", "themes", "sites"}
 var skippedDirs = []string{"tests", "vendor", "node_modules", "files", ".git"}
 
 // ContainerFiles lists the files Drupal's container is built from in the
-// project at root: core's core.services.yml and every extension's
-// <name>.services.yml, then the PHP files of every extension's src/Hook
-// folder. It reads a site's web root, or a module, theme or profile opened on
-// its own with the core its Composer dependencies install. Walk order is
-// kept, so the caller applies them in the order Drupal would.
-func ContainerFiles(root string) (services, hooks []string) {
+// project at root. It reads a site's web root, or a module, theme or profile
+// opened on its own with the core its Composer dependencies install. Walk
+// order is kept, so the caller applies them in the order Drupal would.
+func ContainerFiles(root string) Files {
 	var bases []string
 	if docRoot, ok := DocRoot(root); ok {
 		for _, dir := range extensionRoots {
@@ -65,7 +80,7 @@ func ContainerFiles(root string) (services, hooks []string) {
 	// extensions are the extensions found, by folder and name, and
 	// extensionDirs their folders.
 	extensions, extensionDirs := make(map[string]bool), make(map[string]bool)
-	var candidates, hookCandidates []string
+	var candidates, hookCandidates, providerCandidates []string
 	for _, base := range bases {
 		filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -87,21 +102,58 @@ func ContainerFiles(root string) (services, hooks []string) {
 				candidates = append(candidates, path)
 			case strings.HasSuffix(name, ".php") && hookFolder(path) != "":
 				hookCandidates = append(hookCandidates, path)
+			case strings.HasSuffix(name, providerSuffix):
+				providerCandidates = append(providerCandidates, path)
 			}
 			return nil
 		})
 	}
+	var files Files
 	for _, path := range candidates {
 		if filepath.Base(path) == coreServices || extensions[strings.TrimSuffix(path, servicesSuffix)] {
-			services = append(services, path)
+			files.Services = append(files.Services, path)
 		}
 	}
 	for _, path := range hookCandidates {
 		if extensionDirs[filepath.Dir(filepath.Dir(hookFolder(path)))] {
-			hooks = append(hooks, path)
+			files.Hooks = append(files.Hooks, path)
 		}
 	}
-	return services, hooks
+	for _, path := range providerCandidates {
+		if isCoreProvider(path) || isExtensionProvider(path, extensionDirs) {
+			files.Providers = append(files.Providers, path)
+		}
+	}
+	return files
+}
+
+// isCoreProvider reports whether path is core's CoreServiceProvider.php.
+func isCoreProvider(path string) bool {
+	return strings.HasSuffix(filepath.ToSlash(path), "/"+coreProvider) || filepath.ToSlash(path) == coreProvider
+}
+
+// isExtensionProvider reports whether path is a service provider in the
+// src/ folder of one of extensionDirs.
+func isExtensionProvider(path string, extensionDirs map[string]bool) bool {
+	src := filepath.Dir(path)
+	return filepath.Base(src) == "src" && extensionDirs[filepath.Dir(src)]
+}
+
+// IsServiceProviderFile reports whether path is core's or an extension's
+// service provider.
+func IsServiceProviderFile(path string) bool {
+	if !strings.HasSuffix(path, providerSuffix) {
+		return false
+	}
+	if isCoreProvider(path) {
+		return true
+	}
+	src := filepath.Dir(path)
+	if filepath.Base(src) != "src" {
+		return false
+	}
+	entries, err := filepath.Glob(filepath.Join(filepath.Dir(src), "*"+infoSuffix))
+	return err == nil && len(entries) > 0
 }
 
 // hookFolder is the src/Hook folder path is in, or "".

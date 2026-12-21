@@ -48,6 +48,9 @@ const (
 	// (drupal_services.go).
 	phaseDrupalServices
 	phaseDrupalHook
+	// phaseDrupalProvider is a service provider, read for the services it
+	// changes.
+	phaseDrupalProvider
 )
 
 type contribution interface {
@@ -478,6 +481,8 @@ func (ca *ContainerAnalyzer) parseParts(phase sourcePhase, path, content string)
 		return parseDrupalServices(path, content)
 	case phaseDrupalHook:
 		return ca.parseDrupalHooks(path, content)
+	case phaseDrupalProvider:
+		return ca.parseDrupalProvider(path, content)
 	default:
 		return ca.parseSymfonyClasses(path, content)
 	}
@@ -506,6 +511,9 @@ func (ca *ContainerAnalyzer) rebuild() *bindingSet {
 	set.bindResources()
 	set.resolveParents()
 	set.resolveAliases()
+	if ca.isDrupal() {
+		set.forgetAlteredClasses()
+	}
 	set.sortParameters()
 	set.resolveHandlerTags()
 	return set
@@ -547,10 +555,14 @@ type bindingSet struct {
 	// parents are the parent services of the services defined without a
 	// class of their own, which take their parent's.
 	parents map[string]string
+	// altered are the services whose class something other than their
+	// definition changes: a decorator, or a Drupal service provider
+	// (drupal_services.go).
+	altered map[string]bool
 }
 
 func newBindingSet(defaults []ServiceBinding) *bindingSet {
-	set := &bindingSet{bindings: make(map[string]*ServiceBinding, len(defaults)), configured: make(map[string]bool), bundled: make(map[string]bool), parameters: make(map[string]Parameter), parents: make(map[string]string)}
+	set := &bindingSet{bindings: make(map[string]*ServiceBinding, len(defaults)), configured: make(map[string]bool), bundled: make(map[string]bool), parameters: make(map[string]Parameter), parents: make(map[string]string), altered: make(map[string]bool)}
 	for _, b := range defaults {
 		set.bindings[b.Abstract] = &b
 	}
@@ -665,13 +677,16 @@ const (
 )
 
 type serviceDefinition struct {
-	id      string
-	source  string
-	at      textpos.Position
-	class   string
-	alias   string
-	sharing sharing
-	tags    []string
+	id     string
+	source string
+	at     textpos.Position
+	class  string
+	alias  string
+	// decorates is the service a YAML definition decorates, which it
+	// replaces in the container.
+	decorates string
+	sharing   sharing
+	tags      []string
 	// parent is the parent service a PHP definition names, and handlerTags
 	// its messenger.message_handler tags (messenger_tags.go).
 	parent      string
@@ -716,6 +731,9 @@ func (set *bindingSet) define(d serviceDefinition) {
 		delete(set.parents, d.id)
 	} else if d.parent != "" {
 		set.parents[d.id] = d.parent
+	}
+	if d.decorates != "" {
+		set.altered[d.decorates] = true
 	}
 	if d.alias != "" {
 		b.Alias = d.alias
