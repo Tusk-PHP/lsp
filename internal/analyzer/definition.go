@@ -346,11 +346,15 @@ func (a *Analyzer) symfonyTemplateDefinition(r *resolve.Resolver, arg ast.CallAr
 	return nil
 }
 
-// FindYAMLDefinition answers go-to-definition in a YAML document: the
-// container parameter or env key a Symfony config file references in `%…%`.
+// FindYAMLDefinition answers go-to-definition in a YAML document: in a
+// Symfony config file or a Drupal services file, the service it references
+// with `@…`, or the container parameter or env key it references in `%…%`.
 func (a *Analyzer) FindYAMLDefinition(uri, source string, pos protocol.Position) *protocol.Location {
-	if config.FeatureFramework(a.framework) != "symfony" || !frameworksymfony.IsConfigYAML(uri) {
+	if !container.IsConfigYAML(a.framework, uri) {
 		return nil
+	}
+	if ref, ok := frameworksymfony.YAMLServiceIn(source, pos); ok {
+		return a.serviceLocation(ref.Name)
 	}
 	ctx, ok := frameworksymfony.YAMLParameterIn(source, pos)
 	if !ok {

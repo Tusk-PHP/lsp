@@ -3,7 +3,7 @@ package completion
 import (
 	"strings"
 
-	"github.com/Tusk-PHP/lsp/internal/config"
+	"github.com/Tusk-PHP/lsp/internal/container"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 )
@@ -46,11 +46,15 @@ func hasPrefixFold(s, prefix string) bool {
 	return len(s) >= len(prefix) && strings.EqualFold(s[:len(prefix)], prefix) // not a PHP name
 }
 
-// GetYAMLCompletions answers completion in a YAML document: the container
-// parameters and env keys a Symfony config file references in `%…%`.
+// GetYAMLCompletions answers completion in a YAML document: in a Symfony
+// config file or a Drupal services file, the services it references with
+// `@…` and the container parameters and env keys it references in `%…%`.
 func (p *Provider) GetYAMLCompletions(uri, source string, pos protocol.Position) []protocol.CompletionItem {
-	if config.FeatureFramework(p.framework) != "symfony" || !frameworksymfony.IsConfigYAML(uri) {
+	if !container.IsConfigYAML(p.framework, uri) {
 		return nil
+	}
+	if ref, ok := frameworksymfony.YAMLServiceIn(source, pos); ok {
+		return sanitizeCompletions(p.completeServiceReferences(ref, pos))
 	}
 	ctx, ok := frameworksymfony.YAMLParameterIn(source, pos)
 	if !ok {

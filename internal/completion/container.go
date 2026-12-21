@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/container"
+	"github.com/Tusk-PHP/lsp/internal/framework/drupal"
+	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -17,7 +19,7 @@ func isContainerArg(arg ast.CallArg, src string) bool {
 	if arg.Index != 0 || arg.InArray {
 		return false
 	}
-	if slices.Contains(container.ResolvingFunctions, arg.Function) {
+	if slices.Contains(container.ResolvingFunctions, arg.Function) || drupal.IsServiceArg(arg) {
 		return true
 	}
 	if arg.Static || !slices.Contains(container.ResolvingMethods, arg.Method) {
@@ -120,5 +122,37 @@ func (p *Provider) completeContainerResolve(source, filter, quoteCtx string, fil
 		}
 	}
 
+	return items
+}
+
+// completeServiceReferences offers the service ids starting with what is
+// typed of a YAML `@…` reference, each replacing it. Class-named services
+// come after the dotted ids.
+func (p *Provider) completeServiceReferences(ref *frameworksymfony.ServiceReference, pos protocol.Position) []protocol.CompletionItem {
+	if p.container == nil {
+		return nil
+	}
+	typed := protocol.Range{Start: protocol.Position{Line: pos.Line, Character: pos.Character - len(ref.Partial)}, End: protocol.Position{Line: pos.Line, Character: pos.Character - len(ref.Partial) + len(ref.Name)}}
+	var items []protocol.CompletionItem
+	for id, binding := range p.container.GetBindings() {
+		if !hasPrefixFold(id, ref.Partial) {
+			continue
+		}
+		concrete := binding.Concrete
+		if resolved := p.container.ResolveDependency(id); resolved != nil {
+			concrete = resolved.Concrete
+		}
+		sortText := "0" + id
+		if strings.Contains(id, `\`) {
+			sortText = "1" + id
+		}
+		items = append(items, protocol.CompletionItem{
+			Label:    id,
+			Kind:     protocol.CompletionItemKindValue,
+			Detail:   "-> " + concrete,
+			SortText: sortText,
+			TextEdit: &protocol.TextEdit{Range: typed, NewText: id},
+		})
+	}
 	return items
 }
