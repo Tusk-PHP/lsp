@@ -25,7 +25,7 @@ func TestDefinitionSymfonyParameter(t *testing.T) {
 		return symbols.PathToURI(path)
 	}
 	envURI := write(".env", "APP_ENV=dev\nDATABASE_URL=postgres://db/app\n")
-	servicesURI := write("config/services.yaml", "parameters:\n    app.admin_email: admin@example.com\n")
+	servicesURI := write("config/services.yaml", "parameters:\n    app.admin_email: admin@example.com\nservices:\n    app.transport:\n        class: App\\Transport\n")
 	idx := symbols.NewIndex()
 	idx.IndexFile("file:///vendor/bag.php", "<?php\nnamespace Symfony\\Component\\DependencyInjection\\ParameterBag;\ninterface ContainerBagInterface {}\n")
 	ca := container.NewContainerAnalyzer(idx, root, "symfony")
@@ -44,6 +44,8 @@ class Mailer extends \Symfony\Bundle\FrameworkBundle\Controller\AbstractControll
         #[Autowire(env: 'DATABASE_URL')] string $url,
         #[Autowire('%env(resolve:DATABASE_URL)%')] string $resolved,
         private ContainerBagInterface $params,
+        #[Autowire(service: 'app.transport')] object $transport,
+        #[Autowire('@app.transport')] object $sameTransport,
     ) {}
     public function send() {
         $this->getParameter('app.admin_email');
@@ -67,6 +69,8 @@ class Mailer extends \Symfony\Bundle\FrameworkBundle\Controller\AbstractControll
 		"resolve:DATABASE_URL":                {envURI, 1},
 		"getParameter('app.admin_email":       {servicesURI, 1},
 		"$this->params->get('app.admin_email": {servicesURI, 1},
+		"service: 'app.transport":             {servicesURI, 3},
+		"Autowire('@app.transport":            {servicesURI, 3},
 	} {
 		if loc := a.FindDefinition(uri, src, at(anchor)); loc == nil || loc.URI != want.uri || loc.Range.Start.Line != want.line {
 			t.Errorf("%s: got %+v, want %s line %d", anchor, loc, want.uri, want.line)

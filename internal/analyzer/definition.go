@@ -147,6 +147,9 @@ func (a *Analyzer) frameworkDefinition(r *resolve.Resolver, ctx *sourcectx.Curso
 		if l := a.symfonyTemplateDefinition(r, arg, ctx.File); l != nil {
 			return l
 		}
+		if l := a.autowireServiceDefinition(arg); l != nil {
+			return l
+		}
 	}
 	if a.container != nil {
 		if l := a.definitionForContainerArg(r, ctx, false); l != nil {
@@ -377,6 +380,20 @@ func (a *Analyzer) symfonyParameterDefinition(r *resolve.Resolver, arg ast.CallA
 		return nil
 	}
 	return a.parameterLocation(ctx)
+}
+
+// autowireServiceDefinition is where the service #[Autowire] names is
+// defined: its configuration, or for a Shopware repository the entity's
+// definition.
+func (a *Analyzer) autowireServiceDefinition(arg ast.CallArg) *protocol.Location {
+	id, ok := frameworksymfony.AutowireService(arg)
+	if !ok || a.container == nil {
+		return nil
+	}
+	if binding := a.container.LookupBinding(id); binding != nil && binding.DefinitionURI != "" {
+		return &protocol.Location{URI: binding.DefinitionURI, Range: binding.Definition}
+	}
+	return nil
 }
 
 // parameterLocation is where the container parameter or env key ctx names

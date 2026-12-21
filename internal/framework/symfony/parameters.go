@@ -198,3 +198,20 @@ func isSubtypeOfAny(index *symbols.Index, fqn string, supertypes []string) bool 
 		return fqn == super || index != nil && index.IsSubtypeOf(fqn, super)
 	})
 }
+
+// AutowireService is the service id an argument of #[Autowire] names:
+// `service: 'id'` (the second positional argument), or a value that is a
+// service reference, '@id'.
+func AutowireService(arg ast.CallArg) (string, bool) {
+	if !arg.Attribute || arg.InArray || arg.Value != ast.ArgString || ast.LastSegment(arg.Class) != autowireAttribute {
+		return "", false
+	}
+	switch {
+	case arg.Name == "service" || arg.Name == "" && arg.Index == 1:
+		return arg.Text, arg.Text != ""
+	case arg.Name == autowireValueArgName || arg.Name == "" && arg.Index == 0:
+		id, ok := strings.CutPrefix(arg.Text, "@")
+		return id, ok && id != "" && !strings.HasPrefix(id, "@")
+	}
+	return "", false
+}
