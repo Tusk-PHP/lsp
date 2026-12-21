@@ -145,6 +145,8 @@ class Counter extends Component
 
     public function getproperty(): string { return ''; }
 
+    public function getlowerProperty(): string { return ''; }
+
     public function getProperty(): string { return ''; }
 
     public static function getStaticProperty(): string { return ''; }
@@ -186,7 +188,7 @@ func TestComputedProperties(t *testing.T) {
 	if sym := idx.Lookup(`App\Livewire\Counter::$total`); sym == nil || sym.IsVirtual() {
 		t.Errorf("$total should stay the declared property: %+v", sym)
 	}
-	for _, fqn := range []string{`App\Livewire\Counter::$`, `App\Livewire\Counter::$static`, `App\Livewire\Plain::$doubled`} {
+	for _, fqn := range []string{`App\Livewire\Counter::$`, `App\Livewire\Counter::$static`, `App\Livewire\Counter::$lower`, `App\Livewire\Plain::$doubled`} {
 		if sym := idx.Lookup(fqn); sym != nil {
 			t.Errorf("%s shouldn't exist: %+v", fqn, sym)
 		}
@@ -244,5 +246,31 @@ func TestViewComponent(t *testing.T) {
 	}
 	if ViewComponent(nil, single) != "" || IsComponent(nil, class) || IsComponent(idx, "") {
 		t.Error("nil index")
+	}
+}
+
+// Livewire installed with neither the app's config nor its own: the
+// defaults. Entries that can't be read keep them.
+func TestReadConfigKeepsDefaultsForWhatItCantRead(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, map[string]string{"vendor/livewire/livewire/composer.json": "{}"})
+	if c := ReadConfig(root); c.ClassNamespace != `App\Livewire` || !c.LocationsKnown {
+		t.Fatalf("installed without a config: %+v", c)
+	}
+	write(t, root, map[string]string{"config/livewire.php": `<?php
+return [
+    'first',
+    0 => 'zero',
+    'class_namespace' => '',
+    'view_path' => $paths('views/wire'),
+    'component_locations' => [resource_path(path: 'views/components')],
+];
+`})
+	c := ReadConfig(root)
+	if c.ClassNamespace != `App\Livewire` || c.ViewPath != filepath.Join(root, "resources", "views", "livewire") {
+		t.Errorf("unreadable entries keep the defaults: %+v", c)
+	}
+	if c.LocationsKnown {
+		t.Errorf("a location passed by name can't be read: %+v", c)
 	}
 }
