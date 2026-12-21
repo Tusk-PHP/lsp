@@ -469,6 +469,7 @@ func (ca *ContainerAnalyzer) rebuild() *bindingSet {
 		p.part.contribution.apply(set)
 	}
 	set.bindResources()
+	set.resolveParents()
 	set.resolveAliases()
 	set.sortParameters()
 	set.resolveHandlerTags()
@@ -508,10 +509,13 @@ type bindingSet struct {
 	pendingTags []configuredTag
 	handlerTags []frameworksymfony.ConfiguredHandler
 	messenger   frameworksymfony.MessengerConfig
+	// parents are the parent services of the services defined without a
+	// class of their own, which take their parent's.
+	parents map[string]string
 }
 
 func newBindingSet(defaults []ServiceBinding) *bindingSet {
-	set := &bindingSet{bindings: make(map[string]*ServiceBinding, len(defaults)), configured: make(map[string]bool), bundled: make(map[string]bool), parameters: make(map[string]Parameter)}
+	set := &bindingSet{bindings: make(map[string]*ServiceBinding, len(defaults)), configured: make(map[string]bool), bundled: make(map[string]bool), parameters: make(map[string]Parameter), parents: make(map[string]string)}
 	for _, b := range defaults {
 		set.bindings[b.Abstract] = &b
 	}
@@ -533,6 +537,28 @@ func (set *bindingSet) resolve(name string, seen map[string]bool) *ServiceBindin
 		}
 	}
 	return binding
+}
+
+// resolveParents gives each service defined with a parent and no class the
+// class of its nearest ancestor that has one.
+func (set *bindingSet) resolveParents() {
+	for id, parent := range set.parents {
+		child := set.bindings[id]
+		if child == nil || child.Concrete != id {
+			continue
+		}
+		seen := map[string]bool{id: true}
+		for parent != "" && !seen[parent] {
+			seen[parent] = true
+			if _, inherits := set.parents[parent]; !inherits {
+				if b := set.bindings[parent]; b != nil && (b.Concrete != parent || isClassName(parent)) {
+					child.Concrete = b.Concrete
+				}
+				break
+			}
+			parent = set.parents[parent]
+		}
+	}
 }
 
 func (set *bindingSet) resolveAliases() {
@@ -652,6 +678,9 @@ func (set *bindingSet) define(d serviceDefinition) {
 	b := set.ensure(d.id, d.source, d.at)
 	if d.class != "" {
 		b.Concrete = d.class
+		delete(set.parents, d.id)
+	} else if d.parent != "" {
+		set.parents[d.id] = d.parent
 	}
 	if d.alias != "" {
 		b.Alias = d.alias
