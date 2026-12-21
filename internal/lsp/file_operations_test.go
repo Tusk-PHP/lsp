@@ -26,7 +26,7 @@ func fileOpsProject(t *testing.T, files map[string]string) (*lspHarness, string,
 	t.Cleanup(h.close)
 	resp := h.readResponse(h.send("initialize", map[string]interface{}{
 		"rootUri":      symbols.PathToURI(root),
-		"capabilities": map[string]interface{}{},
+		"capabilities": map[string]interface{}{"workspace": map[string]interface{}{"applyEdit": true}},
 	}))
 	h.notify("initialized", map[string]interface{}{})
 	h.await("indexing", h.server.indexed)
@@ -62,10 +62,13 @@ func TestFileOperationsAreAdvertised(t *testing.T) {
 	t.Parallel()
 	_, _, caps := fileOpsProject(t, nil)
 	ops := caps["workspace"].(map[string]interface{})["fileOperations"].(map[string]interface{})
-	for _, op := range []string{"willRename", "didRename"} {
+	for _, op := range []string{"didCreate", "willRename", "didRename"} {
 		if ops[op] == nil {
 			t.Errorf("%s isn't advertised: %v", op, ops)
 		}
+	}
+	if (&Server{}).fileOperations().DidCreate != nil {
+		t.Error("didCreate is advertised to a client that can't apply edits")
 	}
 }
 
@@ -118,7 +121,107 @@ func TestFileOperationsRejectMalformedParams(t *testing.T) {
 	h, _, _ := fileOpsProject(t, nil)
 	bad := map[string]interface{}{"files": "none"}
 	h.notify("workspace/didRenameFiles", bad)
+	h.notify("workspace/didCreateFiles", bad)
 	if resp := h.readResponse(h.send("workspace/willRenameFiles", bad)); resp["error"] == nil {
 		t.Errorf("response = %v, want an error", resp)
+	}
+}
+
+// appliedEdits returns the edits the server sends for new files, by path
+// relative to root, once the last of them, app/Last.php, got its own.
+func appliedEdits(t *testing.T, h *lspHarness, root string, created ...string) map[string]string {
+	t.Helper()
+	writeProjectFile(t, root, "app/Last.php", "")
+	var files []map[string]string
+	for _, path := range append(created, "app/Last.php") {
+		files = append(files, map[string]string{"uri": symbols.PathToURI(filepath.Join(root, path))})
+	}
+	files = append([]map[string]string{{"uri": "untitled:Fresh.php"}}, files...)
+	h.notify("workspace/didCreateFiles", map[string]interface{}{"files": files})
+	out := map[string]string{}
+	deadline := time.After(serverTimeout)
+	for out["app/Last.php"] == "" {
+		select {
+		case msg := <-h.responses:
+			if msg["method"] != "workspace/applyEdit" {
+				continue
+			}
+			for uri, texts := range changesOf(t, msg["params"].(map[string]interface{})["edit"]) {
+				path, _ := symbols.URIToPath(uri)
+				rel, _ := filepath.Rel(root, path)
+				out[filepath.ToSlash(rel)] = strings.Join(texts, "|")
+			}
+		case <-deadline:
+			t.Fatal("no edit for app/Last.php")
+		}
+	}
+	delete(out, "app/Last.php")
+	return out
+}
+
+func TestNewClassFilesGetASkeleton(t *testing.T) {
+	t.Parallel()
+	const strict = "<?php\n\ndeclare(strict_types=1);\n\nnamespace App\\Strict;\n"
+	h, root, _ := fileOpsProject(t, map[string]string{
+		"app/Strict/A.php":        strict + "class A {}\n",
+		"app/Strict/B.php":        strict + "class B {}\n",
+		"app/Loose/C.php":         "<?php\nnamespace App\\Loose;\nclass C {}\n",
+		"app/Strict/Fresh.php":    "",
+		"app/Loose/Sub/Fresh.php": "",
+		"app/Full.php":            "<?php\n",
+		"app/helpers.php":         "",
+		"app/my-dir/Fresh.php":    "",
+		"app/Class.php":           "",
+		"app/View.blade.php":      "",
+		"vendor/x/Fresh.php":      "",
+		"config/app.php":          "",
+		"app/Open.php":            "",
+	})
+	h.notify("textDocument/didOpen", map[string]interface{}{"textDocument": map[string]interface{}{
+		"uri": symbols.PathToURI(filepath.Join(root, "app/Open.php")), "languageId": "php", "version": 1, "text": "<?php // typed\n",
+	}})
+	got := appliedEdits(t, h, root, "app/Strict/Fresh.php", "app/Loose/Sub/Fresh.php", "app/Full.php", "app/helpers.php", "app/my-dir/Fresh.php",
+		"app/Class.php", "app/View.blade.php", "vendor/x/Fresh.php", "config/app.php", "app/Open.php", "app/Gone.php")
+	want := map[string]string{
+		"app/Strict/Fresh.php":    "<?php\n\ndeclare(strict_types=1);\n\nnamespace App\\Strict;\n\nclass Fresh\n{\n}\n",
+		"app/Loose/Sub/Fresh.php": "<?php\n\nnamespace App\\Loose\\Sub;\n\nclass Fresh\n{\n}\n",
+	}
+	for path, text := range want {
+		if got[path] != text {
+			t.Errorf("%s = %q, want %q", path, got[path], text)
+		}
+	}
+	for path, text := range got {
+		if _, ok := want[path]; !ok {
+			t.Errorf("%s got %q", path, text)
+		}
+	}
+}
+
+func TestCreateObjectFilesGetNoSecondSkeleton(t *testing.T) {
+	t.Parallel()
+	h, root, _ := fileOpsProject(t, nil)
+	h.readResponse(h.send("workspace/executeCommand", map[string]interface{}{
+		"command": "tuskPhpLsp.createObject", "arguments": []string{symbols.PathToURI(filepath.Join(root, "app")), "interface", "Shape"},
+	}))
+	writeProjectFile(t, root, "app/Shape.php", "")
+	if got := appliedEdits(t, h, root, "app/Shape.php"); len(got) != 0 {
+		t.Errorf("edits = %v, want none: the command's own edit fills the file", got)
+	}
+}
+
+func TestDeclaresStrictTypes(t *testing.T) {
+	for src, want := range map[string]bool{
+		"<?php declare(strict_types=1);":            true,
+		"<?php /* x */\ndeclare(STRICT_TYPES = 1);": true,
+		"<?php declare(strict_types=0);":            false,
+		"<?php declare(ticks=1);":                   false,
+		"<?php declare(":                            false,
+		"<?php class A {}":                          false,
+		"":                                          false,
+	} {
+		if got := declaresStrictTypes(src); got != want {
+			t.Errorf("declaresStrictTypes(%q) = %v, want %v", src, got, want)
+		}
 	}
 }

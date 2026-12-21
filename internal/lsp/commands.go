@@ -60,7 +60,11 @@ func (s *Server) handleExecuteCommand(msg *jsonRPCMessage) {
 			return
 		}
 		autoload := composer.GetAutoloadPaths(s.rootPath)
-		s.sendResponse(msg.ID, buildCreateObjectEdit(dirURI, kind, name, autoload))
+		edit := buildCreateObjectEdit(dirURI, kind, name, autoload)
+		if edit != nil {
+			s.ownSkeletons.Store(edit.DocumentChanges[0].CreateFile.URI, struct{}{})
+		}
+		s.sendResponse(msg.ID, edit)
 	case protocol.CommandCopyReference:
 		uri, ok := s.commandURI(msg, params, 0)
 		if !ok {

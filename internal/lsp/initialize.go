@@ -30,6 +30,7 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 	s.encoding = document.Negotiate(params.Capabilities.General.PositionEncodings)
 	s.clientSupportsShowDocument = params.Capabilities.Window.ShowDocument.Support
 	s.clientWatchesFiles = params.Capabilities.Workspace.DidChangeWatchedFiles.DynamicRegistration
+	s.clientAppliesEdits = params.Capabilities.Workspace.ApplyEdit
 	s.clientRefreshesTokens = params.Capabilities.Workspace.SemanticTokens.RefreshSupport
 	s.clientSupportsWorkDoneProgress = params.Capabilities.Window.WorkDoneProgress
 	s.clientRegistersFormatting = params.Capabilities.TextDocument.Formatting.DynamicRegistration
@@ -119,7 +120,7 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 				Range:  true,
 			},
 			DocumentFormattingProvider: !s.clientRegistersFormatting && s.session.CanFormat(),
-			Workspace:                  &protocol.WorkspaceCapabilities{FileOperations: fileOperations()},
+			Workspace:                  &protocol.WorkspaceCapabilities{FileOperations: s.fileOperations()},
 			Experimental:               &protocol.ExperimentalCapabilities{TuskCoverage: true},
 		},
 		ServerInfo: protocol.ServerInfo{Name: ServerName, Version: ServerVersion},

@@ -53,7 +53,7 @@ func buildCreateObjectEdit(dirURI, kind, name string, autoload []composer.Autolo
 	ns := composer.PathToNamespace(filePath, autoload)
 
 	// Render the PHP skeleton.
-	skeleton := renderSkeleton(ns, kind, name)
+	skeleton := renderSkeleton(ns, kind, name, false)
 
 	// Assemble the WorkspaceEdit using DocumentChanges (not Changes). The
 	// create has no ignoreIfExists/overwrite, so a client applying it fails
@@ -90,9 +90,12 @@ func buildCreateObjectEdit(dirURI, kind, name string, autoload []composer.Autolo
 }
 
 // renderSkeleton produces the PHP file skeleton string.
-func renderSkeleton(ns, kind, name string) string {
+func renderSkeleton(ns, kind, name string, strictTypes bool) string {
 	var sb strings.Builder
 	sb.WriteString("<?php\n")
+	if strictTypes {
+		sb.WriteString("\ndeclare(strict_types=1);\n")
+	}
 	if ns != "" {
 		sb.WriteString(fmt.Sprintf("\nnamespace %s;\n", ns))
 	}

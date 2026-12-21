@@ -287,6 +287,7 @@ type InitializeParams struct {
 			WorkDoneProgress bool `json:"workDoneProgress"`
 		} `json:"window"`
 		Workspace struct {
+			ApplyEdit             bool `json:"applyEdit"`
 			DidChangeWatchedFiles struct {
 				DynamicRegistration bool `json:"dynamicRegistration"`
 			} `json:"didChangeWatchedFiles"`
@@ -322,6 +323,16 @@ type Unregistration struct {
 // document selector.
 type TextDocumentRegistrationOptions struct {
 	DocumentSelector any `json:"documentSelector"`
+}
+
+// FileCreate is a file or folder the editor created.
+type FileCreate struct {
+	URI string `json:"uri"`
+}
+
+// CreateFilesParams are the params of workspace/didCreateFiles.
+type CreateFilesParams struct {
+	Files []FileCreate `json:"files"`
 }
 
 // FileRename is a file or folder the editor renames or moves.
@@ -549,6 +560,7 @@ type WorkspaceCapabilities struct {
 // FileOperationOptions are the file operations the client tells the server
 // about, each for the files its filters match.
 type FileOperationOptions struct {
+	DidCreate  *FileOperationRegistrationOptions `json:"didCreate,omitempty"`
 	WillRename *FileOperationRegistrationOptions `json:"willRename,omitempty"`
 	DidRename  *FileOperationRegistrationOptions `json:"didRename,omitempty"`
 }

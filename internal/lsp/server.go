@@ -97,7 +97,11 @@ type Server struct {
 
 	clientSupportsShowDocument bool
 	clientWatchesFiles         bool
+	clientAppliesEdits         bool // the client takes workspace/applyEdit
 	clientRefreshesTokens      bool // the client takes workspace/semanticTokens/refresh
+	// ownSkeletons are the URIs of the files createObject told the client to
+	// create, until it reports them created: they get their text with it.
+	ownSkeletons sync.Map
 	// semanticResults keeps each open document's last semantic tokens, for delta requests.
 	semanticResults       semanticResults
 	initOptions           *config.ClientOptions
