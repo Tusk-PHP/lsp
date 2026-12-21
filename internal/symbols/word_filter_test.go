@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestWordFilterHoldsEveryWordIgnoringCase(t *testing.T) {
@@ -137,5 +138,32 @@ func TestDistinctHashesKeepsEachHashOnceInFirstSeenOrder(t *testing.T) {
 	}
 	if got := distinctHashes(&scratch, nil); len(got) != 0 {
 		t.Errorf("distinctHashes(nil) = %v, want none", got)
+	}
+}
+
+// Hashes that all land in the same slot, as a file of crafted words could
+// produce, must not make dropping repeats quadratic: past a probe budget
+// distinctHashes sorts instead, which leaves them in ascending order.
+func TestDistinctHashesOfCollidingHashesFallsBackToSorting(t *testing.T) {
+	golden, inverse := uint64(0x9E3779B97F4A7C15), uint64(0xF1DE83E19937733D) // golden⁻¹ mod 2⁶⁴
+	if golden*inverse != 1 {
+		t.Fatal("inverse is wrong")
+	}
+	n := 4000
+	hashes := make([]uint64, 0, 2*n)
+	for j := n; j >= 1; j-- { // descending, so a sort is visible
+		h := uint64(j) << 52 * inverse // slot 0 in every table up to 2²⁰ slots
+		hashes = append(hashes, h, h)
+	}
+	want := slices.Compact(slices.Sorted(slices.Values(hashes)))
+
+	var scratch filterScratch
+	start := time.Now()
+	got := distinctHashes(&scratch, hashes)
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Errorf("%d colliding hashes took %s", 2*n, elapsed)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("distinctHashes() kept %d hashes, want the %d distinct ones in ascending order", len(got), len(want))
 	}
 }
