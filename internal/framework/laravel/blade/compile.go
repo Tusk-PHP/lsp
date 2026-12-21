@@ -87,7 +87,8 @@ func CompileWith(template string, opts CompileOptions) *Document {
 		names := make([]string, 0, len(vars)+len(bladeVariables))
 		seen := map[string]bool{}
 		addName := func(n string) {
-			if parser.IsIdentifier(n) && !seen[n] {
+			// `$this` is declared with its type, but can't be global.
+			if parser.IsIdentifier(n) && n != "this" && !seen[n] {
 				seen[n] = true
 				names = append(names, "$"+n)
 			}

@@ -39,3 +39,13 @@ func TestDefinedViewMakesGlobalOnlyValidVariableNames(t *testing.T) {
 		}
 	}
 }
+
+// `$this` is declared with its type, as in a Livewire component's view, but
+// `global $this` isn't PHP.
+func TestDefinedViewDeclaresThisWithoutMakingItGlobal(t *testing.T) {
+	doc := CompileWith("{{ $this->count }}", CompileOptions{Vars: []Var{{Name: "this", Type: `\App\Counter`}, {Name: "count", Type: "int"}}, Defined: true})
+	header, _, _ := strings.Cut(doc.PHP, "\n")
+	if !strings.Contains(header, `/** @var \App\Counter $this */`) || strings.Contains(header, "$this,") || strings.Contains(header, "global $this") {
+		t.Errorf("header: %q", header)
+	}
+}

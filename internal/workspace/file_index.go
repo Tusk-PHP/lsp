@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
@@ -12,6 +13,7 @@ import (
 func (ws *Bootstrapped) IndexFile(uri, source string) (castDependents []string) {
 	ws.ViewData.IndexFile(uri, source)
 	if indexing.IsBlade(uri) {
+		ws.indexViewClass(uri, source)
 		ws.Index.AddTemplateFile(uri)
 		return nil
 	}
@@ -31,6 +33,20 @@ func (ws *Bootstrapped) IndexFile(uri, source string) (castDependents []string) 
 		castDependents = ws.castDependents.of(append(before, declaredClasses(ws.Index, uri)...), uri)
 	}
 	return castDependents
+}
+
+// indexViewClass indexes the class a Livewire 4 single-file component
+// declares in its view, so the view's `$this` and its members are known, or
+// drops the one the view declared before.
+func (ws *Bootstrapped) indexViewClass(uri, source string) {
+	class, ok := livewire.ClassSource(source)
+	if !ok && len(ws.Index.GetFileSymbols(uri)) == 0 {
+		return
+	}
+	ws.Index.IndexFile(uri, class)
+	if ok {
+		livewire.AddComputedProperties(ws.Index, uri)
+	}
 }
 
 func (ws *Bootstrapped) updateFromTree(uri, source string) {

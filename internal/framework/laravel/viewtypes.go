@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
+	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -27,6 +28,9 @@ type TypedVar struct {
 // TypedInputs is what a view receives, typed.
 type TypedInputs struct {
 	Vars []TypedVar
+	// This is the Livewire component the view belongs to, which `$this`
+	// is in it, or "".
+	This string
 	// Complete is set when every place that renders the view is known and
 	// all the data it gets can be read (see ViewInputs).
 	Complete bool
@@ -61,7 +65,7 @@ func (t *ViewTypes) For(uri string) TypedInputs {
 	if t == nil || t.Data == nil {
 		return TypedInputs{}
 	}
-	return t.of(t.Data.ViewName(uri), &typingState{visiting: map[string]bool{}, files: map[string]siteFile{}})
+	return t.of(uri, &typingState{visiting: map[string]bool{}, files: map[string]siteFile{}})
 }
 
 // typingState is shared while typing one view's variables: the views being
@@ -77,7 +81,8 @@ type siteFile struct {
 	lines  ast.Lines
 }
 
-func (t *ViewTypes) of(view string, st *typingState) TypedInputs {
+func (t *ViewTypes) of(uri string, st *typingState) TypedInputs {
+	view := t.Data.ViewName(uri)
 	if view == "" || st.visiting[view] {
 		return TypedInputs{}
 	}
@@ -100,10 +105,21 @@ func (t *ViewTypes) of(view string, st *typingState) TypedInputs {
 		collector.add(site, t.siteType(site, st))
 	}
 	complete := in.Complete
+	this := livewire.ViewComponent(t.Index, uri)
 	for _, class := range in.Classes {
+		if this == "" && livewire.IsComponent(t.Index, class) {
+			this = class
+			continue
+		}
 		if !t.addClassVars(collector, class, st) {
 			complete = false
 		}
+	}
+	if this != "" {
+		// A Livewire view gets the component's public properties, and
+		// data Livewire adds that the server doesn't follow.
+		t.addLivewireVars(collector, this, st)
+		complete = false
 	}
 	if strings.HasPrefix(view, "components.") && t.Read != nil {
 		// An anonymous component's @props, typed from their defaults.
@@ -115,7 +131,7 @@ func (t *ViewTypes) of(view string, st *typingState) TypedInputs {
 		}
 	}
 	delete(st.visiting, view)
-	result := TypedInputs{Vars: collector.vars(), Complete: complete}
+	result := TypedInputs{Vars: collector.vars(), This: this, Complete: complete}
 
 	t.mu.Lock()
 	if t.cache == nil || len(t.cache) >= maxViewTypes {
@@ -166,6 +182,20 @@ func (c *varCollector) add(site ViewVar, typ string) {
 	if expr.Nullable {
 		c.types[site.Name]["null"] = true
 	}
+}
+
+// first runs add and moves the variables it adds before
+// the others.
+func (c *varCollector) first(add func()) {
+	before := len(c.order)
+	add()
+	added := c.order[before:]
+	if len(added) == 0 {
+		return
+	}
+	order := make([]string, 0, len(c.order))
+	order = append(order, added...)
+	c.order = append(order, c.order[:before]...)
 }
 
 func (c *varCollector) vars() []TypedVar {
@@ -231,6 +261,23 @@ func (t *ViewTypes) addClassVars(c *varCollector, class string, st *typingState)
 		}
 	}
 	return true
+}
+
+// addLivewireVars adds the public properties of a Livewire component, the
+// variables of its view, first.
+func (t *ViewTypes) addLivewireVars(c *varCollector, class string, st *typingState) {
+	var props []*symbols.Symbol
+	for _, m := range t.Index.GetClassMembers(class) {
+		if livewire.IsViewProperty(m) {
+			props = append(props, m)
+		}
+	}
+	c.first(func() {
+		for _, m := range props {
+			site := ViewVar{Name: strings.TrimPrefix(m.Name, "$"), URI: m.URI, Line: m.Range.Start.Line, Col: m.Range.Start.Character, EndCol: m.Range.End.Character}
+			c.add(site, t.qualify(m.Type, m.URI, st))
+		}
+	})
 }
 
 // scalarTypes are the type names that aren't classes.
@@ -375,7 +422,7 @@ func (t *ViewTypes) siteType(site ViewVar, st *typingState) string {
 		// Passed by a Blade view: a variable it received itself has the type
 		// it was passed with.
 		if strings.HasPrefix(expr, "$") && isVarName(expr[1:]) {
-			for _, v := range t.of(t.Data.ViewName(site.URI), st).Vars {
+			for _, v := range t.of(site.URI, st).Vars {
 				if v.Name == expr[1:] {
 					return v.Type
 				}
@@ -451,11 +498,17 @@ func camel(s string) string {
 	return b.String()
 }
 
-// BladeVars returns the declarations a view's virtual PHP gets.
+// BladeVars returns the declarations a view's virtual PHP gets: its
+// variables, and `$this` in a Livewire view.
 func (in TypedInputs) BladeVars() []blade.Var {
-	out := make([]blade.Var, 0, len(in.Vars))
+	out := make([]blade.Var, 0, len(in.Vars)+1)
+	if in.This != "" {
+		out = append(out, blade.Var{Name: "this", Type: `\` + in.This})
+	}
 	for _, v := range in.Vars {
-		out = append(out, blade.Var{Name: v.Name, Type: v.Type})
+		if v.Name != "this" {
+			out = append(out, blade.Var{Name: v.Name, Type: v.Type})
+		}
 	}
 	return out
 }

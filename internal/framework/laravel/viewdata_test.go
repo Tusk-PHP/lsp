@@ -2,9 +2,13 @@ package laravel
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
 const controllerSrc = `<?php
@@ -377,5 +381,45 @@ function b() { View::first($names); return new $content(view: 'pages.dynamic'); 
 	}
 	if d.Inputs("pages.a").Complete {
 		t.Error("View::first() with a computed list may render any view")
+	}
+}
+
+// A class in Livewire's class namespace with no render() renders the view
+// its name gives; one with render() renders the view it names.
+func TestViewDataLinksLivewireClassesByTheirNames(t *testing.T) {
+	root := t.TempDir()
+	d := NewViewData(root)
+	uri := func(rel string) string { return symbols.PathToURI(filepath.Join(root, filepath.FromSlash(rel))) }
+	d.IndexFile(uri("app/Livewire/Comments/CommentSection.php"), "<?php\nnamespace App\\Livewire\\Comments;\nuse Livewire\\Component;\nclass CommentSection extends Component\n{\n    public int $count = 0;\n}\n")
+	d.IndexFile(uri("app/Livewire/Counter.php"), "<?php\nnamespace App\\Livewire;\nuse Livewire\\Component;\nclass Counter extends Component\n{\n    public function render() { return view('counter.custom'); }\n}\n")
+	d.IndexFile(uri("app/Http/Controllers/Home.php"), "<?php\nnamespace App\\Http\\Controllers;\nclass Home {}\n")
+	if in := d.Inputs("livewire.comments.comment-section"); len(in.Classes) != 1 || in.Classes[0] != `App\Livewire\Comments\CommentSection` {
+		t.Errorf("by convention: %+v", in)
+	}
+	if in := d.Inputs("livewire.counter"); len(in.Classes) != 0 {
+		t.Errorf("a class with render() renders its own view only: %+v", in)
+	}
+	if in := d.Inputs("counter.custom"); len(in.Classes) != 1 {
+		t.Errorf("render()'s view: %+v", in)
+	}
+}
+
+// A view_path outside the app's views names Livewire's views from there.
+func TestViewDataNamesViewsUnderAViewPathOutsideTheViews(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "config"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	config := "<?php\nreturn ['class_namespace' => 'Modules\\\\Wire', 'view_path' => base_path('modules/wire/views')];\n"
+	if err := os.WriteFile(filepath.Join(root, "config", "livewire.php"), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d := NewViewData(root)
+	if got := d.ViewName(symbols.PathToURI(filepath.Join(root, "modules", "wire", "views", "show-posts.blade.php"))); got != "show-posts" {
+		t.Errorf("view name under view_path: %q", got)
+	}
+	d.IndexFile(symbols.PathToURI(filepath.Join(root, "modules", "wire", "ShowPosts.php")), "<?php\nnamespace Modules\\Wire;\nclass ShowPosts extends \\Livewire\\Component {}\n")
+	if in := d.Inputs("show-posts"); len(in.Classes) != 1 || in.Classes[0] != `Modules\Wire\ShowPosts` {
+		t.Errorf("by convention: %+v", in)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/container"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
+	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	frameworkmagento "github.com/Tusk-PHP/lsp/internal/framework/magento"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	frameworkwordpress "github.com/Tusk-PHP/lsp/internal/framework/wordpress"
@@ -297,16 +298,23 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 	indexing.InOrder(indexing.Workers(), func(submit func(func() func())) {
 		complete = indexing.WalkScope(ws.RootPath, ws.Sources, current.exclude, ws.projectFiles.Admit, func(path string) {
 			uri := symbols.PathToURI(path)
-			// Blade views declare no symbols; only their place is kept, for
-			// references and rename, and their PHP is read when it's needed.
+			// Blade views declare no symbols, but a Livewire 4 single-file
+			// component's class; only their place is kept, for references
+			// and rename, and their PHP is read when it's needed.
 			if indexing.IsBlade(path) {
 				submit(func() func() {
-					if ws.ViewData != nil {
-						if content, err := textpos.ReadText(path); err == nil {
-							ws.ViewData.IndexFile(uri, content)
+					var prepared *symbols.PreparedFile
+					if content, err := textpos.ReadText(path); err == nil {
+						ws.ViewData.IndexFile(uri, content)
+						// A Livewire 4 single-file component's class.
+						if class, ok := livewire.ClassSource(content); ok {
+							prepared = ws.Index.PrepareFile(uri, class, symbols.SourceProject)
 						}
 					}
 					return func() {
+						if prepared != nil {
+							ws.Index.CommitFile(prepared)
+						}
 						ws.Index.AddTemplateFile(uri)
 						ws.filesIndexed.Add(1)
 					}
@@ -569,6 +577,8 @@ func (ws *Bootstrapped) AnalyzeModelClasses() {
 	switch config.FeatureFramework(ws.Framework) {
 	case "laravel":
 		ws.castDependents.replaceAll(models.AnalyzeEloquentModels(ws.Index, ws.RootPath))
+		// Livewire computed properties are members made from methods too.
+		livewire.AddAllComputedProperties(ws.Index)
 	case "symfony":
 		models.AnalyzeDoctrineEntities(ws.Index, ws.RootPath)
 	}
@@ -630,6 +640,9 @@ func (ws *Bootstrapped) UpdateFile(uri, source string) {
 		return
 	}
 	ws.AnalyzeModelFile(uri, source)
+	if config.FeatureFramework(ws.Framework) == "laravel" {
+		livewire.AddComputedProperties(ws.Index, uri)
+	}
 	ws.SymfonyCommands.UpdateFile(uri, source)
 	ws.SymfonyMessageHandlers.UpdateFile(ws.Index, uri)
 	ws.SymfonyForms.UpdateFile(uri)

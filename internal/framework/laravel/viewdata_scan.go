@@ -15,6 +15,9 @@ type viewScan struct {
 	imports     map[string]string // lower-case alias → class
 	classes     []classSpan
 	f           phpViewFile
+	// convention names the view a class renders when it declares no
+	// render(), or "" (see ViewData.livewireView).
+	convention func(class string) string
 }
 
 // classSpan is a class declared in the file, by the tokens of its body.
@@ -26,9 +29,9 @@ type classSpan struct {
 // parseViewFile reads the views a PHP file renders, the data it shares with
 // every view, the composers it registers and the data composer classes in
 // it add.
-func parseViewFile(uri, source string) phpViewFile {
+func parseViewFile(uri, source string, convention func(class string) string) phpViewFile {
 	toks := phpTokens(source)
-	s := &viewScan{uri: uri, source: source, toks: toks, imports: map[string]string{}}
+	s := &viewScan{uri: uri, source: source, toks: toks, imports: map[string]string{}, convention: convention}
 	s.declarations()
 	for i := 0; i+1 < len(toks); i++ {
 		if next, ok := s.render(i); ok {
@@ -45,7 +48,35 @@ func parseViewFile(uri, source string) phpViewFile {
 		}
 		s.compose(i)
 	}
+	s.conventions()
 	return s.f
+}
+
+// conventions adds the view each class with no render() renders by its
+// name, as a Livewire class component does. Whether a class is a component
+// is known only once its parents are indexed: the view is linked to the
+// class here, and the class is checked when the view's data is typed.
+func (s *viewScan) conventions() {
+	if s.convention == nil {
+		return
+	}
+	for _, c := range s.classes {
+		if s.declaresRender(c) {
+			continue
+		}
+		if view := s.convention(c.fqn); view != "" {
+			s.addRender(viewRender{view: view, class: c.fqn})
+		}
+	}
+}
+
+func (s *viewScan) declaresRender(c classSpan) bool {
+	for i := c.start + 1; i+1 < c.end; i++ {
+		if s.toks[i].Kind == token.Function && s.toks[i+1].Kind == token.Identifier && token.EqualFold(s.toks[i+1].Value, "render") {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *viewScan) consume(view string) {

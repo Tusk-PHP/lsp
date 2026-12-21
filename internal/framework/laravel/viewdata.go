@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -106,6 +107,8 @@ type ViewData struct {
 	consumed    map[uint64]int
 
 	viewDirs []string
+	// livewire says where Livewire class components and their views are.
+	livewire livewire.Config
 	// generation counts changes, so answers built from the index can tell
 	// when they're stale.
 	generation atomic.Uint64
@@ -113,7 +116,13 @@ type ViewData struct {
 
 // NewViewData returns an empty index for the Laravel app at rootPath.
 func NewViewData(rootPath string) *ViewData {
-	extra, _ := livewireLocations(rootPath)
+	lw := livewire.ReadConfig(rootPath)
+	viewDirs := append([]string{filepath.Join(rootPath, "resources", "views")}, lw.Locations...)
+	if !under(lw.ViewPath, viewDirs) {
+		// Livewire's view_path outside the app's views: its views are
+		// named from there.
+		viewDirs = append(viewDirs, lw.ViewPath)
+	}
 	return &ViewData{
 		rootPath:    rootPath,
 		php:         map[string]phpViewFile{},
@@ -124,8 +133,30 @@ func NewViewData(rootPath string) *ViewData {
 		edgesTo:     map[string][]viewEdge{},
 		mentions:    map[uint64]int{},
 		consumed:    map[uint64]int{},
-		viewDirs:    append([]string{filepath.Join(rootPath, "resources", "views")}, extra...),
+		viewDirs:    viewDirs,
+		livewire:    lw,
 	}
+}
+
+// under reports whether path is in one of dirs.
+func under(path string, dirs []string) bool {
+	path = filepath.ToSlash(path) + "/"
+	for _, dir := range dirs {
+		if strings.HasPrefix(path, filepath.ToSlash(dir)+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// livewireView names the view Livewire renders for a class component with
+// no render(), or "" for a class outside its class namespace.
+func (d *ViewData) livewireView(class string) string {
+	path, ok := d.livewire.ConventionView(class)
+	if !ok {
+		return ""
+	}
+	return d.ViewName(symbols.PathToURI(path))
 }
 
 // Generation counts the changes to the index.
@@ -149,7 +180,7 @@ func (d *ViewData) IndexFile(uri, source string) {
 	}
 	var f phpViewFile
 	if mayTouchViews(source) {
-		f = parseViewFile(uri, source)
+		f = parseViewFile(uri, source, d.livewireView)
 	}
 	f.mentions = literalMentions(source)
 	d.mu.Lock()
@@ -173,7 +204,7 @@ func (d *ViewData) IndexFile(uri, source string) {
 // mayTouchViews is a cheap test of whether a file can render a view or
 // register view data, so most files are never tokenized.
 func mayTouchViews(source string) bool {
-	return strings.Contains(source, "view") || strings.Contains(source, "View")
+	return strings.Contains(source, "view") || strings.Contains(source, "View") || strings.Contains(source, "Livewire")
 }
 
 func (f phpViewFile) empty() bool {

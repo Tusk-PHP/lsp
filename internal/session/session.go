@@ -250,7 +250,9 @@ func (s *Session) NativeFindings(uri, source string) []checks.Finding {
 func (s *Session) SourceFiles() []string {
 	var paths []string
 	for _, uri := range s.ws.Index.GetAllFileURIs() {
-		if path, err := symbols.URIToPath(uri); err == nil && s.ws.Sources.Has(path) {
+		// A Blade view that declares a Livewire component's class is
+		// indexed too: it is listed with the views below.
+		if path, err := symbols.URIToPath(uri); err == nil && s.ws.Sources.Has(path) && !indexing.IsBlade(path) {
 			paths = append(paths, path)
 		}
 	}
