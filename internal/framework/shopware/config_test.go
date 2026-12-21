@@ -1,6 +1,7 @@
 package shopware
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -223,5 +224,107 @@ func TestConfigKeyArg(t *testing.T) {
 				t.Errorf("ctx = %+v, want the argument's text and partial", ctx)
 			}
 		})
+	}
+}
+
+func TestConfigKeysNilAndEmpty(t *testing.T) {
+	var keys *ConfigKeys
+	keys.Invalidate()
+	keys.FilesChanged([]string{"/x/config.xml"})
+	if keys.Matching("") != nil || keys.Find("A.config.b") != nil {
+		t.Error("a nil ConfigKeys answered")
+	}
+	if NewConfigKeys(shopFixture(t)).Find("") != nil {
+		t.Error("the empty key was found")
+	}
+}
+
+// Broken and unrelated entries are skipped, and the shop's own plugin wins
+// over the same plugin installed in vendor/.
+func TestConfigKeysSkipWhatIsNoPluginConfig(t *testing.T) {
+	root := shopFixture(t)
+	plugins := filepath.Join(root, "custom", "plugins")
+	writeFile(t, filepath.Join(plugins, "README.md"), "not a plugin")
+	writeFile(t, filepath.Join(plugins, "Broken", "composer.json"), "{")
+	writeFile(t, filepath.Join(plugins, "Library", "composer.json"), `{"type": "library"}`)
+	writeFile(t, filepath.Join(plugins, "NoClass", "composer.json"), `{"type": "shopware-platform-plugin"}`)
+	writeFile(t, filepath.Join(plugins, "NoConfig", "composer.json"), `{"extra": {"shopware-plugin-class": "No\\Config\\NoConfig"}}`)
+	writeFile(t, filepath.Join(plugins, "NotXML", "composer.json"), `{"extra": {"shopware-plugin-class": "Not\\Xml\\NotXml"}}`)
+	writeFile(t, filepath.Join(plugins, "NotXML", "src", "Resources", "config", "config.xml"), `<container><services/></container>`)
+	writeFile(t, filepath.Join(root, "vendor", "composer", "installed.json"), `{"packages": [
+		{"name": "acme/lib", "type": "library", "install-path": "../acme/lib"},
+		{"name": "swag/example", "type": "shopware-platform-plugin", "install-path": "../swag/example",
+		 "extra": {"shopware-plugin-class": "Swag\\Example\\SwagExample"}}
+	]}`)
+	vendorConfig := filepath.Join(root, "vendor", "swag", "example", "src", "Resources", "config", "config.xml")
+	writeFile(t, vendorConfig, `<config><card><input-field><name>apiKey</name></input-field><input-field><name>vendorOnly</name></input-field></card></config>`)
+	core := filepath.Join(root, "vendor", "shopware", "core", "System", "Resources", "config")
+	writeFile(t, filepath.Join(core, "README.md"), "")
+	writeFile(t, filepath.Join(core, "nested.xml", "x"), "")
+
+	keys := NewConfigKeys(root)
+	if f := keys.Find("SwagExample.config.apiKey"); f == nil || f.URI == symbols.PathToURI(vendorConfig) {
+		t.Errorf("apiKey = %+v, want the shop's own plugin's", f)
+	}
+	if keys.Find("SwagExample.config.vendorOnly") == nil {
+		t.Error("a field only the vendor copy declares isn't read")
+	}
+	var all []string
+	for _, f := range keys.Matching("") {
+		all = append(all, f.Key)
+	}
+	if len(all) != 5 {
+		t.Errorf("keys = %v, want the fixture's four and vendorOnly", all)
+	}
+}
+
+func TestConfigKeysUnreadableInstalledJSON(t *testing.T) {
+	root := shopFixture(t)
+	writeFile(t, filepath.Join(root, "vendor", "composer", "installed.json"), `[]`)
+	if NewConfigKeys(root).Find("SwagExample.config.apiKey") == nil {
+		t.Error("a legacy installed.json stopped the plugins being read")
+	}
+}
+
+func TestPluginClassDir(t *testing.T) {
+	raw := func(s string) json.RawMessage { return json.RawMessage(s) }
+	cases := []struct {
+		name string
+		psr4 map[string]json.RawMessage
+		want string
+	}{
+		{"no autoload", nil, "/p/src"},
+		{"longest prefix", map[string]json.RawMessage{`Acme\`: raw(`"lib/"`), `Acme\Shop\`: raw(`"src/"`)}, "/p/src/Plugin"},
+		{"other namespace", map[string]json.RawMessage{`Other\`: raw(`"other/"`)}, "/p/src"},
+		{"bad path", map[string]json.RawMessage{`Acme\`: raw(`1`)}, "/p/src"},
+		{"empty prefix", map[string]json.RawMessage{``: raw(`["classes/"]`)}, "/p/classes/Acme/Shop/Plugin"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := pluginClassDir("/p", `Acme\Shop\Plugin\AcmeShop`, tc.psr4); got != filepath.FromSlash(tc.want) {
+				t.Errorf("pluginClassDir = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestConfigKeysIgnoreUnrelatedXML(t *testing.T) {
+	root := shopFixture(t)
+	keys := NewConfigKeys(root)
+	if keys.Find("SwagExample.config.apiKey") == nil {
+		t.Fatal("apiKey isn't read")
+	}
+	path := filepath.Join(root, "custom", "plugins", "SwagExample", "src", "Resources", "config", "config.xml")
+	writeFile(t, path, `<config><card><input-field><name>token</name></input-field></card></config>`)
+	keys.FilesChanged([]string{filepath.Join(root, "config", "services.xml")})
+	if keys.Find("SwagExample.config.apiKey") == nil {
+		t.Error("a services.xml change re-read the settings")
+	}
+}
+
+func TestParseConfigXMLToleratesStrayEndTags(t *testing.T) {
+	fields, ok := parseConfigXML(`<config><card><input-field><name>a</name></input-field></card></config></extra>`, "file:///c.xml", "P.config.")
+	if !ok || len(fields) != 1 || fields[0].Key != "P.config.a" {
+		t.Errorf("fields = %v, %v", fields, ok)
 	}
 }
