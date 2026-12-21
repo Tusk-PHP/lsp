@@ -1,7 +1,9 @@
 package resolve
 
 import (
+	"cmp"
 	"github.com/Tusk-PHP/parser/token"
+	"slices"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -204,6 +206,8 @@ func (r *Resolver) envNode(t ResolvedType, env typeEnv) ResolvedType {
 			return out
 		}
 		return t
+	case "template-type":
+		return r.templateTypeOf(t, env)
 	}
 	if i := strings.Index(t.FQN, "::"); i > 0 && len(t.Params) == 0 {
 		// A class constant used as a type: Foo::TYPES.
@@ -385,12 +389,12 @@ func (r *Resolver) ancestorArgs(classFQN string, args []ResolvedType, ancestor s
 				continue
 			}
 			if own == nil {
-				own = r.zipTemplates(sym.Templates(), args)
+				own = r.withDefaults(r.zipTemplates(sym.Templates(), args), sym.Templates(), classFQN)
 			}
 			parentArgs = make([]ResolvedType, len(st.Args))
 			env := typeEnv{subst: own, owner: classFQN}
 			for i, raw := range st.Args {
-				parentArgs[i] = r.applyEnv(r.parseType(raw), env)
+				parentArgs[i] = r.applyEnv(r.parseType(r.expandTypeAliases(raw, classFQN, nil)), env)
 			}
 			break
 		}
@@ -405,6 +409,56 @@ func (r *Resolver) ancestorArgs(classFQN string, args []ResolvedType, ancestor s
 		}
 	}
 	return nil, false
+}
+
+// withDefaults binds the templates of owner that subst leaves unbound to
+// their default, else their bound, as PHPStan reads a generic class written
+// without arguments: ProductCollection, declared `@template TElement of
+// ProductEntity = ProductEntity`, passes ProductEntity up to its parent.
+// A template with neither stays unbound.
+func (r *Resolver) withDefaults(subst map[string]ResolvedType, tmpls []symbols.TemplateParam, owner string) map[string]ResolvedType {
+	for _, t := range tmpls {
+		fallback := cmp.Or(t.Default, t.Bound)
+		if fallback == "" {
+			continue
+		}
+		if _, ok := subst[t.Name]; ok {
+			continue
+		}
+		if subst == nil {
+			subst = make(map[string]ResolvedType, len(tmpls))
+		}
+		subst[t.Name] = r.applyEnv(r.parseType(fallback), typeEnv{subst: subst, owner: owner})
+	}
+	return subst
+}
+
+// templateTypeOf works out template-type<T, Class, 'Name'>: the type T
+// gives the template Name of Class, one of T's ancestors. While T isn't
+// known it is Name's bound, or the operator as written when Name has none.
+func (r *Resolver) templateTypeOf(t ResolvedType, env typeEnv) ResolvedType {
+	if len(t.Params) != 3 {
+		return t
+	}
+	class := t.Params[1].FQN
+	name := strings.Trim(t.Params[2].Literal, `'"`)
+	if name == "" {
+		name = t.Params[2].FQN
+	}
+	tmpls := r.templatesOf(class)
+	at := slices.IndexFunc(tmpls, func(p symbols.TemplateParam) bool { return p.Name == name })
+	if at < 0 {
+		return t
+	}
+	if target := t.Params[0]; target.FQN != "" && !IsBuiltinTypeName(target.FQN) {
+		if args, ok := r.AncestorTypeArgs(target.FQN, target.Params, class); ok && at < len(args) && !args[at].IsEmpty() {
+			return args[at]
+		}
+	}
+	if bound := tmpls[at].Bound; bound != "" {
+		return r.applyEnv(r.parseType(bound), typeEnv{owner: class})
+	}
+	return t
 }
 
 // zipTemplates maps template names to the arguments given for them, by
