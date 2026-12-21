@@ -246,13 +246,31 @@ func TestShopwareRepositoryServices(t *testing.T) {
 // configuration defines with a class of its own keeps it.
 func TestShopwareRepositoriesOnlyInShopware(t *testing.T) {
 	ca, idx, _ := shopwareShop(t, map[string]string{
-		"config/services.yaml": "services:\n    swag_example.repository:\n        class: Swag\\Example\\CustomRepository\n",
+		"config/services.yaml": "services:\n    swag_example.repository:\n        class: Swag\\Example\\CustomRepository\n    app.products: '@product.repository'\n    swag_tag.repository:\n        class: Shopware\\Core\\Framework\\DataAbstractionLayer\\EntityRepository\n    app.tags: '@swag_tag.repository'\n    app.examples: '@swag_example.repository'\n",
 	})
 	if got := concreteOf(ca, "swag_example.repository"); got != `Swag\Example\CustomRepository` {
 		t.Errorf("a configured repository class became %q", got)
 	}
+	if b := ca.GetBindings()["swag_example.repository"]; b == nil || b.Concrete != `Swag\Example\CustomRepository` {
+		t.Errorf("the bindings list swag_example.repository as %+v", b)
+	}
+	// An alias of a repository is the repository: one only the DAL
+	// registers, one configured as a plain EntityRepository, and one
+	// configured with a class of its own.
+	for alias, want := range map[string]string{
+		"app.products": `Shopware\Core\Content\Product\ProductCollection`,
+		"app.tags":     `Swag\Example\Entity\TagCollection`,
+	} {
+		if b := ca.ResolveDependency(alias); b == nil || len(b.TypeArgs) != 1 || b.TypeArgs[0] != want {
+			t.Errorf("%s = %+v, want a repository of %s", alias, b, want)
+		}
+	}
+	if got := concreteOf(ca, "app.examples"); got != `Swag\Example\CustomRepository` {
+		t.Errorf("app.examples became %q", got)
+	}
 	plain := NewContainerAnalyzer(idx, ca.RootPath(), "symfony")
 	plain.ScanShopwareEntities()
+	plain.UpdateShopwareEntities(symbols.PathToURI(ca.RootPath() + "/vendor/shopware/core/Content/Product/ProductDefinition.php"))
 	if b := plain.ResolveDependency("product.repository"); b != nil {
 		t.Errorf("a Symfony app found product.repository = %+v", b)
 	}

@@ -32,11 +32,8 @@ func (ca *ContainerAnalyzer) UpdateShopwareEntities(uri string) {
 
 // entityBinding is the binding of the repository service id when it is an
 // entity's: EntityRepository of the entity's collection, defined where the
-// entity is.
+// entity is. The caller checks the project is a Shopware one.
 func (ca *ContainerAnalyzer) entityBinding(id string) *ServiceBinding {
-	if ca.entities == nil {
-		return nil
-	}
 	name, ok := shopware.EntityOfRepository(id)
 	if !ok {
 		return nil
@@ -62,17 +59,24 @@ func repositoryBinding(e shopware.Entity) *ServiceBinding {
 // withEntity gives binding, found for name, the entity's repository type
 // when it is an entity's repository that configuration defines without
 // saying more than the DAL does (a plain EntityRepository, or only the id),
-// or that nothing configures.
+// or that nothing configures. An alias of such a repository is the
+// repository too.
 func (ca *ContainerAnalyzer) withEntity(name string, binding *ServiceBinding) *ServiceBinding {
-	if ca.entities == nil || binding != nil && !plainRepository(binding) {
+	if ca.entities == nil {
 		return binding
 	}
-	if binding != nil && binding.Abstract != name {
-		if b := ca.entityBinding(binding.Abstract); b != nil {
-			return b
+	id := name
+	if binding != nil {
+		switch {
+		case binding.Alias != "" && ca.view.Load().bindings[binding.Alias] == nil:
+			id = binding.Alias // the alias of a service only the DAL registers
+		case !plainRepository(binding):
+			return binding
+		default:
+			id = binding.Abstract // where name's aliases lead
 		}
 	}
-	if b := ca.entityBinding(name); b != nil {
+	if b := ca.entityBinding(id); b != nil {
 		return b
 	}
 	return binding
