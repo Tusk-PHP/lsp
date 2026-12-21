@@ -150,6 +150,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.analyzer.SetSymfonyMessageHandlers(ws.SymfonyMessageHandlers)
 	s.analyzer.SetSymfonyBundles(ws.SymfonyBundles)
 	s.analyzer.SetShopwareConfig(ws.ShopwareConfig)
+	s.analyzer.SetDrupalHooks(ws.DrupalHooks)
 	s.SetConfig(cfg)
 	return s
 }

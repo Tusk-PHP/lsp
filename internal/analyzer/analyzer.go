@@ -2,6 +2,7 @@ package analyzer
 
 import (
 	"github.com/Tusk-PHP/lsp/internal/container"
+	frameworkdrupal "github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
@@ -27,6 +28,7 @@ type Analyzer struct {
 	symfonyForms        *frameworksymfony.FormTypes
 	symfonyBundles      *frameworksymfony.BundleCatalog
 	shopwareConfig      *frameworkshopware.ConfigKeys
+	drupalHooks         *frameworkdrupal.Hooks
 	// clientCommands lists the commands the client handles itself, from the
 	// clientCommands initialization option. Code actions whose result only
 	// makes sense client-side (e.g. copying to the clipboard) are offered only

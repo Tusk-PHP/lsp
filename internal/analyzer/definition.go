@@ -133,6 +133,9 @@ func (a *Analyzer) frameworkDefinition(r *resolve.Resolver, ctx *sourcectx.Curso
 	if l := a.symfonyFormOptionDefinition(r, ctx); l != nil {
 		return l
 	}
+	if l := a.drupalHookDefinition(r, ctx); l != nil {
+		return l
+	}
 	if arg, ok := ctx.CallArg(); ok {
 		if l := a.definitionForCallArg(r, arg, ctx.File); l != nil {
 			return l

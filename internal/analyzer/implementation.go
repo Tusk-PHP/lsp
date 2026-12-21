@@ -12,7 +12,13 @@ import (
 func (a *Analyzer) FindImplementation(uri, source string, pos protocol.Position) []protocol.Location {
 	r := a.engine.ResolverFor(uri, source)
 	ctx := sourcectx.Analyze(a.index, uri, source, pos)
-	if ctx == nil || ctx.SymbolText == "" {
+	if ctx == nil {
+		return nil
+	}
+	if locs := a.drupalHookNameImplementations(r, ctx); locs != nil {
+		return locs
+	}
+	if ctx.SymbolText == "" {
 		return nil
 	}
 
@@ -31,6 +37,8 @@ func (a *Analyzer) FindImplementation(uri, source string, pos protocol.Position)
 		return a.messageHandlerLocations(sym)
 	case symbols.KindTrait:
 		return a.classSymbolsToLocations(a.index.TraitUsers(sym.FQN), false)
+	case symbols.KindFunction:
+		return a.drupalHookImplementations(sym)
 	case symbols.KindMethod:
 		parent := a.index.Lookup(sym.ParentFQN)
 		if parent == nil {

@@ -53,6 +53,7 @@ func (a *Analyzer) References(ctx context.Context, uri, source string, pos proto
 		return References{}
 	}
 	refs.Locations = append(refs.Locations, a.diMentions(sym)...)
+	refs.Locations = append(refs.Locations, a.drupalHookImplementations(sym)...)
 	return refs
 }
 
