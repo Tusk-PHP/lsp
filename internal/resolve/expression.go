@@ -410,6 +410,11 @@ func (r *Resolver) linkType(t *syntaxTree, link memberLink, cur ResolvedType, ct
 	if callable {
 		return PartialClosure(r.MemberCallableType(member, ctx.File, callerFQN, cur.Params), member, args)
 	}
+	if !call && op == "->" && r.InjectedProperty != nil && member.Kind == symbols.KindProperty {
+		if rt, ok := r.InjectedProperty(r, member); ok {
+			return rt
+		}
+	}
 	var site *CallSite
 	if call {
 		site = r.callSite(args, ctx)

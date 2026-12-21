@@ -63,6 +63,15 @@ type Engine struct {
 	// and $get, knows them. It returns the empty type when it doesn't.
 	ClosureParam func(r *Resolver, site ClosureParamSite) ResolvedType
 
+	// InjectedProperty, when set, types a property the project's container
+	// fills with a service it knows more about than the property's declared
+	// type says, such as a Shopware repository that #[Autowire] or the
+	// service configuration passes to the constructor: EntityRepository
+	// declared, EntityRepository<ProductCollection> injected. ok is false
+	// when it doesn't know; it must stay cheap, as every property read on
+	// an object asks it.
+	InjectedProperty func(r *Resolver, property *symbols.Symbol) (rt ResolvedType, ok bool)
+
 	// files holds the recently used files' lines, scopes and remembered
 	// answers, since one request asks about many variables of a file.
 	files fileCache
