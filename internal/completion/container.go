@@ -48,8 +48,10 @@ func (p *Provider) completeContainerResolve(source, filter, quoteCtx string, fil
 		q = "\""
 	}
 
+	var bindings map[string]*container.ServiceBinding
 	if p.container != nil {
-		for abstract, binding := range p.container.GetBindings() {
+		bindings = p.container.GetBindings()
+		for abstract, binding := range bindings {
 			if lfilter != "" && !strings.HasPrefix(token.FoldName(abstract), lfilter) {
 				parts := strings.Split(abstract, "\\")
 				shortName := parts[len(parts)-1]
@@ -94,10 +96,8 @@ func (p *Provider) completeContainerResolve(source, filter, quoteCtx string, fil
 	for _, sym := range p.index.SearchByPrefix(filter) {
 		switch sym.Kind {
 		case symbols.KindClass, symbols.KindInterface, symbols.KindEnum:
-			if p.container != nil {
-				if _, bound := p.container.GetBindings()[sym.FQN]; bound {
-					continue
-				}
+			if _, bound := bindings[sym.FQN]; bound {
+				continue
 			}
 			insertName := sym.FQN
 			if file != nil {
