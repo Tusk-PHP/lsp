@@ -8,6 +8,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/container"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
+	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/models"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
@@ -34,6 +35,7 @@ type Provider struct {
 	symfonyTemplates    *frameworksymfony.Templates
 	symfonyForms        *frameworksymfony.FormTypes
 	symfonyBundles      *frameworksymfony.BundleCatalog
+	shopwareConfig      *frameworkshopware.ConfigKeys
 	validation          *frameworklaravel.ValidationRules
 	// lazyDocumentation and lazyDetail leave those properties of member
 	// items to completionItem/resolve, for clients that ask for them later.
@@ -100,6 +102,12 @@ func (p *Provider) SetSymfonyTemplates(templates *frameworksymfony.Templates) {
 // the name argument of a console application's find(), get() and has().
 func (p *Provider) SetSymfonyCommands(commands *frameworksymfony.CommandIndex) {
 	p.symfonyCommands = commands
+}
+
+// SetShopwareConfig gives completion the settings a Shopware project's
+// config.xml files declare, for the key SystemConfigService takes.
+func (p *Provider) SetShopwareConfig(keys *frameworkshopware.ConfigKeys) {
+	p.shopwareConfig = keys
 }
 
 // SetSymfonyBundles gives completion the routes the app imports from its
@@ -223,6 +231,12 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 		}
 		if p.framework == "laravel" && frameworklaravel.FilamentFieldArg(r, file, arg) {
 			return sanitizeCompletions(p.completeFilamentFields(r, uri, source, file, arg, pos))
+		}
+	}
+	if inArg && p.shopwareConfig != nil {
+		receiverType := func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }
+		if keyCtx, ok := frameworkshopware.ConfigKeyArg(p.index, arg, receiverType); ok {
+			return sanitizeCompletions(p.completeShopwareConfigKeys(keyCtx, pos))
 		}
 	}
 	if config.FeatureFramework(p.framework) == "symfony" && inArg {

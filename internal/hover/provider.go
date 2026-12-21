@@ -11,6 +11,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/container"
 	"github.com/Tusk-PHP/lsp/internal/coverage"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
+	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	"github.com/Tusk-PHP/lsp/internal/models"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
@@ -32,6 +33,8 @@ type Provider struct {
 	cfg           atomic.Pointer[config.Config]
 	coverage      *coverage.Store
 	validation    *frameworklaravel.ValidationRules
+	// shopwareConfig is nil unless the framework is Shopware.
+	shopwareConfig *frameworkshopware.ConfigKeys
 }
 
 func NewProvider(index *symbols.Index, ca *container.ContainerAnalyzer, framework string) *Provider {
@@ -101,6 +104,9 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 
 	if base, path, key, ok := arrayKeyAt(ctx); ok {
 		return p.hoverArrayKey(r, file, base, path, key)
+	}
+	if h := p.shopwareConfigHover(r, ctx, pos); h != nil {
+		return h
 	}
 	if p.framework == "laravel" && p.authorization != nil {
 		if arg, ok := ctx.CallArg(); ok && arg.Value == ast.ArgString {

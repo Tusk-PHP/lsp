@@ -6,6 +6,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/container"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
+	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
@@ -265,6 +266,14 @@ func (a *Analyzer) definitionForCallArg(r *resolve.Resolver, arg ast.CallArg, fi
 	if a.framework == "laravel" && a.authorization != nil {
 		if name, ok := frameworklaravel.AuthNameArg(r, a.index, file, arg); ok {
 			return a.authNameDefinition(r, file, name)
+		}
+	}
+	if a.shopwareConfig != nil {
+		if ctx, ok := frameworkshopware.ConfigKeyArg(a.index, arg, func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }); ok {
+			if field := a.shopwareConfig.Find(ctx.Key); field != nil {
+				return &protocol.Location{URI: field.URI, Range: field.Range}
+			}
+			return nil
 		}
 	}
 	if config.FeatureFramework(a.framework) == "symfony" {

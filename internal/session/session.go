@@ -114,6 +114,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.completion.SetSymfonyTemplates(ws.SymfonyTemplates)
 	s.completion.SetSymfonyForms(ws.SymfonyForms)
 	s.completion.SetSymfonyBundles(ws.SymfonyBundles)
+	s.completion.SetShopwareConfig(ws.ShopwareConfig)
 	if ws.Authorization != nil {
 		s.diag.Authorization, s.diag.AuthNames = ws.Authorization, s.completion
 	}
@@ -125,6 +126,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.hover.SetLaravelAuthorization(ws.Authorization)
 	s.hover.SetArrayResolver(ws.ArrayKeys)
 	s.hover.SetEnvKeys(ws.EnvKeys)
+	s.hover.SetShopwareConfig(ws.ShopwareConfig)
 
 	validationRules := frameworklaravel.NewValidationRules(ws.Index, ws.ValidationExtensions, ws.ValidationHelpers, read)
 	s.completion.SetValidationRules(validationRules)
@@ -147,6 +149,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.analyzer.SetSymfonyForms(ws.SymfonyForms)
 	s.analyzer.SetSymfonyMessageHandlers(ws.SymfonyMessageHandlers)
 	s.analyzer.SetSymfonyBundles(ws.SymfonyBundles)
+	s.analyzer.SetShopwareConfig(ws.ShopwareConfig)
 	s.SetConfig(cfg)
 	return s
 }
