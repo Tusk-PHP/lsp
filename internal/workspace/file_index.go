@@ -82,6 +82,7 @@ func (ws *Bootstrapped) forgetProjectFile(uri string) {
 	ws.SymfonyMessageHandlers.UpdateFile(ws.Index, uri)
 	ws.SymfonyForms.UpdateFile(uri)
 	ws.DrupalHooks.UpdateFile(ws.Index, uri)
+	ws.Container.UpdateShopwareEntities(uri)
 	if ws.RouteIndex != nil {
 		ws.RouteIndex.RemoveFile(uri)
 	}

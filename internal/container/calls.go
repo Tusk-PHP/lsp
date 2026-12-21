@@ -89,7 +89,7 @@ func (ca *ContainerAnalyzer) CallType(r *resolve.Resolver, src string, file *par
 func bindingType(binding *ServiceBinding) resolve.ResolvedType {
 	rt := resolve.ResolvedType{FQN: binding.Concrete}
 	for _, arg := range binding.TypeArgs {
-		rt.Params = append(rt.Params, resolve.ResolvedType{FQN: arg})
+		rt.Params = append(rt.Params, resolve.ParseGenericType(arg))
 	}
 	return rt
 }

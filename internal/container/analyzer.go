@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/config"
 	frameworkmagento "github.com/Tusk-PHP/lsp/internal/framework/magento"
+	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
@@ -67,6 +68,10 @@ type ContainerAnalyzer struct {
 	resourceDirs atomic.Pointer[[]string]
 	// analyzed is set once Analyze has read the configuration.
 	analyzed atomic.Bool
+
+	// entities are a Shopware project's DAL entities, whose repositories
+	// are services (shopware_entities.go); nil for any other framework.
+	entities *frameworkshopware.Entities
 }
 
 func NewContainerAnalyzer(index *symbols.Index, rootPath, framework string) *ContainerAnalyzer {
@@ -77,6 +82,9 @@ func NewContainerAnalyzer(index *symbols.Index, rootPath, framework string) *Con
 		framework: framework,
 	}
 	ca.view.Store(newBindingSet(nil))
+	if framework == "shopware" {
+		ca.entities = frameworkshopware.NewEntities()
+	}
 	return ca
 }
 
@@ -95,11 +103,11 @@ func (ca *ContainerAnalyzer) RootPath() string {
 }
 
 func (ca *ContainerAnalyzer) ResolveDependency(typeName string) *ServiceBinding {
-	return ca.view.Load().resolve(typeName, map[string]bool{})
+	return ca.withEntity(typeName, ca.view.Load().resolve(typeName, map[string]bool{}))
 }
 
 func (ca *ContainerAnalyzer) LookupBinding(name string) *ServiceBinding {
-	return ca.view.Load().bindings[name]
+	return ca.withEntity(name, ca.view.Load().bindings[name])
 }
 
 // ResolveFacade checks whether classFQN is a Laravel Facade (extends
@@ -177,7 +185,9 @@ func parseFacadeAccessorReturn(source string, grammars phpparser.GrammarRange) s
 }
 
 func (ca *ContainerAnalyzer) GetBindings() map[string]*ServiceBinding {
-	return maps.Clone(ca.view.Load().bindings)
+	bindings := maps.Clone(ca.view.Load().bindings)
+	ca.addEntityBindings(bindings)
+	return bindings
 }
 
 type InjectedDependency struct {

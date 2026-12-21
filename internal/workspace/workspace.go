@@ -290,6 +290,7 @@ func (ws *Bootstrapped) Load(ctx context.Context) error {
 	ws.ScanSymfonyCommands()
 	ws.ScanSymfonyMessageHandlers()
 	ws.ScanDrupalHooks()
+	ws.ScanShopwareEntities()
 	ws.Index.WarmSearchIndexes()
 	ws.Index.MarkReady()
 	return nil
@@ -662,6 +663,16 @@ func (ws *Bootstrapped) ScanDrupalHooks() {
 	ws.DrupalHooks.ReplaceWith(frameworkdrupal.DiscoverHooks(ws.Index))
 }
 
+// ScanShopwareEntities finds the DAL entities a Shopware project's indexed
+// code defines, whose repositories are container services. It reads the
+// index only, so it runs once indexing is done.
+func (ws *Bootstrapped) ScanShopwareEntities() {
+	if ws == nil {
+		return
+	}
+	ws.Container.ScanShopwareEntities()
+}
+
 // UpdateFile keeps what the workspace derives file by file current after
 // uri was re-indexed with source: the models it declares, its console
 // commands and its Messenger handlers. Its work grows with the file only.
@@ -677,6 +688,7 @@ func (ws *Bootstrapped) UpdateFile(uri, source string) {
 	ws.SymfonyMessageHandlers.UpdateFile(ws.Index, uri)
 	ws.SymfonyForms.UpdateFile(uri)
 	ws.DrupalHooks.UpdateFile(ws.Index, uri)
+	ws.Container.UpdateShopwareEntities(uri)
 }
 
 // AnalyzeModelFile re-runs model analysis for the models declared in one file
