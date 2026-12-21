@@ -3,6 +3,8 @@ package symfony
 import (
 	"strings"
 	"testing"
+
+	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
 func TestYAMLParameterAt(t *testing.T) {
@@ -37,6 +39,9 @@ func TestYAMLParameterAt(t *testing.T) {
 		{"apostrophe in a plain scalar", `    a: it's %a|%`, "param:a:a:"},
 		{"whitespace ends a name", `    a: '%a b|%'`, ""},
 		{"CRLF line", "    a: '%a|%'\r", "param:a:a:"},
+		{"escaped quote in a double-quoted scalar", `    a: "say \"%a|%\""`, "param:a:a:"},
+		{"after the env paren", `    a: '%env(FOO)|%'`, ""},
+		{"env closed without a paren", `    a: '%env(FO|%'`, "env:FO:FO:)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -70,5 +75,26 @@ func TestIsConfigYAML(t *testing.T) {
 		if got := IsConfigYAML(path); got != want {
 			t.Errorf("IsConfigYAML(%q) = %v, want %v", path, got, want)
 		}
+	}
+}
+
+func TestYAMLParameterAtOutOfRange(t *testing.T) {
+	for _, col := range []int{-1, 10} {
+		if _, ok := YAMLParameterAt("a: '%b%'", col); ok {
+			t.Errorf("column %d: got a reference", col)
+		}
+	}
+}
+
+func TestYAMLParameterIn(t *testing.T) {
+	src := "parameters:\n    a: '%app.port%'\n    b: '%env(PORT)%'"
+	if ctx, ok := YAMLParameterIn(src, textpos.Position{Line: 1, Character: 10}); !ok || ctx.Name != "app.port" {
+		t.Errorf("line 1: got %+v, %v", ctx, ok)
+	}
+	if ctx, ok := YAMLParameterIn(src, textpos.Position{Line: 2, Character: 14}); !ok || ctx.Name != "PORT" || ctx.Kind != ParameterEnv {
+		t.Errorf("last line: got %+v, %v", ctx, ok)
+	}
+	if _, ok := YAMLParameterIn(src, textpos.Position{Line: 5, Character: 0}); ok {
+		t.Error("a line past the end: got a reference")
 	}
 }

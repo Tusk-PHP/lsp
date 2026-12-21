@@ -85,11 +85,9 @@ func YAMLParameterAt(line string, col int) (*ParameterContext, bool) {
 	return referenceAt(line, start, col)
 }
 
-// referenceAt finds the reference in scalar[start:] whose name col is in.
+// referenceAt finds the reference in scalar[start:] whose name col is in;
+// col is never before start.
 func referenceAt(scalar string, start, col int) (*ParameterContext, bool) {
-	if col < start {
-		return nil, false
-	}
 	for i := start; i < len(scalar); i++ {
 		if scalar[i] != '%' {
 			continue

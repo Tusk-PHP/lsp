@@ -104,6 +104,19 @@ func TestSymfonyYAMLParametersThroughTheServer(t *testing.T) {
 	}
 }
 
+func TestYAMLRequestWithInvalidParams(t *testing.T) {
+	t.Parallel()
+	h, uri, _ := openYAML(t, `{"require": {"symfony/framework-bundle": "^7.0"}}`, false)
+	for _, method := range []string{"textDocument/completion", "textDocument/definition"} {
+		resp := h.readResponse(h.send(method, map[string]interface{}{
+			"textDocument": map[string]interface{}{"uri": uri}, "position": "not a position",
+		}))
+		if errObj, _ := resp["error"].(map[string]interface{}); errObj == nil || errObj["code"] != float64(codeInvalidParams) {
+			t.Errorf("%s with invalid params: %s", method, responseText(resp))
+		}
+	}
+}
+
 func TestYAMLOutsideSymfonyAnswersNothing(t *testing.T) {
 	t.Parallel()
 	h, uri, _ := openYAML(t, `{"require": {"laravel/framework": "^11.0"}}`, false)

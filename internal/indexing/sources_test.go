@@ -32,3 +32,16 @@ func TestIsIDEHelperFile(t *testing.T) {
 		}
 	}
 }
+
+func TestIsYAML(t *testing.T) {
+	for path, want := range map[string]bool{
+		"file:///app/config/services.yaml": true,
+		"/app/config/routes.YML":           true,
+		"file:///app/config/services.php":  false,
+		"file:///app/yaml.json":            false,
+	} {
+		if got := IsYAML(path); got != want {
+			t.Errorf("IsYAML(%q) = %v, want %v", path, got, want)
+		}
+	}
+}
