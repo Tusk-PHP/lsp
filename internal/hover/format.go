@@ -214,9 +214,10 @@ func (p *Provider) formatCoverage(sym *symbols.Symbol) string {
 	if m == nil {
 		return ""
 	}
-	line := "\nCoverage: " + coverageBar(m.Covered, m.Executable) + fmt.Sprintf(" · %d/%d lines", m.Covered, m.Executable)
+	line := "\n---\n**Coverage** — " + strconv.Itoa(coveragePercent(m.Covered, m.Executable)) + "% · " +
+		strconv.Itoa(m.Covered) + " of " + strconv.Itoa(m.Executable) + " lines"
 	if m.CRAP > 0 {
-		line += " · CRAP " + strconv.FormatFloat(m.CRAP, 'f', -1, 64)
+		line += " · CRAP `" + strconv.FormatFloat(m.CRAP, 'f', -1, 64) + "`"
 	}
 	if stale {
 		line += " (file changed since the report, may be out of date)"
@@ -224,27 +225,14 @@ func (p *Provider) formatCoverage(sym *symbols.Symbol) string {
 	return line + "\n"
 }
 
-// coverageBar draws coverage as a coloured dot, a bar and a percentage, using
-// only text because hover cards are markdown. The bar is inline code so it's
-// monospaced. Partial coverage never rounds to an empty or a full bar, or to 0%
-// or 100%. The colour bands are the defaults of PHPUnit's HTML report.
-func coverageBar(covered, total int) string {
-	const width = 10
-	filled := (covered*width + total/2) / total
+// coveragePercent is the share of executable lines covered. Partial coverage
+// never rounds to 0% or 100%, which would read as none or all.
+func coveragePercent(covered, total int) int {
 	percent := covered * 100 / total
 	if covered > 0 && covered < total {
-		filled = max(1, min(filled, width-1))
 		percent = max(1, min(percent, 99))
 	}
-
-	dot := "🟢"
-	switch {
-	case percent < 50:
-		dot = "🔴"
-	case percent < 90:
-		dot = "🟡"
-	}
-	return fmt.Sprintf("%s `%s%s` %d%%", dot, strings.Repeat("█", filled), strings.Repeat("░", width-filled), percent)
+	return percent
 }
 
 func (p *Provider) formatDocBlockDetails(doc *parser.DocBlock) string {

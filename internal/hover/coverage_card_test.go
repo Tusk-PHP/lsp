@@ -78,8 +78,16 @@ func coverageCard(t *testing.T, report string, sourceAge time.Duration, word str
 
 func TestHoverShowsMethodCoverage(t *testing.T) {
 	val := coverageCard(t, coverageCardReport, -time.Hour, "handle")
-	if !strings.Contains(val, "Coverage: 🟡 `█████░░░░░` 50% · 1/2 lines · CRAP 4.5\n") {
-		t.Fatalf("expected a coverage line, got:\n%s", val)
+	if !strings.HasSuffix(val, "\n---\n**Coverage** — 50% · 1 of 2 lines · CRAP `4.5`\n") {
+		t.Fatalf("expected coverage as the card's footer, got:\n%s", val)
+	}
+}
+
+func TestHoverCoverageFooterOmitsAMissingCRAP(t *testing.T) {
+	report := strings.Replace(coverageCardReport, ` crap="4.5"`, "", 1)
+	val := coverageCard(t, report, -time.Hour, "handle")
+	if !strings.HasSuffix(val, "**Coverage** — 50% · 1 of 2 lines\n") {
+		t.Fatalf("expected a footer without CRAP, got:\n%s", val)
 	}
 }
 
@@ -121,22 +129,20 @@ func TestHoverOmitsCoverageOfADocumentThatIsNotAFile(t *testing.T) {
 	t.Fatal("no declaration of handle")
 }
 
-func TestCoverageBar(t *testing.T) {
+func TestCoveragePercent(t *testing.T) {
 	cases := []struct {
-		covered, total int
-		want           string
+		covered, total, want int
 	}{
-		{0, 9, "🔴 `░░░░░░░░░░` 0%"},
-		{2, 9, "🔴 `██░░░░░░░░` 22%"},
-		{1, 1000, "🔴 `█░░░░░░░░░` 1%"},
-		{1, 2, "🟡 `█████░░░░░` 50%"},
-		{9, 10, "🟢 `█████████░` 90%"},
-		{999, 1000, "🟢 `█████████░` 99%"},
-		{3, 3, "🟢 `██████████` 100%"},
+		{0, 9, 0},
+		{2, 9, 22},
+		{1, 1000, 1},
+		{1, 2, 50},
+		{999, 1000, 99},
+		{3, 3, 100},
 	}
 	for _, c := range cases {
-		if got := coverageBar(c.covered, c.total); got != c.want {
-			t.Errorf("coverageBar(%d, %d) = %q, want %q", c.covered, c.total, got, c.want)
+		if got := coveragePercent(c.covered, c.total); got != c.want {
+			t.Errorf("coveragePercent(%d, %d) = %d, want %d", c.covered, c.total, got, c.want)
 		}
 	}
 }

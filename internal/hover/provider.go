@@ -396,16 +396,13 @@ func (p *Provider) formatHover(sym *symbols.Symbol) string {
 	// === 5. Extended docblock details ===
 	sb.WriteString(p.formatDocBlockDetails(doc))
 
-	// === 6. Test coverage ===
-	sb.WriteString(p.formatCoverage(sym))
-
-	// === 7. Container binding ===
+	// === 6. Container binding ===
 	switch sym.Kind {
 	case symbols.KindInterface, symbols.KindClass:
 		p.appendContainerBinding(&sb, sym.FQN)
 	}
 
-	// === 8. PHP Manual link ===
+	// === 7. PHP Manual link ===
 	// Owner is the *declaring* class — that's how php.net documents methods,
 	// properties, and class constants. Inherited members link to the parent
 	// (e.g. ReflectionMethod::getParameters → reflectionfunctionabstract.*).
@@ -420,6 +417,9 @@ func (p *Provider) formatHover(sym *symbols.Symbol) string {
 	if url := symbols.PHPManualURL(sym, manualOwner, locale); url != "" {
 		sb.WriteString(fmt.Sprintf("\n[PHP Manual](%s)\n", url))
 	}
+
+	// === 8. Test coverage, a footer apart from the documentation ===
+	sb.WriteString(p.formatCoverage(sym))
 
 	return sb.String()
 }
