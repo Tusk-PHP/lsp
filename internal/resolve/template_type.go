@@ -12,7 +12,8 @@ import (
 // their default, else their bound, as PHPStan reads a generic class written
 // without arguments: ProductCollection, declared `@template TElement of
 // ProductEntity = ProductEntity`, passes ProductEntity up to its parent.
-// A template with neither stays unbound.
+// A template with neither stays unbound. subst is zipTemplates' map for
+// tmpls, never nil when there are templates to bind.
 func (r *Resolver) withDefaults(subst map[string]ResolvedType, tmpls []symbols.TemplateParam, owner string) map[string]ResolvedType {
 	for _, t := range tmpls {
 		fallback := cmp.Or(t.Default, t.Bound)
@@ -21,9 +22,6 @@ func (r *Resolver) withDefaults(subst map[string]ResolvedType, tmpls []symbols.T
 		}
 		if _, ok := subst[t.Name]; ok {
 			continue
-		}
-		if subst == nil {
-			subst = make(map[string]ResolvedType, len(tmpls))
 		}
 		subst[t.Name] = r.applyEnv(r.parseType(fallback), typeEnv{subst: subst, owner: owner})
 	}
@@ -38,10 +36,8 @@ func (r *Resolver) templateTypeOf(t ResolvedType, env typeEnv) ResolvedType {
 		return t
 	}
 	class := t.Params[1].FQN
+	// PHPStan takes the name as a string literal only.
 	name := strings.Trim(t.Params[2].Literal, `'"`)
-	if name == "" {
-		name = t.Params[2].FQN
-	}
 	tmpls := r.templatesOf(class)
 	at := slices.IndexFunc(tmpls, func(p symbols.TemplateParam) bool { return p.Name == name })
 	if at < 0 {

@@ -165,10 +165,9 @@ func (r *reader) value(p *parsedFile, e ast.Expr, self string, class bool) strin
 		}
 		return ""
 	}
+	// A constant's name has no $, so it names no property; a method by the
+	// same name has no value.
 	for _, member := range r.index.ClassMembersNamed(owner, name) {
-		if member.Kind != symbols.KindConstant {
-			continue
-		}
 		if s, ok := parser.StringLiteral(member.Value()); ok {
 			if class {
 				return trimLeadingSlash(s)

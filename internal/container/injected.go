@@ -88,11 +88,7 @@ func autowiredService(property *symbols.Symbol) string {
 // constructor parameter of property's class named like property, by name or
 // by position.
 func (ca *ContainerAnalyzer) configuredArgument(property *symbols.Symbol) string {
-	injections := ca.view.Load().injections
-	if len(injections) == 0 || property.ParentFQN == "" {
-		return ""
-	}
-	args, ok := injections[property.ParentFQN]
+	args, ok := ca.view.Load().injections[property.ParentFQN]
 	if !ok {
 		return ""
 	}
@@ -101,15 +97,11 @@ func (ca *ContainerAnalyzer) configuredArgument(property *symbols.Symbol) string
 		return id
 	}
 	for _, ctor := range ca.index.ClassMembersNamed(property.ParentFQN, "__construct") {
-		if ctor.Kind != symbols.KindMethod {
-			continue
-		}
 		for i, param := range ctor.Params {
 			if strings.TrimPrefix(param.Name, "$") == name {
 				return args[strconv.Itoa(i)]
 			}
 		}
-		return ""
 	}
 	return ""
 }
@@ -184,7 +176,7 @@ func (c configCalls) phpArguments() map[uint32]map[string]string {
 		if token.EqualFold(call.method, "arg") {
 			if len(call.args) == 2 {
 				id, _ := c.serviceReference(call.args[1].Value)
-				record(set, c.argumentKey(call.args[0].Value, -1), id)
+				record(set, c.argumentKey(call.args[0].Value, 0), id)
 			}
 			continue
 		}
@@ -205,7 +197,7 @@ func (c configCalls) phpArguments() map[uint32]map[string]string {
 
 // setBelow finds the set() call a chain of configurator calls starts from.
 func (c configCalls) setBelow(e ast.Expr) (uint32, bool) {
-	for range 32 {
+	for {
 		call, ok := e.(*ast.MethodCall)
 		if !ok {
 			return 0, false
@@ -222,16 +214,12 @@ func (c configCalls) setBelow(e ast.Expr) (uint32, bool) {
 		}
 		e = call.Object
 	}
-	return 0, false
 }
 
 // argumentKey is the key of a constructor argument: its $name, or its
 // position, given when the argument has no key.
 func (c configCalls) argumentKey(key ast.Expr, position int) string {
 	if key == nil {
-		if position < 0 {
-			return ""
-		}
 		return strconv.Itoa(position)
 	}
 	if s, ok := ast.StringValue(key, c.src); ok && strings.HasPrefix(s, "$") {

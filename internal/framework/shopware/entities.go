@@ -78,9 +78,6 @@ func NewEntities() *Entities {
 // classes below EntityDefinition and the classes with #[Entity].
 func DiscoverEntities(index *symbols.Index) *Entities {
 	out := NewEntities()
-	if index == nil {
-		return out
-	}
 	byURI := make(map[string][]*symbols.Symbol)
 	for _, sym := range index.GetDescendants(EntityDefinitionClass) {
 		if sym.Kind == symbols.KindClass && !sym.IsAbstract() {
@@ -119,9 +116,6 @@ func DiscoverEntities(index *symbols.Index) *Entities {
 
 // ReplaceWith makes e hold the entities other holds.
 func (e *Entities) ReplaceWith(other *Entities) {
-	if e == nil || other == nil {
-		return
-	}
 	other.mu.RLock()
 	byURI, byName := other.byURI, other.byName
 	other.mu.RUnlock()
@@ -133,9 +127,6 @@ func (e *Entities) ReplaceWith(other *Entities) {
 // UpdateFile reads the entities uri defines again after it was re-indexed,
 // or forgets them when it was removed. Its work grows with the file only.
 func (e *Entities) UpdateFile(index *symbols.Index, uri string) {
-	if e == nil || index == nil {
-		return
-	}
 	var classes []*symbols.Symbol
 	for _, sym := range index.GetFileSymbols(uri) {
 		if sym.Kind != symbols.KindClass {
@@ -173,9 +164,6 @@ func (e *Entities) UpdateFile(index *symbols.Index, uri string) {
 
 // Lookup returns the entity named name.
 func (e *Entities) Lookup(name string) (Entity, bool) {
-	if e == nil {
-		return Entity{}, false
-	}
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	entity, ok := e.byName[name]
@@ -184,9 +172,6 @@ func (e *Entities) Lookup(name string) (Entity, bool) {
 
 // All returns every entity, sorted by name.
 func (e *Entities) All() []Entity {
-	if e == nil {
-		return nil
-	}
 	e.mu.RLock()
 	out := make([]Entity, 0, len(e.byName))
 	for _, entity := range e.byName {
