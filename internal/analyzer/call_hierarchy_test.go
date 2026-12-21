@@ -19,6 +19,8 @@ class Mailer implements Notifier {
 }
 class Logger { public function info(string $m): void {} }
 function helper(): void {}
+/** @deprecated */
+function old(): void { helper(); }
 `
 	use := `<?php
 namespace App;
@@ -80,7 +82,7 @@ $action = [Mailer::class, 'send'];
 	}
 
 	helper := prepare(service, "file:///service.php", "helper(): void")
-	if got := incoming(helper); !slices.Equal(got, []string{"send×|", "use.php×|"}) {
+	if got := incoming(helper); !slices.Equal(got, []string{"old×|", "send×|", "use.php×|"}) {
 		t.Errorf("incoming calls of helper: %v (top-level code is the file)", got)
 	}
 
@@ -103,6 +105,30 @@ $action = [Mailer::class, 'send'];
 
 	if got := a.PrepareCallHierarchy("file:///use.php", use, at(use, "Notifier $n")); got != nil {
 		t.Errorf("a type hint is not a call: %+v", got)
+	}
+	if old := prepare(service, "file:///service.php", "old()"); !slices.Equal(old.Tags, []protocol.SymbolTag{protocol.SymbolTagDeprecated}) {
+		t.Errorf("a deprecated function is tagged: %+v", old)
+	}
+	// An open document's text wins over the indexed one.
+	edited := strings.Replace(service, "helper(); strlen", "strlen", 1)
+	reader := func(uri string) string {
+		if uri == "file:///service.php" {
+			return edited
+		}
+		return ""
+	}
+	var to []string
+	for _, call := range a.OutgoingCalls(send, reader) {
+		to = append(to, call.To.Name)
+	}
+	if !slices.Equal(to, []string{"info"}) {
+		t.Errorf("outgoing calls read from the open document: %v", to)
+	}
+	if got := a.PrepareCallHierarchy("file:///use.php", use, at(use, "$mailer = new")); got != nil {
+		t.Errorf("a variable is not callable: %+v", got)
+	}
+	if got := a.OutgoingCalls(protocol.CallHierarchyItem{Data: protocol.TypeHierarchyData{FQN: `App\Mailer`}}, nil); got != nil {
+		t.Errorf("a class has no outgoing calls: %+v", got)
 	}
 	if got, _ := a.IncomingCalls(context.Background(), protocol.CallHierarchyItem{}, nil); got != nil {
 		t.Errorf("an item without data has no calls: %+v", got)
