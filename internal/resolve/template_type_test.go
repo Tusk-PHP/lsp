@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -120,5 +121,59 @@ class Pong extends Base {}
 		if got != `Cyc\Item` {
 			t.Errorf("%s: $x = %q, want the bound Cyc\\Item", class, got)
 		}
+	}
+}
+
+// What template-type<> gives when it can't be worked out.
+func TestTemplateTypeEdges(t *testing.T) {
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///lib.php", templateTypeFixture+`
+/** @template TValue */
+class Box {
+    /** @return TValue */
+    public function get() {}
+}
+/** @extends Box<int> */
+class IntBox extends Box {}
+
+/**
+ * @template TCollection
+ * @phpstan-type TOne template-type<TCollection>
+ * @phpstan-type TBare template-type<TCollection, EntityCollection, TElement>
+ * @phpstan-type TMissing template-type<TCollection, EntityCollection, 'TNope'>
+ * @phpstan-type TUnbound template-type<TCollection, Box, 'TValue'>
+ */
+class Edges {
+    /** @return TOne */
+    public function one() {}
+    /** @return TBare */
+    public function bare() {}
+    /** @return TMissing */
+    public function missing() {}
+    /** @return TUnbound */
+    public function unbound() {}
+}
+`)
+	e := NewEngine(idx)
+	tests := []struct{ param, call, want string }{
+		{`Edges<IntBox>`, `unbound`, `int`},
+		// Nothing to work it out from: the operator as written. PHPStan
+		// takes the template's name quoted only, and TValue has no bound.
+		{`Edges<ProductCollection>`, `bare`, `template-type<Lib\ProductCollection, Lib\EntityCollection, Lib\TElement>`},
+		{`Edges<ProductCollection>`, `missing`, `template-type<Lib\ProductCollection, Lib\EntityCollection, 'TNope'>`},
+		{`Edges`, `unbound`, `template-type<mixed, Lib\Box, 'TValue'>`},
+	}
+	for _, tt := range tests {
+		src := "<?php\nnamespace Lib;\n/** @param " + tt.param + " $p */\nfunction f($p) {\n$x = $p->" + tt.call + "();\n$x;\n}\n"
+		got := e.Resolver().ResolveVariableTypeTyped("$x", SplitLines(src), textpos.Position{Line: 5, Character: 1}, parser.ParseFile(src, token.Latest)).FullString()
+		if got != tt.want {
+			t.Errorf("%s->%s(): %q, want %q", tt.param, tt.call, got, tt.want)
+		}
+	}
+	// One argument is not template-type<> as PHPStan defines it.
+	src := "<?php\nnamespace Lib;\n/** @param Edges<ProductCollection> $p */\nfunction f($p) {\n$x = $p->one();\n$x;\n}\n"
+	got := e.Resolver().ResolveVariableTypeTyped("$x", SplitLines(src), textpos.Position{Line: 5, Character: 1}, parser.ParseFile(src, token.Latest))
+	if strings.Contains(got.FullString(), "Entity") {
+		t.Errorf("template-type<> with one argument gave %q", got.FullString())
 	}
 }
