@@ -78,30 +78,54 @@ func absoluteTokens(data []uint32) []absToken {
 func TestSemanticTokensRangeMatchesTheFullResultInTheRange(t *testing.T) {
 	t.Parallel()
 	source := semanticTokensSample()
+	for first := 0; first < len(ast.NewLines(source)); first++ {
+		for _, height := range []int{1, 4, 11} {
+			checkRangeMatchesFull(t, source, first, first+height)
+		}
+	}
+}
+
+// A file longer than the lexing lookahead past the range: the range is lexed
+// only up to a line after the lookahead, unless a comment or string still
+// open there makes it lex the whole file.
+func TestSemanticTokensRangeInALongFile(t *testing.T) {
+	t.Parallel()
+	filler := strings.Repeat("$a = 'x'; // filler line of code\n", 200)
+	for name, source := range map[string]string{
+		"code after the lookahead":            "<?php\nfunction top() {}\n" + filler + "class Bottom {}\n",
+		"a comment open across the lookahead": "<?php\nfunction top() {}\n/*\n" + filler + "*/\nclass Bottom {}\n",
+		"the lookahead reaches the last line": "<?php\nfunction top() {}\n" + filler[:len(filler)/2] + "class Bottom {}",
+	} {
+		t.Run(name, func(t *testing.T) {
+			checkRangeMatchesFull(t, source, 0, 3)
+			checkRangeMatchesFull(t, source, 1, 2)
+		})
+	}
+}
+
+// checkRangeMatchesFull checks that the range from line first to line last
+// gets the tokens of the whole file's result that overlap it, in both encodings.
+func checkRangeMatchesFull(t *testing.T, source string, first, last int) {
+	t.Helper()
 	tree := parser.ParseTree(source, token.Latest)
 	lines := ast.NewLines(source)
 	for _, enc := range []document.Encoding{document.UTF8, document.UTF16} {
 		cols := document.NewColumns(source, enc)
 		full := absoluteTokens(buildSemanticTokens(source, tree, cols))
-		for first := 0; first < len(lines); first++ {
-			for _, height := range []int{1, 4, 11} {
-				last := first + height
-				r := protocol.Range{Start: protocol.Position{Line: first}, End: protocol.Position{Line: last}}
-				span := ast.Span{Start: clientOffset(source, lines, cols, r.Start), End: clientOffset(source, lines, cols, r.End)}
-				got := absoluteTokens(buildSemanticTokensIn(source, lines, tree, cols, span))
-				var want []absToken
-				for _, tok := range full {
-					// Tokens that overlap the range, a doc comment that starts above it included.
-					start := lines[tok.line] + uint32(cols.FromClient(int(tok.line), int(tok.char)))
-					end := lines[tok.line] + uint32(cols.FromClient(int(tok.line), int(tok.char+tok.length)))
-					if start < span.End && end > span.Start {
-						want = append(want, tok)
-					}
-				}
-				if !slices.Equal(got, want) {
-					t.Fatalf("%v lines %d-%d:\n got %v\nwant %v", enc, first, last, got, want)
-				}
+		r := protocol.Range{Start: protocol.Position{Line: first}, End: protocol.Position{Line: last}}
+		span := ast.Span{Start: clientOffset(source, lines, cols, r.Start), End: clientOffset(source, lines, cols, r.End)}
+		got := absoluteTokens(buildSemanticTokensIn(source, lines, tree, cols, span))
+		var want []absToken
+		for _, tok := range full {
+			// Tokens that overlap the range, a doc comment that starts above it included.
+			start := lines[tok.line] + uint32(cols.FromClient(int(tok.line), int(tok.char)))
+			end := lines[tok.line] + uint32(cols.FromClient(int(tok.line), int(tok.char+tok.length)))
+			if start < span.End && end > span.Start {
+				want = append(want, tok)
 			}
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("%v lines %d-%d:\n got %v\nwant %v", enc, first, last, got, want)
 		}
 	}
 }
@@ -125,6 +149,19 @@ func semanticRequest(t *testing.T, h *lspHarness, method string, params map[stri
 		t.Fatalf("%s: result %s: %v", method, raw, err)
 	}
 	return result
+}
+
+func TestSemanticTokensRangeAndDeltaRejectInvalidParams(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	defer h.close()
+	h.readResponse(h.send("initialize", initParams()))
+	for _, method := range []string{"textDocument/semanticTokens/range", "textDocument/semanticTokens/full/delta"} {
+		resp := h.readResponse(h.send(method, "not an object"))
+		if errObj, _ := resp["error"].(map[string]interface{}); errObj == nil || errObj["code"] != float64(-32602) {
+			t.Errorf("%s with invalid params: %v", method, resp)
+		}
+	}
 }
 
 func TestHandleSemanticTokensRange(t *testing.T) {
