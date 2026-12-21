@@ -50,3 +50,26 @@ class Consumer {}
 		t.Fatalf("unexpected imported alias name %q", imported.Import.ImportedAs)
 	}
 }
+
+// An alias keeps the class's templates and hyphenated keywords as written:
+// only class names are qualified.
+func TestTypeAliasKeepsTemplatesAndKeywords(t *testing.T) {
+	idx := NewIndex()
+	idx.IndexFile("file:///result.php", `<?php
+namespace App;
+
+/**
+ * @template TCollection of Collection
+ * @phpstan-type TItem template-type<TCollection, Collection, 'TItem'>
+ * @phpstan-type Names non-empty-list<class-string<Collection>>
+ */
+class Result {}
+`)
+	aliases := idx.Lookup(`App\Result`).TypeAliases()
+	if got := aliases["TItem"].Type; got != `template-type<TCollection, App\Collection, 'TItem'>` {
+		t.Errorf("TItem = %q", got)
+	}
+	if got := aliases["Names"].Type; got != `non-empty-list<class-string<App\Collection>>` {
+		t.Errorf("Names = %q", got)
+	}
+}

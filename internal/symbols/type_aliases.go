@@ -10,6 +10,17 @@ func indexTypeAliases(owner *Symbol, doc *parser.DocBlock, resolve func(string) 
 	if owner == nil {
 		return
 	}
+	// The class's templates stay names: an alias may stand for a type made
+	// from them, as template-type<TCollection, …> does.
+	if templates := templateNames(templateParams(doc, resolve)); templates != nil {
+		outer := resolve
+		resolve = func(name string) string {
+			if templates[name] {
+				return name
+			}
+			return outer(name)
+		}
+	}
 
 	for _, tag := range []string{"phpstan-type", "psalm-type"} {
 		for _, value := range doc.Tags[tag] {
@@ -136,7 +147,7 @@ func resolveDocAliasType(raw string, resolve func(string) string) string {
 			out.WriteByte(ch)
 			continue
 		}
-		if isAliasTokenChar(ch) {
+		if isAliasTokenChar(ch) || ch == '-' && tokenStart >= 0 {
 			if tokenStart < 0 {
 				tokenStart = i
 			}
@@ -168,7 +179,7 @@ func resolveAliasToken(token string, resolve func(string) string) string {
 	if token == "" {
 		return ""
 	}
-	if IsPHPBuiltinType(token) || token == "self" || token == "static" || token == "$this" {
+	if isPseudoTypeName(token) || token == "self" || token == "static" || token == "$this" {
 		return token
 	}
 	if strings.HasPrefix(token, "$") {
