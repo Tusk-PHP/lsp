@@ -1,6 +1,7 @@
 package container
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	"github.com/Tusk-PHP/lsp/internal/framework/wordpress"
 	"github.com/Tusk-PHP/parser/token"
 	"slices"
@@ -95,6 +96,9 @@ func bindingType(binding *ServiceBinding) resolve.ResolvedType {
 	return rt
 }
 
+// ResolvingArgs gives the arguments of a call that resolves a service from
+// the container: app() and resolve(), get() and make() on what may be the
+// container, and Drupal's \Drupal::service().
 func ResolvingArgs(src string, call ast.Expr) *ast.ArgList {
 	switch n := call.(type) {
 	case *ast.Call:
@@ -103,6 +107,10 @@ func ResolvingArgs(src string, call ast.Expr) *ast.ArgList {
 		}
 	case *ast.MethodCall:
 		if slices.Contains(ResolvingMethods, ast.MethodName(src, n)) {
+			return n.Args
+		}
+	case *ast.StaticCall:
+		if drupal.IsServiceCall(src, n) {
 			return n.Args
 		}
 	}

@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 
 	"github.com/Tusk-PHP/lsp/internal/config"
+	frameworkdrupal "github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	frameworkmagento "github.com/Tusk-PHP/lsp/internal/framework/magento"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -42,6 +43,11 @@ const (
 	phaseSymfonyPackages
 	phaseSymfonyAttributeAlias
 	phaseSymfonyClass
+	// phaseDrupalServices is core's and an extension's *.services.yml, and
+	// phaseDrupalHook the hook classes Drupal registers without YAML
+	// (drupal_services.go).
+	phaseDrupalServices
+	phaseDrupalHook
 )
 
 type contribution interface {
@@ -90,18 +96,17 @@ func (ca *ContainerAnalyzer) isDotenvFile(path string) bool {
 // app's bundles bring hundreds of service files, so they're parsed on one
 // worker per CPU.
 func (ca *ContainerAnalyzer) readAll(seq uint64) map[string]source {
-	type file struct {
-		path  string
-		phase sourcePhase
+	var files []sourceFile
+	if ca.isDrupal() {
+		files = ca.drupalFiles()
 	}
-	var files []file
 	for _, dir := range ca.sourceDirs() {
 		filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return nil
 			}
 			if phase, ok := ca.phaseOf(path); ok {
-				files = append(files, file{path, phase})
+				files = append(files, sourceFile{path, phase})
 			}
 			return nil
 		})
@@ -128,6 +133,13 @@ func (ca *ContainerAnalyzer) readAll(seq uint64) map[string]source {
 		}
 	}
 	return found
+}
+
+// sourceFile is a file the bindings are read from, and the phase it's read
+// at.
+type sourceFile struct {
+	path  string
+	phase sourcePhase
 }
 
 func (ca *ContainerAnalyzer) storeAll(seq uint64, env string, found map[string]source) {
@@ -181,6 +193,12 @@ func (ca *ContainerAnalyzer) Update(paths ...string) error {
 		}
 		path = ca.resourceConfigurationOf(path)
 		phase, ok := ca.phaseOf(path)
+		if !ok && ca.isDrupal() && ca.isSource(path) {
+			// A file read before is gone, or no longer one the bindings
+			// come from (its extension's .info.yml went): drop it.
+			changed[path] = source{seq: seq}
+			continue
+		}
 		if !ok {
 			continue
 		}
@@ -203,6 +221,14 @@ func (ca *ContainerAnalyzer) Update(paths ...string) error {
 		errs = append(errs, ca.Analyze())
 	}
 	return errors.Join(errs...)
+}
+
+// isSource reports whether the bindings are read from path now.
+func (ca *ContainerAnalyzer) isSource(path string) bool {
+	ca.sourcesMu.Lock()
+	defer ca.sourcesMu.Unlock()
+	_, ok := ca.sources[path]
+	return ok
 }
 
 func (ca *ContainerAnalyzer) read(seq uint64, path string, phase sourcePhase) (source, error) {
@@ -245,9 +271,12 @@ func (ca *ContainerAnalyzer) setEnvironment(seq uint64, env string) {
 
 // WatchGlobs returns the file watcher globs for sources the editor's PHP
 // globs don't cover: a Symfony project's services YAML files and the dotenv
-// files its environment is read from, and a Magento project's di.xml, layout
-// XML and module declarations.
+// files its environment is read from, a Magento project's di.xml, layout
+// XML and module declarations, and a Drupal site's services files.
 func (ca *ContainerAnalyzer) WatchGlobs() []string {
+	if ca.isDrupal() {
+		return frameworkdrupal.ServicesWatchGlobs()
+	}
 	if ca.framework == "magento" {
 		return append([]string{"**/etc/di.xml", "**/etc/*/di.xml"}, frameworkmagento.LayoutWatchGlobs()...)
 	}
@@ -364,6 +393,8 @@ func (ca *ContainerAnalyzer) parseSymfonyServices(path, content string, phase so
 func (ca *ContainerAnalyzer) phaseOf(path string) (sourcePhase, bool) {
 	php := filepath.Ext(path) == ".php"
 	switch config.FeatureFramework(ca.framework) {
+	case "drupal":
+		return drupalPhaseOf(path)
 	case "laravel":
 		if php && within(ca.laravelProvidersDir(), path) {
 			return phaseLaravelProvider, true
@@ -443,6 +474,10 @@ func (ca *ContainerAnalyzer) parseParts(phase sourcePhase, path, content string)
 		return parts
 	case phaseSymfonyServicesPHP:
 		return ca.parseSymfonyPHPConfigFile(path, content)
+	case phaseDrupalServices:
+		return parseDrupalServices(path, content)
+	case phaseDrupalHook:
+		return ca.parseDrupalHooks(path, content)
 	default:
 		return ca.parseSymfonyClasses(path, content)
 	}
