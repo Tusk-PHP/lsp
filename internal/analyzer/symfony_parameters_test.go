@@ -76,3 +76,52 @@ class Mailer extends \Symfony\Bundle\FrameworkBundle\Controller\AbstractControll
 		t.Errorf("an undefined parameter went to %+v", loc)
 	}
 }
+
+func TestFindYAMLDefinition(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, content string) string {
+		path := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return symbols.PathToURI(path)
+	}
+	envURI := write(".env", "MAILER_DSN=smtp://localhost\n")
+	src := "parameters:\n    app.admin_email: admin@example.com\nservices:\n    App\\Mailer:\n        arguments: ['%app.admin_email%', '%env(resolve:MAILER_DSN)%', '%kernel.project_dir%']\n"
+	servicesURI := write("config/services.yaml", src)
+	idx := symbols.NewIndex()
+	analyze := func(framework string) *Analyzer {
+		ca := container.NewContainerAnalyzer(idx, root, framework)
+		if err := ca.Analyze(); err != nil {
+			t.Fatal(err)
+		}
+		a := NewAnalyzer(idx, ca)
+		a.SetEnvKeys(frameworklaravel.NewEnvKeys(root))
+		return a
+	}
+	at := func(anchor string) protocol.Position {
+		i := strings.Index(src, anchor) + 2
+		return protocol.Position{Line: strings.Count(src[:i], "\n"), Character: i - strings.LastIndex(src[:i], "\n") - 1}
+	}
+	a := analyze("symfony")
+	if loc := a.FindYAMLDefinition(servicesURI, src, at("app.admin_email%")); loc == nil || loc.URI != servicesURI || loc.Range.Start.Line != 1 {
+		t.Errorf("parameter: got %+v", loc)
+	}
+	if loc := a.FindYAMLDefinition(servicesURI, src, at("MAILER_DSN)")); loc == nil || loc.URI != envURI {
+		t.Errorf("env key: got %+v", loc)
+	}
+	for _, none := range []string{"kernel.project_dir", "arguments"} {
+		if loc := a.FindYAMLDefinition(servicesURI, src, at(none)); loc != nil {
+			t.Errorf("%s: got %+v", none, loc)
+		}
+	}
+	if loc := a.FindYAMLDefinition(symbols.PathToURI(filepath.Join(root, "ci.yaml")), src, at("app.admin_email%")); loc != nil {
+		t.Errorf("a YAML file outside config/: got %+v", loc)
+	}
+	if loc := analyze("laravel").FindYAMLDefinition(servicesURI, src, at("app.admin_email%")); loc != nil {
+		t.Errorf("outside Symfony: got %+v", loc)
+	}
+}

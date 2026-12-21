@@ -337,6 +337,19 @@ func (a *Analyzer) symfonyTemplateDefinition(r *resolve.Resolver, arg ast.CallAr
 	return nil
 }
 
+// FindYAMLDefinition answers go-to-definition in a YAML document: the
+// container parameter or env key a Symfony config file references in `%…%`.
+func (a *Analyzer) FindYAMLDefinition(uri, source string, pos protocol.Position) *protocol.Location {
+	if config.FeatureFramework(a.framework) != "symfony" || !frameworksymfony.IsConfigYAML(uri) {
+		return nil
+	}
+	ctx, ok := frameworksymfony.YAMLParameterIn(source, pos)
+	if !ok {
+		return nil
+	}
+	return a.parameterLocation(ctx)
+}
+
 // symfonyParameterDefinition is where the container parameter or env key a
 // parameter argument names is defined, or nil.
 func (a *Analyzer) symfonyParameterDefinition(r *resolve.Resolver, arg ast.CallArg, file *parser.FileNode) *protocol.Location {
@@ -344,7 +357,16 @@ func (a *Analyzer) symfonyParameterDefinition(r *resolve.Resolver, arg ast.CallA
 		return nil
 	}
 	ctx, ok := frameworksymfony.ParameterArg(a.index, arg, func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) })
-	if !ok || ctx.Name == "" {
+	if !ok {
+		return nil
+	}
+	return a.parameterLocation(ctx)
+}
+
+// parameterLocation is where the container parameter or env key ctx names
+// is defined, or nil.
+func (a *Analyzer) parameterLocation(ctx *frameworksymfony.ParameterContext) *protocol.Location {
+	if ctx.Name == "" {
 		return nil
 	}
 	if ctx.Kind == frameworksymfony.ParameterEnv {

@@ -219,13 +219,15 @@ func (s *Server) getDocument(uri string) string {
 	return source
 }
 
-// republishOpenDocuments re-runs diagnostics for every open document.
+// republishOpenDocuments re-runs diagnostics for every open PHP document.
 // Called after async workspace + composer indexing settles so any findings
 // that depended on a populated index (or were soft-moded during warm-up)
 // produce their authoritative result.
 func (s *Server) republishOpenDocuments() {
 	for _, doc := range s.docs.All() {
-		s.publishDiagnostics(doc)
+		if s.isPHPDocument(doc.URI) {
+			s.publishDiagnostics(doc)
+		}
 	}
 }
 

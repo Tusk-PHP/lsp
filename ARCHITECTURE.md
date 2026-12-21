@@ -190,6 +190,8 @@ The last row is behind the experimental `tuskCoverage` capability, for editors t
 
 Blade views (`.blade.php`) are compiled to virtual PHP (`framework/laravel/blade`) with a map back to the template. Hover, completion, definition, references and diagnostics run on that PHP and are mapped back; Blade's own directives, components and view names are answered by `lsp/blade_features.go`. Blade files are not added to the symbol index.
 
+YAML documents (`.yaml`, `.yml`) are opened and kept current but never indexed or checked as PHP. `lsp/yaml.go` routes every request on one before the PHP handlers: completion and definition go to the providers' YAML entry points (`GetYAMLCompletions`, `FindYAMLDefinition`), which answer for Symfony config files (`%parameter%` and `%env(…)%` references, read by `framework/symfony`), and every other request gets an empty result.
+
 ## The MCP server
 
 `mcpserver` serves tools for AI agents over stdio: symbol lookup and explanation, references, diagnostics, project summary, container bindings, coverage, Laravel and Symfony routes, Laravel model schemas, and the database schema (`db_*`). It builds the workspace with `workspace.Build` and wires its own providers. See [docs/ai-agents.md](docs/ai-agents.md).

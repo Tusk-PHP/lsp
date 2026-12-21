@@ -83,3 +83,49 @@ class Controller extends \Symfony\Bundle\FrameworkBundle\Controller\AbstractCont
 		t.Errorf("env reference: got %s", got)
 	}
 }
+
+func TestGetYAMLCompletions(t *testing.T) {
+	root := t.TempDir()
+	src := "parameters:\n    app.port: 8080\nservices:\n    App\\Server:\n        arguments: ['%app.', '%env(int:PO']\n"
+	for rel, content := range map[string]string{".env": "PORT=80\n", "config/services.yaml": src} {
+		path := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	uri := symbols.PathToURI(filepath.Join(root, "config/services.yaml"))
+	idx := symbols.NewIndex()
+	complete := func(framework, uri, anchor string) string {
+		ca := container.NewContainerAnalyzer(idx, root, framework)
+		if err := ca.Analyze(); err != nil {
+			t.Fatal(err)
+		}
+		p := NewProvider(idx, ca, framework)
+		p.SetEnvKeys(frameworklaravel.NewEnvKeys(root))
+		i := strings.Index(src, anchor) + len(anchor)
+		pos := protocol.Position{Line: strings.Count(src[:i], "\n"), Character: i - strings.LastIndex(src[:i], "\n") - 1}
+		var out []string
+		for _, it := range p.GetYAMLCompletions(uri, src, pos) {
+			out = append(out, it.Label+"="+it.TextEdit.NewText)
+		}
+		return strings.Join(out, " ")
+	}
+	if got := complete("symfony", uri, "'%app."); got != "app.port=app.port%" {
+		t.Errorf("parameter: got %s", got)
+	}
+	if got := complete("symfony", uri, "int:PO"); got != "PORT=PORT)%" {
+		t.Errorf("env key: got %s", got)
+	}
+	if got := complete("symfony", uri, "argu"); got != "" {
+		t.Errorf("outside a reference: got %s", got)
+	}
+	if got := complete("symfony", symbols.PathToURI(filepath.Join(root, "ci.yaml")), "'%app."); got != "" {
+		t.Errorf("a YAML file outside config/: got %s", got)
+	}
+	if got := complete("laravel", uri, "'%app."); got != "" {
+		t.Errorf("outside Symfony: got %s", got)
+	}
+}

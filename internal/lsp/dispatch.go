@@ -23,6 +23,9 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 	if msg.Method != "textDocument/didChange" {
 		s.indexHeldBack()
 	}
+	if s.documentRequest(msg) {
+		return
+	}
 	switch msg.Method {
 	case "$/cancelRequest":
 		s.handleCancelRequest(msg)

@@ -87,3 +87,11 @@ func IsIDEHelperFile(path string) bool {
 	base := filepath.Base(path)
 	return base == "_ide_helper_models.php" || base == "_ide_helper.php"
 }
+
+// IsYAML reports whether a path or URI is a YAML file (.yaml or .yml). It is
+// never indexed or checked as PHP; frameworks answer some requests on it.
+func IsYAML(path string) bool {
+	return hasExtension(path, yamlExtensions)
+}
+
+var yamlExtensions = []string{".yaml", ".yml"}
