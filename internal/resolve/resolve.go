@@ -610,7 +610,7 @@ func (r *Resolver) resolveVariableTypeTypedBase(varName string, lines []string, 
 		if bound := r.closureThisAt(lines, pos, file); !bound.IsEmpty() {
 			return bound
 		}
-		return ResolvedType{FQN: FindEnclosingClass(file, pos)}
+		return r.thisType(lines, pos, file)
 	}
 
 	if vs.severalValues() {
@@ -710,7 +710,7 @@ func (r *Resolver) resolveVariableTypePlain(varName string, lines []string, pos 
 
 	// Special case: $this
 	if varName == "$this" {
-		return FindEnclosingClass(file, pos)
+		return r.thisType(lines, pos, file).FQN
 	}
 
 	if vs.severalValues() {
@@ -779,6 +779,22 @@ func (r *Resolver) resolveVariableTypePlain(varName string, lines []string, pos 
 		return rt.String()
 	}
 	return ""
+}
+
+// thisType is the class `$this` is at pos: the class around it or, in a
+// template's own code outside any class, the type a `/** @var Type $this */`
+// before the read declares, as PhpStorm reads a template's (a Blade view's
+// header declares it for a Livewire component's view).
+func (r *Resolver) thisType(lines []string, pos textpos.Position, file *parser.FileNode) ResolvedType {
+	if class := FindEnclosingClass(file, pos); class != "" {
+		return ResolvedType{FQN: class}
+	}
+	t := r.syntaxTree(lines, file)
+	declared := r.inlineVarDoc("$this", t, 0, t.offset(pos), false)
+	if declared == "" {
+		return ResolvedType{}
+	}
+	return r.declaredVarType(declared, pos, file)
 }
 
 // ClassKeywordFQN resolves self, static and parent (any letter case) to the

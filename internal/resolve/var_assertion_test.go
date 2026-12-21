@@ -239,3 +239,36 @@ func TestTemplateVarDocCommentNameFirst(t *testing.T) {
 		t.Errorf("$note = %q, want nothing", got)
 	}
 }
+
+// In a template's own code, outside any class, `/** @var Type $this */`
+// says what `$this` is, as a Livewire view's header declares its component.
+// Inside a class, `$this` is the class whatever a doc comment says.
+func TestThisVarDocCommentOutsideAClass(t *testing.T) {
+	src := "<?php /** @var \\App\\Counter $this */ /** @var int $n */ global $n;\necho $this->count;\nclass Other { public function f() { return $this; } }\n"
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///Counter.php", "<?php\nnamespace App;\nclass Counter { public int $count = 0; }\n")
+	idx.IndexFile("file:///a.php", src)
+	r := NewResolver(idx)
+	file := parser.ParseFile(src, token.Latest)
+	lines := SplitLines(src)
+	at := func(line int, v string) string {
+		pos := textpos.Position{Line: line, Character: strings.Index(lines[line], v) + 2}
+		if typed := r.ResolveVariableTypeTyped(v, lines, pos, file).FullString(); typed != r.ResolveVariableType(v, lines, pos, file) {
+			t.Errorf("typed %q and plain %q disagree", typed, r.ResolveVariableType(v, lines, pos, file))
+		}
+		return r.ResolveVariableTypeTyped(v, lines, pos, file).FullString()
+	}
+	if got := at(1, "$this"); got != `App\Counter` {
+		t.Errorf("$this = %q, want App\\Counter", got)
+	}
+	if got := at(2, "$this"); got != "Other" {
+		t.Errorf("$this in a class = %q, want Other", got)
+	}
+
+	plain := "<?php\necho $this->count;\n"
+	file = parser.ParseFile(plain, token.Latest)
+	lines = SplitLines(plain)
+	if got := r.ResolveVariableTypeTyped("$this", lines, textpos.Position{Line: 1, Character: 7}, file); !got.IsEmpty() {
+		t.Errorf("$this with nothing declaring it = %q", got.FullString())
+	}
+}
