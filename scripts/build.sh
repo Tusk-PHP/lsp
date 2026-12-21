@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-VERSION="${VERSION:-0.22.0}"
+VERSION="${VERSION:-0.23.0}"
 OUTPUT_DIR="./build"
 rm -rf "${OUTPUT_DIR}" && mkdir -p "${OUTPUT_DIR}"
 

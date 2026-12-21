@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-21
+
+### Added
+
+- **Drupal services:** every module's and core's `*.services.yml` is read, so `\Drupal::service('id')` and `$container->get('id')` are typed, and service ids complete and go to their registration, including `'@…'` references in services YAML. Hook classes in `src/Hook/` are known as services. A service a decorator or a service provider replaces is typed as its interface, as what it is depends on the modules enabled.
+- **Drupal hooks:** hovering a `#[Hook]` method or a `mymodule_cron()` function shows the documentation of `hook_cron()`. A hook name in `#[Hook('…')]`, `invokeAll()`, `invoke()` or `alter()` completes from the site's `*.api.php` files and goes to its `hook_<name>()`, and find references on `hook_<name>()` lists every implementation, the `hook_form_FORM_ID_alter` family included.
+- **Shopware DAL repositories:** `product.repository` and your plugins' own `<entity>.repository` services give `ProductEntity` and the like from `search()`, `getEntities()`, `first()`, `get()` and loops, whether fetched with `get()`, injected through `#[Autowire]`, `services.xml` or `services.php`, or typed by a constructor's `@param`. Repository ids complete and go to their entity definition.
+- **Shopware plugin config keys:** plugin and core settings keys complete in `SystemConfigService`'s `get()`, `getString()`, `getInt()`, `getFloat()`, `getBool()`, `set()` and `delete()`, go to their field in `config.xml`, and show its type, label and default on hover.
+- **Livewire views know their component:** in a Livewire view, `$this` is the component, with completion, hover and go to definition on its methods, properties and `#[Computed]` properties. Its public properties are typed variables, listed first when you type `$`, and the data `render()` passes is typed. This covers class components (Livewire 3 and 4, following `class_namespace` and `view_path` in `config/livewire.php`) and Livewire 4 single-file and multi-file components, and a view's public and computed properties are never reported as undefined.
+- **Symfony parameters in YAML:** inside `'%…%'` in the YAML files under `config/`, container parameter names complete and go to their definition, and inside `%env(…)%` the `.env` keys do, with processors such as `int:` skipped. Editors must send YAML files to the server, which the VS Code and Zed extensions do from their next release.
+- **Call hierarchy:** Show Call Hierarchy lists who calls a function, method or constructor across the workspace and what it calls, following the same resolution as find references and go to definition.
+- **Linked editing** for local variables and parameters: editing one occurrence inside a function, method, closure (its `use` list included) or arrow function edits the others as you type, in editors that support `textDocument/linkedEditingRange`.
+- **Format Document with Laravel Pint:** when your project has Pint, Format Document and format on save run it under your `pint.json` on the text in the editor, without touching the file on disk, and change only the lines Pint reformats. Formatting is offered as soon as Composer installs Pint, with no restart.
+- **Indexing progress** in editors that support it (VS Code, Zed): the files indexed at startup and after a Composer change are counted, and find references, rename and workspace symbol search show progress when the editor asks for it.
+- **PHP manual descriptions:** hovering a builtin function or method shows the manual's description of it, its parameters and its return value, beneath the signature.
+
+### Changed
+
+- Semantic highlighting answers range requests, so the visible part of a large file is coloured first, and delta requests, so only the changed tokens are sent after an edit. Tokens are recoloured once indexing finishes, in editors that support `workspace/semanticTokens/refresh`.
+- Cancelling a find references or rename stops the search between files, and the server answers with `RequestCancelled` instead of finishing work the editor no longer needs.
+- PHPStan's `template-type<>` is understood, and a generic class written without type arguments passes its templates' defaults, or else their bounds, to its parents.
+- A promoted constructor property without a docblock of its own takes the type the constructor's `@param` gives it, and hover on a property shows the type arguments it has where it's read.
+- A Symfony or Drupal service declared with `parent:` and no class of its own takes its parent's class.
+- Test coverage in hover cards is a one-line footer, such as "Coverage — 33% · 2 of 6 lines · CRAP 8.74".
+- The parser allocates slightly less while editing files with syntax errors.
+
+### Fixed
+
+- Renaming a variable with the cursor on `"${name}"` in a string renames the variable, instead of a constant or function of the same name.
+- YAML and other non-PHP documents an editor opens are no longer answered or diagnosed as PHP.
+
 ## [0.22.0] - 2026-12-20
 
 ### Added
