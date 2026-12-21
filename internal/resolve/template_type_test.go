@@ -77,3 +77,48 @@ func TestTemplateTypeAndTemplateDefaults(t *testing.T) {
 		}
 	}
 }
+
+// A template-type<> that points back at the class declaring it, directly
+// or through another, ends at the template's bound instead of recursing.
+func TestTemplateTypeCycleEnds(t *testing.T) {
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///cycle.php", `<?php
+namespace Cyc;
+
+class Item {}
+
+/**
+ * @template TItem of Item
+ */
+class Base {
+    /** @return TItem */
+    public function item() {}
+}
+
+/**
+ * @phpstan-type TSelf template-type<Loop, Base, 'TItem'>
+ * @extends Base<TSelf>
+ */
+class Loop extends Base {}
+
+/**
+ * @phpstan-type TOther template-type<Pong, Base, 'TItem'>
+ * @extends Base<TOther>
+ */
+class Ping extends Base {}
+
+/**
+ * @phpstan-type TOther template-type<Ping, Base, 'TItem'>
+ * @extends Base<TOther>
+ */
+class Pong extends Base {}
+`)
+	e := NewEngine(idx)
+	for _, class := range []string{"Loop", "Ping", "Pong"} {
+		src := "<?php\nnamespace Cyc;\nfunction f(" + class + " $p) {\n$x = $p->item();\n$x;\n}\n"
+		got := e.Resolver().ResolveVariableTypeTyped("$x", SplitLines(src), textpos.Position{Line: 4, Character: 1}, parser.ParseFile(src, token.Latest)).FullString()
+		if got != `Cyc\Item` {
+			t.Errorf("%s: $x = %q, want the bound Cyc\\Item", class, got)
+		}
+	}
+}

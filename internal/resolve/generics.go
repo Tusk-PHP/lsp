@@ -450,9 +450,16 @@ func (r *Resolver) templateTypeOf(t ResolvedType, env typeEnv) ResolvedType {
 	if at < 0 {
 		return t
 	}
+	// Working out T's arguments for Class reads T's @extends, which may
+	// hold this same template-type<>: the request's guard cuts such a cycle
+	// (and too deep a chain) and the bound is used instead.
 	if target := t.Params[0]; target.FQN != "" && !IsBuiltinTypeName(target.FQN) {
-		if args, ok := r.AncestorTypeArgs(target.FQN, target.Params, class); ok && at < len(args) && !args[at].IsEmpty() {
-			return args[at]
+		if done, ok := r.enterGuard("template-type:"+target.String()+"|"+class+"|"+name, false); ok {
+			args, found := r.AncestorTypeArgs(target.FQN, target.Params, class)
+			done()
+			if found && at < len(args) && !args[at].IsEmpty() {
+				return args[at]
+			}
 		}
 	}
 	if bound := tmpls[at].Bound; bound != "" {
