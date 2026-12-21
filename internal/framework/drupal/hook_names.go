@@ -79,20 +79,26 @@ func (p hookPattern) matches(segments []string) bool {
 	return matchParts(p.parts, segments)
 }
 
+// matchParts matches segments against parts in O(parts×segments): match[i][j]
+// says whether parts[i:] match segments[j:]. A placeholder takes one or more
+// segments: it takes segments[j] and then either stops or goes on.
 func matchParts(parts []patternPart, segments []string) bool {
-	if len(parts) == 0 {
-		return len(segments) == 0
+	np, ns := len(parts), len(segments)
+	match := make([][]bool, np+1)
+	for i := range match {
+		match[i] = make([]bool, ns+1)
 	}
-	if !parts[0].placeholder {
-		return len(segments) > 0 && segments[0] == parts[0].literal && matchParts(parts[1:], segments[1:])
-	}
-	// A placeholder takes one or more segments.
-	for n := 1; n <= len(segments); n++ {
-		if matchParts(parts[1:], segments[n:]) {
-			return true
+	match[np][ns] = true
+	for i := np - 1; i >= 0; i-- {
+		for j := ns - 1; j >= 0; j-- {
+			if parts[i].placeholder {
+				match[i][j] = match[i+1][j+1] || match[i][j+1]
+			} else {
+				match[i][j] = segments[j] == parts[i].literal && match[i+1][j+1]
+			}
 		}
 	}
-	return false
+	return match[0][0]
 }
 
 // better reports whether p documents a hook more specifically than q.
