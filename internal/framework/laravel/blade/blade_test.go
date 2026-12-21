@@ -106,6 +106,16 @@ func TestCompileIsValidPHP(t *testing.T) {
 	}
 }
 
+func TestUseMapsItsClassToTheTemplate(t *testing.T) {
+	for _, src := range []string{`@use('App\Models\User')`, `@use( "\App\Models\User", 'Member' )`} {
+		doc := Compile(src)
+		php := strings.Index(doc.PHP, `App\Models\User`)
+		if off, ok := doc.TemplateOffset(php); !ok || !strings.HasPrefix(src[off:], `App\Models\User`) {
+			t.Errorf("%s: class maps to %d (%v) in\n%s", src, off, ok, doc.PHP)
+		}
+	}
+}
+
 func TestCompileUnbalancedIsFlat(t *testing.T) {
 	doc := Compile("@if($a)\n{{ $b }}\n@foreach($c as $d)\n@endif")
 	if doc.Structured {

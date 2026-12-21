@@ -459,7 +459,7 @@ func (c *compiler) use(n Node) {
 		return
 	}
 	var parts []string
-	for _, a := range strings.Split(c.tpl[n.Args.Start:n.Args.End], ",") {
+	for a := range strings.SplitSeq(c.tpl[n.Args.Start:n.Args.End], ",") {
 		a = strings.TrimSpace(a)
 		if len(a) < 2 || (a[0] != '\'' && a[0] != '"') || a[len(a)-1] != a[0] {
 			return
@@ -469,7 +469,11 @@ func (c *compiler) use(n Node) {
 	if len(parts) == 0 || len(parts) > 2 || strings.ContainsAny(parts[0], "{}() ") {
 		return
 	}
-	c.emit("use " + strings.TrimPrefix(parts[0], "\\"))
+	// The name is the template's own text, so features find it there.
+	name := strings.TrimPrefix(parts[0], "\\")
+	start := n.Args.Start + strings.Index(c.tpl[n.Args.Start:n.Args.End], parts[0]) + len(parts[0]) - len(name)
+	c.emit("use ")
+	c.copy(Span{Start: start, End: start + len(name)})
 	if len(parts) == 2 {
 		c.emit(" as " + parts[1])
 	}
