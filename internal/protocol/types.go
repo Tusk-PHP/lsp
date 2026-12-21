@@ -324,6 +324,18 @@ type TextDocumentRegistrationOptions struct {
 	DocumentSelector any `json:"documentSelector"`
 }
 
+// FileRename is a file or folder the editor renames or moves.
+type FileRename struct {
+	OldURI string `json:"oldUri"`
+	NewURI string `json:"newUri"`
+}
+
+// RenameFilesParams are the params of workspace/willRenameFiles and
+// workspace/didRenameFiles.
+type RenameFilesParams struct {
+	Files []FileRename `json:"files"`
+}
+
 type DidChangeWatchedFilesRegistrationOptions struct {
 	Watchers []FileSystemWatcher `json:"watchers"`
 }
@@ -521,11 +533,38 @@ type ServerCapabilities struct {
 	InlayHintProvider          *InlayHintOptions         `json:"inlayHintProvider,omitempty"`
 	SelectionRangeProvider     bool                      `json:"selectionRangeProvider,omitempty"`
 	SemanticTokensProvider     *SemanticTokensOptions    `json:"semanticTokensProvider,omitempty"`
+	Workspace                  *WorkspaceCapabilities    `json:"workspace,omitempty"`
 	Experimental               *ExperimentalCapabilities `json:"experimental,omitempty"`
 	CallHierarchyProvider      bool                      `json:"callHierarchyProvider"`
 	// DocumentFormattingProvider is advertised only when the project has
 	// Laravel Pint and pintEnabled is on.
 	DocumentFormattingProvider bool `json:"documentFormattingProvider,omitempty"`
+}
+
+// WorkspaceCapabilities are the server's workspace-wide capabilities.
+type WorkspaceCapabilities struct {
+	FileOperations *FileOperationOptions `json:"fileOperations,omitempty"`
+}
+
+// FileOperationOptions are the file operations the client tells the server
+// about, each for the files its filters match.
+type FileOperationOptions struct {
+	WillRename *FileOperationRegistrationOptions `json:"willRename,omitempty"`
+	DidRename  *FileOperationRegistrationOptions `json:"didRename,omitempty"`
+}
+
+type FileOperationRegistrationOptions struct {
+	Filters []FileOperationFilter `json:"filters"`
+}
+
+type FileOperationFilter struct {
+	Pattern FileOperationPattern `json:"pattern"`
+}
+
+// FileOperationPattern is a glob and what it matches: "file" or "folder".
+type FileOperationPattern struct {
+	Glob    string `json:"glob"`
+	Matches string `json:"matches,omitempty"`
 }
 
 // ExperimentalCapabilities advertises the server's requests outside the LSP spec.

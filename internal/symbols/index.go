@@ -1973,6 +1973,14 @@ func (idx *Index) MayMention(uri, word string) bool {
 	return !onDisk || disk.words.mayContain(word)
 }
 
+// IsVendorFile reports whether uri was indexed as a Composer dependency's file.
+func (idx *Index) IsVendorFile(uri string) bool {
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+	_, vendor := idx.diskSources[uri]
+	return vendor
+}
+
 // Ready reports whether at least one full workspace + composer indexing pass
 // has completed. Diagnostic rules that depend on cross-file symbol presence
 // (unknown-class, unknown-function, unknown-member) should consult this and

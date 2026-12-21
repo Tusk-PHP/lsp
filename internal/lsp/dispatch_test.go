@@ -37,6 +37,7 @@ var capabilityRequests = map[string][]string{
 	"semanticTokensProvider":     {"textDocument/semanticTokens/full", "textDocument/semanticTokens/full/delta", "textDocument/semanticTokens/range"},
 	"callHierarchyProvider":      {"textDocument/prepareCallHierarchy", "callHierarchy/incomingCalls", "callHierarchy/outgoingCalls"},
 	"documentFormattingProvider": {"textDocument/formatting"},
+	"workspace":                  {"workspace/willRenameFiles"},
 }
 
 var capabilitiesWithoutRequests = map[string]bool{

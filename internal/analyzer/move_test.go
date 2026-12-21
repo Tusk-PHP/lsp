@@ -431,7 +431,7 @@ $c = \App\Http\Controllers\CategoryControllers::class;
 			t.Errorf("edit %+v touches a longer name on another line", e)
 		}
 	}
-	if web[0].NewText != `\App\Http\Controllers\Api\CategoryController` || web[1].NewText != `Controllers\Api\CategoryController` {
+	if web[0].NewText != `Controllers\Api\CategoryController` || web[1].NewText != `\App\Http\Controllers\Api\CategoryController` {
 		t.Errorf("web.php edits = %q, %q", web[0].NewText, web[1].NewText)
 	}
 }

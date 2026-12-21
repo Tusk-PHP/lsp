@@ -119,6 +119,7 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 				Range:  true,
 			},
 			DocumentFormattingProvider: !s.clientRegistersFormatting && s.session.CanFormat(),
+			Workspace:                  &protocol.WorkspaceCapabilities{FileOperations: fileOperations()},
 			Experimental:               &protocol.ExperimentalCapabilities{TuskCoverage: true},
 		},
 		ServerInfo: protocol.ServerInfo{Name: ServerName, Version: ServerVersion},

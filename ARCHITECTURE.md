@@ -167,6 +167,8 @@ Open documents live in a `document.Store`: each one's text and version, the path
 |---|---|
 | `initialize`, `initialized`, `shutdown`, `exit` | `lsp` |
 | `textDocument/didOpen`, `didChange`, `didClose`, `didSave` | `lsp` (documents, indexing, diagnostics) |
+| `workspace/willRenameFiles` | `analyzer.RenameFiles`: the namespace, class name and reference edits that go with renaming PHP files or folders, by their PSR-4 paths |
+| `workspace/didRenameFiles` | `lsp` → `workspace.Refresh` of the old and new paths |
 | `workspace/didChangeWatchedFiles` | `lsp` → `workspace.Refresh`: re-indexes changed project files, and every Composer dependency when `composer.lock` or `vendor/composer/installed.json` changes; registered only with clients that support dynamic registration |
 | `textDocument/completion`, `completionItem/resolve` | `completion` |
 | `textDocument/hover` | `hover` (`composer/cardhover` for `composer.json`) |

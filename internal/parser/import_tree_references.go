@@ -87,7 +87,10 @@ func importsUsedIn(src string, tree *ast.File, stmts []ast.Stmt, block ast.Span,
 		c.collectLexed(src, tokensWithin(lexed(), block), useStatementSpans(stmts, nil))
 		return c.used
 	}
-	w := importWalker{c: c, src: src}
+	w := nameWalker{
+		visit: func(n *ast.Name, kinds importKinds) { c.markName(n.Text(src), kinds) },
+		done:  func() bool { return c.pending == 0 },
+	}
 	for _, stmt := range stmts {
 		w.node(stmt)
 	}
@@ -138,18 +141,33 @@ func newImportCollector(uses []UseNode) *importCollector {
 	return c
 }
 
-// importWalker marks the imports the names of a syntax tree use. A name is a
-// class where PHP reads one (types, `new`, `::`, `instanceof`, `catch`,
-// `extends`, `implements`, trait `use`, attributes), a function where it is
-// called and a constant elsewhere; a qualified name uses the class import of
-// its first segment.
-type importWalker struct {
-	c   *importCollector
-	src string
+// ForEachClassName calls visit with each name of tree's code that PHP reads
+// as a class: in types, `new`, `::`, `instanceof`, `catch`, `extends`,
+// `implements`, trait `use` and attributes. Import statements aren't visited.
+func ForEachClassName(tree *ast.File, visit func(*ast.Name)) {
+	w := nameWalker{
+		visit: func(n *ast.Name, kinds importKinds) {
+			if kinds == classImport {
+				visit(n)
+			}
+		},
+		done: func() bool { return false },
+	}
+	for _, stmt := range tree.Stmts {
+		w.node(stmt)
+	}
 }
 
-func (w *importWalker) node(n ast.Node) {
-	if w.c.pending == 0 {
+// nameWalker visits the names of a syntax tree's code, until done. A name is
+// a class where PHP reads one (see ForEachClassName), a function where it is
+// called and a constant elsewhere.
+type nameWalker struct {
+	visit func(*ast.Name, importKinds)
+	done  func() bool
+}
+
+func (w *nameWalker) node(n ast.Node) {
+	if w.done() {
 		return
 	}
 	switch n := n.(type) {
@@ -213,13 +231,13 @@ func (w *importWalker) node(n ast.Node) {
 	ast.Children(n, w.node)
 }
 
-func (w *importWalker) expr(e ast.Expr) {
+func (w *nameWalker) expr(e ast.Expr) {
 	if e != nil {
 		w.node(e)
 	}
 }
 
-func (w *importWalker) args(args *ast.ArgList) {
+func (w *nameWalker) args(args *ast.ArgList) {
 	if args != nil {
 		w.node(args)
 	}
@@ -228,7 +246,7 @@ func (w *importWalker) args(args *ast.ArgList) {
 // class reads e where PHP expects a class: a bare name there is a class
 // name, and anything else (`$class::X`, `new ($factory())`) is an
 // expression of its own.
-func (w *importWalker) class(e ast.Expr) {
+func (w *nameWalker) class(e ast.Expr) {
 	if name, ok := e.(*ast.ConstFetch); ok {
 		w.name(name.Name, classImport)
 		return
@@ -236,24 +254,29 @@ func (w *importWalker) class(e ast.Expr) {
 	w.expr(e)
 }
 
-func (w *importWalker) names(names []*ast.Name) {
+func (w *nameWalker) names(names []*ast.Name) {
 	for _, n := range names {
 		w.name(n, classImport)
 	}
 }
 
-func (w *importWalker) name(n *ast.Name, kinds importKinds) {
-	if n == nil {
-		return
+func (w *nameWalker) name(n *ast.Name, kinds importKinds) {
+	if n != nil {
+		w.visit(n, kinds)
 	}
-	head, qualified, ok := nameHead(n.Text(w.src))
+}
+
+// markName marks the import a name written in code uses: a qualified name
+// uses the class import of its first segment.
+func (c *importCollector) markName(name string, kinds importKinds) {
+	head, qualified, ok := nameHead(name)
 	if !ok {
 		return
 	}
 	if qualified {
 		kinds = classImport
 	}
-	w.c.mark(head, kinds)
+	c.mark(head, kinds)
 }
 
 // nameHead is the first segment of a name as written, and whether more

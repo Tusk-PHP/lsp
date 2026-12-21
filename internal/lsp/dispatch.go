@@ -51,6 +51,10 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 		s.handleDidSave(msg)
 	case "workspace/didChangeWatchedFiles":
 		s.handleDidChangeWatchedFiles(msg)
+	case "workspace/willRenameFiles":
+		s.handleWillRenameFiles(msg)
+	case "workspace/didRenameFiles":
+		s.handleDidRenameFiles(msg)
 	case "workspace/didChangeConfiguration":
 		s.handleDidChangeConfiguration(msg)
 	case "textDocument/completion":
