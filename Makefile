@@ -1,4 +1,4 @@
-.PHONY: build install test clean dev cross-build wasm vendor-hash conformance conformance-pr bench bench-install bench-self field-run field-baseline field-baseline-update filament-workspace reference-apps bench-reference
+.PHONY: build install test clean dev cross-build wasm vendor-hash conformance conformance-pr bench bench-install bench-self field-run field-baseline field-baseline-update patch-coverage filament-workspace reference-apps bench-reference
 
 VERSION ?= 0.22.0
 BINARY  := tusk-php
@@ -58,6 +58,11 @@ field-baseline: build
 
 field-baseline-update: build
 	bash scripts/field-baseline.sh --update $(NAME)
+
+# The share of this branch's changed lines the tests in their own package run,
+# as Codecov's patch check counts it. BASE=origin/main by default.
+patch-coverage:
+	bash scripts/patch-coverage.sh $(or $(BASE),origin/main)
 
 # Fetch the Filament demo app into testdata/filament (pinned; reused when current).
 filament-workspace:

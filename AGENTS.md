@@ -41,6 +41,7 @@ make bench            # benchmark against the other servers
 make field-run ROOT=../framework PATHS=src   # diagnostics over a real project, as the server reports them
 make field-baseline   # frameworks and reference apps against testdata/field/*.baseline (NAME=laravel for one)
 make field-baseline-update   # rewrite those baselines after an intended change
+make patch-coverage   # this branch's changed lines covered by their own package's tests, as Codecov counts them
 make vendor-hash      # sync nix/package.nix's vendorHash after go.mod or go.sum changes (needs Nix)
 make reference-apps   # fetch the reference apps: Filament demo, Sylius, WooCommerce, Mage-OS, Drupal CMS, Shopware
 make bench-reference  # benchmark this server on them against bench/passmarks.json
@@ -263,6 +264,26 @@ cross-file answer on a 9,700-file Laravel app. Every change must keep it.
   partial results on panic. Message handlers and goroutines recover panics
   (`recoverPanic`, `goSafe`, and the parser's own guard); `-strict` / `TUSK_STRICT`
   re-panics in development, read through `strict.Enabled()`.
+
+## Tests come first, in the package that owns the code
+
+Write the test before the code (test-driven): a failing test for the behaviour the
+issue asks for, then the code that makes it pass, then tidy up.
+
+- **Test each package you change, in that package.** CI measures coverage with
+  `go test -coverprofile ./...` and no `-coverpkg`, so a line counts as covered
+  only when a test in its own package runs it, and Codecov's patch check fails a
+  pull request whose changed lines are covered less than the project. An
+  end-to-end test in `session` or `lsp` covers nothing in `framework/*`,
+  `container`, `resolve`, `completion`, `hover` or `analyzer`: add one as proof
+  the pieces are wired together, on top of the package tests, never instead of
+  them.
+- **Test the edges the code handles:** no match, the wrong receiver, malformed
+  input, a deleted file. A branch no input can reach is deleted, not tested, and
+  a test always asserts what the lines it runs do.
+- **Measure before you push:** `make patch-coverage` runs the changed packages'
+  tests as CI does and lists the changed lines none of them runs. It fails below
+  93%, a margin over the project's own coverage.
 
 ## Before opening a pull request
 

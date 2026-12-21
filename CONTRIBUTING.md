@@ -161,7 +161,7 @@ Contributions written with AI tools are welcome, and so are those written by han
 2. `make test` passes (with `-race`).
 3. `make conformance-pr` passes for changes to the parser, index or providers, and `make field-baseline` for changes to diagnostics or typing. When a change adds or removes findings in the field baselines, look at each one, then run `make field-baseline-update` and commit the result.
 4. `make wasm` still builds.
-5. New behaviour has a test that fails without it. Corpus tests run against real projects fetched with `scripts/fetch-corpus.sh`.
+5. New behaviour has a test that fails without it, written first and kept in the package whose code it covers ([AGENTS.md › Tests come first](AGENTS.md#tests-come-first-in-the-package-that-owns-the-code)). `make patch-coverage` shows the changed lines no test in their own package runs; Codecov's patch check fails below the project's coverage. Corpus tests run against real projects fetched with `scripts/fetch-corpus.sh`.
 6. Performance numbers are in the pull request when AGENTS.md's performance rules ask for them (`make bench-self` before and after, or a `go test -bench` with `-benchmem`).
 7. The pull request description has a **Release note** for anything a user would notice, written for users: what changed for them, not which functions moved. Don't edit `CHANGELOG.md`: the maintainers write it from these notes when they release, so pull requests never conflict over it. This applies to the internals' own pull requests too.
 8. Commits are focused, one logical change each, with messages in the existing style: `fix: …`, `feat: …`, `docs: …`, `chore: …`, `refactor: …`, `test: …`.
