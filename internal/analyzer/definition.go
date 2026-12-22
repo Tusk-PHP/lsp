@@ -276,6 +276,12 @@ func (a *Analyzer) definitionForCallArg(r *resolve.Resolver, arg ast.CallArg, fi
 			return l
 		}
 	}
+	if a.framework == "laravel" && a.arrayResolver != nil && frameworklaravel.IsConfigKeyArg(arg) {
+		if def, ok := a.arrayResolver.ConfigDefinition(arg.Text); ok {
+			return &protocol.Location{URI: def.URI, Range: def.Range}
+		}
+		return nil
+	}
 	if a.framework == "laravel" && a.envKeys != nil {
 		if env, ok := frameworklaravel.EnvKeyArg(arg, a.index, file); ok {
 			return envKeyLocation(a.envKeys.Definition(env.Key))

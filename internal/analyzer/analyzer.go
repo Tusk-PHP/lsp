@@ -7,6 +7,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
+	"github.com/Tusk-PHP/lsp/internal/models"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -22,6 +23,7 @@ type Analyzer struct {
 	views               *frameworklaravel.Views
 	translations        *frameworklaravel.TranslationResolver
 	envKeys             *frameworklaravel.EnvKeys
+	arrayResolver       *models.FrameworkArrayResolver
 	symfonyTranslations *frameworksymfony.TranslationResolver
 	symfonyCommands     *frameworksymfony.CommandIndex
 	symfonyTemplates    *frameworksymfony.Templates
@@ -54,6 +56,12 @@ func (a *Analyzer) SetTranslationResolver(resolver *frameworklaravel.Translation
 
 func (a *Analyzer) SetEnvKeys(keys *frameworklaravel.EnvKeys) {
 	a.envKeys = keys
+}
+
+// SetArrayResolver gives go-to-definition the app's configuration files, so
+// a config() key leads to where it is declared.
+func (a *Analyzer) SetArrayResolver(resolver *models.FrameworkArrayResolver) {
+	a.arrayResolver = resolver
 }
 
 func (a *Analyzer) SetSymfonyTranslationResolver(resolver *frameworksymfony.TranslationResolver) {

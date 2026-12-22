@@ -184,6 +184,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.analyzer.SetLaravelAuthorization(ws.Authorization)
 	s.analyzer.SetViewResolver(ws.Views)
 	s.analyzer.SetTranslationResolver(ws.Translations)
+	s.analyzer.SetArrayResolver(ws.ArrayKeys)
 	s.analyzer.SetEnvKeys(ws.EnvKeys)
 	s.analyzer.SetSymfonyTranslationResolver(s.symfonyTranslations)
 	s.analyzer.SetSymfonyCommands(ws.SymfonyCommands)
