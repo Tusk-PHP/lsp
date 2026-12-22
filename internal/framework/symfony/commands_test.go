@@ -318,16 +318,57 @@ func TestCommandIndexUpdateFile(t *testing.T) {
 	if len(ci.All()) != 0 {
 		t.Errorf("after removing the attribute: %v", ci.All())
 	}
-	other := NewCommandIndex(latestGrammar)
-	other.UpdateFile(uri, "<?php\nuse Symfony\\Component\\Console\\Attribute\\AsCommand;\n#[AsCommand(name: 'app:z')]\nclass A {}\n")
-	ci.ReplaceWith(other)
-	if ci.Find("app:z") == nil {
-		t.Error("ReplaceWith lost app:z")
-	}
 	var nilIndex *CommandIndex
 	nilIndex.UpdateFile(uri, "")
+	nilIndex.Scan(symbols.NewIndex())
 	if nilIndex.All() != nil || nilIndex.Names() != nil || nilIndex.Find("x") != nil {
 		t.Error("a nil index should be empty")
+	}
+}
+
+func commandSource(name string) string {
+	return "<?php\nnamespace App\\Command;\nuse Symfony\\Component\\Console\\Attribute\\AsCommand;\n#[AsCommand(name: '" + name + "')]\nclass Sync {}\n"
+}
+
+func TestCommandIndexScanKeepsFilesUpdatedMeanwhile(t *testing.T) {
+	idx := symbols.NewIndex()
+	const edited, emptied = "file:///src/Command/Edited.php", "file:///src/Command/Emptied.php"
+	idx.IndexFile(edited, commandSource("app:old"))
+	idx.IndexFile(emptied, commandSource("app:emptied"))
+	ci := NewCommandIndex(idx.GrammarOf)
+	scan := ci.scans.Begin(&ci.mu)
+	found := DiscoverCommands(idx)
+	ci.UpdateFile(edited, commandSource("app:new"))
+	ci.UpdateFile(emptied, "<?php\nclass Sync {}\n")
+	ci.finishScan(scan, found)
+	if got := strings.Join(ci.Names(), ","); got != "app:new" {
+		t.Errorf("names after edits during a scan = %q", got)
+	}
+	idx.IndexFile(edited, commandSource("app:newer"))
+	idx.RemoveFile(emptied)
+	ci.Scan(idx)
+	if got := strings.Join(ci.Names(), ","); got != "app:newer" {
+		t.Errorf("names after a scan = %q", got)
+	}
+}
+
+// An open file whose unsaved text no longer declares its command is indexed,
+// so the scan doesn't read the command from disk.
+func TestDiscoverCommandsReadsNoIndexedFileFromDisk(t *testing.T) {
+	root := t.TempDir()
+	mustWriteFile(t, filepath.Join(root, "composer.json"), "{}\n")
+	idx := symbols.NewIndex()
+	for name, unsaved := range map[string]string{
+		"Kernel.php":          "<?php\nnamespace App;\nclass Kernel {}\n",
+		"Command/Removed.php": "<?php\nnamespace App\\Command;\nclass Removed {}\n",
+		"Command/Cleared.php": "",
+	} {
+		path := filepath.Join(root, "src", filepath.FromSlash(name))
+		mustWriteFile(t, path, commandSource("app:on-disk"))
+		idx.IndexFile(symbols.PathToURI(path), unsaved)
+	}
+	if got := DiscoverCommands(idx).Names(); len(got) != 0 {
+		t.Errorf("commands = %v, want none", got)
 	}
 }
 

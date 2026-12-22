@@ -120,10 +120,9 @@ func (s *Server) indexFolder(f *folder) {
 		s.goSafe("coverage.Watch", f.coverage.Watch)
 	}
 	if f.workspace.RouteIndex != nil {
-		s.goSafe("laravelRoutes.ScanWorkspace", func() {
-			_ = f.workspace.ScanRoutes()
-			f.workspace.ScanAuthorization()
-		})
+		// Apart, so that a panic in one leaves the other.
+		s.goSafe("laravelRoutes.ScanWorkspace", func() { _ = f.workspace.ScanRoutes() })
+		s.goSafe("laravelAuthorization.ScanWorkspace", f.workspace.ScanAuthorization)
 	}
 	// Run model analysis after both workspace and vendor indexing complete
 	s.goSafe("analyzeModels", func() {

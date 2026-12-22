@@ -80,6 +80,7 @@ type PluginType struct {
 // its constructor.
 type Plugins struct {
 	mu    sync.RWMutex
+	scans symbols.FileScans
 	files map[string][]Plugin
 	byID  map[string][]Plugin
 	// constructors holds the managers' constructors read so far, by folded
@@ -109,14 +110,21 @@ func DiscoverPlugins(index *symbols.Index) *Plugins {
 	return p
 }
 
-// ReplaceWith makes p hold what other holds.
-func (p *Plugins) ReplaceWith(other *Plugins) {
-	if p == nil || other == nil {
+// Scan reads the plugins of every indexed file again. A file UpdateFile was
+// called for meanwhile stays current.
+func (p *Plugins) Scan(index *symbols.Index) {
+	if p == nil {
 		return
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.files, p.byID, p.constructors, p.handlers = other.files, other.byID, other.constructors, other.handlers
+	scan := p.scans.Begin(&p.mu)
+	defer p.scans.End(&p.mu, scan)
+	p.finishScan(scan, DiscoverPlugins(index), index)
+}
+
+func (p *Plugins) finishScan(scan *symbols.FileScan, found *Plugins, index *symbols.Index) {
+	p.scans.Finish(&p.mu, scan, func(uri, _ string) { found.UpdateFile(index, uri) }, func() {
+		p.files, p.byID, p.constructors, p.handlers = found.files, found.byID, found.constructors, found.handlers
+	})
 }
 
 // UpdateFile reads again what uri declares after it was re-indexed, or
@@ -128,6 +136,7 @@ func (p *Plugins) UpdateFile(index *symbols.Index, uri string) {
 	found := pluginsIn(index.GetFileSymbols(uri))
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.scans.Updated(uri, "")
 	for class, constructor := range p.constructors {
 		if constructor.class.URI == uri {
 			delete(p.constructors, class)

@@ -143,3 +143,27 @@ final class Both {
 		t.Errorf("Bar after the edit: %s", handlerNames(got))
 	}
 }
+
+func TestMessageHandlersScanKeepsFilesUpdatedMeanwhile(t *testing.T) {
+	handler := func(message string) string {
+		return "<?php\nnamespace App\\Handler;\nuse Symfony\\Component\\Messenger\\Attribute\\AsMessageHandler;\n#[AsMessageHandler]\nclass Handler {\n    public function __invoke(\\App\\Message\\" + message + " $m): void {}\n}\n"
+	}
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///src/Message.php", "<?php\nnamespace App\\Message;\nclass Old {}\nclass Renamed {}\nclass Gone {}\n")
+	const edited, removed = "file:///src/Edited.php", "file:///src/Removed.php"
+	idx.IndexFile(edited, handler("Old"))
+	idx.IndexFile(removed, handler("Gone"))
+	h := NewMessageHandlers()
+	scan := h.scans.Begin(&h.mu)
+	found := DiscoverMessageHandlers(idx)
+	idx.IndexFile(edited, handler("Renamed"))
+	h.UpdateFile(idx, edited)
+	idx.RemoveFile(removed)
+	h.UpdateFile(idx, removed)
+	h.finishScan(scan, found, idx)
+	for message, want := range map[string]bool{"Old": true, "Renamed": false, "Gone": true} {
+		if got := h.Unhandled(idx, `App\Message\`+message, nil, MessengerConfig{}); got != want {
+			t.Errorf("%s unhandled = %v, want %v", message, got, want)
+		}
+	}
+}

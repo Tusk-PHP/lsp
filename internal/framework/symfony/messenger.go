@@ -33,6 +33,7 @@ type MessageHandler struct {
 // it may take any message.
 type MessageHandlers struct {
 	mu        sync.RWMutex
+	scans     symbols.FileScans
 	byURI     map[string][]MessageHandler
 	byMessage map[string][]MessageHandler
 	unknown   int
@@ -67,14 +68,21 @@ func DiscoverMessageHandlers(index *symbols.Index) *MessageHandlers {
 	return h
 }
 
-// ReplaceWith makes h hold the handlers other holds.
-func (h *MessageHandlers) ReplaceWith(other *MessageHandlers) {
-	if h == nil || other == nil {
+// Scan reads the handlers of every indexed file again. A file UpdateFile was
+// called for meanwhile stays current.
+func (h *MessageHandlers) Scan(index *symbols.Index) {
+	if h == nil {
 		return
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.byURI, h.byMessage, h.unknown, h.ready = other.byURI, other.byMessage, other.unknown, other.ready
+	scan := h.scans.Begin(&h.mu)
+	defer h.scans.End(&h.mu, scan)
+	h.finishScan(scan, DiscoverMessageHandlers(index), index)
+}
+
+func (h *MessageHandlers) finishScan(scan *symbols.FileScan, found *MessageHandlers, index *symbols.Index) {
+	h.scans.Finish(&h.mu, scan, func(uri, _ string) { found.UpdateFile(index, uri) }, func() {
+		h.byURI, h.byMessage, h.unknown, h.ready = found.byURI, found.byMessage, found.unknown, found.ready
+	})
 }
 
 // UpdateFile replaces the handlers declared in uri after it was re-indexed,
@@ -86,6 +94,7 @@ func (h *MessageHandlers) UpdateFile(index *symbols.Index, uri string) {
 	found := handlersIn(index, index.GetFileSymbols(uri))
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.scans.Updated(uri, "")
 	previous := h.byURI[uri]
 	if len(found) == 0 && len(previous) == 0 {
 		return

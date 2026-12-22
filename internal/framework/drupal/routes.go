@@ -50,7 +50,8 @@ type Routes struct {
 	// last is kept.
 	reading sync.Mutex
 
-	mu sync.RWMutex
+	mu    sync.RWMutex
+	scans symbols.FileScans
 	// root is the URI of the project's folder.
 	root   string
 	files  map[string][]Route
@@ -71,14 +72,27 @@ func RoutesWatchGlobs() []string {
 	return []string{"**/*" + routingSuffix, "**/*" + infoSuffix}
 }
 
-// Scan reads the routes of the project at root, whose classes are indexed.
+// Scan reads the routes of the project at root, whose classes are indexed. A
+// file UpdateFile was called for meanwhile stays current.
 func (rs *Routes) Scan(root string, index *symbols.Index) {
 	if rs == nil {
 		return
 	}
 	rs.reading.Lock()
 	defer rs.reading.Unlock()
-	found := NewRoutes(rs.plugins)
+	scan := rs.scans.Begin(&rs.mu)
+	defer rs.scans.End(&rs.mu, scan)
+	rs.finishScan(scan, discoverRoutes(root, index, rs.plugins), index)
+}
+
+func (rs *Routes) finishScan(scan *symbols.FileScan, found *Routes, index *symbols.Index) {
+	rs.scans.Finish(&rs.mu, scan, func(uri, _ string) { found.UpdateFile(index, uri) }, func() {
+		rs.root, rs.files, rs.byName, rs.callbacks = found.root, found.files, found.byName, found.callbacks
+	})
+}
+
+func discoverRoutes(root string, index *symbols.Index, plugins *Plugins) *Routes {
+	found := NewRoutes(plugins)
 	found.root = symbols.PathToURI(filepath.Clean(root))
 	adders := make(map[string]bool)
 	for _, path := range routingFiles(root) {
@@ -100,9 +114,7 @@ func (rs *Routes) Scan(root string, index *symbols.Index) {
 	for _, uri := range index.GetAllFileURIs() {
 		found.setLocked(uri, found.routesInCode(index, uri, func(class string) bool { return adders[token.FoldName(class)] }))
 	}
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	rs.root, rs.files, rs.byName, rs.callbacks = found.root, found.files, found.byName, found.callbacks
+	return found
 }
 
 // UpdateFile reads again what the PHP file uri declares after it was
@@ -116,6 +128,7 @@ func (rs *Routes) UpdateFile(index *symbols.Index, uri string) {
 	})
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
+	rs.scans.Updated(uri, "")
 	rs.setLocked(uri, routes)
 }
 

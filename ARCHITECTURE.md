@@ -142,6 +142,8 @@ With several workspace folders this happens for each, one after the other (see [
 
 `workspace` owns these steps (`IndexWorkspace`, `IndexComposerDependencies`, `ScanRoutes`, `AnalyzeModels`, `ScanSymfonyCommands`). The two indexing passes take their mechanics from `indexing`: the source walk and `excludePaths`, the `maxIndexFiles` budget, and a pool of up to eight workers that read and parse files in parallel while the commits to the index happen in walk order, so a class declared twice resolves as it would one file at a time. The LSP server runs them in the background so it can answer straight away; `tusk-php check`, `introspect` and the MCP server call `workspace.Build`, which runs them before returning.
 
+A file can be edited, closed or deleted while a scan of the project runs. What a scan fills in file by file (Gate abilities, routes, console commands, Drupal hooks and so on) holds a `symbols.FileScans`, which notes the files updated meanwhile; the scan reads those again before its result replaces what was there. Nothing waits: no lock is held while files are read, and an edit is taken at once.
+
 Until indexing settles, unknown-symbol findings are held back, since the index isn't complete yet and they would be false. Once it settles, diagnostics for open files are published again with every rule on.
 
 Composer: project files are indexed as `SourceProject`; the PSR-0, PSR-4, classmap and `files` autoload entries of installed packages (Composer 1 and 2) as `SourceVendor`.

@@ -41,6 +41,19 @@ interface Gate
 // policy, and opens a view. It is called in a synctest bubble.
 func authWorkspace(t *testing.T, view string) (h *lspHarness, viewURI, providerPath string) {
 	t.Helper()
+	h, viewURI, providerPath = unindexedAuthWorkspace(t, view)
+	h.notify("initialized", map[string]interface{}{})
+	synctest.Wait() // nothing signals the end of the scan that reads the abilities
+	h.notify("textDocument/didOpen", map[string]interface{}{
+		"textDocument": map[string]interface{}{"uri": viewURI, "languageId": "blade", "version": 1, "text": view},
+	})
+	return h, viewURI, providerPath
+}
+
+// unindexedAuthWorkspace starts authWorkspace's server, which indexes the app
+// once it is sent "initialized".
+func unindexedAuthWorkspace(t *testing.T, view string) (h *lspHarness, viewURI, providerPath string) {
+	t.Helper()
 	root := t.TempDir()
 	viewPath := filepath.Join(root, "resources", "views", "home.blade.php")
 	providerPath = filepath.Join(root, "app", "Providers", "AuthServiceProvider.php")
@@ -63,13 +76,7 @@ func authWorkspace(t *testing.T, view string) (h *lspHarness, viewURI, providerP
 	h.readResponse(h.send("initialize", map[string]interface{}{
 		"rootUri": symbols.PathToURI(root), "capabilities": map[string]interface{}{}, "processId": nil,
 	}))
-	h.notify("initialized", map[string]interface{}{})
-	synctest.Wait() // nothing signals the end of the scan that reads the abilities
-	viewURI = symbols.PathToURI(viewPath)
-	h.notify("textDocument/didOpen", map[string]interface{}{
-		"textDocument": map[string]interface{}{"uri": viewURI, "languageId": "blade", "version": 1, "text": view},
-	})
-	return h, viewURI, providerPath
+	return h, symbols.PathToURI(viewPath), providerPath
 }
 
 type authCompletionItem struct {

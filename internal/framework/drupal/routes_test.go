@@ -390,3 +390,31 @@ func TestEntityHandlers(t *testing.T) {
 		t.Error("an entity type nothing declares was found")
 	}
 }
+
+// A file edited during a scan stays current, and is read with the classes
+// the scan found that add routes in code.
+func TestRoutesScanKeepsFilesUpdatedMeanwhile(t *testing.T) {
+	root, index := writeSite(t, routeSite)
+	plugins := DiscoverPlugins(index)
+	routes := NewRoutes(plugins)
+	scan := routes.scans.Begin(&routes.mu)
+	found := discoverRoutes(root, index, plugins)
+	for name, edit := range map[string][2]string{
+		"core/modules/system/src/Controller/SystemController.php": {"system.admin", "system.renamed"},
+		"modules/custom/shop/src/Routing/ShopRoutes.php":          {"shop.assigned", "shop.reassigned"},
+	} {
+		uri := symbols.PathToURI(filepath.Join(root, filepath.FromSlash(name)))
+		index.IndexFile(uri, strings.Replace(routeSite[name], edit[0], edit[1], 1))
+		routes.UpdateFile(index, uri)
+	}
+	routes.finishScan(scan, found, index)
+	for name, want := range map[string]bool{
+		"system.renamed": true, "system.admin": false,
+		"shop.reassigned": true, "shop.assigned": false,
+		"system.ajax": true,
+	} {
+		if _, ok := routes.Find(index, name); ok != want {
+			t.Errorf("%s found = %v, want %v", name, ok, want)
+		}
+	}
+}

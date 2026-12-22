@@ -60,6 +60,7 @@ type fileHooks struct {
 // until a declaration that matches it is indexed.
 type Hooks struct {
 	mu    sync.RWMutex
+	scans symbols.FileScans
 	files map[string]fileHooks
 	// declared holds the documented hooks without placeholders, by folded
 	// name; patterns the others, by their first literal segment.
@@ -91,14 +92,21 @@ func DiscoverHooks(index *symbols.Index) *Hooks {
 	return h
 }
 
-// ReplaceWith makes h hold what other holds.
-func (h *Hooks) ReplaceWith(other *Hooks) {
-	if h == nil || other == nil {
+// Scan reads the hooks of every indexed file again. A file UpdateFile was
+// called for meanwhile stays current.
+func (h *Hooks) Scan(index *symbols.Index) {
+	if h == nil {
 		return
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.files, h.declared, h.patterns, h.byName, h.implementations = other.files, other.declared, other.patterns, other.byName, other.implementations
+	scan := h.scans.Begin(&h.mu)
+	defer h.scans.End(&h.mu, scan)
+	h.finishScan(scan, DiscoverHooks(index), index)
+}
+
+func (h *Hooks) finishScan(scan *symbols.FileScan, found *Hooks, index *symbols.Index) {
+	h.scans.Finish(&h.mu, scan, func(uri, _ string) { found.UpdateFile(index, uri) }, func() {
+		h.files, h.declared, h.patterns, h.byName, h.implementations = found.files, found.declared, found.patterns, found.byName, found.implementations
+	})
 }
 
 // UpdateFile reads again what uri documents and implements after it was
@@ -112,6 +120,7 @@ func (h *Hooks) UpdateFile(index *symbols.Index, uri string) {
 	found := hooksIn(uri, index.GetFileSymbols(uri))
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.scans.Updated(uri, "")
 	previous, had := h.files[uri]
 	if !had && found.empty() {
 		return

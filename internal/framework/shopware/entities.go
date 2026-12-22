@@ -66,7 +66,8 @@ func EntityOfRepository(id string) (string, bool) {
 // Filled by DiscoverEntities once the index is built, then kept current file
 // by file with UpdateFile.
 type Entities struct {
-	mu sync.RWMutex
+	mu    sync.RWMutex
+	scans symbols.FileScans
 	entityData
 }
 
@@ -242,14 +243,16 @@ func attributeClasses(file []*symbols.Symbol) (entities []*symbols.Symbol, holde
 	return entities, holders
 }
 
-// ReplaceWith makes e hold the entities other holds.
-func (e *Entities) ReplaceWith(other *Entities) {
-	other.mu.RLock()
-	data := other.entityData
-	other.mu.RUnlock()
-	e.mu.Lock()
-	e.entityData = data
-	e.mu.Unlock()
+// Scan reads the entities the index holds again. A file UpdateFile was
+// called for meanwhile stays current.
+func (e *Entities) Scan(index *symbols.Index) {
+	scan := e.scans.Begin(&e.mu)
+	defer e.scans.End(&e.mu, scan)
+	e.finishScan(scan, DiscoverEntities(index), index)
+}
+
+func (e *Entities) finishScan(scan *symbols.FileScan, found *Entities, index *symbols.Index) {
+	e.scans.Finish(&e.mu, scan, func(uri, _ string) { found.UpdateFile(index, uri) }, func() { e.entityData = found.entityData })
 }
 
 // UpdateFile reads the entities uri defines again after it was re-indexed,
@@ -275,6 +278,7 @@ func (e *Entities) UpdateFile(index *symbols.Index, uri string) {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	e.scans.Updated(uri, "")
 	e.remove(uri)
 	if !found.empty() {
 		e.add(uri, found)

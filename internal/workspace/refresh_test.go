@@ -689,3 +689,27 @@ func TestRefreshKeepsLaravelsAbilitiesAndMiddlewareCurrent(t *testing.T) {
 		t.Errorf("an update of the installed packages reads Laravel's defaults again: %v", names)
 	}
 }
+
+// A file deleted before IndexWorkspace got to it may still have been read by
+// a startup scan, so its deletion is told to what the scans fill in.
+func TestRefreshForgetsADeletedFileOnlyAStartupScanRead(t *testing.T) {
+	root := t.TempDir()
+	provider := "app/Providers/AuthServiceProvider.php"
+	writeFiles(t, root, map[string]string{
+		"composer.json": `{"name": "app/app"}`,
+		provider:        "<?php\nnamespace App\\Providers;\nuse Illuminate\\Support\\Facades\\Gate;\nclass AuthServiceProvider {\n    public function boot() { Gate::define('view-dashboard', fn () => true); }\n}\n",
+	})
+	ws := New(Options{RootPath: root, Framework: "laravel", Config: config.DefaultConfig(), Logger: log.New(io.Discard, "", 0), BuiltinProfile: symbols.BuiltinProfile{PHPVersion: "8.3"}})
+	ws.ScanAuthorization()
+	if names := ws.Authorization.AbilityNames(); !slices.Equal(names, []string{"view-dashboard"}) {
+		t.Fatalf("abilities after the scan = %v", names)
+	}
+	if err := os.Remove(filepath.Join(root, provider)); err != nil {
+		t.Fatal(err)
+	}
+	ws.IndexWorkspace()
+	refreshPaths(t, ws, root, provider)
+	if names := ws.Authorization.AbilityNames(); len(names) != 0 {
+		t.Errorf("abilities of a deleted provider = %v", names)
+	}
+}

@@ -11,11 +11,10 @@ import (
 // read from a class uri declares, before or after the edit: pass them to
 // RefreshModels, in the background.
 func (ws *Bootstrapped) IndexFile(uri, source string) (castDependents []string) {
-	ws.ViewData.IndexFile(uri, source)
-	ws.LivewireEvents.IndexFile(uri, source)
 	if indexing.IsBlade(uri) {
 		ws.indexViewClass(uri, source)
 		ws.Index.AddTemplateFile(uri)
+		ws.indexViewNames(uri, source)
 		return nil
 	}
 	tracked := false
@@ -29,11 +28,21 @@ func (ws *Bootstrapped) IndexFile(uri, source string) (castDependents []string) 
 		}
 		ws.Index.IndexFile(uri, source)
 	}
+	ws.indexViewNames(uri, source)
 	ws.updateFromTree(uri, source)
 	if tracked {
 		castDependents = ws.castDependents.of(append(before, declaredClasses(ws.Index, uri)...), uri)
 	}
 	return castDependents
+}
+
+// indexViewNames reads the view data and Livewire events a file names. It
+// comes after the index update, the other way round from IndexWorkspace: when
+// both read a file at once and the index ends with this text, so do these. A
+// server compares only the index's text with the editor's afterwards.
+func (ws *Bootstrapped) indexViewNames(uri, source string) {
+	ws.ViewData.IndexFile(uri, source)
+	ws.LivewireEvents.IndexFile(uri, source)
 }
 
 // indexViewClass indexes the class a Livewire single-file component declares

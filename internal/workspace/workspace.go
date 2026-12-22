@@ -702,7 +702,7 @@ func (ws *Bootstrapped) ScanSymfonyCommands() {
 	if ws == nil || ws.SymfonyCommands == nil {
 		return
 	}
-	ws.SymfonyCommands.ReplaceWith(frameworksymfony.DiscoverCommands(ws.Index))
+	ws.SymfonyCommands.Scan(ws.Index)
 }
 
 // ScanSymfonyMessageHandlers finds the Messenger handlers in everything
@@ -712,7 +712,7 @@ func (ws *Bootstrapped) ScanSymfonyMessageHandlers() {
 	if ws == nil || ws.SymfonyMessageHandlers == nil {
 		return
 	}
-	ws.SymfonyMessageHandlers.ReplaceWith(frameworksymfony.DiscoverMessageHandlers(ws.Index))
+	ws.SymfonyMessageHandlers.Scan(ws.Index)
 }
 
 // ScanDrupalHooks finds the hooks a Drupal site documents in its *.api.php
@@ -722,7 +722,7 @@ func (ws *Bootstrapped) ScanDrupalHooks() {
 	if ws == nil || ws.DrupalHooks == nil {
 		return
 	}
-	ws.DrupalHooks.ReplaceWith(frameworkdrupal.DiscoverHooks(ws.Index))
+	ws.DrupalHooks.Scan(ws.Index)
 }
 
 // ScanDrupalPlugins finds the plugins a Drupal project's classes declare. It
@@ -731,7 +731,7 @@ func (ws *Bootstrapped) ScanDrupalPlugins() {
 	if ws == nil || ws.DrupalPlugins == nil {
 		return
 	}
-	ws.DrupalPlugins.ReplaceWith(frameworkdrupal.DiscoverPlugins(ws.Index))
+	ws.DrupalPlugins.Scan(ws.Index)
 }
 
 // ScanDrupalRoutes finds the routes a Drupal project declares, in its routing

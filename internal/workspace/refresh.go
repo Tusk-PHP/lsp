@@ -288,6 +288,8 @@ func (ws *Bootstrapped) refreshFile(path, uri string) (changed bool, castDepende
 	content, err := textpos.ReadText(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		if !ws.Index.HasFile(uri) {
+			// A startup scan may have read it before it was deleted.
+			ws.forgetProjectFile(uri)
 			return false, nil, nil
 		}
 		castDependents = ws.RemoveFile(uri)

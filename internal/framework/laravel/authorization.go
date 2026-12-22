@@ -70,8 +70,13 @@ type Authorization struct {
 	index     *symbols.Index
 	grammarOf func(uri string) phpparser.GrammarRange
 
-	mu                sync.Mutex
-	files             map[string]authFile
+	mu    sync.Mutex
+	files map[string]authFile
+	scans symbols.FileScans
+	// firstScan is the scan ScanWorkspace finishes. It begins with the
+	// Authorization, as the editor may give a file's unsaved text before
+	// ScanWorkspace reads the file from disk.
+	firstScan         *symbols.FileScan
 	framework         frameworkAuth
 	packages          authOpen
 	policyDirs        []string
@@ -112,19 +117,47 @@ type authNames struct {
 // NewAuthorization returns the authorization names of the Laravel app at
 // rootPath. They are empty until ScanWorkspace.
 func NewAuthorization(rootPath string, index *symbols.Index, grammarOf func(uri string) phpparser.GrammarRange) *Authorization {
-	return &Authorization{rootPath: rootPath, index: index, grammarOf: grammarOf, files: map[string]authFile{}}
+	a := &Authorization{rootPath: rootPath, index: index, grammarOf: grammarOf, files: map[string]authFile{}}
+	a.firstScan = a.scans.Begin(&a.mu)
+	return a
 }
 
 // ScanWorkspace reads what Composer installed, then the registrations of
-// the project's PHP files, given by path, from disk.
+// the project's PHP files, given by path, from disk. A file IndexFile was
+// given before the first scan, or during a scan, keeps that text.
 func (a *Authorization) ScanWorkspace(autoload []composer.AutoloadEntry, projectFiles []string) {
+	a.mu.Lock()
+	scan := a.firstScan
+	a.firstScan = nil
+	a.mu.Unlock()
+	if scan == nil {
+		scan = a.scans.Begin(&a.mu)
+	}
+	defer a.scans.End(&a.mu, scan)
 	a.ComposerChanged(autoload)
+	found := map[string]authFile{}
 	var tokens []lexer.Token
 	for _, path := range projectFiles {
+		uri := symbols.PathToURI(path)
+		rel, ok := a.projectPath(uri)
+		if !ok {
+			continue
+		}
 		if data, err := os.ReadFile(path); err == nil {
-			tokens = a.indexFile(symbols.PathToURI(path), string(data), tokens)
+			var file authFile
+			if file, tokens = a.readFile(uri, rel, string(data), tokens); !file.empty() {
+				found[uri] = file
+			}
 		}
 	}
+	a.scans.Finish(&a.mu, scan, func(uri, source string) {
+		rel, _ := a.projectPath(uri)
+		found[uri], tokens = a.readFile(uri, rel, source, tokens)
+	}, func() {
+		for uri, file := range found {
+			a.keepLocked(uri, file)
+		}
+	})
 }
 
 // ComposerChanged reads again what depends on the installed packages and the
@@ -144,43 +177,48 @@ func (a *Authorization) ComposerChanged(autoload []composer.AutoloadEntry) {
 // IndexFile reads what a project file registers, and forgets it when
 // source is empty. Vendor files and Blade views register nothing.
 func (a *Authorization) IndexFile(uri, source string) {
-	a.indexFile(uri, source, nil)
-}
-
-func (a *Authorization) indexFile(uri, source string, tokens []lexer.Token) []lexer.Token {
 	if a == nil {
-		return tokens
+		return
 	}
 	rel, ok := a.projectPath(uri)
 	if !ok {
-		return tokens
+		return
 	}
-	var file authFile
-	grammars := a.grammarOf(uri)
-	if source != "" {
-		registers := alwaysReads(rel)
-		if !registers {
-			registers, tokens = mayRegisterNames(tokens, source, grammars.Newest())
-		}
-		if registers {
-			a.mu.Lock()
-			namespaces := a.projectNamespaces
-			a.mu.Unlock()
-			file = readAuthFile(uri, source, rel, grammars, namespaces)
-		}
-	}
+	file, _ := a.readFile(uri, rel, source, nil)
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.scans.Updated(uri, source)
+	a.keepLocked(uri, file)
+}
+
+func (a *Authorization) readFile(uri, rel, source string, tokens []lexer.Token) (authFile, []lexer.Token) {
+	if source == "" {
+		return authFile{}, tokens
+	}
+	grammars := a.grammarOf(uri)
+	registers := alwaysReads(rel)
+	if !registers {
+		registers, tokens = mayRegisterNames(tokens, source, grammars.Newest())
+	}
+	if !registers {
+		return authFile{}, tokens
+	}
+	a.mu.Lock()
+	namespaces := a.projectNamespaces
+	a.mu.Unlock()
+	return readAuthFile(uri, source, rel, grammars, namespaces), tokens
+}
+
+func (a *Authorization) keepLocked(uri string, file authFile) {
 	if file.empty() {
 		if _, had := a.files[uri]; !had {
-			return tokens
+			return
 		}
 		delete(a.files, uri)
 	} else {
 		a.files[uri] = file
 	}
 	a.changedLocked()
-	return tokens
 }
 
 func (a *Authorization) changedLocked() {

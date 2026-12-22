@@ -18,7 +18,7 @@ func (ca *ContainerAnalyzer) ScanShopwareEntities() {
 	if ca == nil || ca.entities == nil {
 		return
 	}
-	ca.entities.ReplaceWith(shopware.DiscoverEntities(ca.index))
+	ca.entities.Scan(ca.index)
 }
 
 // UpdateShopwareEntities reads the entities uri defines again after it was

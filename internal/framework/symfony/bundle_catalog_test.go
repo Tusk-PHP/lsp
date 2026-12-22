@@ -280,3 +280,21 @@ func TestRoutesAreKeptUntilTheirFilesChange(t *testing.T) {
 		t.Errorf("after indexing a controller, routes = %v", got)
 	}
 }
+
+// A scan that began before config/bundles.php changed ends after the one the
+// change started: the later one's bundles stay.
+func TestBundleCatalogKeepsTheScanThatBeganLast(t *testing.T) {
+	root, idx := bundleProject(t, nil)
+	catalog := NewBundleCatalog()
+	older := catalog.scans.Begin(&catalog.mu)
+	data := readBundles(root, idx)
+	mustWriteFile(t, filepath.Join(root, "config", "bundles.php"), "<?php\nreturn [\n    Acme\\Plugin\\AcmePlugin::class => ['all' => true],\n];\n")
+	catalog.Scan(root, idx)
+	catalog.finishScan(older, data)
+	if _, ok := catalog.bundleDir("AcmePlugin"); !ok {
+		t.Error("the bundle still enabled is gone")
+	}
+	if dir, ok := catalog.bundleDir("AcmeShopBundle"); ok {
+		t.Errorf("the bundle disabled meanwhile is back, in %s", dir)
+	}
+}

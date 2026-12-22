@@ -123,7 +123,7 @@ func TestHookPatternTieBreak(t *testing.T) {
 // Nil hooks, as outside a Drupal site, answer nothing.
 func TestNilHooks(t *testing.T) {
 	var h *Hooks
-	h.ReplaceWith(NewHooks())
+	h.Scan(symbols.NewIndex())
 	h.UpdateFile(symbols.NewIndex(), "file:///a.module")
 	if _, ok := h.Declaration("cron"); ok {
 		t.Error("nil hooks document cron")
@@ -137,7 +137,6 @@ func TestNilHooks(t *testing.T) {
 	if _, _, ok := h.ImplementationAt("file:///a.module", "a_cron"); ok {
 		t.Error("nil hooks know an implementation")
 	}
-	NewHooks().ReplaceWith(nil)
 	if _, ok := NewHooks().Declaration(""); ok {
 		t.Error("an empty name is documented")
 	}
@@ -158,17 +157,30 @@ func TestHooksUpdateFileWithoutHooks(t *testing.T) {
 	}
 }
 
-// ReplaceWith makes the workspace's hooks those a new scan found.
-func TestHooksReplaceWith(t *testing.T) {
-	idx, _ := indexTree(t, hookSite)
+// Scan reads every indexed file, but one updated meanwhile stays current.
+func TestHooksScan(t *testing.T) {
+	idx, root := indexTree(t, hookSite)
 	hooks := NewHooks()
 	if _, ok := hooks.Declaration("cron"); ok {
 		t.Fatal("empty hooks document cron")
 	}
-	hooks.ReplaceWith(DiscoverHooks(idx))
+	hooks.Scan(idx)
 	cron, ok := hooks.Declaration("cron")
 	if !ok || len(hooks.Implementations(cron)) != 2 {
-		t.Errorf("after ReplaceWith, hook_cron = %v, %v, implementations %v", cron, ok, hooks.Implementations(cron))
+		t.Errorf("after a scan, hook_cron = %v, %v, implementations %v", cron, ok, hooks.Implementations(cron))
+	}
+
+	// Nothing kept yet, as at startup.
+	hooks = NewHooks()
+	uri := symbols.PathToURI(filepath.Join(root, "modules/custom/shop/shop.module"))
+	scan := hooks.scans.Begin(&hooks.mu)
+	found := DiscoverHooks(idx)
+	idx.IndexFile(uri, "<?php\nfunction shop_help() {}\n")
+	hooks.UpdateFile(idx, uri)
+	hooks.finishScan(scan, found, idx)
+	cron, _ = hooks.Declaration("cron")
+	if got := implementationNames(hooks.Implementations(cron)); got != `Drupal\shop\Hook\ShopHooks::cron` {
+		t.Errorf("implementations after an edit during a scan = %q", got)
 	}
 }
 

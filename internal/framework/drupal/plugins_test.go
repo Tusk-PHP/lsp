@@ -256,7 +256,7 @@ func TestPluginsStartingWith(t *testing.T) {
 func TestPluginsFollowTheirFiles(t *testing.T) {
 	idx, root := indexTree(t, pluginSite)
 	plugins := NewPlugins()
-	plugins.ReplaceWith(DiscoverPlugins(idx))
+	plugins.Scan(idx)
 	find := func(id string) string {
 		typ, _ := plugins.ManagedType(idx, blockManager, "")
 		found, _ := plugins.Find(idx, typ, id)
@@ -298,12 +298,30 @@ func TestPluginsFollowTheirFiles(t *testing.T) {
 	index("src/Plain.php", "<?php\nclass Plain {}\n")
 }
 
+func TestPluginsScanKeepsFilesUpdatedMeanwhile(t *testing.T) {
+	idx, root := indexTree(t, pluginSite)
+	plugins := NewPlugins()
+	const branding = "core/modules/system/src/Plugin/Block/Branding.php"
+	uri := symbols.PathToURI(filepath.Join(root, branding))
+	scan := plugins.scans.Begin(&plugins.mu)
+	found := DiscoverPlugins(idx)
+	idx.IndexFile(uri, strings.Replace(pluginSite[branding], "'branding'", "'renamed'", 1))
+	plugins.UpdateFile(idx, uri)
+	plugins.finishScan(scan, found, idx)
+	typ, _ := plugins.ManagedType(idx, blockManager, "")
+	if got, _ := plugins.Find(idx, typ, "renamed"); got.Class != `Drupal\system\Plugin\Block\Branding` {
+		t.Errorf("the plugin renamed during the scan = %q", got.Class)
+	}
+	if got, _ := plugins.Find(idx, typ, "branding"); got.Class != `Drupal\t\Plugin\Block\T` {
+		t.Errorf("branding = %q, want the one left", got.Class)
+	}
+}
+
 func TestNoPlugins(t *testing.T) {
 	var none *Plugins
 	idx := symbols.NewIndex()
-	none.ReplaceWith(NewPlugins())
+	none.Scan(idx)
 	none.UpdateFile(idx, "file:///a.php")
-	NewPlugins().ReplaceWith(none)
 	if _, ok := none.Find(idx, ElementPlugins, "textfield"); ok {
 		t.Error("found a plugin outside Drupal")
 	}

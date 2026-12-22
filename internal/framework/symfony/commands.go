@@ -29,6 +29,7 @@ type CommandEntry struct {
 type CommandIndex struct {
 	grammarOf func(uri string) phpparser.GrammarRange
 	mu        sync.RWMutex
+	scans     symbols.FileScans
 	byURI     map[string][]CommandEntry
 	entries   []CommandEntry // by name, one per name; rebuilt on change
 }
@@ -74,6 +75,7 @@ func (ci *CommandIndex) UpdateFile(uri, source string) {
 	}
 	ci.mu.Lock()
 	defer ci.mu.Unlock()
+	ci.scans.Updated(uri, source)
 	if len(found) == 0 && len(ci.byURI[uri]) == 0 {
 		return
 	}
@@ -85,21 +87,21 @@ func (ci *CommandIndex) UpdateFile(uri, source string) {
 	ci.rebuildLocked()
 }
 
-// ReplaceWith makes ci hold the commands other holds.
-func (ci *CommandIndex) ReplaceWith(other *CommandIndex) {
-	if ci == nil || other == nil {
+// Scan finds the project's commands again, as DiscoverCommands does. A file
+// UpdateFile was called for meanwhile stays current.
+func (ci *CommandIndex) Scan(index *symbols.Index) {
+	if ci == nil {
 		return
 	}
-	other.mu.RLock()
-	byURI := make(map[string][]CommandEntry, len(other.byURI))
-	for uri, entries := range other.byURI {
-		byURI[uri] = entries
-	}
-	other.mu.RUnlock()
-	ci.mu.Lock()
-	ci.byURI = byURI
-	ci.rebuildLocked()
-	ci.mu.Unlock()
+	scan := ci.scans.Begin(&ci.mu)
+	defer ci.scans.End(&ci.mu, scan)
+	ci.finishScan(scan, DiscoverCommands(index))
+}
+
+func (ci *CommandIndex) finishScan(scan *symbols.FileScan, found *CommandIndex) {
+	ci.scans.Finish(&ci.mu, scan, found.UpdateFile, func() {
+		ci.byURI, ci.entries = found.byURI, found.entries
+	})
 }
 
 // All returns all discovered command entries sorted by name.
@@ -169,16 +171,25 @@ func DiscoverCommands(index *symbols.Index) *CommandIndex {
 
 	// Also scan project src/ directories directly for files not yet indexed
 	for _, root := range discoverSymfonyRoots(index) {
-		discoverCommandsFromDir(filepath.Join(root, "src"), ci.byURI, ci.grammarOf)
+		discoverCommandsFromDir(filepath.Join(root, "src"), ci.byURI, index)
 	}
 
 	ci.rebuildLocked()
 	return ci
 }
 
-func discoverCommandsFromDir(dir string, byURI map[string][]CommandEntry, grammarOf func(uri string) phpparser.GrammarRange) {
+func discoverCommandsFromDir(dir string, byURI map[string][]CommandEntry, index *symbols.Index) {
 	filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
 		if err != nil || info == nil || info.IsDir() || filepath.Ext(path) != ".php" {
+			return nil
+		}
+		abs := path
+		if a, err := filepath.Abs(path); err == nil {
+			abs = a
+		}
+		uri := symbols.PathToURI(abs)
+		if index.HasFile(uri) {
+			// Read from the index, whose text may be an unsaved edit's.
 			return nil
 		}
 		src, err := textpos.ReadText(path)
@@ -188,15 +199,7 @@ func discoverCommandsFromDir(dir string, byURI map[string][]CommandEntry, gramma
 		if !mayDeclareCommand(src) {
 			return nil
 		}
-		abs := path
-		if a, err := filepath.Abs(path); err == nil {
-			abs = a
-		}
-		uri := symbols.PathToURI(abs)
-		if _, ok := byURI[uri]; ok {
-			return nil
-		}
-		if found := discoverCommandsInFile(uri, src, grammarOf(uri)); len(found) > 0 {
+		if found := discoverCommandsInFile(uri, src, index.GrammarOf(uri)); len(found) > 0 {
 			byURI[uri] = found
 		}
 		return nil

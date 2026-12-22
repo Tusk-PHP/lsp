@@ -21,8 +21,9 @@ import (
 // the index or a route file changes. It is safe for concurrent use and
 // nil-safe.
 type BundleCatalog struct {
-	mu   sync.RWMutex
-	data bundleData
+	mu    sync.RWMutex
+	scans symbols.FileScans
+	data  bundleData
 	// routeEpoch counts the changes the index generation doesn't see: a
 	// Scan, and route files that aren't PHP (RouteFilesChanged).
 	routeEpoch atomic.Uint64
@@ -59,11 +60,23 @@ func NewBundleCatalog() *BundleCatalog {
 
 // Scan rebuilds the catalog for the Symfony app at root from the bundles its
 // config/bundles.php enables whose class is indexed. It reads the bundles'
-// files, so it runs in the background.
+// files, so it runs in the background. Of two scans at once, the one that
+// began last counts: config/bundles.php may have changed since the other.
 func (c *BundleCatalog) Scan(root string, index *symbols.Index) {
 	if c == nil || index == nil {
 		return
 	}
+	scan := c.scans.Begin(&c.mu)
+	defer c.scans.End(&c.mu, scan)
+	c.finishScan(scan, readBundles(root, index))
+}
+
+func (c *BundleCatalog) finishScan(scan *symbols.FileScan, data bundleData) {
+	c.scans.Finish(&c.mu, scan, nil, func() { c.data = data })
+	c.routeEpoch.Add(1)
+}
+
+func readBundles(root string, index *symbols.Index) bundleData {
 	data := bundleData{dirs: bundleDirsOf(root, index)}
 	if len(data.dirs) > 0 {
 		loader := newRouteLoader(index, data.bundleDir, nil)
@@ -73,10 +86,7 @@ func (c *BundleCatalog) Scan(root string, index *symbols.Index) {
 		data.routes = loader.record
 		data.translations, data.byKey = bundleTranslations(data.dirs)
 	}
-	c.mu.Lock()
-	c.data = data
-	c.mu.Unlock()
-	c.routeEpoch.Add(1)
+	return data
 }
 
 // RouteFilesChanged drops the routes kept between requests when paths,

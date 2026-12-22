@@ -97,8 +97,8 @@ final class Tagged { public function onIt(ByParameter $m): void {} }
 	if fresh.Unhandled(idx, `App\Message\Unhandled`, nil, MessengerConfig{}) {
 		t.Error("reported before the handlers were scanned")
 	}
-	if fresh.ReplaceWith(h); !fresh.Unhandled(idx, `App\Message\Unhandled`, nil, MessengerConfig{}) {
-		t.Error("not reported once the scanned handlers replaced the empty ones")
+	if fresh.Scan(idx); !fresh.Unhandled(idx, `App\Message\Unhandled`, nil, MessengerConfig{}) {
+		t.Error("not reported once the handlers were scanned")
 	}
 
 	idx.IndexFile("file:///src/Subscriber.php", `<?php

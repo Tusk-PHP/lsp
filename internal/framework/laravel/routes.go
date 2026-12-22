@@ -1,6 +1,7 @@
 package laravel
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -29,6 +30,11 @@ type RouteIndex struct {
 
 	writeMu sync.Mutex
 	files   map[string]*routeFile
+	scans   symbols.FileScans
+	// firstScan is the scan ScanWorkspace finishes. It begins with the
+	// index, as the editor may give a file's unsaved text before
+	// ScanWorkspace reads the file from disk.
+	firstScan *symbols.FileScan
 
 	mu     sync.RWMutex
 	all    []RouteName
@@ -37,28 +43,55 @@ type RouteIndex struct {
 }
 
 func NewRouteIndex(rootPath string, grammarOf func(uri string) phpparser.GrammarRange) *RouteIndex {
-	return &RouteIndex{
+	idx := &RouteIndex{
 		rootPath:  rootPath,
 		grammarOf: grammarOf,
 		files:     make(map[string]*routeFile),
 		byName:    make(map[string][]RouteName),
 	}
+	idx.firstScan = idx.scans.Begin(&idx.writeMu)
+	return idx
 }
 
+// ScanWorkspace reads the files in the app's routes folder from disk. A file
+// IndexFile or RemoveFile was called for before the first scan, or during a
+// scan, stays as they left it.
 func (idx *RouteIndex) ScanWorkspace() error {
+	idx.writeMu.Lock()
+	scan := idx.firstScan
+	idx.firstScan = nil
+	idx.writeMu.Unlock()
+	if scan == nil {
+		scan = idx.scans.Begin(&idx.writeMu)
+	}
+	defer idx.scans.End(&idx.writeMu, scan)
+	found, err := idx.readRoutesFolder()
+	idx.scans.Finish(&idx.writeMu, scan, func(uri, source string) {
+		if source != "" {
+			f := parseRouteFile(uri, source, idx.rootPath, idx.grammarOf(uri))
+			found[f.path] = f
+		} else if path, err := routeFilePath(uri); err == nil {
+			delete(found, path)
+		}
+	}, func() {
+		idx.updateLocked(func(known map[string]*routeFile) { maps.Copy(known, found) })
+	})
+	return err
+}
+
+func (idx *RouteIndex) readRoutesFolder() (map[string]*routeFile, error) {
+	files := make(map[string]*routeFile)
 	routesDir := filepath.Join(idx.rootPath, "routes")
 	info, err := os.Stat(routesDir)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil
+			return files, nil
 		}
-		return err
+		return files, err
 	}
 	if !info.IsDir() {
-		return nil
+		return files, nil
 	}
-
-	var files []*routeFile
 	err = filepath.Walk(routesDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil || info == nil || info.IsDir() || filepath.Ext(path) != ".php" {
 			return nil
@@ -69,16 +102,11 @@ func (idx *RouteIndex) ScanWorkspace() error {
 		}
 		uri := symbols.PathToURI(path)
 		if f := parseRouteFile(uri, content, idx.rootPath, idx.grammarOf(uri)); f != nil {
-			files = append(files, f)
+			files[f.path] = f
 		}
 		return nil
 	})
-	idx.update(func(known map[string]*routeFile) {
-		for _, f := range files {
-			known[f.path] = f
-		}
-	})
-	return err
+	return files, err
 }
 
 func (idx *RouteIndex) IndexFile(uri, source string) {
@@ -89,7 +117,7 @@ func (idx *RouteIndex) IndexFile(uri, source string) {
 	if f == nil {
 		return
 	}
-	idx.update(func(known map[string]*routeFile) { known[f.path] = f })
+	idx.update(uri, source, func(known map[string]*routeFile) { known[f.path] = f })
 }
 
 func (idx *RouteIndex) RemoveFile(uri string) {
@@ -100,13 +128,17 @@ func (idx *RouteIndex) RemoveFile(uri string) {
 	if err != nil {
 		return
 	}
-	idx.update(func(known map[string]*routeFile) { delete(known, path) })
+	idx.update(uri, "", func(known map[string]*routeFile) { delete(known, path) })
 }
 
-func (idx *RouteIndex) update(change func(map[string]*routeFile)) {
+func (idx *RouteIndex) update(uri, source string, change func(map[string]*routeFile)) {
 	idx.writeMu.Lock()
 	defer idx.writeMu.Unlock()
+	idx.scans.Updated(uri, source)
+	idx.updateLocked(change)
+}
 
+func (idx *RouteIndex) updateLocked(change func(map[string]*routeFile)) {
 	change(idx.files)
 	all := readRouteFiles(idx.files, idx.rootPath, len(idx.all))
 	slices.SortFunc(all, compareRoutes)
