@@ -86,10 +86,10 @@ func TestCancelRequest(t *testing.T) {
 		h.expectOnlyProbe()
 	}
 
-	h.server.requests.mu.Lock()
-	left := len(h.server.requests.cancel)
-	h.server.requests.mu.Unlock()
-	if left != 0 {
-		t.Errorf("every answered request leaves the in-flight table, %d left", left)
-	}
+	// A request leaves the table right after its answer is sent.
+	waitFor(t, "every answered request to leave the in-flight table", func() bool {
+		h.server.requests.mu.Lock()
+		defer h.server.requests.mu.Unlock()
+		return len(h.server.requests.cancel) == 0
+	})
 }
