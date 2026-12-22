@@ -46,7 +46,8 @@ func newPintRunner(rootPath string, cfg *config.Config, logger *log.Logger) *pin
 }
 
 func (r *pintRunner) analyze(ctx context.Context, filePath string) []Diagnostic {
-	args := []string{"--test", "--format=json"}
+	// Without -v, Pint's JSON names the file but neither the fixers nor the diff.
+	args := []string{"--test", "--format=json", "-v"}
 	if r.cfgFile != "" {
 		args = append(args, "--config="+r.cfgFile)
 	}
