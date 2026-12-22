@@ -26,10 +26,11 @@ func (a *Analyzer) declaresClass(uri string) bool {
 	return indexing.IsBlade(uri) && len(a.index.GetFileSymbols(uri)) > 0
 }
 
-// compileView is the virtual PHP of a view, typed when it declares a class:
-// its markup uses that class's members through `$this`.
-func (a *Analyzer) compileView(uri, text string) *blade.Document {
-	if a.viewPHP != nil && a.declaresClass(uri) {
+// compileView is the virtual PHP of a view, typed when it declares a class,
+// whose members its markup uses through `$this`, or when a Livewire
+// component's member is looked for.
+func (a *Analyzer) compileView(uri, text string, livewire bool) *blade.Document {
+	if a.viewPHP != nil && (livewire || a.declaresClass(uri)) {
 		return a.viewPHP(uri, text)
 	}
 	return blade.Compile(text)
@@ -72,7 +73,7 @@ func (a *Analyzer) templateRequest(uri, source string, readDocument func(string)
 	if strings.HasPrefix(text, source) {
 		return templateRequest{} // the PHP the view starts with
 	}
-	return templateRequest{uri: uri, doc: a.compileView(uri, text)}
+	return templateRequest{uri: uri, doc: a.compileView(uri, text, false)}
 }
 
 // inSource moves locations in the request's view to its virtual PHP, where
@@ -103,7 +104,7 @@ func (t templateRequest) rangeInSource(rng protocol.Range) (protocol.Range, bool
 
 // occurrencesInView finds target in the PHP of a view, as places in the view.
 func (a *Analyzer) occurrencesInView(r *resolve.Resolver, target referenceTarget, uri, text string) []protocol.Range {
-	doc := a.compileView(uri, text)
+	doc := a.compileView(uri, text, target.livewire != nil)
 	var ranges []protocol.Range
 	for _, rng := range a.occurrencesIn(r, target, uri, doc.PHP) {
 		sl, sc, el, ec, ok := doc.TemplateRange(rng.Start.Line, rng.Start.Character, rng.End.Line, rng.End.Character)

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/scope"
 	sourcectx "github.com/Tusk-PHP/lsp/internal/source"
@@ -34,6 +35,13 @@ func (a *Analyzer) DocumentHighlights(uri, source string, pos protocol.Position,
 	target := a.resolveSymbolAt(r, ctx, source)
 	if target == nil {
 		return nil
+	}
+	if a.livewireViews.IsMember(target) && a.templateRequest(uri, source, readDocument).uri == "" {
+		text := source
+		if indexing.IsBlade(uri) {
+			text = a.textOf(uri, readDocument) // source is only its class
+		}
+		return a.memberHighlights(r, target, uri, text, pos)
 	}
 	ref := a.referenceTargetOf(target)
 	decls := ref.declarationsIn(uri)

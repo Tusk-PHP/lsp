@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/analyzer"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 )
@@ -25,6 +26,17 @@ func (s *Server) livewireReferences(params protocol.ReferenceParams, pos protoco
 	uri := params.TextDocument.URI
 	declarations := params.Context == nil || params.Context.IncludeDeclaration
 	return s.folderFor(uri).session.Analyzer().FindLivewireReferences(uri, s.getDocument(uri), pos, declarations)
+}
+
+// livewireMember returns the component's member a view names at pos, in its
+// markup or its PHP, and the request on the view's own text.
+func (s *Server) livewireMember(uri string, pos protocol.Position) (analyzer.ViewMember, bladeRequest, bool) {
+	if !indexing.IsBlade(uri) {
+		return analyzer.ViewMember{}, bladeRequest{}, false
+	}
+	f, view := s.folderFor(uri), s.getDocument(uri)
+	member, ok := f.session.Analyzer().LivewireMemberAt(uri, view, pos)
+	return member, bladeRequest{folder: f, uri: uri, source: view, pos: pos, template: view}, ok
 }
 
 func (s *Server) livewireSignatureHelp(uri string, pos protocol.Position) (*protocol.SignatureHelp, bool) {

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
@@ -54,11 +55,11 @@ func (a *Analyzer) References(ctx context.Context, uri, source string, pos proto
 // a framework's configuration names it included. uri and source are as for
 // findSymbolOccurrences.
 func (a *Analyzer) symbolReferences(ctx context.Context, r *resolve.Resolver, sym *symbols.Symbol, readDocument func(string) string, uri, source string) References {
-	refs := a.findSymbolOccurrences(ctx, r, sym, readDocument, uri, source)
+	refs := a.findMemberOccurrences(ctx, r, sym, readDocument, uri, source)
 	if ctx.Err() != nil {
 		return References{}
 	}
-	refs.declarations = refs.request.inSource(a.declarationsAmong(refs.Locations, sym))
+	refs.declarations = append(refs.declarations, refs.request.inSource(a.declarationsAmong(refs.Locations, sym))...)
 	refs.Locations = append(refs.Locations, a.diMentions(sym)...)
 	refs.Locations = append(refs.Locations, a.drupalHookImplementations(sym)...)
 	return refs
@@ -201,13 +202,21 @@ func (a *Analyzer) declarationsAmong(locs []protocol.Location, sym *symbols.Symb
 // Once ctx is done it stops taking files and returns what it found so far:
 // the caller checks ctx before using the result.
 func (a *Analyzer) findSymbolOccurrences(ctx context.Context, r *resolve.Resolver, sym *symbols.Symbol, readDocument func(string) string, uri, source string) References {
-	target := a.referenceTargetOf(sym)
+	return a.targetOccurrences(ctx, r, a.referenceTargetOf(sym), readDocument, uri, source)
+}
+
+func (a *Analyzer) targetOccurrences(ctx context.Context, r *resolve.Resolver, target referenceTarget, readDocument func(string) string, uri, source string) References {
 	request := a.templateRequest(uri, source, readDocument)
 	locs := target.declarations()
 	sources := make(map[string]string)
 	docs := make(map[string]*sourcectx.Document)
+	uses := memberUses{}
 	uris := slices.DeleteFunc(a.index.GetAllFileURIs(), func(u string) bool { return strings.HasPrefix(u, "builtin://") })
-	for _, found := range a.occurrencesInFiles(ctx, r, uris, target, readDocument) {
+	if target.livewire != nil && target.livewire.Unnamed() {
+		uris = []string{target.sym.URI}
+	}
+	for i, found := range a.occurrencesInFiles(ctx, r, uris, target, readDocument) {
+		locs = append(locs, uses.add(uris[i], found.uses)...)
 		if len(found.locs) > 0 {
 			locs = append(locs, found.locs...)
 			if !indexing.IsBlade(found.locs[0].URI) {
@@ -217,8 +226,8 @@ func (a *Analyzer) findSymbolOccurrences(ctx context.Context, r *resolve.Resolve
 			docs[found.locs[0].URI] = found.doc
 		}
 	}
-	locs = append(request.inSource(locs), a.templateOccurrences(ctx, r, target, readDocument, request.uri, source)...)
-	return References{Locations: deduplicateLocations(locs), Sources: sources, docs: docs, request: request}
+	locs = append(request.inSource(locs), a.templateOccurrences(ctx, r, target, readDocument, request.uri, source, uses)...)
+	return References{Locations: deduplicateLocations(locs), Sources: sources, docs: docs, request: request, uses: uses}
 }
 
 // References are the locations found for a symbol, with the source each
@@ -232,6 +241,12 @@ type References struct {
 	// declarations are the Locations that declare the symbol, or where a
 	// variable is first bound.
 	declarations []protocol.Location
+	// uses are the Locations that name a member other than as PHP does, or
+	// spell it another way.
+	uses memberUses
+	// linked are the Locations that declare a member named after the symbol
+	// (see livewire.Linked) that is the same one.
+	linked []protocol.Location
 	// request is set when the request was made on a view's virtual PHP.
 	request templateRequest
 }
@@ -247,6 +262,7 @@ func (r References) Uses() []protocol.Location {
 // the file's source.
 type fileOccurrences struct {
 	locs   []protocol.Location
+	uses   []livewire.Use
 	source string
 	doc    *sourcectx.Document
 }
@@ -271,11 +287,14 @@ func (a *Analyzer) occurrencesInFiles(ctx context.Context, r *resolve.Resolver, 
 					continue
 				}
 				src = indexedText(uris[i], src)
+				if target.livewire != nil && a.livewireViews.NamesItsMembers(uris[i]) {
+					found[i].uses = a.livewireViews.PHPUses(src, *target.livewire)
+				}
 				if buf = lexer.AppendLexSource(buf[:0], src, token.Latest); !mentionedIn(src, buf, target.sym) {
 					continue
 				}
 				doc := sourcectx.NewDocument(uris[i], src, a.index.GrammarOf(uris[i]))
-				found[i] = fileOccurrences{locs: locationsIn(uris[i], a.occurrencesInDocument(r, target, doc, src)), source: src, doc: doc}
+				found[i].locs, found[i].source, found[i].doc = locationsIn(uris[i], a.occurrencesInDocument(r, target, doc, src)), src, doc
 			}
 		})
 	}
@@ -362,23 +381,32 @@ func locationsIn(uri string, ranges []protocol.Range) []protocol.Location {
 
 // templateOccurrences finds target in the PHP of templates. uri is empty
 // unless the request was made on that template's virtual PHP, source.
-func (a *Analyzer) templateOccurrences(ctx context.Context, r *resolve.Resolver, target referenceTarget, readDocument func(string) string, uri, source string) []protocol.Location {
+func (a *Analyzer) templateOccurrences(ctx context.Context, r *resolve.Resolver, target referenceTarget, readDocument func(string) string, uri, source string, uses memberUses) []protocol.Location {
 	templates := a.index.TemplateFileURIs()
 	if uri != "" {
 		locs := locationsIn(uri, a.occurrencesIn(r, target, uri, source))
 		templates = slices.DeleteFunc(templates, func(t string) bool { return t == uri })
-		return append(locs, a.otherTemplateOccurrences(ctx, r, target, readDocument, templates)...)
+		return append(locs, a.otherTemplateOccurrences(ctx, r, target, readDocument, templates, uses)...)
 	}
-	return a.otherTemplateOccurrences(ctx, r, target, readDocument, templates)
+	return a.otherTemplateOccurrences(ctx, r, target, readDocument, templates, uses)
 }
 
-func (a *Analyzer) otherTemplateOccurrences(ctx context.Context, r *resolve.Resolver, target referenceTarget, readDocument func(string) string, templates []string) []protocol.Location {
+func (a *Analyzer) otherTemplateOccurrences(ctx context.Context, r *resolve.Resolver, target referenceTarget, readDocument func(string) string, templates []string, uses memberUses) []protocol.Location {
 	var locs []protocol.Location
 	for _, t := range templates {
 		if ctx.Err() != nil {
 			return locs
 		}
-		if src := a.textOf(t, readDocument); mayMention(src, target.sym) {
+		src := a.textOf(t, readDocument)
+		mentioned := mayMention(src, target.sym)
+		if m := target.livewire; m != nil {
+			if !mentioned && !m.MayUse(src) {
+				continue
+			}
+			locs = append(locs, uses.add(t, a.livewireViews.Uses(t, src, *m))...)
+			mentioned = mentioned && (!m.Unnamed() || a.livewireViews.RendersFor(t, *m))
+		}
+		if mentioned {
 			locs = append(locs, locationsIn(t, a.occurrencesInView(r, target, t, src))...)
 		}
 	}

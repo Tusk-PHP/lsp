@@ -75,6 +75,6 @@ func (a *Analyzer) CodeLensLocations(ctx context.Context, lens protocol.CodeLens
 	for _, loc := range a.referenceTargetOf(sym).declarations() {
 		declared[loc] = true
 	}
-	refs.Locations = slices.DeleteFunc(refs.Locations, func(loc protocol.Location) bool { return declared[loc] })
+	refs.Locations = slices.DeleteFunc(refs.Locations, func(loc protocol.Location) bool { return declared[loc] || slices.Contains(refs.linked, loc) })
 	return refs
 }

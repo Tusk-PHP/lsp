@@ -184,9 +184,6 @@ func (a *Analyzer) rename(ctx context.Context, uri, source string, pos protocol.
 
 	sym := a.resolveSymbolAt(r, at.Name(), source)
 	if sym != nil {
-		if !a.referenceTargetOf(sym).renamable() {
-			return nil, nil
-		}
 		return a.renameSymbol(ctx, r, sym, newName, readDocument, uri, source)
 	}
 
@@ -221,6 +218,7 @@ func (a *Analyzer) renameVariable(ctx context.Context, uri, source string, doc *
 	changes := map[string][]protocol.TextEdit{uri: edits}
 	if owner := a.parameterOwner(uri, binding); owner != nil {
 		mergeEdits(changes, a.namedArgumentEdits(ctx, owner, oldName, newName, readDocument, uri, source))
+		mergeEdits(changes, a.mountedParameterEdits(ctx, owner, oldName, newName, readDocument))
 	}
 	return &protocol.WorkspaceEdit{Changes: changes}, nil
 }
@@ -228,12 +226,26 @@ func (a *Analyzer) renameVariable(ctx context.Context, uri, source string, doc *
 // renameSymbol renames a class, method, property, function, interface, enum, or trait
 // across the entire workspace by finding all occurrences and generating TextEdits.
 func (a *Analyzer) renameSymbol(ctx context.Context, r *resolve.Resolver, sym *symbols.Symbol, newName string, readDocument func(string) string, uri, source string) (*protocol.WorkspaceEdit, error) {
+	member, blocked := a.writtenAs(sym)
+	if !a.referenceTargetOf(member).renamable() {
+		return nil, nil
+	}
+	if blocked != "" {
+		return nil, cantRename(sym, blocked)
+	}
+	if member != sym {
+		sym, newName = member, strings.TrimPrefix(newName, "$")
+	}
 	if err := a.checkSymbolName(sym, newName, uri, source); err != nil {
 		return nil, err
 	}
-	locs := a.findSymbolOccurrences(ctx, r, sym, readDocument, uri, source).Locations
+	refs := a.findMemberOccurrences(ctx, r, sym, readDocument, uri, source)
+	locs := refs.Locations
 	if len(locs) == 0 {
 		return nil, nil
+	}
+	if err := refs.checkRename(sym, newName); err != nil {
+		return nil, err
 	}
 
 	// Determine the replacement text based on what each location represents
@@ -256,6 +268,9 @@ func (a *Analyzer) renameSymbol(ctx context.Context, r *resolve.Resolver, sym *s
 					replaceText = "$" + newName
 				}
 			}
+		}
+		if use, ok := refs.uses[loc]; ok {
+			replaceText = use.Write(newBare)
 		}
 		changes[loc.URI] = append(changes[loc.URI], protocol.TextEdit{
 			Range:   loc.Range,

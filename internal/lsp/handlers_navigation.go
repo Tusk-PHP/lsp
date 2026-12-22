@@ -130,13 +130,20 @@ func (s *Server) handleReferences(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, p.locationsOut(locs))
 		return
 	}
-	req, ok := s.phpRequest(uri, pos)
-	if !ok {
-		s.sendResponse(msg.ID, []protocol.Location{})
-		return
+	member, req, inView := s.livewireMember(uri, pos)
+	if !inView {
+		if req, ok = s.phpRequest(uri, pos); !ok {
+			s.sendResponse(msg.ID, []protocol.Location{})
+			return
+		}
 	}
 	s.answerInBackground(msg, req, func(ctx context.Context) any {
-		refs := req.folder.session.Analyzer().References(ctx, req.uri, req.source, req.pos, s.openDocumentReader())
+		var refs analyzer.References
+		if inView {
+			refs = req.folder.session.Analyzer().MemberReferences(ctx, member, s.openDocumentReader())
+		} else {
+			refs = req.folder.session.Analyzer().References(ctx, req.uri, req.source, req.pos, s.openDocumentReader())
+		}
 		p.known = refs.Sources
 		locs := refs.Locations
 		if params.Context != nil && !params.Context.IncludeDeclaration {
@@ -200,7 +207,12 @@ func (s *Server) handleDocumentHighlight(msg *jsonRPCMessage) {
 	}
 	uri := params.TextDocument.URI
 	p := s.positions()
-	req, ok := s.phpRequest(uri, p.posIn(uri, params.Position))
+	pos := p.posIn(uri, params.Position)
+	if member, req, ok := s.livewireMember(uri, pos); ok {
+		s.sendResponse(msg.ID, p.highlightsOut(uri, req.folder.session.Analyzer().MemberHighlights(member, req.template, pos)))
+		return
+	}
+	req, ok := s.phpRequest(uri, pos)
 	if !ok {
 		s.sendResponse(msg.ID, []protocol.DocumentHighlight{})
 		return

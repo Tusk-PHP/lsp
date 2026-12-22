@@ -74,7 +74,7 @@ func rangeTexts(text string, ranges []protocol.Range) []string {
 
 func TestReferencesInAViewThatDeclaresAClass(t *testing.T) {
 	a, class, read := classViewAnalyzer(t)
-	doc := a.compileView(classViewURI, classViewText)
+	doc := a.compileView(classViewURI, classViewText, false)
 	raise := []string{"07:raise", "15:raise", "20:raise"}
 	count := []string{"05:$count", "09:count", "10:count", "20:count"}
 	base := []string{"02:Base", "04:Base", "20:Base"}
@@ -225,7 +225,7 @@ func TestReferencesLeaveOutThePHPMadeForAView(t *testing.T) {
 // has.
 func TestLocationsAViewNoLongerHasAreDropped(t *testing.T) {
 	a, _, read := classViewAnalyzer(t)
-	req := a.templateRequest(classViewURI, a.compileView(classViewURI, classViewText).PHP, read)
+	req := a.templateRequest(classViewURI, a.compileView(classViewURI, classViewText, false).PHP, read)
 	gone := protocol.Range{Start: protocol.Position{Line: 90}, End: protocol.Position{Line: 90, Character: 4}}
 	other := protocol.Location{URI: "file:///Base.php", Range: gone}
 	if got := req.inSource([]protocol.Location{{URI: classViewURI, Range: gone}, other}); !slices.Equal(got, []protocol.Location{other}) {

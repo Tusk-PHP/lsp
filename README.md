@@ -77,7 +77,7 @@ Zed (as a dev extension for now), installing without a package manager, building
 - Go to definition, declaration, type definition and implementation; find references, type and call hierarchy, symbols, signature help, inlay hints, reference and implementation counts above declarations, and clickable `require` paths.
 
 **Refactor**
-- Rename variables, classes, methods and properties across the workspace, Blade views included.
+- Rename variables, classes, methods and properties across the workspace, Blade views included, with the `wire:` attributes and tags of a Livewire component.
 - Linked editing: edit a local variable or parameter and its other occurrences in the function, closure or arrow function change as you type.
 - Move a class to another namespace, file and references with it; organize imports.
 - Generate constructors, getters and setters, implement missing methods, extract or inline a variable.

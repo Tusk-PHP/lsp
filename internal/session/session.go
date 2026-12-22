@@ -105,6 +105,8 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 				in := s.viewTypes.For(uri)
 				return in.This, in.ThisOnly
 			},
+			Renderers:  s.viewTypes.Components,
+			Given:      s.viewTypes.Given,
 			Custom:     s.providers.Custom,
 			Components: s.components,
 			Sources:    s.providers.Livewire,

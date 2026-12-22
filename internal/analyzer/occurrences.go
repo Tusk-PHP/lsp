@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/scope"
@@ -16,6 +17,9 @@ import (
 type referenceTarget struct {
 	sym    *symbols.Symbol
 	family []*symbols.Symbol
+	// livewire is set for a member of a Livewire component, whose views and
+	// class name it in more ways than PHP does.
+	livewire *livewire.Member
 }
 
 func (a *Analyzer) referenceTargetOf(sym *symbols.Symbol) referenceTarget {
@@ -37,7 +41,7 @@ func (t referenceTarget) renamable() bool {
 func (t referenceTarget) declarationsIn(uri string) []protocol.Range {
 	var decls []protocol.Range
 	for _, member := range t.family {
-		if member.URI == uri {
+		if member.URI == uri && !(t.livewire != nil && member.IsVirtual()) {
 			decls = append(decls, member.Range)
 		}
 	}
@@ -47,6 +51,9 @@ func (t referenceTarget) declarationsIn(uri string) []protocol.Range {
 func (t referenceTarget) declarations() []protocol.Location {
 	var locs []protocol.Location
 	for _, member := range t.family {
+		if t.livewire != nil && member.IsVirtual() {
+			continue // where the method it is the result of is
+		}
 		if member.URI != "" && !symbols.IsBuiltin(member) && member.AliasOf() == nil {
 			locs = append(locs, protocol.Location{URI: member.URI, Range: member.Range})
 		}

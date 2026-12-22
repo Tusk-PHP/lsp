@@ -137,7 +137,12 @@ func (s *Server) handlePrepareRename(msg *jsonRPCMessage) {
 	}
 	uri := params.TextDocument.URI
 	p := s.positions()
-	req, ok := s.phpRequest(uri, p.posIn(uri, params.Position))
+	pos := p.posIn(uri, params.Position)
+	if member, req, ok := s.livewireMember(uri, pos); ok {
+		s.sendResponse(msg.ID, p.prepareRenameOut(uri, req.folder.session.Analyzer().PrepareMemberRename(member)))
+		return
+	}
+	req, ok := s.phpRequest(uri, pos)
 	if !ok {
 		s.sendResponse(msg.ID, nil)
 		return
@@ -160,13 +165,23 @@ func (s *Server) handleRename(msg *jsonRPCMessage) {
 		return
 	}
 	p := s.positions()
-	req, ok := s.phpRequest(params.TextDocument.URI, p.posIn(params.TextDocument.URI, params.Position))
-	if !ok {
-		s.sendResponse(msg.ID, nil)
-		return
+	uri := params.TextDocument.URI
+	pos := p.posIn(uri, params.Position)
+	member, req, inView := s.livewireMember(uri, pos)
+	if !inView {
+		if req, ok = s.phpRequest(uri, pos); !ok {
+			s.sendResponse(msg.ID, nil)
+			return
+		}
 	}
 	s.answerInBackground(msg, req, func(ctx context.Context) any {
-		edit, err := req.folder.session.Analyzer().Rename(ctx, req.uri, req.source, req.pos, params.NewName, s.openDocumentReader())
+		var edit *protocol.WorkspaceEdit
+		var err error
+		if inView {
+			edit, err = req.folder.session.Analyzer().RenameMember(ctx, member, params.NewName, s.openDocumentReader())
+		} else {
+			edit, err = req.folder.session.Analyzer().Rename(ctx, req.uri, req.source, req.pos, params.NewName, s.openDocumentReader())
+		}
 		if err != nil {
 			return &rpcError{Code: codeRequestFailed, Message: err.Error()}
 		}
