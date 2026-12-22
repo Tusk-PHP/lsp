@@ -158,6 +158,10 @@ var catalogEntries = []catalogEntry{
 	{"endscript", "", "", "Ends a `@script` block."},
 	{"assets", "", "endassets", "Scripts and styles loaded once, the first time the component appears on the page."},
 	{"endassets", "", "", "Ends an `@assets` block."},
+	{"island", "(name: '${1:name}')", "endisland", "A part of a Livewire 4 component that renders on its own, without the rest of the view. `lazy: true` renders it once it comes into view, `defer: true` after the page has loaded, and `always: true` with every render of the component; `with:` passes it data."},
+	{"endisland", "", "", "Ends an `@island` block."},
+	{"placeholder", "", "endplaceholder", "What a lazy or deferred Livewire 4 island or component shows until it is rendered."},
+	{"endplaceholder", "", "", "Ends a `@placeholder` block."},
 	{"entangle", "('${1:property}')", "", "Binds an Alpine value to a Livewire property."},
 	{"this", "", "", "Refers to the Livewire component from Alpine."},
 }

@@ -83,6 +83,9 @@ type phpViewFile struct {
 type templateViewFile struct {
 	edges   []viewEdge
 	dynamic int
+	// uploads are the properties its file inputs are bound to, by name; true
+	// for an input that takes several files.
+	uploads map[string]bool
 }
 
 // ViewData indexes the data passed to each view: by PHP that renders it
@@ -274,11 +277,12 @@ func (d *ViewData) indexTemplate(uri, source string) {
 	var f templateViewFile
 	if from != "" {
 		f.edges, f.dynamic = parseViewEdges(uri, from, source)
+		f.uploads = livewire.Uploads(source)
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	old, had := d.templates[uri]
-	empty := len(f.edges) == 0 && f.dynamic == 0
+	empty := len(f.edges) == 0 && f.dynamic == 0 && len(f.uploads) == 0
 	if !had && empty || had && reflect.DeepEqual(old, f) {
 		return
 	}
@@ -301,6 +305,14 @@ func (d *ViewData) indexTemplate(uri, source string) {
 	for _, e := range f.edges {
 		d.edgesTo[e.to] = append(d.edgesTo[e.to], e)
 	}
+}
+
+// uploadsOf returns the properties a view uploads files to (see
+// templateViewFile). The caller doesn't change them.
+func (d *ViewData) uploadsOf(uri string) map[string]bool {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.templates[uri].uploads
 }
 
 // ViewName returns the name of the view at uri, such as `users.show` for

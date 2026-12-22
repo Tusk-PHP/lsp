@@ -174,8 +174,8 @@ func indexOf(t *testing.T, files map[string]string) *symbols.Index {
 func TestComputedProperties(t *testing.T) {
 	uri := "file:///app/app/Livewire/Counter.php"
 	idx := indexOf(t, map[string]string{uri: components})
-	AddComputedProperties(idx, uri)
-	AddComputedProperties(idx, uri) // twice adds nothing more
+	AddMembers(idx, uri)
+	AddMembers(idx, uri) // twice adds nothing more
 
 	for name, typ := range map[string]string{"$doubled": "int", "$label": "string"} {
 		sym := idx.Lookup(`App\Livewire\Counter::` + name)
@@ -195,12 +195,12 @@ func TestComputedProperties(t *testing.T) {
 	}
 
 	idx = indexOf(t, map[string]string{uri: components})
-	AddAllComputedProperties(idx)
+	AddAllMembers(idx)
 	if idx.Lookup(`App\Livewire\Counter::$doubled`) == nil {
-		t.Error("AddAllComputedProperties should add $doubled")
+		t.Error("AddAllMembers should add $doubled")
 	}
-	AddComputedProperties(nil, uri)
-	AddAllComputedProperties(nil)
+	AddMembers(nil, uri)
+	AddAllMembers(nil)
 	if ComputedProperties(nil) != nil {
 		t.Error("ComputedProperties(nil)")
 	}
@@ -209,7 +209,7 @@ func TestComputedProperties(t *testing.T) {
 func TestIsViewProperty(t *testing.T) {
 	uri := "file:///app/app/Livewire/Counter.php"
 	idx := indexOf(t, map[string]string{uri: components})
-	AddComputedProperties(idx, uri)
+	AddMembers(idx, uri)
 	got := map[string]bool{}
 	for _, m := range idx.GetClassMembers(`App\Livewire\Counter`) {
 		if IsViewProperty(m) {

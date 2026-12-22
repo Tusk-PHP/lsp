@@ -637,7 +637,7 @@ func (ws *Bootstrapped) AnalyzeModelClasses() {
 	case "laravel":
 		ws.castDependents.replaceAll(models.AnalyzeEloquentModels(ws.Index, ws.RootPath))
 		// Livewire computed properties are members made from methods too.
-		livewire.AddAllComputedProperties(ws.Index)
+		livewire.AddAllMembers(ws.Index)
 		ws.LivewireEvents.AddVendorListeners(ws.Index)
 	case "symfony":
 		models.AnalyzeDoctrineEntities(ws.Index, ws.RootPath)
@@ -730,7 +730,7 @@ func (ws *Bootstrapped) UpdateFile(uri, source string) {
 	}
 	ws.AnalyzeModelFile(uri, source)
 	if config.FeatureFramework(ws.Framework) == "laravel" {
-		livewire.AddComputedProperties(ws.Index, uri)
+		livewire.AddMembers(ws.Index, uri)
 	}
 	ws.SymfonyCommands.UpdateFile(uri, source)
 	ws.SymfonyMessageHandlers.UpdateFile(ws.Index, uri)

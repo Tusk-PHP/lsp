@@ -119,7 +119,7 @@ func TestDiagnoseNeedsTheWholeComponent(t *testing.T) {
 // may set it isn't known here.
 func TestDiagnoseLeavesComputedPropertiesAlone(t *testing.T) {
 	v := testViews(t, counterClass)
-	AddComputedProperties(v.Index, counterURI)
+	AddMembers(v.Index, counterURI)
 	if got := v.Diagnose(viewURI, `<input wire:model="total">`); len(got) != 0 {
 		t.Errorf("%+v", got)
 	}

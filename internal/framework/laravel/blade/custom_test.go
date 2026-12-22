@@ -74,3 +74,29 @@ func TestCustomDirectivesFeatures(t *testing.T) {
 		t.Fatalf("@endadmin goes to Blade::if('admin'): %+v", locs)
 	}
 }
+
+// A directive the project registers under a name of Livewire's or Laravel's
+// is its own: a block only when it registers the end too.
+func TestCheckStructureOfARedefinedDirective(t *testing.T) {
+	own := func(names ...string) *Custom {
+		c := &Custom{Directives: map[string]bool{}}
+		for _, n := range names {
+			c.Directives[n] = true
+		}
+		return c
+	}
+	for _, tt := range []struct {
+		custom *Custom
+		src    string
+		want   int
+	}{
+		{own("placeholder"), "@placeholder('x') text", 0},
+		{own("placeholder", "endplaceholder"), "@placeholder x @endplaceholder", 0},
+		{own("placeholder", "endplaceholder"), "@placeholder x", 1},
+		{own("other"), "@placeholder x", 1},
+	} {
+		if got := CheckStructureCustom(tt.src, ParseCustom(tt.src, tt.custom), tt.custom); len(got) != tt.want {
+			t.Errorf("%s with %v: %+v", tt.src, tt.custom.Directives, got)
+		}
+	}
+}

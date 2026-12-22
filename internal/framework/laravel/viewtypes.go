@@ -121,10 +121,11 @@ func (t *ViewTypes) of(uri string, st *typingState) TypedInputs {
 	if this != "" {
 		// A Livewire view gets the component's public properties, and
 		// data Livewire adds that the server doesn't follow.
-		t.addLivewireVars(collector, this, st)
+		t.addLivewireVars(collector, uri, this, st)
 		only = only || t.Data.RenderedOnlyBy(view, this)
 		complete = false
 	}
+	t.addPaginator(collector, view)
 	if strings.HasPrefix(view, "components.") && t.Read != nil {
 		// An anonymous component's @props, typed from their defaults.
 		if uri, ok := t.viewURI(view); ok {
@@ -268,8 +269,9 @@ func (t *ViewTypes) addClassVars(c *varCollector, class string, st *typingState)
 }
 
 // addLivewireVars adds the public properties of a Livewire component, the
-// variables of its view, first.
-func (t *ViewTypes) addLivewireVars(c *varCollector, class string, st *typingState) {
+// variables of its view, first. One the view uploads files to holds them.
+func (t *ViewTypes) addLivewireVars(c *varCollector, uri, class string, st *typingState) {
+	uploads := t.Data.uploadsOf(uri)
 	var props []*symbols.Symbol
 	for _, m := range t.Index.GetClassMembers(class) {
 		if livewire.IsViewProperty(m) {
@@ -279,9 +281,43 @@ func (t *ViewTypes) addLivewireVars(c *varCollector, class string, st *typingSta
 	c.first(func() {
 		for _, m := range props {
 			site := ViewVar{Name: strings.TrimPrefix(m.Name, "$"), URI: m.URI, Line: m.Range.Start.Line, Col: m.Range.Start.Character, EndCol: m.Range.End.Character}
-			c.add(site, t.qualify(m.Type, m.URI, st))
+			typ := t.qualify(m.Type, m.URI, st)
+			if several, ok := uploads[site.Name]; ok {
+				typ = livewire.UploadType(m, typ, several)
+			}
+			c.add(site, typ)
 		}
 	})
+}
+
+// addPaginator adds what a paginator's links() passes the view it renders:
+// the ones published from Laravel and Livewire.
+func (t *ViewTypes) addPaginator(c *varCollector, view string) {
+	name, ok := strings.CutPrefix(view, "vendor.livewire.")
+	if !ok {
+		name, ok = strings.CutPrefix(view, "vendor.pagination.")
+	}
+	if !ok || t.Index == nil {
+		return
+	}
+	simple := strings.HasPrefix(name, "simple-")
+	classes := []string{"LengthAwarePaginator"}
+	if simple {
+		classes = []string{"Paginator", "CursorPaginator"}
+	}
+	for _, class := range classes {
+		class = `Illuminate\Pagination\` + class
+		render := t.Index.Lookup(class + "::render")
+		if render == nil {
+			continue
+		}
+		site := ViewVar{Name: "paginator", URI: render.URI, Line: render.Range.Start.Line, Col: render.Range.Start.Character, EndCol: render.Range.End.Character}
+		c.add(site, class)
+		if !simple {
+			site.Name = "elements"
+			c.add(site, "array")
+		}
+	}
 }
 
 // scalarTypes are the type names that aren't classes.

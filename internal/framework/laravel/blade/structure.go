@@ -102,6 +102,10 @@ func init() {
 	close("script", "endscript")
 	block("assets", "endassets", nil, "assets")
 	close("assets", "endassets")
+	block("island", "endisland", nil, "island")
+	close("island", "endisland")
+	block("placeholder", "endplaceholder", nil, "placeholder")
+	close("placeholder", "endplaceholder")
 }
 
 // customEnd finds `@end…` words, the closers of directives a project
@@ -127,10 +131,10 @@ func CheckStructure(src string, nodes []Node) []Problem {
 // blocks: its conditionals as `@if`, and a directive registered with its
 // `@end…` as a block of its own.
 func customRole(c *Custom, name string) (opener *blockRule, branch, closer blockGroup) {
-	if c == nil || isDirective(name) {
+	n := strings.ToLower(name)
+	if c == nil || isDirective(name) && !c.Directives[n] {
 		return nil, "", ""
 	}
-	n := strings.ToLower(name)
 	if cond := c.conditionalOf(n); cond != "" {
 		switch {
 		case n == cond || n == "unless"+cond:
@@ -185,7 +189,7 @@ func CheckStructureCustom(src string, nodes []Node, custom *Custom) []Problem {
 				continue
 			}
 		}
-		if rule, ok := openers[name]; ok {
+		if rule, ok := openers[name]; ok && (custom == nil || !custom.Directives[name]) {
 			if name == "empty" && !n.HasArgs {
 				// The `@empty` branch of a `@forelse`.
 				if checkBranches && (len(stack) == 0 || stack[len(stack)-1].group != "forelse") {

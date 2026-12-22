@@ -46,7 +46,7 @@ func (ws *Bootstrapped) indexViewClass(uri, source string) {
 	}
 	ws.Index.IndexFile(uri, class)
 	if ok {
-		livewire.AddComputedProperties(ws.Index, uri)
+		livewire.AddMembers(ws.Index, uri)
 	}
 }
 

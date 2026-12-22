@@ -114,7 +114,7 @@ func cpuTime(t *testing.T) time.Duration {
 	return time.Duration(used.Utime.Nano() + used.Stime.Nano())
 }
 
-// Nor may reading the events of a file.
+// Nor may reading the events and the uploads of a file.
 func TestHostileFiles(t *testing.T) {
 	const imports = "<?php\nuse function Livewire\\Volt\\{state, on, with, computed};\nuse Livewire\\Attributes\\On;\n"
 	for name, file := range map[string]func(n int) string{
@@ -154,6 +154,7 @@ func TestHostileFiles(t *testing.T) {
 		for question, ask := range map[string]func(src string){
 			"events":        func(src string) { readEvents(viewURI, src) },
 			"events of PHP": func(src string) { readEvents(counterURI, src) },
+			"uploads":       func(src string) { Uploads(src) },
 		} {
 			growsWithLength(t, name+", "+question, func(n int) func() {
 				src := file(n)

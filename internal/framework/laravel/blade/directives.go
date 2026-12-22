@@ -103,7 +103,7 @@ func init() {
 		"method", "csrf", "dd", "dump", "vite", "viteReactRefresh", "unset",
 		// Livewire
 		"livewire", "livewireStyles", "livewireScripts", "livewireScriptConfig", "persist", "entangle",
-		"this", "script", "assets", "teleport",
+		"this", "script", "assets", "teleport", "island", "placeholder",
 		// Common packages
 		"filamentStyles", "filamentScripts", "routes", "inertia", "inertiaHead", "fluxAppearance", "fluxScripts",
 	)
@@ -112,7 +112,7 @@ func init() {
 	add(dirNone, condExpr,
 		"endsection", "endpush", "endPushOnce", "endPushIf", "endprepend", "endPrependOnce", "endonce",
 		"endfragment", "endcomponent", "endcomponentClass", "endslot", "endlang", "endpersist",
-		"endscript", "endassets", "endteleport", "endcomponentFirst",
+		"endscript", "endassets", "endteleport", "endisland", "endplaceholder", "endcomponentFirst",
 	)
 }
 

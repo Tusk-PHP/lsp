@@ -18,6 +18,9 @@ func TestCheckStructure(t *testing.T) {
 		{"block section closed by show", "@section('sidebar') x @show", nil},
 		{"inline push and slot", "@push('scripts', '<script></script>') @slot('title', 'Hi')", nil},
 		{"slot block with attributes", "@slot('title', null, ['class' => 'a']) x @endslot", nil},
+		{"Livewire's islands", "@island(name: 'a', lazy: true) @placeholder x @endplaceholder @island y @endisland @endisland", nil},
+		{"unclosed island", "@island('a') x", []string{"`@island` is never closed with `@endisland`"}},
+		{"stray endplaceholder", "x @endplaceholder", []string{"`@endplaceholder` has no opening directive to close"}},
 		{"unclosed if", "@if($a) x", []string{"`@if` is never closed with `@endif`"}},
 		{"stray end", "x @endforeach", []string{"`@endforeach` has no opening directive to close"}},
 		{"mismatched", "@foreach($xs as $x) @if($x) @endforeach", []string{"`@if` is not closed: `@endforeach` closes an outer block first"}},
@@ -279,6 +282,22 @@ func TestEveryDirectiveIsDocumented(t *testing.T) {
 				continue
 			}
 			t.Errorf("@%s has no documentation", name)
+		}
+	}
+}
+
+// Each directive Livewire has is documented, and closed by completion.
+func TestLivewireDirectivesAreDocumented(t *testing.T) {
+	for name, closer := range map[string]string{
+		"script": "endscript", "assets": "endassets", "teleport": "endteleport", "persist": "endpersist",
+		"island": "endisland", "placeholder": "endplaceholder", "entangle": "", "this": "",
+	} {
+		info, ok := LookupDirectiveInfo(name)
+		if !ok || info.Doc == "" || info.Closer != closer || !isDirective(name) {
+			t.Errorf("@%s: %+v", name, info)
+		}
+		if end, ok := LookupDirectiveInfo(closer); closer != "" && (!ok || end.Doc == "" || !isDirective(closer)) {
+			t.Errorf("@%s: %+v", closer, end)
 		}
 	}
 }

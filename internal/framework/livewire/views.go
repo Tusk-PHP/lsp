@@ -587,13 +587,13 @@ func isLifecycle(m *symbols.Symbol) bool {
 	case "mount", "boot", "booted", "render", "rendering", "rendered", "exception", "placeholder":
 		return true
 	}
-	if strings.HasPrefix(m.Name, "__") {
-		return true
+	if strings.HasPrefix(m.Name, "__") || strings.HasPrefix(m.Name, "_") && strings.HasPrefix(m.ParentFQN, `Livewire\`) {
+		return true // `_startUpload()` and its kind are called by Livewire's JavaScript
 	}
 	if _, computed := computedName(m); computed {
 		return true
 	}
-	for _, hook := range []string{"hydrate", "dehydrate", "updating", "updated"} {
+	for _, hook := range []string{"hydrate", "dehydrate", "updating", "updated", "queryString"} {
 		if rest, ok := strings.CutPrefix(m.Name, hook); ok && (rest == "" || !('a' <= rest[0] && rest[0] <= 'z')) {
 			return true
 		}

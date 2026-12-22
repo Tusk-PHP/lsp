@@ -1,9 +1,12 @@
 package laravel
 
 import (
+	"maps"
+	"strings"
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
+	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
@@ -174,5 +177,101 @@ func TestLivewireViewThatIsOnlyItsComponents(t *testing.T) {
 	}
 	if (*ViewData)(nil).RenderedOnlyBy("a", "B") {
 		t.Error("no view data")
+	}
+}
+
+// typedView types a view of an app made of files, by their path in it.
+func typedView(files map[string]string, view string) TypedInputs {
+	idx, data := symbols.NewIndex(), NewViewData("/app")
+	for rel, src := range files {
+		uri := "file:///app/" + rel
+		data.IndexFile(uri, src)
+		if class, ok := livewire.ClassSource(src); ok {
+			idx.IndexFile(uri, class)
+		} else if !strings.HasSuffix(rel, ".blade.php") {
+			idx.IndexFile(uri, src)
+		}
+	}
+	types := &ViewTypes{Index: idx, Data: data, Resolver: resolve.NewEngine(idx).Resolver, Read: func(uri string) string {
+		return files[strings.TrimPrefix(uri, "file:///app/")]
+	}}
+	return types.For("file:///app/" + view)
+}
+
+var livewireFiles = map[string]string{
+	"vendor/livewire/livewire/src/Component.php": livewireVendor,
+	"vendor/livewire/volt/src/Component.php":     "<?php\nnamespace Livewire\\Volt;\nabstract class Component extends \\Livewire\\Component {}\n",
+	"vendor/laravel/LengthAwarePaginator.php":    "<?php\nnamespace Illuminate\\Pagination;\nclass LengthAwarePaginator { public function render($view = null) {} }\n",
+	"vendor/laravel/Paginator.php":               "<?php\nnamespace Illuminate\\Pagination;\nclass Paginator { public function render($view = null) {} }\n",
+	"app/Models/Post.php":                        "<?php\nnamespace App\\Models;\nclass Post { public static function first(): self {} }\n",
+}
+
+func withLivewire(files map[string]string) map[string]string {
+	all := maps.Clone(livewireFiles)
+	maps.Copy(all, files)
+	return all
+}
+
+// A property a file input is bound to holds what Livewire uploads.
+func TestUploadsAreTyped(t *testing.T) {
+	const file = `Livewire\Features\SupportFileUploads\TemporaryUploadedFile`
+	in := typedView(withLivewire(map[string]string{
+		"resources/views/x.blade.php": `<?php
+new class extends Livewire\Component {
+    public $photo;
+    public $photos = [];
+    public array $docs = [];
+    public ?string $path;
+    public $title;
+    public $avatar;
+    /** @var int */
+    public $size;
+};
+?>
+<input type="file" wire:model="photo"><input wire:model.live="photos" type="file" multiple><x-input type="file" multiple wire:model="docs" />
+<input type="file" wire:model="path"><input type="text" wire:model="title"><input type="file" wire:model="form.x"><input type="file">
+<input type="file" wire:model="size"><flux:input type="file" wire:model="avatar" />`,
+	}), "resources/views/x.blade.php")
+	for name, want := range map[string]string{
+		"photo": file + "|null", "photos": "array<int, " + file + ">", "docs": "array<int, " + file + ">", "path": "null|string", "title": "", "avatar": file + "|null", "size": "",
+	} {
+		if got := typeOf(in, name); got != want {
+			t.Errorf("$%s is %q, want %q", name, got, want)
+		}
+	}
+}
+
+// Edits of a view change what it uploads.
+func TestUploadsFollowTheView(t *testing.T) {
+	data := NewViewData("/app")
+	const uri = "file:///app/resources/views/x.blade.php"
+	data.IndexFile(uri, `<input type="file" wire:model="photo">`)
+	before := data.Generation()
+	if got := data.uploadsOf(uri); len(got) != 1 || got["photo"] {
+		t.Errorf("uploads: %v", got)
+	}
+	data.IndexFile(uri, `<input type="text" wire:model="photo" class="file">`)
+	if got := data.uploadsOf(uri); len(got) != 0 || data.Generation() == before {
+		t.Errorf("after the edit: %v", got)
+	}
+}
+
+// The pagination views an app publishes get the paginator.
+func TestPaginationViewsAreTyped(t *testing.T) {
+	files := withLivewire(map[string]string{})
+	for view, want := range map[string]string{
+		"vendor/livewire/tailwind":        `Illuminate\Pagination\LengthAwarePaginator, array`,
+		"vendor/pagination/bootstrap-5":   `Illuminate\Pagination\LengthAwarePaginator, array`,
+		"vendor/livewire/simple-tailwind": `Illuminate\Pagination\Paginator, `, // CursorPaginator isn't indexed here
+		"vendor/other/tailwind":           ", ",
+		"tailwind":                        ", ",
+	} {
+		in := typedView(files, "resources/views/"+view+".blade.php")
+		if got := typeOf(in, "paginator") + ", " + typeOf(in, "elements"); got != want {
+			t.Errorf("%s: %s, want %s", view, got, want)
+		}
+		if len(in.Vars) > 0 && !strings.HasPrefix(in.Vars[0].Sites[0].URI, "file:///app/vendor/laravel/") {
+			t.Errorf("%s is given from %+v", view, in.Vars[0].Sites)
+		}
 	}
 }

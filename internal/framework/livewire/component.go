@@ -147,32 +147,34 @@ func computedName(m *symbols.Symbol) (string, bool) {
 	return string(studly[0]+'a'-'A') + studly[1:], true
 }
 
-// AddComputedProperties adds the computed properties of the components a
-// file declares to the index. A file indexed again loses them, so this runs
-// after each time it is.
-func AddComputedProperties(idx *symbols.Index, uri string) {
+// AddMembers completes the components a file declares in the index: their
+// computed properties are added, and their uploads typed. A file indexed
+// again loses that, so this runs after each time it is.
+func AddMembers(idx *symbols.Index, uri string) {
 	if idx == nil {
 		return
 	}
 	for _, sym := range idx.GetFileSymbols(uri) {
 		if sym.Kind == symbols.KindClass && IsComponent(idx, sym.FQN) {
-			addComputed(idx, sym)
+			addMembers(idx, sym)
 		}
 	}
 }
 
-// AddAllComputedProperties adds the computed properties of every component
-// in the index.
-func AddAllComputedProperties(idx *symbols.Index) {
+// AddAllMembers completes every component in the index, and what Livewire's
+// traits give them.
+func AddAllMembers(idx *symbols.Index) {
 	if idx == nil {
 		return
 	}
+	typeOwnMembers(idx)
 	for _, sym := range idx.GetDescendants(Component) {
-		addComputed(idx, sym)
+		addMembers(idx, sym)
 	}
 }
 
-func addComputed(idx *symbols.Index, class *symbols.Symbol) {
+func addMembers(idx *symbols.Index, class *symbols.Symbol) {
+	typeUploads(idx, class)
 	if props := ComputedProperties(class); len(props) > 0 {
 		idx.AddVirtualMembers(class.FQN, props)
 	}
