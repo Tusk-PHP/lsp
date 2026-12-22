@@ -25,6 +25,7 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 	s.clientAppliesEdits = params.Capabilities.Workspace.ApplyEdit
 	s.clientRefreshesTokens = params.Capabilities.Workspace.SemanticTokens.RefreshSupport
 	s.clientRefreshesLenses = params.Capabilities.Workspace.CodeLens.RefreshSupport
+	s.clientPullsDiagnostics = params.Capabilities.TextDocument.Diagnostic != nil && params.Capabilities.Workspace.Diagnostics.RefreshSupport
 	s.clientSupportsWorkDoneProgress = params.Capabilities.Window.WorkDoneProgress
 	s.clientRegistersFormatting = params.Capabilities.TextDocument.Formatting.DynamicRegistration
 	if !s.clientSupportsShowDocument {
@@ -80,6 +81,7 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 				Full:   protocol.SemanticTokensFullOptions{Delta: true},
 				Range:  true,
 			},
+			DiagnosticProvider:         s.diagnosticOptions(),
 			DocumentFormattingProvider: !s.clientRegistersFormatting && s.canFormat(),
 			Workspace: &protocol.WorkspaceCapabilities{
 				WorkspaceFolders: &protocol.WorkspaceFoldersOptions{Supported: true, ChangeNotifications: true},

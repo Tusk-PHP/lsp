@@ -214,7 +214,7 @@ func (s *Server) moveOpenDocuments(before, after []*folder) {
 		}
 		if !s.isPHPDocument(doc.URI) {
 			// The folder before may have read it as PHP, by its framework.
-			s.sendDiagnostics(doc, s.publishes.start(), []protocol.Diagnostic{})
+			s.publishDiagnostics(doc)
 			continue
 		}
 		s.reindexOpenDocumentNow(doc.URI)

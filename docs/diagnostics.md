@@ -26,6 +26,11 @@ need to know every class in the project (`unknown-class`, `unknown-function`,
 `unknown-member`, `invalid-override`), so you don't see warnings that would
 disappear a moment later.
 
+An edit that changes what a file declares, such as a method's parameters, also
+checks the other open files again. Editors that ask for diagnostics themselves
+(LSP 3.17 pull diagnostics) get the same findings at the same moments as the
+others, which the server sends them to.
+
 Every check, with its code, its default severity and an example of what it
 reports, is in [Checks](checks.md).
 

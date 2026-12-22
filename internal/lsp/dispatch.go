@@ -31,6 +31,8 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 		return
 	}
 	switch msg.Method {
+	case "textDocument/diagnostic":
+		s.handleDiagnostic(msg)
 	case "$/cancelRequest":
 		s.handleCancelRequest(msg)
 	case "initialized":

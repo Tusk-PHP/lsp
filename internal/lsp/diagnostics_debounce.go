@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"context"
 	"sync"
 	"time"
 
@@ -19,17 +20,26 @@ const defaultDiagnosticsDelay = 200 * time.Millisecond
 type diagDebouncer struct {
 	mu     sync.Mutex
 	timers map[string]*time.Timer // URI → pending run
+	edited map[string]time.Time   // URI → last edit, for a client that pulls (see settle)
 	delay  time.Duration          // zero means defaultDiagnosticsDelay
 }
 
 // scheduleDiagnostics publishes diagnostics for uri in the background once
 // it has gone unedited for the debounce delay. The run analyzes whatever
 // text the document has by then, and publishDiagnostics drops the result if
-// the document changed again while it was being worked out.
+// the document changed again while it was being worked out. A client that
+// pulls asks for them itself, and its pull waits for the delay instead.
 func (s *Server) scheduleDiagnostics(uri string) {
 	d := &s.diagDebounce
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if s.clientPullsDiagnostics {
+		if d.edited == nil {
+			d.edited = make(map[string]time.Time)
+		}
+		d.edited[uri] = time.Now()
+		return
+	}
 	if t := d.timers[uri]; t != nil {
 		t.Stop()
 	}
@@ -61,6 +71,22 @@ func (d *diagDebouncer) wait() time.Duration {
 	return d.delay
 }
 
+// settle waits until uri has gone unedited for the delay, or ctx is done.
+func (d *diagDebouncer) settle(ctx context.Context, uri string) {
+	for ctx.Err() == nil {
+		d.mu.Lock()
+		left := time.Until(d.edited[uri].Add(d.wait()))
+		d.mu.Unlock()
+		if left <= 0 {
+			return
+		}
+		select {
+		case <-time.After(left):
+		case <-ctx.Done():
+		}
+	}
+}
+
 // publishDiagnosticsInBackground analyzes doc off the message loop as soon
 // as one of the diagSlots is free, so opening many documents at once, as a
 // restored session does, analyzes no more of them at a time than there are
@@ -68,6 +94,10 @@ func (d *diagDebouncer) wait() time.Duration {
 // is skipped, and publishDiagnostics drops the result if the document changed
 // or closed during the pass, so an edit that arrives first wins.
 func (s *Server) publishDiagnosticsInBackground(doc document.Snapshot) {
+	if s.clientPullsDiagnostics {
+		s.refreshDiagnostics()
+		return
+	}
 	s.goSafe("diagnostics:"+doc.URI, func() {
 		s.diagSlots <- struct{}{}
 		defer func() { <-s.diagSlots }()
@@ -83,6 +113,7 @@ func (s *Server) cancelDiagnostics(uri string) {
 	d := &s.diagDebounce
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	delete(d.edited, uri)
 	if t := d.timers[uri]; t != nil {
 		t.Stop()
 		delete(d.timers, uri)

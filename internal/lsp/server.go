@@ -54,13 +54,16 @@ type Server struct {
 	diagSlots chan struct{}
 	// diagDebounce delays diagnostics after edits (see scheduleDiagnostics).
 	diagDebounce diagDebouncer
-	encoding     document.Encoding
-	reader       *bufio.Reader
-	writer       io.Writer
-	logger       *log.Logger
-	shutdown     bool
-	strict       bool      // when true, recovered panics are re-raised after logging
-	exitFunc     func(int) // called by the "exit" notification handler; defaults to os.Exit
+	// diagRefresh is set while a workspace/diagnostic/refresh is about to be
+	// sent (see refreshDiagnostics).
+	diagRefresh atomic.Bool
+	encoding    document.Encoding
+	reader      *bufio.Reader
+	writer      io.Writer
+	logger      *log.Logger
+	shutdown    bool
+	strict      bool      // when true, recovered panics are re-raised after logging
+	exitFunc    func(int) // called by the "exit" notification handler; defaults to os.Exit
 	// vendorCacheDir is where the workspace keeps the index of its Composer
 	// dependencies between runs; see SetVendorCacheDir.
 	vendorCacheDir string
@@ -76,6 +79,9 @@ type Server struct {
 	clientAppliesEdits    bool                   // the client takes workspace/applyEdit
 	clientRefreshesTokens bool                   // the client takes workspace/semanticTokens/refresh
 	clientRefreshesLenses bool                   // the client takes workspace/codeLens/refresh
+	// clientPullsDiagnostics is whether the client asks for diagnostics
+	// itself, so none are pushed to it (see pull_diagnostics.go).
+	clientPullsDiagnostics bool
 	// ownSkeletons are the URIs of the files createObject told the client to
 	// create, until it reports them created: they get their text with it.
 	ownSkeletons sync.Map

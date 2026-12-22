@@ -21,7 +21,9 @@ import (
 // documentRequest answers a request on a document the PHP handlers must not
 // see, and reports whether it did.
 func (s *Server) documentRequest(msg *jsonRPCMessage) bool {
-	if msg.ID == nil || !strings.HasPrefix(msg.Method, "textDocument/") {
+	// A pull of diagnostics is answered with a report for any document, never
+	// with null.
+	if msg.ID == nil || !strings.HasPrefix(msg.Method, "textDocument/") || msg.Method == "textDocument/diagnostic" {
 		return false
 	}
 	var params struct {

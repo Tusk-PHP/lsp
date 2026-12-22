@@ -118,6 +118,42 @@ type Diagnostic struct {
 	Tags     []DiagnosticTag    `json:"tags,omitempty"`
 }
 
+// DiagnosticOptions are the server's textDocument/diagnostic options.
+type DiagnosticOptions struct {
+	InterFileDependencies bool `json:"interFileDependencies"`
+	WorkspaceDiagnostics  bool `json:"workspaceDiagnostics"`
+}
+
+// DocumentDiagnosticParams are the params of textDocument/diagnostic.
+type DocumentDiagnosticParams struct {
+	TextDocument TextDocumentIdentifier `json:"textDocument"`
+	// PreviousResultID is the ResultID of the client's last report for the
+	// document, if it has one.
+	PreviousResultID string `json:"previousResultId"`
+}
+
+// FullDocumentDiagnosticReport answers textDocument/diagnostic with all of a
+// document's diagnostics. Items is never null.
+type FullDocumentDiagnosticReport struct {
+	Kind     DocumentDiagnosticReportKind `json:"kind"`
+	ResultID string                       `json:"resultId,omitempty"`
+	Items    []Diagnostic                 `json:"items"`
+}
+
+// UnchangedDocumentDiagnosticReport answers textDocument/diagnostic when the
+// report the client has, ResultID, still holds.
+type UnchangedDocumentDiagnosticReport struct {
+	Kind     DocumentDiagnosticReportKind `json:"kind"`
+	ResultID string                       `json:"resultId"`
+}
+
+type DocumentDiagnosticReportKind string
+
+const (
+	DocumentDiagnosticReportFull      DocumentDiagnosticReportKind = "full"
+	DocumentDiagnosticReportUnchanged DocumentDiagnosticReportKind = "unchanged"
+)
+
 // CompletionItem represents a completion suggestion.
 type CompletionItem struct {
 	Label               string             `json:"label"`
@@ -281,6 +317,8 @@ type InitializeParams struct {
 			Formatting struct {
 				DynamicRegistration bool `json:"dynamicRegistration"`
 			} `json:"formatting"`
+			// Diagnostic is there when the client pulls diagnostics.
+			Diagnostic *struct{} `json:"diagnostic"`
 		} `json:"textDocument"`
 		General struct {
 			PositionEncodings []string `json:"positionEncodings"`
@@ -302,6 +340,9 @@ type InitializeParams struct {
 			CodeLens struct {
 				RefreshSupport bool `json:"refreshSupport"`
 			} `json:"codeLens"`
+			Diagnostics struct {
+				RefreshSupport bool `json:"refreshSupport"`
+			} `json:"diagnostics"`
 		} `json:"workspace"`
 	} `json:"capabilities"`
 }
@@ -567,6 +608,9 @@ type ServerCapabilities struct {
 	Experimental               *ExperimentalCapabilities `json:"experimental,omitempty"`
 	CallHierarchyProvider      bool                      `json:"callHierarchyProvider"`
 	CodeLensProvider           *CodeLensOptions          `json:"codeLensProvider,omitempty"`
+	// DiagnosticProvider is advertised only to clients that pull diagnostics
+	// and take workspace/diagnostic/refresh; the others are pushed them.
+	DiagnosticProvider *DiagnosticOptions `json:"diagnosticProvider,omitempty"`
 	// DocumentFormattingProvider is advertised only when the project has
 	// Laravel Pint and pintEnabled is on.
 	DocumentFormattingProvider bool `json:"documentFormattingProvider,omitempty"`

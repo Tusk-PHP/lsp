@@ -30,7 +30,7 @@ func (s *Server) handleDidOpen(msg *jsonRPCMessage) {
 	}
 	s.docIndex.reopened(uri)
 	s.indexDocumentMaybeAsync(uri, doc.Text)
-	if s.folderFor(uri).config().DiagnosticsEnabled {
+	if !s.clientPullsDiagnostics && s.folderFor(uri).config().DiagnosticsEnabled {
 		s.publishDiagnosticsInBackground(doc)
 	}
 }

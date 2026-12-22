@@ -135,6 +135,7 @@ Client                              Server
   │                                  │   once both indexes settle:
   │                                  │   - analyse models, Symfony commands
   │                                  │   - re-publish diagnostics for open files
+  │                                  │     (or ask the client to pull them again)
 ```
 
 With several workspace folders this happens for each, one after the other (see [Folders](#folders)).
@@ -177,6 +178,7 @@ Open documents live in a `document.Store`: each one's text and version, the path
 |---|---|
 | `initialize`, `initialized`, `shutdown`, `exit` | `lsp` |
 | `textDocument/didOpen`, `didChange`, `didClose`, `didSave` | `lsp` (documents, indexing, diagnostics) |
+| `textDocument/diagnostic` | `lsp`, for clients that pull diagnostics (see [Diagnostics](#diagnostics)); sends `workspace/diagnostic/refresh` |
 | `workspace/willRenameFiles` | `analyzer.RenameFiles`: the namespace, class name and reference edits that go with renaming PHP files or folders, by their PSR-4 paths |
 | `workspace/didRenameFiles` | `lsp` → `workspace.Refresh` of the old and new paths |
 | `workspace/didCreateFiles` | `lsp`: fills an empty new class file under a PSR-4 root through `workspace/applyEdit`; asked for only when the client supports it. `willCreateFiles` can't do it: the file doesn't exist yet when its edit is applied |
@@ -240,6 +242,8 @@ Three sources, kept apart:
    - Heavier, type-aware rules run on save (`AnalyzeOnSave`); `tusk-php check` and MCP run both tiers.
 2. **PHPStan**, on save, when the project has it: its JSON output, with ranges narrowed to the identifier each message names.
 3. **Laravel Pint**, on save, when the project has it: style differences as warnings.
+
+A client gets the findings of all three one way (`lsp/pull_diagnostics.go`). One that supports both `textDocument/diagnostic` and `workspace/diagnostic/refresh` pulls them and is never pushed any, as editors keep the two apart and would show each finding twice. Every other client is pushed them with `textDocument/publishDiagnostics`. A pull is worked out off the message loop, in the slots background passes share, once the file has gone 200 ms without an edit; an edit that arrives meanwhile starts it over. Its result id stands for the document's version and the findings themselves, so `unchanged` is right whatever else changed, and the server keeps nothing between pulls. Wherever the server would push a document again (indexing finished, a save's rules and tools, another file's declarations, Composer, settings or folders changed) it asks for a refresh instead, once for changes within 50 ms. It advertises `interFileDependencies: false`, though PHP files depend on each other: `true` has the client pull every open file after each edit, and the refresh covers the edits that matter. `workspace/diagnostic` isn't served.
 
 ### The engine boundary
 

@@ -231,22 +231,30 @@ func (p *diagnosticsPublishes) forget(uri string) {
 // can run in the background (after indexing settles, after PHPStan and Pint
 // on save), and the message loop publishes for every edit; publishes.mu makes
 // the checks and the send one step, so neither an older version's
-// diagnostics nor an older pass's arrive after a newer one's.
+// diagnostics nor an older pass's arrive after a newer one's. A client that
+// pulls is asked to pull again instead.
 func (s *Server) publishDiagnostics(doc document.Snapshot) {
-	pass := s.publishes.start()
-	f := s.folderFor(doc.URI)
-	diagnostics := []protocol.Diagnostic{}
-	if f.config().DiagnosticsEnabled {
-		diagnostics = session.LSPDiagnostics(f.analysis.Analyze(doc.URI, doc.Text))
+	if s.clientPullsDiagnostics {
+		s.refreshDiagnostics()
+		return
 	}
-	s.sendDiagnostics(doc, pass, s.positionsOf(doc.URI, doc.Text).diagnosticsOut(doc.URI, diagnostics))
-}
-
-func (s *Server) sendDiagnostics(doc document.Snapshot, pass uint64, diagnostics []protocol.Diagnostic) {
+	pass := s.publishes.start()
+	diagnostics := s.diagnosticsOf(s.folderFor(doc.URI), doc)
 	s.publishes.mu.Lock()
 	defer s.publishes.mu.Unlock()
 	if !s.docs.Current(doc) || !s.publishes.claimLocked(doc.URI, pass) {
 		return
 	}
 	s.sendNotification("textDocument/publishDiagnostics", map[string]interface{}{"uri": doc.URI, "diagnostics": diagnostics})
+}
+
+// diagnosticsOf analyzes doc, which f answers for, and returns its
+// diagnostics in the client's columns: none, never nil, for a document that
+// isn't PHP or with diagnostics turned off.
+func (s *Server) diagnosticsOf(f *folder, doc document.Snapshot) []protocol.Diagnostic {
+	if !f.config().DiagnosticsEnabled || !s.isPHPDocument(doc.URI) {
+		return []protocol.Diagnostic{}
+	}
+	found := session.LSPDiagnostics(f.analysis.Analyze(doc.URI, doc.Text))
+	return s.positionsOf(doc.URI, doc.Text).diagnosticsOut(doc.URI, found)
 }

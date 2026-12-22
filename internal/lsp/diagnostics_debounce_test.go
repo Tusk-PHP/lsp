@@ -147,10 +147,17 @@ func TestDebouncedDiagnosticsPublishOnlyTheLatestVersion(t *testing.T) {
 		return "<?php\n$a = new Foo();\n$a->bar();\n" + strings.Repeat("// edit\n", n)
 	}
 
-	// A burst of keystrokes inside the debounce window: one pass.
+	// A burst of keystrokes inside the debounce window: one pass. The window
+	// is short only from the last one on, so however slow the machine is, no
+	// earlier one falls out of it.
+	pause := s.diagDebounce.delay
+	s.diagDebounce.delay = time.Hour
 	burst := make(chan struct{})
 	go func() {
 		for v := 1; v <= 5; v++ {
+			if v == 5 {
+				s.diagDebounce.delay = pause
+			}
 			s.handleMessage(didChangeMessage(t, uri, v, version(v)))
 		}
 		close(burst)
