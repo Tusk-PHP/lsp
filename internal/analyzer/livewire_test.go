@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Tusk-PHP/lsp/internal/container"
+	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
@@ -65,5 +67,67 @@ class Counter extends \Livewire\Component {
 	}
 	if _, ok := a.GetLivewireSignatureHelp(uri, view, at("save(1", 1)); ok {
 		t.Error("signature help on the name")
+	}
+}
+
+// livewireNames has one class component, `counter`, and one in a view, `menu`.
+func livewireNames(idx *symbols.Index) *livewire.Views {
+	idx.IndexFile("file:///vendor/livewire/src/Component.php", "<?php\nnamespace Livewire;\nabstract class Component {}\n")
+	idx.IndexFile(livewireComponentURI, "<?php\nnamespace App\\Livewire;\nclass Counter extends \\Livewire\\Component {\n    public int $count = 0;\n    public function mount(bool $open = false) {}\n}\n")
+	idx.IndexFile("file:///views/menu.blade.php", "<?php\nnew class extends \\Livewire\\Component {};\n?>")
+	return &livewire.Views{
+		Index:     idx,
+		Resolver:  resolve.NewEngine(idx).Resolver,
+		Read:      idx.GetFileSource,
+		Component: func(string) (string, bool) { return "", false },
+		Sources: func() livewire.Sources {
+			return livewire.Sources{ClassNamespaces: []string{`App\Livewire`}, Locations: []string{"/views"}}
+		},
+	}
+}
+
+func TestLivewireComponentDefinition(t *testing.T) {
+	idx := symbols.NewIndex()
+	a := NewAnalyzer(idx, container.NewContainerAnalyzer(idx, "", "laravel"))
+	a.SetLivewireViews(livewireNames(idx))
+	const view = `<livewire:counter :open="true" /><livewire:menu />`
+	for needle, want := range map[string]protocol.Location{
+		"counter": {URI: livewireComponentURI, Range: protocol.Range{Start: protocol.Position{Line: 2}}},
+		"open":    {URI: livewireComponentURI, Range: protocol.Range{Start: protocol.Position{Line: 4}}},
+		"menu":    {URI: "file:///views/menu.blade.php", Range: protocol.Range{Start: protocol.Position{Line: 1}}},
+	} {
+		locs, ok := a.FindLivewireDefinition("file:///v.blade.php", view, protocol.Position{Character: strings.Index(view, needle) + 1})
+		if !ok || len(locs) != 1 || locs[0].URI != want.URI || locs[0].Range.Start.Line != want.Range.Start.Line {
+			t.Errorf("%s: %+v", needle, locs)
+		}
+	}
+	const route = "Route::livewire('/x', 'menu'); Route::livewire('/y', 'nothing');"
+	at := func(needle string) *protocol.Location {
+		return a.FindDefinition("file:///routes/web.php", "<?php\n"+route, protocol.Position{Line: 1, Character: strings.Index(route, needle) + 1})
+	}
+	if loc := at("menu"); loc == nil || loc.URI != "file:///views/menu.blade.php" {
+		t.Errorf("a route: %+v", loc)
+	}
+	if loc := at("nothing"); loc != nil {
+		t.Errorf("a component that isn't there: %+v", loc)
+	}
+}
+
+func TestLivewireLayoutDefinition(t *testing.T) {
+	root := laravelViewTestdataPath()
+	idx := symbols.NewIndex()
+	a := NewAnalyzer(idx, container.NewContainerAnalyzer(idx, root, "laravel"))
+	a.SetViewResolver(frameworklaravel.NewViews(root))
+	for attribute, want := range map[string]string{
+		"Layout('layouts.auth')": "/resources/views/layouts/auth.blade.php",
+		"Layout('layouts::app')": "/resources/views/layouts/app.blade.php",
+		"Layout('layouts.none')": "",
+		"Title('layouts.auth')":  "",
+	} {
+		src := "<?php\nuse Livewire\\Attributes\\{Layout, Title};\n#[" + attribute + "] class A {}"
+		loc := a.FindDefinition("file:///app/A.php", src, protocol.Position{Line: 2, Character: strings.Index("#["+attribute, "layouts") + 2})
+		if (loc != nil) != (want != "") || loc != nil && !strings.HasSuffix(loc.URI, want) {
+			t.Errorf("#[%s]: %+v", attribute, loc)
+		}
 	}
 }

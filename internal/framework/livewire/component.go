@@ -53,12 +53,22 @@ func ViewComponent(idx *symbols.Index, uri string) string {
 }
 
 func componentIn(idx *symbols.Index, uri string) string {
-	for _, sym := range idx.GetFileSymbols(uri) {
-		if sym.Kind == symbols.KindClass && IsComponent(idx, sym.FQN) {
-			return sym.FQN
-		}
+	if class := componentClassIn(idx, uri); class != nil {
+		return class.FQN
 	}
 	return ""
+}
+
+// componentClassIn returns the component a file declares, or nil. The name
+// of one with no name comes from its source, so two files that say the same,
+// as new components do, share it: only the file tells them apart.
+func componentClassIn(idx *symbols.Index, uri string) *symbols.Symbol {
+	for _, sym := range idx.GetFileSymbols(uri) {
+		if sym.Kind == symbols.KindClass && IsComponent(idx, sym.FQN) {
+			return sym
+		}
+	}
+	return nil
 }
 
 // ClassSource returns the PHP of a single-file component's class: the

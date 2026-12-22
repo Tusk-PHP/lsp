@@ -25,6 +25,11 @@ type Views struct {
 	Custom func() *blade.Custom
 	// Components finds the project's Blade components, or is nil.
 	Components blade.Components
+	// Sources returns where the project's Livewire components come from. Nil
+	// leaves `<livewire:…>` and `@livewire` alone.
+	Sources func() Sources
+	// View returns the view a class component renders, or "". It may be nil.
+	View func(class *symbols.Symbol) string
 }
 
 func (v *Views) nodes(src string) []blade.Node {
@@ -40,6 +45,7 @@ type Item struct {
 	Insert  string
 	Snippet bool
 	Symbol  *symbols.Symbol // the method or property, if it is one
+	Class   bool            // it names a component
 	Detail  string
 	Doc     string
 }
@@ -69,17 +75,26 @@ type Target struct {
 	Doc string
 }
 
-// place is the attribute a position is in.
+// place is where a position is in the tags of a view.
 type place struct {
 	attribute
-	src     string
-	nodes   []blade.Node
-	lines   blade.Lines
-	offset  int
-	inValue bool
+	src    string
+	nodes  []blade.Node
+	lines  blade.Lines
+	offset int
+	spot   spot
 }
 
-func (v *Views) placeAt(src string, pos textpos.Position) (place, bool) {
+type spot int
+
+const (
+	onTagName spot = iota // of an opening or a closing tag
+	onName                // of an attribute
+	onValue               // of an attribute
+	onNothing             // between the attributes of a component's tag
+)
+
+func (v *Views) openPlace(src string, pos textpos.Position) (place, bool) {
 	p := place{src: src}
 	if v == nil {
 		return p, false
@@ -90,18 +105,49 @@ func (v *Views) placeAt(src string, pos textpos.Position) (place, bool) {
 		return p, false
 	}
 	p.nodes = v.nodes(src)
+	return p, true
+}
+
+func (v *Views) placeAt(src string, pos textpos.Position) (place, bool) {
+	p, ok := v.openPlace(src, pos)
+	return p, ok && p.locate()
+}
+
+// locate finds the tag and the attribute the offset is in. It reports false
+// in PHP and outside the tags.
+func (p *place) locate() bool {
 	if blade.InPHP(p.nodes, p.offset) {
-		return p, false
+		return false
 	}
 	found := false
-	attributes(src, p.nodes, p.offset, func(a attribute) bool {
-		p.inValue = a.hasValue && a.value.Start <= p.offset && p.offset <= a.value.End
-		if p.inValue || a.name.Start <= p.offset && p.offset <= a.name.End {
-			p.attribute, found = a, true
+	var open blade.Span // the last tag opened
+	m := markup{src: p.src, nodes: p.nodes, onTag: func(name blade.Span, event tagEvent, _ int) {
+		if event == tagOpened {
+			open = name
+		}
+		if event != tagEmpty && name.Start <= p.offset && p.offset <= name.End {
+			p.attribute, p.spot, found = attribute{tag: name}, onTagName, true
+		}
+	}}
+	m.read(p.offset, func(a attribute) bool {
+		switch {
+		case a.hasValue && a.value.Start <= p.offset && p.offset <= a.value.End:
+			p.spot, found = onValue, true
+		case a.name.Start <= p.offset && p.offset <= a.name.End:
+			p.spot, found = onName, true
+		}
+		if found {
+			p.attribute = a
 		}
 		return !found
 	})
-	return p, found
+	if !found && p.offset > open.End && isSpace(p.src[p.offset-1]) && strings.HasPrefix(p.src[open.Start:open.End], tagPrefix) {
+		rest := markupAt(p.src, p.nodes, open.Start)
+		if end, _ := rest.tag(open.Start, len(p.src), func(attribute) bool { return true }); p.offset < end || end == len(p.src) && p.src[end-1] != '>' {
+			p.attribute, p.spot, found = attribute{tag: open}, onNothing, true
+		}
+	}
+	return found
 }
 
 func (p *place) nameText() string { return p.src[p.name.Start:p.name.End] }
@@ -110,11 +156,11 @@ func (p *place) language() (language, bool) { return attributeLanguage(p.src, p.
 
 func attributeLanguage(src string, a attribute) (language, bool) {
 	tag := src[a.tag.Start:a.tag.End]
-	return languageOf(src[a.name.Start:a.name.End], isComponentTag(tag), strings.HasPrefix(tag, "livewire:"))
+	return languageOf(src[a.name.Start:a.name.End], isComponentTag(tag), strings.HasPrefix(tag, tagPrefix))
 }
 
 func isComponentTag(tag string) bool {
-	return strings.HasPrefix(tag, "x-") || strings.HasPrefix(tag, "livewire:") || strings.HasPrefix(tag, "flux:")
+	return strings.HasPrefix(tag, "x-") || strings.HasPrefix(tag, tagPrefix) || strings.HasPrefix(tag, "flux:")
 }
 
 func (p *place) rangeOf(s blade.Span) textpos.Range {
@@ -127,11 +173,20 @@ func (p *place) rangeOf(s blade.Span) textpos.Range {
 // CompletionsAt completes at pos. ok is false where Livewire has nothing to
 // say, and something else may answer.
 func (v *Views) CompletionsAt(uri, src string, pos textpos.Position) (found Completions, ok bool) {
-	p, ok := v.placeAt(src, pos)
+	p, ok := v.openPlace(src, pos)
 	if !ok {
 		return found, false
 	}
-	if !p.inValue {
+	if name, ok := p.componentRef(true); ok {
+		return v.completeComponent(&p, name)
+	}
+	if !p.locate() {
+		return found, false
+	}
+	if name, ok := p.componentNameAt(); ok {
+		return v.completeComponent(&p, name)
+	}
+	if p.spot != onValue {
 		return v.completeName(&p)
 	}
 	lang, ok := p.language()
@@ -162,18 +217,28 @@ func inBlade(typed string) bool {
 	return word > 0 && typed[word-1] == '@'
 }
 
-// completeName offers the `wire:` attributes.
-func (v *Views) completeName(p *place) (Completions, bool) {
-	typed := p.src[p.name.Start:p.offset]
+// completeName offers the `wire:` attributes, and what a Livewire component's
+// tag passes it.
+func (v *Views) completeName(p *place) (found Completions, ok bool) {
+	if p.spot == onTagName {
+		return found, false
+	}
 	const prefix = "wire:"
+	typed := p.src[p.name.Start:max(p.name.Start, p.offset)]
+	if p.spot == onNothing {
+		typed = ""
+	}
+	tag := p.src[p.tag.Start:p.tag.End]
+	child := strings.HasPrefix(tag, tagPrefix)
+	if child && !strings.HasPrefix(typed, prefix) {
+		found, ok = v.completeParameter(p)
+	}
 	if !strings.HasPrefix(typed, prefix) &&
-		(typed == "" || !strings.HasPrefix(prefix, typed) || isComponentTag(p.src[p.tag.Start:p.tag.End])) {
-		return Completions{}, false
+		(typed == "" || !strings.HasPrefix(prefix, typed) || isComponentTag(tag) && !child) ||
+		v.Index.Lookup(Component) == nil {
+		return found, ok
 	}
-	if v.Index.Lookup(Component) == nil {
-		return Completions{}, false
-	}
-	found := Completions{Range: p.rangeOf(p.name)}
+	found.Range = p.rangeOf(p.name)
 	if strings.Contains(typed, ".") {
 		return found, true
 	}
@@ -354,14 +419,23 @@ func (o offer) magics(prefix func(*magic) string) []Item {
 
 // TargetAt returns what the name at pos refers to.
 func (v *Views) TargetAt(uri, src string, pos textpos.Position) (Target, bool) {
-	p, ok := v.placeAt(src, pos)
+	p, ok := v.openPlace(src, pos)
 	if !ok {
 		return Target{}, false
 	}
-	if !p.inValue {
+	if name, ok := p.componentRef(false); ok {
+		return v.componentTargetAt(&p, name)
+	}
+	if !p.locate() {
+		return Target{}, false
+	}
+	if name, ok := p.componentNameAt(); ok {
+		return v.componentTargetAt(&p, name)
+	}
+	if p.spot != onValue {
 		name, ok := directiveOf(p.nameText())
 		if !ok {
-			return Target{}, false
+			return v.parameterTarget(&p)
 		}
 		doc, ok := directiveDoc(name)
 		return Target{Range: p.rangeOf(p.name), Doc: doc}, ok
@@ -420,7 +494,7 @@ func (v *Views) target(class string, r ref, i int) (Target, bool) {
 // which argument it is at.
 func (v *Views) CallAt(uri, src string, pos textpos.Position) (method *symbols.Symbol, argument int, ok bool) {
 	p, ok := v.placeAt(src, pos)
-	if !ok || !p.inValue {
+	if !ok || p.spot != onValue {
 		return nil, 0, false
 	}
 	lang, ok := p.language()

@@ -310,11 +310,16 @@ func displayPath(uri string) string {
 }
 
 func relativeViewPath(uri string) string {
+	return "`" + ViewPath(uri) + "`"
+}
+
+// ViewPath is a view's path as shown to the user: from resources/ on.
+func ViewPath(uri string) string {
 	path := displayPath(uri)
 	if k := strings.Index(path, "/resources/views/"); k >= 0 {
-		return "`" + path[k+1:] + "`"
+		return path[k+1:]
 	}
-	return "`" + path + "`"
+	return path
 }
 
 // customInfos describes the directives a project registers, for completion

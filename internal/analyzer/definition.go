@@ -150,6 +150,12 @@ func (a *Analyzer) frameworkDefinition(r *resolve.Resolver, ctx *sourcectx.Curso
 		if l := a.autowireServiceDefinition(arg); l != nil {
 			return l
 		}
+	} else if ok && a.framework == "laravel" && a.views != nil {
+		if layout, ok := frameworklaravel.LayoutViewArg(arg, func(name string) string { return r.ResolveClassName(name, ctx.File) }); ok {
+			if uri, ok := a.views.ViewURI(layout.Name); ok {
+				return &protocol.Location{URI: uri}
+			}
+		}
 	}
 	if a.container != nil {
 		if l := a.definitionForContainerArg(r, ctx, false); l != nil {
@@ -255,9 +261,12 @@ func (a *Analyzer) definitionForCallArg(r *resolve.Resolver, arg ast.CallArg, fi
 		}
 	}
 	if ctx, ok := frameworklaravel.ViewNameArg(arg); ok && a.framework == "laravel" && a.views != nil {
-		if view := a.views.Find(ctx.Name); view != nil {
-			return &protocol.Location{URI: view.URI}
+		if uri, ok := a.views.ViewURI(ctx.Name); ok {
+			return &protocol.Location{URI: uri}
 		}
+	}
+	if a.framework == "laravel" && frameworklaravel.IsLivewireNameArg(arg) {
+		return a.livewireNameDefinition(arg.Text)
 	}
 	if ctx, ok := frameworklaravel.TranslationKeyArg(arg); ok && a.translations != nil {
 		if l := translationLocation(a.translations.Definition(ctx.Key)); l != nil {

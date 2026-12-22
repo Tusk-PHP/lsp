@@ -27,30 +27,39 @@ type Config struct {
 	// may live anywhere.
 	Locations      []string
 	LocationsKnown bool
+	// Namespaces are the directories of the view components written with a
+	// prefix, `<livewire:pages::settings>`, by that prefix
+	// (`component_namespaces`). An entry that can't be read is left out.
+	Namespaces map[string]string
 }
 
-// ReadConfig reads the Livewire config of the app at root.
+// ReadConfig reads the Livewire config of the app at root: what its own
+// config/livewire.php leaves out is as in the installed Livewire's.
 func ReadConfig(root string) Config {
 	c := Config{
 		ClassNamespace: `App\Livewire`,
 		ViewPath:       filepath.Join(root, "resources", "views", "livewire"),
 		LocationsKnown: true,
 	}
-	installed := isDir(filepath.Join(root, "vendor", "livewire", "livewire"))
-	src, err := textpos.ReadText(filepath.Join(root, "config", "livewire.php"))
+	vendor := filepath.Join(root, "vendor", "livewire", "livewire")
+	installed := isDir(vendor)
+	if installed {
+		c.read(root, filepath.Join(vendor, "config", "livewire.php"), installed)
+	}
+	c.read(root, filepath.Join(root, "config", "livewire.php"), installed)
+	return c
+}
+
+// read takes what a config file says over what c has.
+func (c *Config) read(root, path string, installed bool) {
+	src, err := textpos.ReadText(path)
 	if err != nil {
-		if !installed {
-			return c
-		}
-		src, err = textpos.ReadText(filepath.Join(root, "vendor", "livewire", "livewire", "config", "livewire.php"))
-		if err != nil {
-			return c
-		}
+		return
 	}
 	config := phpparser.Parse(src, token.Latest).ReturnedArray()
 	if config == nil {
 		c.LocationsKnown = !installed
-		return c
+		return
 	}
 	for _, item := range config.Items {
 		if item == nil {
@@ -73,9 +82,28 @@ func ReadConfig(root string) Config {
 			if installed {
 				c.Locations, c.LocationsKnown = locationDirs(root, item.Value, src)
 			}
+		case "component_namespaces":
+			if installed {
+				c.Namespaces = namespaceDirs(root, item.Value, src)
+			}
 		}
 	}
-	return c
+}
+
+func namespaceDirs(root string, value ast.Expr, src string) map[string]string {
+	dirs := map[string]string{}
+	if namespaces, ok := value.(*ast.Array); ok {
+		for _, item := range namespaces.Items {
+			name, named := itemKey(item, src)
+			if !named {
+				continue
+			}
+			if dir, ok := pathCall(root, item.Value, src); ok {
+				dirs[name] = dir
+			}
+		}
+	}
+	return dirs
 }
 
 func locationDirs(root string, value ast.Expr, src string) ([]string, bool) {

@@ -107,6 +107,11 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 			},
 			Custom:     s.providers.Custom,
 			Components: s.components,
+			Sources:    s.providers.Livewire,
+			View: func(class *symbols.Symbol) string {
+				uri, _ := ws.Views.ViewURI(ws.ViewData.ViewOf(class.URI, class.FQN))
+				return uri
+			},
 		}
 		s.diag.Livewire = livewireViews
 	}

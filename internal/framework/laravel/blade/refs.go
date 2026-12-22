@@ -11,9 +11,10 @@ import (
 type RefKind int
 
 const (
-	RefView    RefKind = iota // a view: `@include('partials.nav')`
-	RefSection                // a section: `@section('title')`, `@yield('title')`
-	RefStack                  // a stack: `@push('scripts')`, `@stack('scripts')`
+	RefView     RefKind = iota // a view: `@include('partials.nav')`
+	RefSection                 // a section: `@section('title')`, `@yield('title')`
+	RefStack                   // a stack: `@push('scripts')`, `@stack('scripts')`
+	RefLivewire                // a Livewire component: `@livewire('counter')`, which framework/livewire answers
 )
 
 // Ref is a name given as a string to a directive.
@@ -35,7 +36,8 @@ type argRole struct {
 	optional bool
 }
 
-// refArgs lists, by directive, which arguments name a view, section or stack.
+// refArgs lists, by directive, which arguments name a view, section, stack or
+// Livewire component.
 var refArgs = map[string]map[int]argRole{
 	"include":        {0: {kind: RefView}},
 	"includeif":      {0: {kind: RefView, optional: true}},
@@ -55,6 +57,7 @@ var refArgs = map[string]map[int]argRole{
 	"pushif":         {1: {kind: RefStack}},
 	"stack":          {0: {kind: RefStack, declares: true}},
 	"hasstack":       {0: {kind: RefStack}},
+	"livewire":       {0: {kind: RefLivewire}},
 }
 
 // Refs returns the names given as plain strings to directives, in order.
@@ -99,7 +102,7 @@ func RefAt(refs []Ref, offset int) (Ref, bool) {
 }
 
 // PartialRefAt reads the string a cursor is typing in a directive argument
-// that names a view, section or stack, even before its quote and parenthesis
+// that names a view, section, stack or component, even before its quote and parenthesis
 // are closed: `@include('partials.n|`. The ref's Name is what is typed up to
 // offset, and its Span runs from the opening quote to the closing quote or
 // the cursor.

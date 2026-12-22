@@ -234,11 +234,9 @@ func (s *Server) refreshWorkspace(f *folder) {
 		s.goSafe("workspace.ReparseForGrammars", func() { s.reparseForGrammars(f) })
 	}
 	s.handBackToEditor(result.EditorOpened)
-	for _, uri := range result.Files {
-		if affectsComponents(f.root, uri) {
-			f.session.Components().Invalidate()
-			break
-		}
+	// The packages Composer installed may register components too.
+	if result.Vendor || slices.ContainsFunc(result.Files, func(uri string) bool { return affectsComponents(f.root, uri) }) {
+		f.session.Components().Invalidate()
 	}
 	if result.Composer {
 		// Composer may have installed or removed PHPStan or Pint.

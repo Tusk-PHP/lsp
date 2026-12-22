@@ -15,7 +15,7 @@ They fall into seven groups:
 - **Laravel**: columns, relations, validation rules, Gate abilities and middleware that don't exist.
 - **Symfony**: Messenger messages no handler takes.
 - **Blade**: unclosed directives, and views and components that don't exist.
-- **Livewire**: `wire:` attributes that call a method or bind a property the component doesn't have or doesn't let the page use.
+- **Livewire**: `wire:` attributes that call a method or bind a property the component doesn't have or doesn't let the page use, and `<livewire:…>` components that don't exist.
 
 Each check has a code. Use it to change the check's severity, turn it off or ignore one
 finding; see [Diagnostics](diagnostics.md). A check that can't be sure stays quiet: a
@@ -511,24 +511,33 @@ An `@include`, `@extends` or other view name that has no view file. *Warning.*
 
 ### `unknown-component`
 
-An `<x-…>` component that the project and its packages don't define. *Warning.*
+An `<x-…>` or `<livewire:…>` component, or one named by `@livewire('…')`, that the project and its
+packages don't define. *Warning.*
 
 ```blade
 {{-- Reported --}}
 <x-app-logoo />
+<livewire:conter />
 ```
 
 ```blade
 {{-- Fine --}}
 <x-app-logo />
+<livewire:counter />
 ```
+
+Components with a prefix (`<x-courier::badge>`, `<livewire:pages::settings>`) aren't checked. Livewire
+components are checked with Livewire 3 and 4, and not at all when some could come from a place that
+can't be read: a `Livewire::component($name, $class)` in a service provider, a class namespace outside
+`App\`, or Volt.
 
 ## Livewire
 
-These two checks run only on a view that is surely one component's: its `render()`, its name or
+The two checks below run only on a view that is surely one component's: its `render()`, its name or
 the class in the same file says so, and no other class or view uses it. They stay quiet when the
-component is abstract or extended, when one of its parents or traits can't be read, and when it
-has a `__call`, or a `__get` or `__set`, of its own.
+component is abstract or extended, when one of its parents or traits can't be read, and when it has
+a `__call`, or a `__get` or `__set`, of its own. A `<livewire:…>` component that doesn't exist is
+reported by [`unknown-component`](#unknown-component).
 
 ### `invalid-wire-action`
 

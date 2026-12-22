@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
+	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 	"github.com/Tusk-PHP/parser/token"
@@ -55,6 +56,8 @@ type Registrations struct {
 	// UnknownNamespaces holds view and component namespaces registered
 	// with a directory the server can't read.
 	UnknownNamespaces map[string]bool
+	// Livewire is where Livewire components come from.
+	Livewire livewire.Sources
 }
 
 // Custom returns the directives and conditionals Blade should know.
@@ -139,58 +142,85 @@ func (p *Providers) Get() *Registrations {
 	return regs
 }
 
-// read reads the app's providers in app/Providers and the providers its
-// packages register through package discovery.
+// read reads the app's providers, in app/Providers or wherever else the
+// project declares one, and the providers its packages register through
+// package discovery.
 func (p *Providers) read() *Registrations {
+	config := livewire.ReadConfig(p.rootPath)
 	r := &Registrations{
 		Directives: map[string]Registration{}, Conditionals: map[string]Registration{},
 		ComponentAliases: map[string]string{}, ComponentNamespaces: map[string]string{},
 		ViewNamespaces: map[string][]string{}, UnknownNamespaces: map[string]bool{},
+		Livewire: livewireSources(p.rootPath, config),
 	}
-	var files []string
-	if entries, err := os.ReadDir(filepath.Join(p.rootPath, "app", "Providers")); err == nil {
-		for _, e := range entries {
-			if !e.IsDir() && strings.HasSuffix(e.Name(), ".php") {
-				files = append(files, filepath.Join(p.rootPath, "app", "Providers", e.Name()))
-			}
-		}
-	}
+	// A provider that can't be read may register anything.
+	unread := func() { r.UnknownComponents, r.Livewire.Complete = true, false }
+	files := p.projectProviders()
 	for _, fqn := range composer.LaravelPackageProviders(p.rootPath) {
 		sym := p.index.Lookup(fqn)
 		if sym == nil {
-			// A provider that can't be read may register anything.
-			r.UnknownComponents = true
+			unread()
 			continue
 		}
 		path, err := symbols.URIToPath(sym.URI)
 		if err != nil {
-			r.UnknownComponents = true
+			unread()
 			continue
 		}
 		files = append(files, path)
 	}
 	// Livewire 4's component locations are anonymous component paths.
-	dirs, known := livewireLocations(p.rootPath)
-	if !known {
+	if !config.LocationsKnown {
 		r.UnknownComponents = true
 	}
-	for _, d := range dirs {
+	for _, d := range config.Locations {
 		r.AnonymousPaths = append(r.AnonymousPaths, AnonymousPath{Dir: d})
 	}
 	for _, path := range files {
 		src, err := textpos.ReadText(path)
 		if err != nil {
-			r.UnknownComponents = true
+			unread()
 			continue
 		}
 		if !strings.Contains(src, "Blade") && !strings.Contains(src, "blade.compiler") && !strings.Contains(src, "View") &&
-			!strings.Contains(src, "loadView") && !strings.Contains(src, "hasViews") {
+			!strings.Contains(src, "loadView") && !strings.Contains(src, "hasViews") && !strings.Contains(src, "ivewire") {
 			continue
 		}
 		(&providerScan{root: p.rootPath, path: path, regs: r}).scan(src)
 	}
 	return r
 }
+
+// projectProviders returns the files of the project's own providers.
+func (p *Providers) projectProviders() []string {
+	var files []string
+	seen := map[string]bool{}
+	add := func(path string) {
+		if !seen[path] {
+			seen[path] = true
+			files = append(files, path)
+		}
+	}
+	if entries, err := os.ReadDir(filepath.Join(p.rootPath, "app", "Providers")); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".php") {
+				add(filepath.Join(p.rootPath, "app", "Providers", e.Name()))
+			}
+		}
+	}
+	if p.index == nil {
+		return files
+	}
+	for _, sym := range p.index.GetDescendants(serviceProvider) {
+		if path, err := symbols.URIToPath(sym.URI); err == nil && !p.index.IsVendorFile(sym.URI) {
+			add(path)
+		}
+	}
+	return files
+}
+
+// serviceProvider is the class every service provider extends.
+const serviceProvider = `Illuminate\Support\ServiceProvider`
 
 // providerScan reads one provider file.
 type providerScan struct {
@@ -218,6 +248,10 @@ func (ps *providerScan) scan(src string) {
 		}
 		args, close := splitTokenArgs(toks, i+1)
 		if close < 0 {
+			continue
+		}
+		if ps.onLivewire(toks, i) {
+			ps.livewireCall(t.Value, toks, args)
 			continue
 		}
 		reg := Registration{URI: uri, Line: t.Line, Col: t.Column}

@@ -177,6 +177,16 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 			return sanitizeCompletions(p.completeLaravelViews(viewCtx))
 		}
 	}
+	if inArg && p.framework == "laravel" && frameworklaravel.IsLivewireNameArg(arg) {
+		return p.completeLivewireNames(arg.Partial, pos)
+	}
+	if !inArg && p.framework == "laravel" && p.views != nil {
+		if attribute, ok := ctx.AttributeArg(); ok {
+			if viewCtx, ok := frameworklaravel.LayoutViewArg(attribute, func(name string) string { return r.ResolveClassName(name, file) }); ok {
+				return sanitizeCompletions(p.completeLaravelViews(viewCtx))
+			}
+		}
+	}
 	if inArg && p.framework == "laravel" && p.envKeys != nil {
 		if envCtx, ok := frameworklaravel.EnvKeyArg(arg, p.index, file); ok {
 			return sanitizeCompletions(p.completeEnvKeys(envCtx, pos))

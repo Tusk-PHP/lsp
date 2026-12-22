@@ -326,6 +326,9 @@ func (r *routeReader) route(verb routeCall, mods []routeCall, g routeGroup) {
 func (r *routeReader) target(method string, action ast.Expr, g routeGroup) (kind, target, handlerFQN, handlerMethod string) {
 	switch method {
 	case "view", "livewire", "redirect":
+		if className, ok := r.classConst(action); ok && method == "livewire" {
+			return method, className, className, "__invoke"
+		}
 		value, _, _ := r.str(action)
 		return method, value, "", ""
 	}

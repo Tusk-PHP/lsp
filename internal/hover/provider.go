@@ -102,6 +102,9 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 	if h := p.envKeyHover(ctx, pos); h != nil {
 		return h
 	}
+	if h := p.livewireNameHover(ctx); h != nil {
+		return h
+	}
 	r := p.engine.ResolverFor(uri, source)
 	lines := r.Lines(source)
 	line := ctx.Line

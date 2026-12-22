@@ -227,6 +227,17 @@ func livewireDiagnostics(t *testing.T, h *lspHarness, uri string) []string {
 	t.Helper()
 	deadline := time.Now().Add(8 * time.Second)
 	for time.Now().Before(deadline) {
+		if out := publishedNext(h, uri); len(out) > 0 {
+			return out
+		}
+	}
+	t.Fatalf("no diagnostics published for %s", uri)
+	return nil
+}
+
+// publishedNext reads the next diagnostics published for uri, none included.
+func publishedNext(h *lspHarness, uri string) []string {
+	for {
 		msg := h.readNotification("textDocument/publishDiagnostics", 8*time.Second)
 		raw, _ := json.Marshal(msg["params"])
 		var params struct {
@@ -241,13 +252,8 @@ func livewireDiagnostics(t *testing.T, h *lspHarness, uri string) []string {
 		for _, d := range params.Diagnostics {
 			out = append(out, d.Code+": "+d.Message)
 		}
-		if len(out) == 0 {
-			continue
-		}
 		return out
 	}
-	t.Fatalf("no diagnostics published for %s", uri)
-	return nil
 }
 
 func TestLivewireViewOfARenderMethod(t *testing.T) {

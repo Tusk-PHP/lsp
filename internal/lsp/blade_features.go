@@ -111,7 +111,8 @@ func sortKey(i int) string {
 }
 
 // affectsComponents reports whether a saved file can change which Blade
-// components exist: a provider, a component class or an anonymous component.
+// components exist, or where Livewire's come from: a provider, Livewire's
+// config, a component class or an anonymous component.
 func affectsComponents(root, uri string) bool {
 	path, err := symbols.URIToPath(uri)
 	if err != nil {
@@ -124,5 +125,5 @@ func affectsComponents(root, uri string) bool {
 	}
 	rel := path[len(root):]
 	return strings.HasPrefix(rel, "app/Providers/") || strings.HasPrefix(rel, "app/View/Components/") ||
-		strings.HasPrefix(rel, "resources/views/components/")
+		strings.HasPrefix(rel, "resources/views/components/") || strings.HasSuffix(rel, "ServiceProvider.php") || rel == "config/livewire.php"
 }

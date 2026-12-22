@@ -60,3 +60,58 @@ func TestLivewireAttributesThroughTheSession(t *testing.T) {
 		t.Errorf("inside a component with an x-data: %+v", found)
 	}
 }
+
+// The Laravel fixture's pages are Livewire 4 single-file components, named by
+// its routes and by each other.
+func TestLivewireComponentsOfTheLaravelFixture(t *testing.T) {
+	root, err := filepath.Abs("../../testdata/laravel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "vendor", "livewire", "livewire")); err != nil {
+		t.Skip("testdata/laravel/vendor isn't installed")
+	}
+	s, err := Open(t.Context(), root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	routes := filepath.Join(root, "routes", "settings.php")
+	src, err := os.ReadFile(routes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, line := range strings.Split(string(src), "\n") {
+		for _, page := range []string{"profile", "appearance", "security"} {
+			at := strings.Index(line, "'pages::settings."+page+"'")
+			if at < 0 {
+				continue
+			}
+			loc := s.Analyzer().FindDefinition(symbols.PathToURI(routes), string(src), textpos.Position{Line: i, Character: at + 3})
+			want := symbols.PathToURI(filepath.Join(root, "resources", "views", "pages", "settings", "⚡"+page+".blade.php"))
+			if loc == nil || loc.URI != want {
+				t.Errorf("%s: %+v", page, loc)
+			}
+		}
+	}
+	const uri = "file:///x.blade.php"
+	items, _ := s.Completion().GetLivewireCompletions(uri, "<livewire:pages::settings.", textpos.Position{Character: len("<livewire:pages::settings.")})
+	var names []string
+	for _, item := range items {
+		names = append(names, strings.TrimPrefix(item.Label, "pages::settings."))
+	}
+	if got := strings.Join(names, " "); got != "appearance delete-user-form delete-user-modal profile security two-factor-setup-modal two-factor.recovery-codes" {
+		t.Errorf("names: %s", got)
+	}
+	codes := func(view string) (out []string) {
+		for _, d := range s.Analyze(uri, view) {
+			out = append(out, d.Code)
+		}
+		return out
+	}
+	if got := codes(`<livewire:pages::settings.profile />`); len(got) != 0 {
+		t.Errorf("a component that exists: %v", got)
+	}
+	if got := codes(`<livewire:nothing-here />`); len(got) != 1 || got[0] != "unknown-component" {
+		t.Errorf("one that doesn't: %v", got)
+	}
+}

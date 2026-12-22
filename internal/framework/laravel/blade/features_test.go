@@ -74,6 +74,23 @@ func TestRefs(t *testing.T) {
 	}
 }
 
+// `@livewire` names a component, which Blade itself says nothing about.
+func TestLivewireRefs(t *testing.T) {
+	const src = `@livewire('counter', ['count' => 1]) @livewire($name) @livewire("a.$b")`
+	refs := Refs(src, Parse(src))
+	if len(refs) != 1 || refs[0].Kind != RefLivewire || refs[0].Name != "counter" || src[refs[0].Span.Start:refs[0].Span.End] != "counter" {
+		t.Errorf("refs: %+v", refs)
+	}
+	const typing = `@livewire('cou`
+	if ref, ok := PartialRefAt(typing, len(typing)); !ok || ref.Kind != RefLivewire || ref.Name != "cou" {
+		t.Errorf("being typed: %+v %v", ref, ok)
+	}
+	f := &Features{Views: fakeViews{}}
+	if got := f.Diagnose(src); len(got) != 0 {
+		t.Errorf("reported as a view: %+v", got)
+	}
+}
+
 func TestPartialRefAt(t *testing.T) {
 	cases := []struct {
 		src, name string // | marks the cursor

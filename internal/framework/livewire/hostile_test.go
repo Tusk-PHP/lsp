@@ -3,6 +3,7 @@
 package livewire
 
 import (
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -14,7 +15,7 @@ import (
 // Nothing in a view may cost more than its length does: one eight times
 // longer takes about eight times as long to answer, not sixty-four.
 func TestHostileViews(t *testing.T) {
-	v := testViews(t, counterClass)
+	_, v := app(t)
 	for name, view := range map[string]func(n int) string{
 		"nested brackets": func(n int) string { return `<a wire:click="` + strings.Repeat("save(", n) + `">` },
 		"nested arrays": func(n int) string {
@@ -33,6 +34,17 @@ func TestHostileViews(t *testing.T) {
 		"scopes":            func(n int) string { return strings.Repeat(`<a x-data="{ a: { b: {} } }" wire:click="clear">`, n) },
 		"comments":          func(n int) string { return `<a wire:click="` + strings.Repeat("/* ", n) + `">` },
 		"scripts":           func(n int) string { return `<a wire:click="clear">` + strings.Repeat("<script></", n) },
+		"many components":   func(n int) string { return strings.Repeat(`<livewire:nope />`, n) },
+		"a long name":       func(n int) string { return `<livewire:` + strings.Repeat("a.", n) + ` >` },
+		"components of any name": func(n int) string {
+			var b strings.Builder
+			for i := range n {
+				b.WriteString("<livewire:gone-" + strconv.Itoa(i) + " />")
+			}
+			return b.String()
+		},
+		"a child's attributes":  func(n int) string { return `<livewire:menu ` + strings.Repeat(`:size="1" `, n) + ` >` },
+		"children never closed": func(n int) string { return strings.Repeat(`<livewire:menu `, n) + " >" },
 		"open components": func(n int) string {
 			return strings.Repeat(`<x-a wire:click="nope">`, n) + strings.Repeat("</x-b>", n) + strings.Repeat("</x-a>", n)
 		},
@@ -66,7 +78,8 @@ func TestHostileViews(t *testing.T) {
 // more CPU time than for a small one as many times over. Linear work takes
 // as much either way, on a slow machine too; quadratic work takes eight
 // times as much at once. CPU time leaves out waiting for a busy machine. The
-// least of each counts, and a costly answer is asked for again.
+// least of each counts, and a costly answer is asked for again, for long
+// enough that a slow core or a collection doesn't last through it.
 func growsWithLength(t *testing.T, name string, work func(n int) func()) {
 	t.Helper()
 	const size, times, limit, attempts = 1000, 8, 3, 20
@@ -77,7 +90,7 @@ func growsWithLength(t *testing.T, name string, work func(n int) func()) {
 		return min(d, cpuTime(t)-before)
 	}
 	apart, whole := time.Hour, time.Hour
-	for range attempts {
+	for start, n := time.Now(), 0; n < attempts || time.Since(start) < time.Second; n++ {
 		apart = least(apart, func() {
 			for range times {
 				small()

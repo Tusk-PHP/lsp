@@ -396,6 +396,23 @@ func (d *ViewData) Inputs(view string) ViewInputs {
 	return in
 }
 
+// ViewOf returns the name of a view a class declared in the file at uri
+// renders: the first its code names, or the one Livewire gives a component
+// with no render(). It is "" when there is none.
+func (d *ViewData) ViewOf(uri, class string) string {
+	if d == nil {
+		return ""
+	}
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	for _, r := range d.php[uri].renders {
+		if r.class == class {
+			return r.view
+		}
+	}
+	return ""
+}
+
 // RenderedOnlyBy reports whether class renders view, and nothing else can:
 // no other class or view does, and no code names it that isn't read as a
 // render.

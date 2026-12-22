@@ -18,23 +18,42 @@ const (
 )
 
 // Codes are the codes of the findings Diagnose returns. Each needs the
-// component and all it inherits, so none is right until the project is
-// indexed.
-var Codes = []rule.Code{rule.InvalidWireAction, rule.InvalidWireModel}
+// component and all it inherits, or every component there is, so none is
+// right until the project is indexed.
+var Codes = []rule.Code{rule.InvalidWireAction, rule.InvalidWireModel, rule.UnknownComponent}
 
-// Diagnose reports the actions of a view that call a method its component
-// doesn't have or doesn't let the page call, and the `wire:model`s of a
-// property the page can't change. It says nothing unless the view is surely
-// one component's, and all of that component can be read.
+// Diagnose reports the components a view names that don't exist, the actions
+// that call a method its own component doesn't have or doesn't let the page
+// call, and the `wire:model`s of a property the page can't change. It says
+// nothing about the last two unless the view is surely one component's, and
+// all of that component can be read.
 func (v *Views) Diagnose(uri, src string) []blade.Diagnostic {
-	if v == nil || !strings.Contains(src, "wire:") {
+	if v == nil {
 		return nil
 	}
-	class, only := v.Component(uri)
-	if !only || !v.known(class, Component) {
-		return nil
+	d := diagnosis{Views: v, src: src}
+	if v.Sources != nil && (strings.Contains(src, "<"+tagPrefix) || strings.Contains(src, "@livewire")) {
+		if s := v.Sources(); v.namesComplete(s) {
+			d.nodes = v.nodes(src)
+			d.found = v.missingComponents(s, src, d.nodes)
+		}
 	}
-	d := diagnosis{Views: v, src: src, nodes: v.nodes(src), class: class}
+	if strings.Contains(src, "wire:") {
+		if class, only := v.Component(uri); only && v.known(class, Component) {
+			if d.nodes == nil {
+				d.nodes = v.nodes(src)
+			}
+			d.class = class
+			d.wire()
+		}
+	}
+	slices.SortStableFunc(d.found, func(a, b blade.Diagnostic) int { return a.Span.Start - b.Span.Start })
+	return d.found
+}
+
+// wire checks the `wire:` attributes against the view's component.
+func (d *diagnosis) wire() {
+	src := d.src
 	type action struct {
 		value blade.Span
 		in    *enclosing
@@ -63,15 +82,13 @@ func (v *Views) Diagnose(uri, src string) []blade.Diagnostic {
 		}
 		return true
 	})
-	if !d.scope.unknown && !v.declares(class, Component, "__call") {
+	if !d.scope.unknown && !d.declares(d.class, Component, "__call") {
 		for _, a := range actions {
 			for _, called := range d.calls(a.value) {
 				d.action(called, a.in)
 			}
 		}
 	}
-	slices.SortStableFunc(d.found, func(a, b blade.Diagnostic) int { return a.Span.Start - b.Span.Start })
-	return d.found
 }
 
 type diagnosis struct {

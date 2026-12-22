@@ -8,7 +8,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
-func write(t *testing.T, root string, files map[string]string) {
+func write(t testing.TB, root string, files map[string]string) {
 	t.Helper()
 	for rel, text := range files {
 		path := filepath.Join(root, filepath.FromSlash(rel))
