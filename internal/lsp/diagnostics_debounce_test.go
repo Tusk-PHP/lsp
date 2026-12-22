@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/diagnostics"
@@ -30,6 +31,11 @@ func (w *lockedBuffer) String() string {
 	defer w.mu.Unlock()
 	return w.b.String()
 }
+
+// Tests that let the debounce delay pass, or check that nothing happens in a
+// while, run in a synctest bubble. Its clock moves only once every goroutine
+// is waiting, so a slow machine never falls out of a delay in the middle of a
+// burst of edits, and what was going to happen has happened when a sleep ends.
 
 // slowDiagnosticsServer returns a server whose diagnostics pass blocks until
 // release is closed, and records each source it analyzed.
@@ -140,77 +146,77 @@ func TestDidChangeDoesNotWaitForDiagnostics(t *testing.T) {
 // was overtaken by a newer edit publishes nothing.
 func TestDebouncedDiagnosticsPublishOnlyTheLatestVersion(t *testing.T) {
 	t.Parallel()
-	s, out, release, analyzed := slowDiagnosticsServer(t)
-	uri := "file:///a.php"
-	s.openDocument(uri, 1, "<?php\n")
-	version := func(n int) string {
-		return "<?php\n$a = new Foo();\n$a->bar();\n" + strings.Repeat("// edit\n", n)
-	}
-
-	// A burst of keystrokes inside the debounce window: one pass. The window
-	// is short only from the last one on, so however slow the machine is, no
-	// earlier one falls out of it.
-	pause := s.diagDebounce.delay
-	s.diagDebounce.delay = time.Hour
-	burst := make(chan struct{})
-	go func() {
-		for v := 1; v <= 5; v++ {
-			if v == 5 {
-				s.diagDebounce.delay = pause
-			}
-			s.handleMessage(didChangeMessage(t, uri, v, version(v)))
+	synctest.Test(t, func(t *testing.T) {
+		s, out, blocked, slow := boundedSlowDiagnosticsServer(t, 2) // the second pass starts while the first runs
+		analyzed := slow.analyzed
+		release := sync.OnceFunc(func() { close(blocked) })
+		defer release() // a pass left blocked would end the whole test run
+		uri := "file:///a.php"
+		s.openDocument(uri, 1, "<?php\n")
+		version := func(n int) string {
+			return "<?php\n$a = new Foo();\n$a->bar();\n" + strings.Repeat("// edit\n", n)
 		}
-		close(burst)
-	}()
-	select {
-	case <-burst:
-	case <-time.After(2 * time.Second):
-		close(release)
-		t.Fatal("didChange waited for the diagnostics pass")
-	}
-	waitFor(t, "the first pass", func() bool { return len(analyzed()) == 1 })
-	if got := analyzed()[0]; got != version(5) {
-		t.Fatalf("analyzed %q, want the last version of the burst", got)
-	}
 
-	// Another edit while that pass is still running: its result is stale.
-	latest := version(6) + "function broken($name {\n    return $name;\n}\n"
-	s.handleMessage(didChangeMessage(t, uri, 6, latest))
-	waitFor(t, "the second pass", func() bool { return len(analyzed()) == 2 })
-	close(release)
+		// A burst of keystrokes inside the debounce window: one pass.
+		burst := make(chan struct{})
+		go func() {
+			for v := 1; v <= 5; v++ {
+				s.handleMessage(didChangeMessage(t, uri, v, version(v)))
+			}
+			close(burst)
+		}()
+		select {
+		case <-burst:
+		case <-time.After(2 * time.Second):
+			release()
+			t.Fatal("didChange waited for the diagnostics pass")
+		}
+		waitFor(t, "the first pass", func() bool { return len(analyzed()) == 1 })
+		if got := analyzed()[0]; got != version(5) {
+			t.Fatalf("analyzed %q, want the last version of the burst", got)
+		}
 
-	waitFor(t, "diagnostics to be published", func() bool { return strings.Contains(out.String(), "publishDiagnostics") })
-	time.Sleep(50 * time.Millisecond) // the stale pass, if it were published, lands by now
-	if n := strings.Count(out.String(), "publishDiagnostics"); n != 1 {
-		t.Fatalf("published %d times, want once for the latest version:\n%s", n, out.String())
-	}
-	if !strings.Contains(out.String(), "syntax-error") {
-		t.Fatalf("published diagnostics aren't the latest version's:\n%s", out.String())
-	}
+		// Another edit while that pass is still running: its result is stale.
+		latest := version(6) + "function broken($name {\n    return $name;\n}\n"
+		s.handleMessage(didChangeMessage(t, uri, 6, latest))
+		waitFor(t, "the second pass", func() bool { return len(analyzed()) == 2 })
+		release()
+
+		waitFor(t, "diagnostics to be published", func() bool { return strings.Contains(out.String(), "publishDiagnostics") })
+		time.Sleep(50 * time.Millisecond) // the stale pass, if it were published, lands by now
+		if n := strings.Count(out.String(), "publishDiagnostics"); n != 1 {
+			t.Fatalf("published %d times, want once for the latest version:\n%s", n, out.String())
+		}
+		if !strings.Contains(out.String(), "syntax-error") {
+			t.Fatalf("published diagnostics aren't the latest version's:\n%s", out.String())
+		}
+	})
 }
 
 // Closing a document drops its pending diagnostics run.
 func TestDidCloseCancelsPendingDiagnostics(t *testing.T) {
 	t.Parallel()
-	s, out, release, analyzed := slowDiagnosticsServer(t)
-	defer close(release)
-	s.diagDebounce.delay = 50 * time.Millisecond
-	uri := "file:///a.php"
-	s.openDocument(uri, 1, "<?php\n")
-	s.handleMessage(didChangeMessage(t, uri, 2, "<?php\n$a = new Foo();\n$a->bar();\n"))
-	params, _ := json.Marshal(map[string]any{"textDocument": map[string]any{"uri": uri}})
-	s.handleMessage(&jsonRPCMessage{JSONRPC: "2.0", Method: "textDocument/didClose", Params: params})
+	synctest.Test(t, func(t *testing.T) {
+		s, out, release, analyzed := slowDiagnosticsServer(t)
+		defer close(release)
+		s.diagDebounce.delay = 50 * time.Millisecond
+		uri := "file:///a.php"
+		s.openDocument(uri, 1, "<?php\n")
+		s.handleMessage(didChangeMessage(t, uri, 2, "<?php\n$a = new Foo();\n$a->bar();\n"))
+		params, _ := json.Marshal(map[string]any{"textDocument": map[string]any{"uri": uri}})
+		s.handleMessage(&jsonRPCMessage{JSONRPC: "2.0", Method: "textDocument/didClose", Params: params})
 
-	time.Sleep(150 * time.Millisecond)
-	if len(analyzed()) != 0 || out.String() != "" {
-		t.Fatalf("a closed document was analyzed or published: %v %s", analyzed(), out.String())
-	}
-	s.diagDebounce.mu.Lock()
-	pending := len(s.diagDebounce.timers)
-	s.diagDebounce.mu.Unlock()
-	if pending != 0 {
-		t.Fatalf("%d diagnostics timers left after didClose", pending)
-	}
+		s.diagDebounce.mu.Lock()
+		pending := len(s.diagDebounce.timers)
+		s.diagDebounce.mu.Unlock()
+		if pending != 0 {
+			t.Fatalf("%d diagnostics timers left after didClose", pending)
+		}
+		time.Sleep(150 * time.Millisecond)
+		if len(analyzed()) != 0 || out.String() != "" {
+			t.Fatalf("a closed document was analyzed or published: %v %s", analyzed(), out.String())
+		}
+	})
 }
 
 func didOpenMessage(t testing.TB, uri string, version int, text string) *jsonRPCMessage {
@@ -268,7 +274,8 @@ func TestDidOpenDoesNotWaitForDiagnostics(t *testing.T) {
 // that analysis stale: only the edited version's diagnostics are published.
 func TestDidOpenDiagnosticsOvertakenByAnEditAreDropped(t *testing.T) {
 	t.Parallel()
-	s, out, release, analyzed := slowDiagnosticsServer(t)
+	s, out, release, slow := boundedSlowDiagnosticsServer(t, 2) // the second pass starts while the first runs
+	analyzed := slow.analyzed
 	uri := "file:///a.php"
 	opened := "<?php\n$a = new Foo();\n$a->bar();\n"
 	handleWithoutWaiting(t, s, release, didOpenMessage(t, uri, 1, opened))

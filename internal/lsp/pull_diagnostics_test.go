@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/diagnostics"
@@ -250,23 +251,25 @@ func TestAnEditIsFollowedByARefreshOnlyWhenItChangesWhatOtherOpenFilesRead(t *te
 
 func TestARunOfChangesAsksForOneRefresh(t *testing.T) {
 	t.Parallel()
-	out := &lockedBuffer{}
-	s := newServerWithWorkspace(t, out)
-	s.clientPullsDiagnostics = true
-	for range 20 {
-		s.publishDiagnostics(s.openDocument("file:///a.php", 1, brokenPHP))
-	}
-	refreshes := func() int { return strings.Count(out.String(), "workspace/diagnostic/refresh") }
-	waitFor(t, "a refresh", func() bool { return refreshes() == 1 })
-	time.Sleep(3 * diagnosticsRefreshDelay)
-	if n := refreshes(); n != 1 {
-		t.Errorf("20 changes in a row ask for %d refreshes, want 1", n)
-	}
-	s.publishDiagnostics(s.openDocument("file:///a.php", 2, brokenPHP))
-	waitFor(t, "a later change's refresh", func() bool { return refreshes() == 2 })
-	if strings.Contains(out.String(), "publishDiagnostics") {
-		t.Errorf("a client that pulls gets no pushes, got %s", out.String())
-	}
+	synctest.Test(t, func(t *testing.T) {
+		out := &lockedBuffer{}
+		s := newServerWithWorkspace(t, out)
+		s.clientPullsDiagnostics = true
+		for range 20 {
+			s.publishDiagnostics(s.openDocument("file:///a.php", 1, brokenPHP))
+		}
+		refreshes := func() int { return strings.Count(out.String(), "workspace/diagnostic/refresh") }
+		waitFor(t, "a refresh", func() bool { return refreshes() == 1 })
+		time.Sleep(3 * diagnosticsRefreshDelay)
+		if n := refreshes(); n != 1 {
+			t.Errorf("20 changes in a row ask for %d refreshes, want 1", n)
+		}
+		s.publishDiagnostics(s.openDocument("file:///a.php", 2, brokenPHP))
+		waitFor(t, "a later change's refresh", func() bool { return refreshes() == 2 })
+		if strings.Contains(out.String(), "publishDiagnostics") {
+			t.Errorf("a client that pulls gets no pushes, got %s", out.String())
+		}
+	})
 }
 
 // toolFindings stands in for PHPStan: its finding is there once a save has
