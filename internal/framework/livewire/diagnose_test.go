@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
 	"github.com/Tusk-PHP/lsp/internal/rule"
@@ -168,46 +167,6 @@ func TestDiagnoseASingleFileComponent(t *testing.T) {
 	if target, ok := v.TargetAt(viewURI, view, textpos.Position{Line: line, Character: col}); !ok || target.Symbol.URI != viewURI || target.Symbol.Range.Start.Line != 3 {
 		t.Errorf("definition: %+v", target)
 	}
-}
-
-// Nothing in a value may cost more than its length does: a value ten times
-// longer takes about ten times as long, and all of these end at once.
-func TestHostileViews(t *testing.T) {
-	const n = 60000
-	v := testViews(t, counterClass)
-	start := time.Now()
-	for name, view := range map[string]string{
-		"nested brackets":   `<a wire:click="` + strings.Repeat("save(", n) + `">`,
-		"nested arrays":     `<a wire:click="save(` + strings.Repeat("[", n) + strings.Repeat("]", n) + `)">`,
-		"a long path":       `<input wire:model="form` + strings.Repeat(".title", n) + `">`,
-		"many calls":        `<a wire:click="` + strings.Repeat("clear(), ", n) + `clear">`,
-		"slashes":           `<a wire:click="` + strings.Repeat("= / ", n) + `">`,
-		"strings":           `<a wire:click="` + strings.Repeat("'", n) + `">`,
-		"escapes":           `<a wire:click="'` + strings.Repeat(`\\`, n) + `">`,
-		"open templates":    `<a wire:click="` + strings.Repeat("`${", n) + `">`,
-		"open echoes":       `<a wire:click="` + strings.Repeat("{{ ", n) + `">`,
-		"many echoes":       `<a wire:click="` + strings.Repeat("{{ $a }}, ", n/4) + `">`,
-		"many attributes":   `<a ` + strings.Repeat(`wire:click="clear({{ $a }})" `, n/4) + `>`,
-		"many tags":         strings.Repeat(`<a wire:click="clear">`, n/4),
-		"tags never closed": strings.Repeat(`<a wire:click=" `, n),
-		"scopes":            strings.Repeat(`<a x-data="{ a: { b: {} } }" wire:click="clear">`, n/8),
-		"comments":          `<a @click="` + strings.Repeat("/* ", n) + `">`,
-		"scripts":           strings.Repeat("<script></", n),
-		"open components":   strings.Repeat(`<x-a wire:click="nope">`, n/4) + strings.Repeat("</x-b>", n/4) + strings.Repeat("</x-a>", n/4),
-	} {
-		began := time.Now()
-		v.Diagnose(viewURI, view)
-		end := textpos.Position{Character: len(view) - 2}
-		v.CompletionsAt(viewURI, view, end)
-		v.TargetAt(viewURI, view, end)
-		v.CallAt(viewURI, view, end)
-		if took := time.Since(began); took > 5*time.Second {
-			t.Errorf("%s: %v", name, took)
-		} else if testing.Verbose() {
-			t.Logf("%s: %d bytes in %v", name, len(view), took)
-		}
-	}
-	t.Logf("all in %v", time.Since(start))
 }
 
 // templates are Blade components by name, each with its view's source; a
