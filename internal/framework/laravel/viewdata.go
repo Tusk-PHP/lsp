@@ -4,6 +4,7 @@ import (
 	"hash/fnv"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -393,6 +394,20 @@ func (d *ViewData) Inputs(view string) ViewInputs {
 	}
 	d.addComposed(&in, sharedView)
 	return in
+}
+
+// RenderedOnlyBy reports whether class renders view, and nothing else can:
+// no other class or view does, and no code names it that isn't read as a
+// render.
+func (d *ViewData) RenderedOnlyBy(view, class string) bool {
+	if d == nil {
+		return false
+	}
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	renders := d.byView[view]
+	return len(renders) > 0 && len(d.edgesTo[view]) == 0 && d.mentions[viewHash(view)] <= d.consumed[viewHash(view)] &&
+		!slices.ContainsFunc(renders, func(r viewRender) bool { return r.class != class })
 }
 
 // addComposed adds the data the composers of a view add.

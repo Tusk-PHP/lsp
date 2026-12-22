@@ -12,6 +12,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/coverage"
 	frameworkdrupal "github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
+	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/models"
@@ -37,6 +38,7 @@ type Provider struct {
 	validation    *frameworklaravel.ValidationRules
 	// shopwareConfig is nil unless the framework is Shopware.
 	shopwareConfig *frameworkshopware.ConfigKeys
+	livewireViews  *livewire.Views
 	drupalHooks    *frameworkdrupal.Hooks
 	twigTypes      *frameworksymfony.TwigTypes
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/diagnostics"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
+	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/hover"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
@@ -87,6 +88,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.components = frameworklaravel.NewComponents(ws.RootPath, ws.Index, s.providers, read)
 	s.blade = &blade.Features{Views: ws.Views, Components: s.components, Read: read, Custom: s.providers.Custom}
 	s.diag.Blade = s.blade
+	var livewireViews *livewire.Views
 	if ws.ViewData != nil {
 		s.viewTypes = &frameworklaravel.ViewTypes{
 			Data:     ws.ViewData,
@@ -95,6 +97,17 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 			Resolver: engine.Resolver,
 		}
 		s.diag.ViewTypes = s.viewTypes
+		livewireViews = &livewire.Views{
+			Index:    ws.Index,
+			Resolver: engine.Resolver,
+			Read:     read,
+			Component: func(uri string) (string, bool) {
+				in := s.viewTypes.For(uri)
+				return in.This, in.ThisOnly
+			},
+			Custom:     s.providers.Custom,
+			Components: s.components,
+		}
 	}
 
 	s.symfonyTranslations = frameworksymfony.NewTranslationResolver(ws.RootPath)
@@ -132,6 +145,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.completion.SetSymfonyBundles(ws.SymfonyBundles)
 	s.completion.SetShopwareConfig(ws.ShopwareConfig)
 	s.completion.SetDrupalHooks(ws.DrupalHooks)
+	s.completion.SetLivewireViews(livewireViews)
 	if ws.Authorization != nil {
 		s.diag.Authorization, s.diag.AuthNames = ws.Authorization, s.completion
 	}
@@ -146,6 +160,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.hover.SetShopwareConfig(ws.ShopwareConfig)
 	s.hover.SetDrupalHooks(ws.DrupalHooks)
 	s.hover.SetTwigTypes(twigTypes)
+	s.hover.SetLivewireViews(livewireViews)
 
 	validationRules := frameworklaravel.NewValidationRules(ws.Index, ws.ValidationExtensions, ws.ValidationHelpers, read)
 	s.completion.SetValidationRules(validationRules)
@@ -171,6 +186,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.analyzer.SetSymfonyBundles(ws.SymfonyBundles)
 	s.analyzer.SetShopwareConfig(ws.ShopwareConfig)
 	s.analyzer.SetDrupalHooks(ws.DrupalHooks)
+	s.analyzer.SetLivewireViews(livewireViews)
 	s.SetConfig(cfg)
 	return s
 }

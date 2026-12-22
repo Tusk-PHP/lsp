@@ -26,11 +26,15 @@ func (a *Analyzer) GetSignatureHelp(uri, source string, pos protocol.Position) *
 			label, params = sym.Name+formatParams(ctor), ctor.Params
 		}
 	}
+	return signatureHelp(label, params, activeParameter(params, call))
+}
+
+func signatureHelp(label string, params []symbols.ParamInfo, active int) *protocol.SignatureHelp {
 	sig := protocol.SignatureInformation{Label: label, Parameters: make([]protocol.ParameterInformation, 0, len(params))}
 	for _, p := range params {
 		sig.Parameters = append(sig.Parameters, protocol.ParameterInformation{Label: paramLabel(p)})
 	}
-	return &protocol.SignatureHelp{Signatures: []protocol.SignatureInformation{sig}, ActiveParameter: activeParameter(params, call)}
+	return &protocol.SignatureHelp{Signatures: []protocol.SignatureInformation{sig}, ActiveParameter: active}
 }
 
 func (a *Analyzer) calledSymbol(uri, source string, call sourcectx.Call) *symbols.Symbol {

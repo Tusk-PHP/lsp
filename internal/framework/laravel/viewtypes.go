@@ -31,6 +31,8 @@ type TypedInputs struct {
 	// This is the Livewire component the view belongs to, which `$this`
 	// is in it, or "".
 	This string
+	// ThisOnly is set when the view is never anything but This's.
+	ThisOnly bool
 	// Complete is set when every place that renders the view is known and
 	// all the data it gets can be read (see ViewInputs).
 	Complete bool
@@ -106,6 +108,7 @@ func (t *ViewTypes) of(uri string, st *typingState) TypedInputs {
 	}
 	complete := in.Complete
 	this := livewire.ViewComponent(t.Index, uri)
+	only := this != "" // its class is the view's own
 	for _, class := range in.Classes {
 		if this == "" && livewire.IsComponent(t.Index, class) {
 			this = class
@@ -119,6 +122,7 @@ func (t *ViewTypes) of(uri string, st *typingState) TypedInputs {
 		// A Livewire view gets the component's public properties, and
 		// data Livewire adds that the server doesn't follow.
 		t.addLivewireVars(collector, this, st)
+		only = only || t.Data.RenderedOnlyBy(view, this)
 		complete = false
 	}
 	if strings.HasPrefix(view, "components.") && t.Read != nil {
@@ -131,7 +135,7 @@ func (t *ViewTypes) of(uri string, st *typingState) TypedInputs {
 		}
 	}
 	delete(st.visiting, view)
-	result := TypedInputs{Vars: collector.vars(), This: this, Complete: complete}
+	result := TypedInputs{Vars: collector.vars(), This: this, ThisOnly: only, Complete: complete}
 
 	t.mu.Lock()
 	if t.cache == nil || len(t.cache) >= maxViewTypes {

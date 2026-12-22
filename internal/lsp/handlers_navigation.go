@@ -29,6 +29,10 @@ func (s *Server) handleDefinition(msg *jsonRPCMessage) {
 		return
 	}
 
+	if locs, ok := s.livewireDefinition(uri, pos); ok {
+		s.sendResponse(msg.ID, p.locationsOut(locs))
+		return
+	}
 	if locs, ok := s.bladeDefinition(uri, pos); ok {
 		s.sendResponse(msg.ID, p.locationsOut(locs))
 		return
@@ -69,6 +73,10 @@ func (s *Server) handleDeclaration(msg *jsonRPCMessage) {
 	uri := params.TextDocument.URI
 	p := s.positions()
 	pos := p.posIn(uri, params.Position)
+	if locs, ok := s.livewireDefinition(uri, pos); ok {
+		s.sendResponse(msg.ID, p.locationsOut(locs))
+		return
+	}
 	if locs, ok := s.bladeDefinition(uri, pos); ok {
 		s.sendResponse(msg.ID, p.locationsOut(locs))
 		return

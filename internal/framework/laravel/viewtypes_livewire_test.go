@@ -71,6 +71,9 @@ class CounterController
 	if in.This != `App\Livewire\Counter` {
 		t.Errorf("$this: %q", in.This)
 	}
+	if in.ThisOnly {
+		t.Error("a controller renders the view too")
+	}
 	if in.Complete {
 		t.Error("a Livewire view's data is never complete")
 	}
@@ -111,11 +114,11 @@ func TestLivewireViewOfAComponentWithoutPropertiesAndOfASingleFileComponent(t *t
 	data.IndexFile(component, componentSrc)
 	types := &ViewTypes{Index: idx, Data: data}
 
-	if in := types.For("file:///app/resources/views/livewire/ping.blade.php"); in.This != `App\Livewire\Ping` || len(in.Vars) != 0 {
+	if in := types.For("file:///app/resources/views/livewire/ping.blade.php"); in.This != `App\Livewire\Ping` || !in.ThisOnly || len(in.Vars) != 0 {
 		t.Errorf("a component with no properties: %+v", in)
 	}
 	in := types.For(single)
-	if in.This == "" || typeOf(in, "hour") != "int" {
+	if in.This == "" || !in.ThisOnly || typeOf(in, "hour") != "int" {
 		t.Errorf("a single-file component: %+v", in)
 	}
 }
@@ -131,5 +134,45 @@ func TestParseViewFileWithoutConventions(t *testing.T) {
 	f := parseViewFile("file:///app/app/Livewire/Counter.php", "<?php\nnamespace App\\Livewire;\nclass Counter extends \\Livewire\\Component {}\n", nil)
 	if len(f.renders) != 0 {
 		t.Errorf("no convention, no render: %+v", f.renders)
+	}
+}
+
+// A view is surely its component's only when nothing else renders it,
+// includes it or names it.
+func TestLivewireViewThatIsOnlyItsComponents(t *testing.T) {
+	const view = "file:///app/resources/views/livewire/ping.blade.php"
+	only := func(other, src string) bool {
+		t.Helper()
+		files := map[string]string{
+			"file:///app/app/Livewire/Ping.php": "<?php\nnamespace App\\Livewire;\nclass Ping extends \\Livewire\\Component { public function render() { return view('livewire.ping'); } }\n",
+			other:                               src,
+		}
+		idx, data := symbols.NewIndex(), NewViewData("/app")
+		idx.IndexFile("file:///app/vendor/livewire/livewire/src/Component.php", livewireVendor)
+		for uri, src := range files {
+			idx.IndexFile(uri, src)
+			data.IndexFile(uri, src)
+		}
+		in := (&ViewTypes{Index: idx, Data: data, Resolver: resolve.NewEngine(idx).Resolver, Read: func(uri string) string { return files[uri] }}).For(view)
+		if in.This == "" {
+			t.Errorf("%s: no component", src)
+		}
+		return in.ThisOnly
+	}
+	if !only("file:///app/app/Other.php", "<?php\nclass Other { public $a = 'something.else'; }\n") {
+		t.Error("nothing else renders the view")
+	}
+	for uri, src := range map[string]string{
+		"file:///app/app/Livewire/Pong.php":             "<?php\nnamespace App\\Livewire;\nclass Pong extends \\Livewire\\Component { public function render() { return view('livewire.ping'); } }\n",
+		"file:///app/app/Other.php":                     "<?php\nclass Other { public $view = 'livewire.ping'; }\n",
+		"file:///app/resources/views/home.blade.php":    "@include('livewire.ping')\n",
+		"file:///app/resources/views/wrapped.blade.php": "@extends('livewire.ping')\n",
+	} {
+		if only(uri, src) {
+			t.Errorf("only its component's, with %s", src)
+		}
+	}
+	if (*ViewData)(nil).RenderedOnlyBy("a", "B") {
+		t.Error("no view data")
 	}
 }

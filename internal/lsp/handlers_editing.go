@@ -25,6 +25,10 @@ func (s *Server) handleCompletion(msg *jsonRPCMessage) {
 	p := s.positions()
 	pos := p.posIn(uri, params.Position)
 	if indexing.IsBlade(uri) {
+		if items, ok := s.livewireCompletion(uri, pos); ok {
+			s.sendResponse(msg.ID, p.completionsOut(uri, items))
+			return
+		}
 		if items, ok := s.bladeCompletion(uri, pos); ok {
 			s.sendResponse(msg.ID, p.completionsOut(uri, items))
 			return
@@ -68,6 +72,10 @@ func (s *Server) handleHover(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, p.hoverOut(uri, s.composerHover.Hover(uri, s.getDocument(uri), pos)))
 		return
 	}
+	if h, ok := s.livewireHover(uri, pos); ok {
+		s.sendResponse(msg.ID, p.hoverOut(uri, h))
+		return
+	}
 	if h, ok := s.bladeHover(uri, pos); ok {
 		s.sendResponse(msg.ID, p.hoverOut(uri, h))
 		return
@@ -89,7 +97,13 @@ func (s *Server) handleSignatureHelp(msg *jsonRPCMessage) {
 	if !ok {
 		return
 	}
-	req, ok := s.phpRequest(params.TextDocument.URI, s.positions().posIn(params.TextDocument.URI, params.Position))
+	uri := params.TextDocument.URI
+	pos := s.positions().posIn(uri, params.Position)
+	if help, ok := s.livewireSignatureHelp(uri, pos); ok {
+		s.sendResponse(msg.ID, help)
+		return
+	}
+	req, ok := s.phpRequest(uri, pos)
 	if !ok {
 		s.sendResponse(msg.ID, nil)
 		return
