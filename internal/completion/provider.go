@@ -42,6 +42,7 @@ type Provider struct {
 	shopwareConfig      *frameworkshopware.ConfigKeys
 	drupalHooks         *frameworkdrupal.Hooks
 	drupalPlugins       *frameworkdrupal.Plugins
+	drupalRoutes        *frameworkdrupal.Routes
 	validation          *frameworklaravel.ValidationRules
 	// lazyDocumentation and lazyDetail leave those properties of member
 	// items to completionItem/resolve, for clients that ask for them later.
@@ -209,6 +210,9 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 	}
 	if name, ok := p.drupalPlugins.NameAt(r, p.index, ctx.File, ctx.Offset, p.container.ServiceArgument); ok {
 		return sanitizeCompletions(p.completeDrupalPlugins(name, uri, pos))
+	}
+	if name, ok := p.drupalRoutes.NameAt(r, p.index, ctx.File, ctx.Offset); ok {
+		return sanitizeCompletions(p.completeDrupalRoutes(name.Partial, uri, pos))
 	}
 	rk := newNameRanker(file.Namespace, file.Uses)
 

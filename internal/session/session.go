@@ -153,6 +153,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.completion.SetShopwareConfig(ws.ShopwareConfig)
 	s.completion.SetDrupalHooks(ws.DrupalHooks)
 	s.completion.SetDrupalPlugins(ws.DrupalPlugins)
+	s.completion.SetDrupalRoutes(ws.DrupalRoutes)
 	s.completion.SetLivewireViews(livewireViews)
 	if ws.Authorization != nil {
 		s.diag.Authorization, s.diag.AuthNames = ws.Authorization, s.completion
@@ -197,6 +198,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.analyzer.SetShopwareConfig(ws.ShopwareConfig)
 	s.analyzer.SetDrupalHooks(ws.DrupalHooks)
 	s.analyzer.SetDrupalPlugins(ws.DrupalPlugins)
+	s.analyzer.SetDrupalRoutes(ws.DrupalRoutes)
 	s.analyzer.SetLivewireViews(livewireViews)
 	s.SetConfig(cfg)
 	return s

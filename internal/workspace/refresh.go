@@ -13,6 +13,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 
 	"github.com/Tusk-PHP/lsp/internal/config"
+	frameworkdrupal "github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -90,6 +91,9 @@ func (ws *Bootstrapped) WatchGlobs() []string {
 	if ws.SymfonyBundles != nil {
 		globs = append(globs, frameworksymfony.RouteWatchGlobs()...)
 		globs = append(globs, frameworksymfony.TemplateWatchGlob)
+	}
+	if ws.DrupalRoutes != nil {
+		globs = append(globs, frameworkdrupal.RoutesWatchGlobs()...)
 	}
 	return append(globs, laravelGlobs...)
 }
@@ -180,6 +184,7 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 		ws.ScanSymfonyMessageHandlers()
 		ws.ScanDrupalHooks()
 		ws.ScanDrupalPlugins()
+		ws.ScanDrupalRoutes()
 		ws.ScanShopwareEntities()
 		// The bundles' classes are indexed again: a new bundle's routes and
 		// translations are read now.
@@ -197,7 +202,7 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 // NamesChanged forgets the views, translation keys, package config files,
 // dotenv keys, Symfony routes and Shopware settings read, when paths,
 // created, changed or deleted, can change them, and reads the app's bundles
-// again when config/bundles.php changed. Refresh calls it; a transport calls
+// again when config/bundles.php changed and Drupal's routing files among paths. Refresh calls it; a transport calls
 // it alone for files it learns changed without a refresh, such as a file
 // the editor saved.
 func (ws *Bootstrapped) NamesChanged(paths []string) {
@@ -207,6 +212,7 @@ func (ws *Bootstrapped) NamesChanged(paths []string) {
 	ws.SymfonyTemplates.FilesChanged(paths)
 	ws.ShopwareConfig.FilesChanged(paths)
 	ws.SymfonyBundles.RouteFilesChanged(paths)
+	ws.DrupalRoutes.FilesChanged(ws.Index, paths)
 	bundlesFile := filepath.Join(ws.RootPath, "config", "bundles.php")
 	if slices.ContainsFunc(paths, func(path string) bool { return filepath.Clean(path) == bundlesFile }) {
 		ws.ScanSymfonyBundles()

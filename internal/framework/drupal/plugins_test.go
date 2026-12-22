@@ -2,7 +2,7 @@ package drupal
 
 import (
 	"path/filepath"
-	"slices"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -387,10 +387,11 @@ func TestAnnotations(t *testing.T) {
 		doc  string
 		want []annotation
 	}{
-		{"/** @Block(\"a\") */", []annotation{{"Block", "a", false}}},
-		{"/**\n * @Block(\n *   label = @Translation(\"L\", context = \"id\"),\n *   id = \"a\",\n *   forms = { \"id\" = \"x\", \"add\" = \"Y\" },\n * )\n * @Other(id = \"b\", deriver = \"D\")\n */", []annotation{{"Block", "a", false}, {"Other", "b", true}}},
-		{"/** @Block(admin_label = \"He said \"\"hi\"\"\", id = \"a\") */", []annotation{{"Block", "a", false}}},
-		{"/**\r\n * @\\Drupal\\x\\Block(id = \"a\")\r\n */", []annotation{{"Block", "a", false}}},
+		{"/** @Block(\"a\") */", []annotation{{name: "Block", id: "a"}}},
+		{"/**\n * @Block(\n *   label = @Translation(\"L\", context = \"id\"),\n *   id = \"a\",\n *   forms = { \"id\" = \"x\", \"add\" = \"Y\" },\n * )\n * @Other(id = \"b\", deriver = \"D\")\n */", []annotation{{name: "Block", id: "a"}, {name: "Other", id: "b", derives: true}}},
+		{"/** @Block(admin_label = \"He said \"\"hi\"\"\", id = \"a\") */", []annotation{{name: "Block", id: "a"}}},
+		{"/**\r\n * @\\Drupal\\x\\Block(id = \"a\")\r\n */", []annotation{{name: "Block", id: "a"}}},
+		{"/** @E(id = \"a\", links = {\n * \"edit-form\" = \"/a\", canonical = \"/b\" }) */", []annotation{{name: "E", id: "a", links: []string{"edit_form", "canonical"}}}},
 		{"/** See @Block(\"a\"). */", nil},
 		{"/** @see Block(\"a\") */", nil},
 		{"/** @Block */", nil},
@@ -401,7 +402,7 @@ func TestAnnotations(t *testing.T) {
 		{"/** @", nil},
 		{"", nil},
 	} {
-		if got := annotationsIn(c.doc); !slices.Equal(got, c.want) {
+		if got := annotationsIn(c.doc); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%q = %+v, want %+v", c.doc, got, c.want)
 		}
 	}

@@ -5,6 +5,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/container"
+	frameworkdrupal "github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
@@ -119,6 +120,9 @@ func (a *Analyzer) resolveDefinitionSymbol(r *resolve.Resolver, uri, source stri
 	ctx := sourcectx.Analyze(a.index, uri, source, pos)
 	if ctx == nil {
 		return definitionTarget{}
+	}
+	if l, named := a.drupalRouteDefinition(r, ctx); named {
+		return definitionTarget{loc: l}
 	}
 	if l := a.frameworkDefinition(r, ctx); l != nil {
 		return definitionTarget{loc: l}
@@ -380,8 +384,14 @@ func (a *Analyzer) symfonyTemplateDefinition(r *resolve.Resolver, arg ast.CallAr
 
 // FindYAMLDefinition answers go-to-definition in a YAML document: in a
 // Symfony config file or a Drupal services file, the service it references
-// with `@…`, or the container parameter or env key it references in `%…%`.
+// with `@…`, or the container parameter or env key it references in `%…%`;
+// in a Drupal routing or links file, the route, class or method a value names.
 func (a *Analyzer) FindYAMLDefinition(uri, source string, pos protocol.Position) *protocol.Location {
+	if a.drupalRoutes != nil {
+		if ref, ok := frameworkdrupal.YAMLReferenceAt(uri, source, pos); ok {
+			return a.drupalReferenceDefinition(ref)
+		}
+	}
 	if !container.IsConfigYAML(a.framework, uri) {
 		return nil
 	}

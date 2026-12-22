@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/container"
+	frameworkdrupal "github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 )
@@ -48,8 +49,14 @@ func hasPrefixFold(s, prefix string) bool {
 
 // GetYAMLCompletions answers completion in a YAML document: in a Symfony
 // config file or a Drupal services file, the services it references with
-// `@…` and the container parameters and env keys it references in `%…%`.
+// `@…` and the container parameters and env keys it references in `%…%`; in a
+// Drupal routing or links file, the routes a value may name.
 func (p *Provider) GetYAMLCompletions(uri, source string, pos protocol.Position) []protocol.CompletionItem {
+	if p.drupalRoutes != nil {
+		if ref, ok := frameworkdrupal.YAMLReferenceAt(uri, source, pos); ok && ref.Kind == frameworkdrupal.RouteReference {
+			return sanitizeCompletions(p.completeDrupalRoutes(ref.Partial, uri, pos))
+		}
+	}
 	if !container.IsConfigYAML(p.framework, uri) {
 		return nil
 	}

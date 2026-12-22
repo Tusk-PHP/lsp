@@ -163,12 +163,7 @@ func (p *Plugins) constructorOf(index *symbols.Index, class *symbols.Symbol) man
 
 func readConstructor(index *symbols.Index, class *symbols.Symbol) managerConstructor {
 	out := managerConstructor{class: class}
-	src := index.GetFileSource(class.URI)
-	tree, file, ok := index.IndexedParse(class.URI, src)
-	if !ok {
-		tree = parser.ParseTreeIn(src, index.GrammarOf(class.URI))
-		file = parser.FileNodeOf(src, tree)
-	}
+	src, tree, file := parsedFile(index, class.URI)
 	method := constructorIn(tree, src, class.Name)
 	if method == nil || method.Body == nil || file == nil {
 		return out

@@ -138,6 +138,7 @@ func (s *Server) indexFolder(f *folder) {
 		f.workspace.ScanSymfonyBundles()
 		f.workspace.ScanDrupalHooks()
 		f.workspace.ScanDrupalPlugins()
+		f.workspace.ScanDrupalRoutes()
 		// Message handlers and hook implementations count in lenses.
 		s.refreshCodeLenses()
 	})

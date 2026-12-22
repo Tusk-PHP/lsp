@@ -35,6 +35,7 @@ type Analyzer struct {
 	shopwareConfig      *frameworkshopware.ConfigKeys
 	drupalHooks         *frameworkdrupal.Hooks
 	drupalPlugins       *frameworkdrupal.Plugins
+	drupalRoutes        *frameworkdrupal.Routes
 	// clientCommands lists the commands the client handles itself, from the
 	// clientCommands initialization option. Code actions whose result only
 	// makes sense client-side (e.g. copying to the clipboard) are offered only

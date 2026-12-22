@@ -44,6 +44,9 @@ type Plugin struct {
 	// when annotation, a name as written after the last \, does.
 	attribute  string
 	annotation string
+	// links are an entity type's links, by the last part of the name of the
+	// route each has.
+	links []string
 }
 
 // inTests reports whether a test module declares the plugin. Drupal finds
@@ -291,11 +294,11 @@ func pluginsIn(syms []*symbols.Symbol) []Plugin {
 			attr := &class.Attributes()[i]
 			if id := pluginID(class, attr); id != "" {
 				_, derives := attr.Args.Get("deriver", -1)
-				out = append(out, Plugin{ID: id, Class: class.FQN, URI: class.URI, derives: derives, dir: dir, attribute: attr.FQN})
+				out = append(out, Plugin{ID: id, Class: class.FQN, URI: class.URI, derives: derives, dir: dir, attribute: attr.FQN, links: linksIn(attr)})
 			}
 		}
 		for _, a := range annotationsIn(class.DocComment) {
-			out = append(out, Plugin{ID: a.id, Class: class.FQN, URI: class.URI, derives: a.derives, dir: dir, annotation: a.name})
+			out = append(out, Plugin{ID: a.id, Class: class.FQN, URI: class.URI, derives: a.derives, dir: dir, annotation: a.name, links: a.links})
 		}
 	}
 	return out
@@ -359,6 +362,7 @@ type annotation struct {
 	name    string
 	id      string
 	derives bool
+	links   []string
 }
 
 // annotationsIn reads the annotations of a doc comment that start a line,
@@ -366,6 +370,31 @@ type annotation struct {
 // whatever is in it.
 func annotationsIn(doc string) []annotation {
 	var out []annotation
+	var found annotation
+	readAnnotations(doc, func(name string, keys []string, value string) {
+		switch {
+		case keys == nil:
+			// The annotation is closed.
+			if found.name = name; found.id != "" {
+				out = append(out, found)
+			}
+			found = annotation{}
+		case len(keys) == 1 && (keys[0] == "id" || keys[0] == ""):
+			found.id = cmp.Or(found.id, value)
+		case len(keys) == 1 && keys[0] == "deriver":
+			found.derives = true
+		case len(keys) == 2 && keys[0] == "links":
+			found.links = append(found.links, linkRouteName(keys[1]))
+		}
+	})
+	return out
+}
+
+// readAnnotations calls visit for each string in the annotations that start
+// a line of a doc comment, with the keys that lead to it, "" for a value
+// without one, and with nil keys once an annotation is closed. keys is
+// visit's until it returns.
+func readAnnotations(doc string, visit func(name string, keys []string, value string)) {
 	lineStart := true
 	for i := 0; i < len(doc); {
 		switch c := doc[i]; {
@@ -383,27 +412,23 @@ func annotationsIn(doc string) []annotation {
 			if name == "" || end == len(doc) || doc[end] != '(' {
 				continue
 			}
-			found := annotation{name: name}
-			i = readAnnotation(doc, end+1, &found)
+			i = readAnnotation(doc, end+1, func(keys []string, value string) { visit(name, keys, value) })
 			if i < 0 {
-				return out
+				return
 			}
-			if found.id != "" {
-				out = append(out, found)
-			}
+			visit(name, nil, "")
 		default:
 			lineStart = lineStart && (c == ' ' || c == '\t' || c == '\r' || c == '*' || c == '/')
 			i++
 		}
 	}
-	return out
 }
 
-// readAnnotation reads an annotation's values from after its parenthesis
-// into a, and returns where they end, or -1 when they aren't closed. A
-// quote inside a string is written twice.
-func readAnnotation(doc string, i int, a *annotation) int {
-	key, depth := "", 1
+// readAnnotation reads an annotation's strings from after its parenthesis,
+// and returns where they end, or -1 when they aren't closed. A quote inside
+// a string is written twice.
+func readAnnotation(doc string, i int, visit func(keys []string, value string)) int {
+	keys := []string{""}
 	for i < len(doc) {
 		switch c := doc[i]; {
 		case c == '"':
@@ -413,31 +438,46 @@ func readAnnotation(doc string, i int, a *annotation) int {
 			if i == len(doc) {
 				return -1
 			}
-			if depth == 1 && (key == "id" || key == "") {
-				a.id = cmp.Or(a.id, doc[start:i])
-			}
+			value := doc[start:i]
 			i++
+			if next := skipAnnotationSpace(doc, i); next < len(doc) && doc[next] == '=' {
+				keys[len(keys)-1] = value
+				i = next
+				continue
+			}
+			visit(keys, value)
 			continue
 		case c == '(' || c == '{':
-			depth++
+			keys = append(keys, "")
 		case c == ')' || c == '}':
-			if depth--; depth == 0 {
+			if keys = keys[:len(keys)-1]; len(keys) == 0 {
 				return i + 1
 			}
-		case c == ',' && depth == 1:
-			key = ""
-		case isWordByte(c) && depth == 1:
+		case c == ',':
+			keys[len(keys)-1] = ""
+		case isWordByte(c):
 			start := i
 			for i < len(doc) && isWordByte(doc[i]) {
 				i++
 			}
-			key = doc[start:i]
-			a.derives = a.derives || key == "deriver"
+			if next := skipAnnotationSpace(doc, i); next < len(doc) && doc[next] == '=' {
+				keys[len(keys)-1] = doc[start:i]
+				i = next
+			}
 			continue
 		}
 		i++
 	}
 	return -1
+}
+
+// skipAnnotationSpace is where the next text after i is, past spaces, line
+// breaks and the * that starts a doc comment's line.
+func skipAnnotationSpace(doc string, i int) int {
+	for i < len(doc) && strings.IndexByte(" \t\r\n*", doc[i]) >= 0 {
+		i++
+	}
+	return i
 }
 
 func isWordByte(c byte) bool {

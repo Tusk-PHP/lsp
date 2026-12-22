@@ -105,7 +105,13 @@ func elementTypeAt(tree *ast.File, src string, off uint32) (id, partial string, 
 			value = ternary.Then
 		}
 	}
-	literal, isLiteral := value.(*ast.Literal)
+	return stringAt(value, src, off)
+}
+
+// stringAt reads the string e is when off is in it, one not closed yet
+// included, and the part of it before off.
+func stringAt(e ast.Expr, src string, off uint32) (text, partial string, ok bool) {
+	literal, isLiteral := e.(*ast.Literal)
 	if !isLiteral || off <= literal.Start || off > literal.End {
 		return "", "", false
 	}

@@ -67,47 +67,23 @@ var skippedDirs = []string{"tests", "vendor", "node_modules", "files", ".git"}
 // opened on its own with the core its Composer dependencies install. Walk
 // order is kept, so the caller applies them in the order Drupal would.
 func ContainerFiles(root string) Files {
-	var bases []string
-	if docRoot, ok := DocRoot(root); ok {
-		for _, dir := range extensionRoots {
-			bases = append(bases, filepath.Join(docRoot, dir))
-		}
-	} else {
-		// An extension, or a folder of them, opened on its own: the core it
-		// requires is in vendor/drupal/core.
-		bases = append(bases, filepath.Join(root, "vendor", "drupal", "core"), root)
-	}
 	// extensions are the extensions found, by folder and name, and
 	// extensionDirs their folders.
 	extensions, extensionDirs := make(map[string]bool), make(map[string]bool)
 	var candidates, hookCandidates, providerCandidates []string
-	for _, base := range bases {
-		filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return nil
-			}
-			name := d.Name()
-			if d.IsDir() {
-				// vendor/ is skipped below root, never the base itself.
-				if path != base && slices.Contains(skippedDirs, name) {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			switch {
-			case strings.HasSuffix(name, infoSuffix):
-				extensions[filepath.Join(filepath.Dir(path), strings.TrimSuffix(name, infoSuffix))] = true
-				extensionDirs[filepath.Dir(path)] = true
-			case strings.HasSuffix(name, servicesSuffix):
-				candidates = append(candidates, path)
-			case strings.HasSuffix(name, ".php") && hookFolder(path) != "":
-				hookCandidates = append(hookCandidates, path)
-			case strings.HasSuffix(name, providerSuffix):
-				providerCandidates = append(providerCandidates, path)
-			}
-			return nil
-		})
-	}
+	walkExtensionFiles(root, skippedDirs, func(path string, d fs.DirEntry) {
+		switch name := d.Name(); {
+		case strings.HasSuffix(name, infoSuffix):
+			extensions[filepath.Join(filepath.Dir(path), strings.TrimSuffix(name, infoSuffix))] = true
+			extensionDirs[filepath.Dir(path)] = true
+		case strings.HasSuffix(name, servicesSuffix):
+			candidates = append(candidates, path)
+		case strings.HasSuffix(name, ".php") && hookFolder(path) != "":
+			hookCandidates = append(hookCandidates, path)
+		case strings.HasSuffix(name, providerSuffix):
+			providerCandidates = append(providerCandidates, path)
+		}
+	})
 	var files Files
 	for _, path := range candidates {
 		if filepath.Base(path) == coreServices || extensions[strings.TrimSuffix(path, servicesSuffix)] {
@@ -125,6 +101,39 @@ func ContainerFiles(root string) Files {
 		}
 	}
 	return files
+}
+
+// walkExtensionFiles calls visit for each file of core and the extensions of
+// the project at root: a site's web root, or a module, theme or profile
+// opened on its own, with the core its Composer dependencies install. Folders
+// named in skipped aren't entered.
+func walkExtensionFiles(root string, skipped []string, visit func(path string, d fs.DirEntry)) {
+	var bases []string
+	if docRoot, ok := DocRoot(root); ok {
+		for _, dir := range extensionRoots {
+			bases = append(bases, filepath.Join(docRoot, dir))
+		}
+	} else {
+		// An extension, or a folder of them, opened on its own: the core it
+		// requires is in vendor/drupal/core.
+		bases = append(bases, filepath.Join(root, "vendor", "drupal", "core"), root)
+	}
+	for _, base := range bases {
+		filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if !d.IsDir() {
+				visit(path, d)
+				return nil
+			}
+			// vendor/ is skipped below root, never the base itself.
+			if path != base && slices.Contains(skipped, d.Name()) {
+				return filepath.SkipDir
+			}
+			return nil
+		})
+	}
 }
 
 // isCoreProvider reports whether path is core's CoreServiceProvider.php.

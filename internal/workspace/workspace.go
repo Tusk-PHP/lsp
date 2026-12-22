@@ -106,8 +106,12 @@ type Bootstrapped struct {
 	// nil unless the framework is Drupal. Filled by ScanDrupalPlugins, then
 	// kept current file by file.
 	DrupalPlugins *frameworkdrupal.Plugins
-	SchemaCache   *models.SchemaCache
-	Schema        *models.Schema
+	// DrupalRoutes knows the routes a Drupal project declares; nil unless the
+	// framework is Drupal. Filled by ScanDrupalRoutes, then kept current file
+	// by file.
+	DrupalRoutes *frameworkdrupal.Routes
+	SchemaCache  *models.SchemaCache
+	Schema       *models.Schema
 	// Views, Translations, ArrayKeys and EnvKeys read what a Laravel app
 	// names outside its classes: views, translation keys, config files and
 	// dotenv keys. Refresh forgets what they read when it changes.
@@ -158,9 +162,11 @@ func New(opts Options) *Bootstrapped {
 	}
 	var drupalHooks *frameworkdrupal.Hooks
 	var drupalPlugins *frameworkdrupal.Plugins
+	var drupalRoutes *frameworkdrupal.Routes
 	if opts.Framework == "drupal" {
 		drupalHooks = frameworkdrupal.NewHooks()
 		drupalPlugins = frameworkdrupal.NewPlugins()
+		drupalRoutes = frameworkdrupal.NewRoutes(drupalPlugins)
 	}
 	var wpTemplates *frameworkwordpress.TemplateData
 	if opts.Framework == "wordpress" {
@@ -238,6 +244,7 @@ func New(opts Options) *Bootstrapped {
 		ShopwareConfig:         shopwareConfig,
 		DrupalHooks:            drupalHooks,
 		DrupalPlugins:          drupalPlugins,
+		DrupalRoutes:           drupalRoutes,
 		SchemaCache:            models.NewSchemaCache(),
 		Views:                  frameworklaravel.NewViews(opts.RootPath),
 		Translations:           frameworklaravel.NewTranslationResolver(opts.RootPath),
@@ -311,6 +318,7 @@ func (ws *Bootstrapped) Load(ctx context.Context) error {
 	ws.ScanSymfonyMessageHandlers()
 	ws.ScanDrupalHooks()
 	ws.ScanDrupalPlugins()
+	ws.ScanDrupalRoutes()
 	ws.ScanShopwareEntities()
 	ws.Index.WarmSearchIndexes()
 	ws.Index.MarkReady()
@@ -719,6 +727,15 @@ func (ws *Bootstrapped) ScanDrupalPlugins() {
 	ws.DrupalPlugins.ReplaceWith(frameworkdrupal.DiscoverPlugins(ws.Index))
 }
 
+// ScanDrupalRoutes finds the routes a Drupal project declares, in its routing
+// files and its indexed classes, so it runs once indexing is done.
+func (ws *Bootstrapped) ScanDrupalRoutes() {
+	if ws == nil {
+		return
+	}
+	ws.DrupalRoutes.Scan(ws.RootPath, ws.Index)
+}
+
 // ScanShopwareEntities finds the DAL entities a Shopware project's indexed
 // code defines, whose repositories are container services. It reads the
 // index only, so it runs once indexing is done.
@@ -745,6 +762,7 @@ func (ws *Bootstrapped) UpdateFile(uri, source string) {
 	ws.SymfonyForms.UpdateFile(uri)
 	ws.DrupalHooks.UpdateFile(ws.Index, uri)
 	ws.DrupalPlugins.UpdateFile(ws.Index, uri)
+	ws.DrupalRoutes.UpdateFile(ws.Index, uri)
 	ws.Container.UpdateShopwareEntities(uri)
 }
 
