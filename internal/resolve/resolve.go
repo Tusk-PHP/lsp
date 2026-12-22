@@ -679,6 +679,10 @@ func (r *Resolver) resolveVariableTypeTypedBase(varName string, lines []string, 
 			return rt
 		}
 	}
+	// An `@var` says more than a name can: that it may be null, or several.
+	if rt, ok := r.varAssertion(varName, pos, file, tree, tree.offset(textpos.Position{Line: vs.firstLine}), tree.offset(pos)); ok && rt.String() == fqn {
+		return rt
+	}
 	return ResolvedType{FQN: fqn}
 }
 

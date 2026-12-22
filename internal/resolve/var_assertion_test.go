@@ -272,3 +272,26 @@ func TestThisVarDocCommentOutsideAClass(t *testing.T) {
 		t.Errorf("$this with nothing declaring it = %q", got.FullString())
 	}
 }
+
+// A variable an `@var` declares alone, as a template's are, keeps what its
+// type says besides a class: null, or another class.
+func TestStandaloneVarAssertionOfAUnion(t *testing.T) {
+	for typ, want := range map[string]string{
+		`\App\Item`:            "App\\Item",
+		`\App\Item|null`:       "App\\Item null",
+		`?\App\Item`:           "App\\Item null",
+		`\App\Item|\App\Other`: "App\\Item App\\Other",
+	} {
+		src := "<?php /** @var " + typ + " $item */\necho $item;\n"
+		file := parser.ParseFile(src, token.Latest)
+		r := NewEngine(symbols.NewIndex()).Resolver()
+		rt := r.ResolveVariableTypeTyped("$item", strings.Split(src, "\n"), textpos.Position{Line: 1, Character: 6}, file)
+		got := strings.Join(rt.ClassNames(), " ")
+		if rt.Nullable {
+			got += " null"
+		}
+		if got != want {
+			t.Errorf("%s: %q, want %q", typ, got, want)
+		}
+	}
+}
