@@ -289,7 +289,7 @@ func analyzeModelSource(index *symbols.Index, model *symbols.Symbol, source mode
 			continue
 		}
 		if source.resolve(method.ReturnType.Name) == frameworklaravel.EloquentAttribute {
-			propName := "$" + method.Name
+			propName := "$" + frameworklaravel.Snake(method.Name)
 			index.AddVirtualMember(model.FQN, &symbols.Symbol{
 				Name:       propName,
 				FQN:        model.FQN + "::" + propName,

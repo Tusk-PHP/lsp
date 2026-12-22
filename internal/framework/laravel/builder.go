@@ -128,7 +128,10 @@ func BuilderMethodNamed(name string) (BuilderMethod, bool) {
 const (
 	RelationDocSuffix = " relation"
 	AccessorDocPrefix = "Accessor from "
-	DatabaseColumnDoc = "(database column)"
+	// AccessorColumnDocSuffix ends the doc comment of an accessor named like
+	// a column of the model's table, which queries can still name.
+	AccessorColumnDocSuffix = " over a database column"
+	DatabaseColumnDoc       = "(database column)"
 )
 
 func WithoutAlias(name string) string {
@@ -144,7 +147,15 @@ func IsColumnProperty(m *symbols.Symbol) bool {
 	if m.Kind != symbols.KindProperty {
 		return false
 	}
-	return !m.IsVirtual() || !strings.HasSuffix(m.DocComment, RelationDocSuffix) && !strings.HasPrefix(m.DocComment, AccessorDocPrefix)
+	if !m.IsVirtual() || strings.HasSuffix(m.DocComment, AccessorColumnDocSuffix) {
+		return true
+	}
+	return !strings.HasSuffix(m.DocComment, RelationDocSuffix) && !IsAccessorProperty(m)
+}
+
+// IsAccessorProperty reports whether m is the property of a model's accessor.
+func IsAccessorProperty(m *symbols.Symbol) bool {
+	return m.Kind == symbols.KindProperty && m.IsVirtual() && strings.HasPrefix(m.DocComment, AccessorDocPrefix)
 }
 
 func IsDBColumnProperty(m *symbols.Symbol) bool {

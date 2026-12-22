@@ -299,12 +299,19 @@ func injectColumnsAsProperties(index *symbols.Index, classSym *symbols.Symbol, c
 // columnMember returns the virtual property for the column name, to add to
 // class with AddVirtualMembers, or nil when class already has that property.
 // A property an attribute cast gave it keeps the cast's type, made nullable
-// when the column is: Eloquent casts null to null.
+// when the column is: Eloquent casts null to null. An accessor's property is
+// replaced by one that says it is over a column.
 func columnMember(index *symbols.Index, class *symbols.Symbol, name, phpType string, nullable bool, doc string) *symbols.Symbol {
 	fqn := class.FQN + "::$" + name
 	if existing := index.Lookup(fqn); existing != nil {
 		if nullable && isCastProperty(existing) {
 			index.SetPropertyType(fqn, nullableType(existing.Type))
+		}
+		if frameworklaravel.IsAccessorProperty(existing) && !frameworklaravel.IsColumnProperty(existing) {
+			index.RemoveVirtualMember(fqn)
+			overColumn := *existing
+			overColumn.DocComment += frameworklaravel.AccessorColumnDocSuffix
+			return &overColumn
 		}
 		return nil
 	}

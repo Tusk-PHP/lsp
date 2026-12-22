@@ -234,9 +234,9 @@ class User extends Model {
 	AnalyzeEloquentModels(idx, "")
 
 	t.Run("modern accessor creates virtual property", func(t *testing.T) {
-		sym := idx.Lookup("App\\Models\\User::$fullName")
+		sym := idx.Lookup("App\\Models\\User::$full_name")
 		if sym == nil {
-			t.Fatal("expected virtual property '$fullName'")
+			t.Fatal("expected virtual property '$full_name'")
 		}
 		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual")

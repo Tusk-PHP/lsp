@@ -54,6 +54,7 @@ func TestModelPropertyKinds(t *testing.T) {
 	relation := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$author", FQN: `App\Post::$author`, Type: `?App\User`, DocComment: "BelongsTo" + RelationDocSuffix}
 	many := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$comments", FQN: `App\Post::$comments`, Type: `Illuminate\Support\Collection<int, App\Comment>`, DocComment: "HasMany" + RelationDocSuffix}
 	accessor := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$full", DocComment: AccessorDocPrefix + "getFullAttribute"}
+	overColumn := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$slug", DocComment: AccessorDocPrefix + "slug()" + AccessorColumnDocSuffix}
 	column := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$title", FQN: `App\Post::$title`, DocComment: DatabaseColumnDoc}
 	declared := &symbols.Symbol{Kind: symbols.KindProperty, Name: "$table"}
 	method := &symbols.Symbol{Kind: symbols.KindMethod, Name: "save"}
@@ -63,6 +64,7 @@ func TestModelPropertyKinds(t *testing.T) {
 	}{
 		{relation, true, false, false, false},
 		{accessor, false, false, false, false},
+		{overColumn, false, true, true, false},
 		{column, false, true, true, true},
 		{declared, false, true, false, false},
 		{method, false, false, false, false},
@@ -71,6 +73,9 @@ func TestModelPropertyKinds(t *testing.T) {
 		if want := [4]bool{c.relation, c.col, c.db, c.liveDB}; got != want {
 			t.Errorf("%s: relation, column, db column, live db column = %v, want %v", c.m.Name, got, want)
 		}
+	}
+	if !IsAccessorProperty(accessor) || !IsAccessorProperty(overColumn) || IsAccessorProperty(column) || IsAccessorProperty(declared) {
+		t.Error("an accessor's property is one, over a column or not, and no other property is")
 	}
 	idx := symbols.NewIndex()
 	idx.IndexFile("file:///post.php", "<?php\nnamespace App;\nclass Post {}\n")
