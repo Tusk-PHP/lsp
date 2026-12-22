@@ -26,10 +26,11 @@ type phpSource struct {
 	src   string
 	tree  *ast.File
 	lines ast.Lines
+	uses  []parser.UseNode
 
 	namespace string
-	// classes are the imports, by alias.
-	classes map[string]string
+	// classes and functions are the imports, by alias; a class's is folded.
+	classes, functions map[string]string
 	// anonymous are the names of the classes with none of their own, by the
 	// line of their `class`, which is part of the name.
 	anonymous map[int]string
@@ -37,10 +38,14 @@ type phpSource struct {
 
 func parsePHP(src string) *phpSource {
 	file := parser.ParseFile(src, token.Latest)
-	p := &phpSource{src: src, tree: file.Tree, lines: ast.NewLines(src), namespace: file.Namespace,
-		classes: map[string]string{}, anonymous: map[int]string{}}
+	p := &phpSource{src: src, tree: file.Tree, lines: ast.NewLines(src), uses: file.Uses, namespace: file.Namespace,
+		classes: map[string]string{}, functions: map[string]string{}, anonymous: map[int]string{}}
 	for _, u := range file.Uses {
-		if u.Kind != "function" && u.Kind != "const" {
+		switch u.Kind {
+		case "function":
+			p.functions[token.FoldName(u.Alias)] = u.FullName
+		case "const":
+		default:
 			p.classes[token.FoldName(u.Alias)] = u.FullName
 		}
 	}
@@ -100,4 +105,13 @@ func (p *phpSource) declared(name *ast.Identifier, span ast.Span) string {
 		}
 	}
 	return ""
+}
+
+// voltFunction returns the name of the function of Volt's a call calls.
+func (p *phpSource) voltFunction(call *ast.Call) (string, bool) {
+	name := ast.FunctionName(p.src, call)
+	if full, ok := p.functions[token.FoldName(name)]; ok {
+		name = full
+	}
+	return strings.CutPrefix(name, voltNamespace+`\`)
 }

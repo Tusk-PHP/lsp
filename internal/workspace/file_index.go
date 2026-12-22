@@ -36,10 +36,16 @@ func (ws *Bootstrapped) IndexFile(uri, source string) (castDependents []string) 
 	return castDependents
 }
 
-// indexViewClass indexes the class a Livewire 4 single-file component
-// declares in its view, so the view's `$this` and its members are known, or
-// drops the one the view declared before.
+// indexViewClass indexes the class a Livewire single-file component declares
+// in its view, or a Volt one's functions stand for, so the view's `$this` and
+// its members are known, or drops the one the view declared before.
 func (ws *Bootstrapped) indexViewClass(uri, source string) {
+	if class, block := livewire.FunctionalClass(uri, source); class != nil {
+		ws.Index.IndexFile(uri, block)
+		ws.Index.DeclareClass(uri, class)
+		livewire.AddMembers(ws.Index, uri)
+		return
+	}
 	class, ok := livewire.ClassSource(source)
 	if !ok && len(ws.Index.GetFileSymbols(uri)) == 0 {
 		return
@@ -48,6 +54,14 @@ func (ws *Bootstrapped) indexViewClass(uri, source string) {
 	if ok {
 		livewire.AddMembers(ws.Index, uri)
 	}
+}
+
+// reparsed completes a file parsed again under another version of PHP.
+func (ws *Bootstrapped) reparsed(uri, source string) {
+	if class, _ := livewire.FunctionalClass(uri, source); class != nil && indexing.IsBlade(uri) {
+		ws.Index.DeclareClass(uri, class)
+	}
+	ws.updateFromTree(uri, source)
 }
 
 func (ws *Bootstrapped) updateFromTree(uri, source string) {

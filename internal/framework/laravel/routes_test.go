@@ -118,6 +118,8 @@ use App\Http\Controllers\HomeController;
 Illuminate\Support\Facades\Route::get('/b', 'HomeController@show')->name("b");
 Route::any('/c', fn () => 1)->middleware(['x'])->name('c') ?>
 <?php Route::livewire('/d', 'counter')->name('d');
+Volt::route('/d2', 'settings')->middleware('x')->name('d2');
+Volt::test('settings')->name('d3');
 Route::redirect('/e', '/f')->name('e');
 Route::get('/g', "Home{$x}@show")->name('g');
 Route::get('/h', 'closure')->name("h.$x");
@@ -142,7 +144,7 @@ Route::get('/z'
 		"a": {"controller", `App\Http\Controllers\HomeController@index`},
 		"b": {"controller", `App\Http\Controllers\HomeController@show`},
 		"c": {"route", "fn () => 1"},
-		"d": {"livewire", "counter"},
+		"d": {"livewire", "counter"}, "d2": {"livewire", "settings"},
 		"e": {"redirect", "/f"},
 		"v": {"view", ""},
 		"g": {"route", `"Home{$x}@show"`},

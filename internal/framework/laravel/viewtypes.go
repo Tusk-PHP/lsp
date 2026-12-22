@@ -1,6 +1,7 @@
 package laravel
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -122,6 +123,7 @@ func (t *ViewTypes) of(uri string, st *typingState) TypedInputs {
 		// A Livewire view gets the component's public properties, and
 		// data Livewire adds that the server doesn't follow.
 		t.addLivewireVars(collector, uri, this, st)
+		t.addWithData(collector, uri, this, st)
 		only = only || t.Data.RenderedOnlyBy(view, this)
 		complete = false
 	}
@@ -288,6 +290,27 @@ func (t *ViewTypes) addLivewireVars(c *varCollector, uri, class string, st *typi
 			c.add(site, typ)
 		}
 	})
+}
+
+// addWithData adds what a Livewire component's with() gives its view: the
+// method of a Livewire 4 or Volt class, or the function of Volt's.
+func (t *ViewTypes) addWithData(c *varCollector, uri, class string, st *typingState) {
+	// The class of a single-file component is in the view. Another file may
+	// hold one of the same name, as it has none of its own.
+	if !slices.ContainsFunc(t.Index.GetFileSymbols(uri), func(s *symbols.Symbol) bool { return s.FQN == class }) {
+		if sym := t.Index.Lookup(class); sym != nil {
+			uri = sym.URI
+		}
+	}
+	src := t.source(uri)
+	lines := blade.NewLines(src)
+	for _, d := range livewire.WithData(src, class) {
+		site := ViewVar{Name: d.Name, URI: uri, Expr: src[d.Value.Start:d.Value.End]}
+		site.Line, site.Col = lines.Position(d.Key.Start)
+		site.EndCol = site.Col + d.Key.End - d.Key.Start
+		site.ExprLine, site.ExprCol = lines.Position(d.Value.Start)
+		c.add(site, t.siteType(site, st))
+	}
 }
 
 // addPaginator adds what a paginator's links() passes the view it renders:

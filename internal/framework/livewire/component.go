@@ -121,6 +121,7 @@ func ComputedProperties(class *symbols.Symbol) []*symbols.Symbol {
 			FQN:        class.FQN + "::$" + name,
 			Kind:       symbols.KindProperty,
 			URI:        m.URI,
+			Source:     m.Source,
 			Visibility: symbols.VisibilityPublic,
 			Type:       m.ReturnType,
 			DocComment: m.DocComment,

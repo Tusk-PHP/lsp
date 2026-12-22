@@ -189,3 +189,44 @@ func TestLivewireComponentsViewThroughTheSession(t *testing.T) {
 		}
 	}
 }
+
+// Events link a class, a view and a package's component, and a Volt component
+// answers as a single-file one does.
+func TestLivewireEventsAndVoltThroughTheSession(t *testing.T) {
+	const tasks = "<?php\nuse function Livewire\\Volt\\{state, on};\nstate(['count' => 0]);\n$add = fn (int $by) => $this->count += $by;\non(['saved' => fn () => $this->count++]);\n?>\n<a wire:click=\"add(1), $dispatch('rang')\">{{ $count }}</a>\n"
+	root, s := livewireProject(t, map[string]string{
+		"app/Livewire/Editor.php":                  "<?php\nnamespace App\\Livewire;\nclass Editor extends \\Livewire\\Component { public function save() { $this->dispatch('saved'); } }\n",
+		"resources/views/livewire/tasks.blade.php": tasks,
+		"routes/web.php":                           "<?php\nuse Livewire\\Volt\\Volt;\nVolt::route('/tasks', 'tasks')->name('tasks');\n",
+	})
+	uri := func(rel string) string { return symbols.PathToURI(filepath.Join(root, filepath.FromSlash(rel))) }
+	view := uri("resources/views/livewire/tasks.blade.php")
+	at := func(needle string) textpos.Position {
+		before := tasks[:strings.Index(tasks, needle)]
+		return textpos.Position{Line: strings.Count(before, "\n"), Character: len(before) - strings.LastIndex(before, "\n")}
+	}
+	definition := func(needle, want string, line int) {
+		t.Helper()
+		locs, ok := s.Analyzer().FindLivewireDefinition(view, tasks, at(needle))
+		if !ok || len(locs) != 1 || locs[0].URI != uri(want) || locs[0].Range.Start.Line != line {
+			t.Errorf("%s: %+v", needle, locs)
+		}
+	}
+	definition("rang')", "vendor/livewire/livewire/src/Bell.php", 2)
+	definition("saved'", "app/Livewire/Editor.php", 2)
+	definition("add(1)", "resources/views/livewire/tasks.blade.php", 3)
+	if found := s.Analyze(view, tasks); len(found) != 0 {
+		t.Errorf("diagnostics: %+v", found)
+	}
+	const other = "<livewire:tasks />"
+	if locs, ok := s.Analyzer().FindLivewireDefinition(uri("x.blade.php"), other, textpos.Position{Character: 12}); !ok || len(locs) != 1 || locs[0].URI != view {
+		t.Errorf("a Volt component's tag: %+v", locs)
+	}
+	routes, err := os.ReadFile(filepath.Join(root, "routes", "web.php"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loc := s.Analyzer().FindDefinition(uri("routes/web.php"), string(routes), textpos.Position{Line: 2, Character: len("Volt::route('/tasks', 'ta")}); loc == nil || loc.URI != view {
+		t.Errorf("Volt::route(): %+v", loc)
+	}
+}

@@ -181,10 +181,17 @@ func (r *routeReader) routeChain(e ast.Expr) ([]routeCall, bool) {
 			e = c.Object
 		case *ast.StaticCall:
 			class, ok := c.Class.(*ast.ConstFetch)
-			if !ok || class.Name == nil || class.Name.Kind == token.Static || lexer.LastSegment(r.text(class.Name)) != "Route" {
+			if !ok || class.Name == nil || class.Name.Kind == token.Static {
 				return nil, false
 			}
-			calls = append(calls, r.call(c.Name, c.Args))
+			call := r.call(c.Name, c.Args)
+			switch facade := lexer.LastSegment(r.text(class.Name)); {
+			case facade == "Volt" && call.name == "route":
+				call.name = "livewire" // the same route, by Volt's facade
+			case facade != "Route":
+				return nil, false
+			}
+			calls = append(calls, call)
 			slices.Reverse(calls)
 			return calls, true
 		default:

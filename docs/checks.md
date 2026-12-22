@@ -543,9 +543,9 @@ can't be read: a `Livewire::component($name, $class)` in a service provider, a c
 
 The two checks below run only on a view that is surely one component's: its `render()`, its name or
 the class in the same file says so, and no other class or view uses it. They stay quiet when the
-component is abstract or extended, when one of its parents or traits can't be read, and when it has
-a `__call`, or a `__get` or `__set`, of its own. A `<livewire:…>` component that doesn't exist is
-reported by [`unknown-component`](#unknown-component).
+component is abstract or extended, when one of its parents or traits can't be read, when it has a
+`__call`, or a `__get` or `__set`, of its own, and when it is written with Volt's functions. A
+`<livewire:…>` component that doesn't exist is reported by [`unknown-component`](#unknown-component).
 
 ### `invalid-wire-action`
 

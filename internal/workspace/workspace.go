@@ -22,6 +22,7 @@ import (
 	frameworkwordpress "github.com/Tusk-PHP/lsp/internal/framework/wordpress"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/models"
+	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
@@ -339,23 +340,30 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 	indexing.InOrder(indexing.Workers(), func(submit func(func() func())) {
 		complete = indexing.WalkScope(ws.RootPath, ws.Sources, current.exclude, ws.projectFiles.Admit, func(path string) {
 			uri := symbols.PathToURI(path)
-			// Blade views declare no symbols, but a Livewire 4 single-file
-			// component's class; only their place is kept, for references
-			// and rename, and their PHP is read when it's needed.
+			// Blade views declare no symbols, but the class of a Livewire
+			// component written in its view; only their place is kept, for
+			// references and rename, and their PHP is read when it's needed.
 			if indexing.IsBlade(path) {
 				submit(func() func() {
 					var prepared *symbols.PreparedFile
+					var volt *parser.ClassNode
 					if content, err := textpos.ReadText(path); err == nil {
 						ws.ViewData.IndexFile(uri, content)
 						ws.LivewireEvents.IndexFile(uri, content)
-						// A Livewire 4 single-file component's class.
-						if class, ok := livewire.ClassSource(content); ok {
+						class, ok := livewire.ClassSource(content)
+						if !ok {
+							volt, class = livewire.FunctionalClass(uri, content)
+						}
+						if class != "" {
 							prepared = ws.Index.PrepareFile(uri, class, symbols.SourceProject)
 						}
 					}
 					return func() {
 						if prepared != nil {
 							ws.Index.CommitFile(prepared)
+						}
+						if volt != nil {
+							ws.Index.DeclareClass(uri, volt)
 						}
 						ws.Index.AddTemplateFile(uri)
 						ws.filesIndexed.Add(1)

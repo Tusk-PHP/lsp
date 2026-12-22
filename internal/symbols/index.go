@@ -1578,6 +1578,19 @@ func (idx *Index) AddVirtualMembers(parentFQN string, members []*Symbol) {
 	})
 }
 
+// DeclareClass adds a class the indexed file uri stands for but doesn't
+// write, such as the one Livewire's Volt makes of a view's functions. It is
+// the file's until it is indexed again with other text; one declared already
+// is kept. Its members can't be renamed, as no code declares them as PHP does.
+func (idx *Index) DeclareClass(uri string, class *parser.ClassNode) {
+	sym := classSymbol(uri, class)
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	if idx.symbols[sym.FQN] == nil {
+		idx.addDeclarationLocked(uri, sym, SourceGenerated)
+	}
+}
+
 // RemoveVirtualMember drops the virtual member fqn, one AddVirtualMember
 // added, so that an analysis run again can derive it afresh. It does nothing
 // when fqn isn't a virtual member.

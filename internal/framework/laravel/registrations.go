@@ -254,6 +254,10 @@ func (ps *providerScan) scan(src string) {
 			ps.livewireCall(t.Value, toks, args)
 			continue
 		}
+		if t.Value == "mount" && ps.onVolt(toks, i) {
+			ps.voltMount(toks, args)
+			continue
+		}
 		reg := Registration{URI: uri, Line: t.Line, Col: t.Column}
 		if name, ok := argString(toks, args, 0); ok {
 			reg.Name = name

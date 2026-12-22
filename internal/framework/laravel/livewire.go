@@ -10,7 +10,10 @@ import (
 	"github.com/Tusk-PHP/parser/token"
 )
 
-const layoutAttribute = `Livewire\Attributes\Layout`
+const (
+	layoutAttribute = `Livewire\Attributes\Layout`
+	voltFacade      = `Livewire\Volt\Volt`
+)
 
 // livewireLocations returns the directories Livewire 4 registers as
 // locations for views and anonymous components (see livewire.Config).
@@ -119,6 +122,43 @@ func (ps *providerScan) livewireCall(method string, toks []phpToken, args []toke
 	}
 }
 
+// onVolt reports whether the method at i is called on Volt's facade.
+func (ps *providerScan) onVolt(toks []phpToken, i int) bool {
+	return i >= 2 && toks[i-1].Kind == token.DoubleColon && isName(toks[i-2].Kind) &&
+		token.EqualFold(ps.scan_.resolveClass(toks[i-2].Value), voltFacade)
+}
+
+// voltMount reads the directories Volt finds its components in:
+// `Volt::mount([resource_path('views/pages')])`.
+func (ps *providerScan) voltMount(toks []phpToken, args []tokenSpan) {
+	s := &ps.regs.Livewire
+	config := livewire.ReadConfig(ps.root)
+	paths, given := namedArg(toks, args, 0, "paths")
+	if !given {
+		views := filepath.Join(ps.root, "resources", "views")
+		s.Locations = append(s.Locations, filepath.Join(views, "livewire"), filepath.Join(views, "pages"))
+		return
+	}
+	dirs := []tokenSpan{paths}
+	if toks[paths.start].Kind == token.LeftBracket {
+		dirs = splitItems(toks, tokenSpan{paths.start + 1, paths.end - 1})
+	}
+	for _, dir := range dirs {
+		// `config('livewire.view_path', …)`, as Volt's own provider writes it.
+		if at := dir.start; dir.end-at > 2 && toks[at].Value == "config" && toks[at+1].Kind == token.LeftParen {
+			if key, ok := literalString(toks, tokenSpan{at + 2, at + 3}); ok && key == "livewire.view_path" {
+				s.Locations = append(s.Locations, config.ViewPath)
+				continue
+			}
+		}
+		if path, ok := ps.path_(toks, []tokenSpan{dir}, 0); ok {
+			s.Locations = append(s.Locations, path)
+		} else {
+			s.Complete = false
+		}
+	}
+}
+
 // namedArg returns the argument given at a position, or by name.
 func namedArg(toks []phpToken, args []tokenSpan, position int, name string) (tokenSpan, bool) {
 	for i, a := range args {
@@ -145,9 +185,15 @@ func livewireSources(root string, c livewire.Config) livewire.Sources {
 }
 
 // IsLivewireNameArg reports whether arg names the component of a full page:
-// `Route::livewire('/settings', 'pages::settings')`.
+// `Route::livewire('/settings', 'pages::settings')`, or Volt's
+// `Volt::route('/settings', 'settings')`.
 func IsLivewireNameArg(arg ast.CallArg) bool {
-	return arg.Method == "livewire" && arg.Index == 1 && !arg.InArray && arg.Value == ast.ArgString
+	return (arg.Method == "livewire" || arg.Method == "route" && isVoltFacade(arg.Class)) &&
+		arg.Index == 1 && !arg.InArray && arg.Value == ast.ArgString
+}
+
+func isVoltFacade(class string) bool {
+	return class == "Volt" || token.EqualFold(class, voltFacade)
 }
 
 // LayoutViewArg reads the view Livewire's `#[Layout('layouts.app')]` names.

@@ -53,7 +53,7 @@ func TestLivewireRegistrations(t *testing.T) {
 	if len(s.Classes) != 5 || len(s.Files) != 2 || s.Files["sfc"] != at("resources/views/sfc.blade.php") || s.Files["mfc"] != at("mfc") {
 		t.Errorf("classes %v, files %v", s.Classes, s.Files)
 	}
-	if !slices.Equal(s.Locations, []string{at("resources/views/extra")}) || !slices.Equal(s.ClassNamespaces, []string{`App\Livewire`, `App\Widgets`}) {
+	if !slices.Equal(s.Locations, []string{at("resources/views/extra"), at("resources/views/livewire")}) || !slices.Equal(s.ClassNamespaces, []string{`App\Livewire`, `App\Widgets`}) {
 		t.Errorf("locations: %+v", s)
 	}
 	if s.Namespaces["admin"] != (livewire.Namespace{Views: at("resources/views/admin")}) || s.Namespaces["shop"] != (livewire.Namespace{Classes: `Shop\Livewire`}) {
@@ -65,6 +65,33 @@ func TestLivewireRegistrations(t *testing.T) {
 	// None of it is Blade's.
 	if len(regs.ComponentAliases) != 0 || len(regs.ViewNamespaces) != 0 || regs.UnknownComponents {
 		t.Errorf("taken for Blade components: %+v", regs)
+	}
+}
+
+// Volt finds its components in the directories it's mounted with.
+func TestVoltMount(t *testing.T) {
+	for body, want := range map[string]string{
+		`Volt::mount();`: "resources/views/livewire resources/views/pages",
+		`Volt::mount([config('livewire.view_path', resource_path('views/livewire')), resource_path('views/pages')]);`: "resources/views/wire resources/views/pages",
+		`Volt::mount(resource_path('views/a'), uses: [X::class]);`:                                                    "resources/views/a",
+		`Volt::mount(paths: [base_path('b')]);`:                                                                       "b",
+		`\Livewire\Volt\Volt::mount(__DIR__);`:                                                                        "app/Providers",
+		`Volt::mount([$dir, config('x.y'), resource_path('views')]);`:                                                 "resources/views !",
+		`Volt::mount($dirs);`: "!",
+		`$volt->mount('x'); Other::mount('y'); self::mount();`: "",
+	} {
+		root, regs := readLivewire(t, body, map[string]string{"config/livewire.php": "<?php\nreturn ['view_path' => resource_path('views/wire'), 'component_locations' => []];\n"})
+		var got []string
+		for _, dir := range regs.Livewire.Locations {
+			rel, _ := filepath.Rel(root, dir)
+			got = append(got, filepath.ToSlash(rel))
+		}
+		if !regs.Livewire.Complete {
+			got = append(got, "!")
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s: %v, want %s", body, got, want)
+		}
 	}
 }
 
@@ -142,12 +169,15 @@ func argAt(t *testing.T, src string) (ast.CallArg, bool) {
 
 func TestLivewireNameArguments(t *testing.T) {
 	for src, want := range map[string]bool{
-		`<?php Route::livewire('/x', 'pages::‸a');`:  true,
-		`<?php Route::livewire('/‸x', 'a');`:         false,
-		`<?php Route::livewire('/x', ['‸a']);`:       false,
-		`<?php Route::livewire('/x', ‸);`:            false,
-		`<?php Route::view('/x', '‸a');`:             false,
-		`<?php Route::prefix('x')->livewire('/', '‸`: true,
+		`<?php Route::livewire('/x', 'pages::‸a');`:    true,
+		`<?php Route::livewire('/‸x', 'a');`:           false,
+		`<?php Route::livewire('/x', ['‸a']);`:         false,
+		`<?php Route::livewire('/x', ‸);`:              false,
+		`<?php Route::view('/x', '‸a');`:               false,
+		`<?php Route::prefix('x')->livewire('/', '‸`:   true,
+		`<?php Volt::route('/', '‸x');`:                true,
+		`<?php \Livewire\Volt\Volt::route('/', '‸x');`: true,
+		`<?php Other::route('/', '‸x');`:               false,
 	} {
 		arg, ok := argAt(t, src)
 		if got := ok && IsLivewireNameArg(arg); got != want {

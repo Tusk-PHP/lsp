@@ -116,6 +116,7 @@ func TestEventsOfViews(t *testing.T) {
 		{`<livewire:child @saved="$refresh" />`, "< saved"},
 		{"<p>me@example.com @if ($x) @click</p><div\n@saved\n=\n'x'>", "< saved"},
 		{"<?php\nnew class extends Livewire\\Component { function f() { $this->dispatch('a'); } };\n?>\n<i @b='x'></i>", "> a|< b"},
+		{"<?php\nuse function Livewire\\Volt\\on;\non(['a' => 'go', 'b' => function () {}]);\non(fn () => ['c' => 'go']); on(); other(['d' => 'x']);\n?>", "< a go()|< b|< c go()"},
 		// Not events, or not ones whose name can be read.
 		{`<a @click="go()" wire:click="go" @click.outside="x" wire:model="a" wire:loading="b" wire:sort:item="1" wire:poll="x">`, ""},
 		{`<a wire:click="$dispatch('{{ $name }}')" @click="$dispatch('a' + b), $dispatch(c), $dispatch(), $dispatchTo(c, 'd'), dispatch('e'), this.dispatch('f'), $on('g')">`, ""},

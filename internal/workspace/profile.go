@@ -140,7 +140,7 @@ func (ws *Bootstrapped) SetProfile(profile symbols.BuiltinProfile) ProfileChange
 }
 
 func (ws *Bootstrapped) ReparseForGrammars() int {
-	swapped, _ := ws.Index.ReparseForGrammars(ws.updateFromTree)
+	swapped, _ := ws.Index.ReparseForGrammars(ws.reparsed)
 	if swapped > 0 {
 		ws.Container.Analyze()
 	}

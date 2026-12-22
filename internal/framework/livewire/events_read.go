@@ -64,7 +64,7 @@ var phpEvents = map[string]int{
 // php reads the events a PHP file, or the PHP block of a view, names.
 func (r *eventReader) php(source string) {
 	if !strings.Contains(source, "->dispatch") && !strings.Contains(source, "->emit") && !strings.Contains(source, "isteners") &&
-		!strings.Contains(source, "On(") {
+		!strings.Contains(source, "On(") && !strings.Contains(source, voltNamespace) {
 		return // most files name no event, and are never parsed for one
 	}
 	r.file = parsePHP(source)
@@ -88,6 +88,10 @@ func (r *eventReader) php(source string) {
 			}
 		case *ast.MethodCall:
 			r.call(n)
+		case *ast.Call:
+			if name, ok := r.file.voltFunction(n); ok && name == "on" && len(r.classes) == 0 {
+				r.voltListeners(n)
+			}
 		}
 		return true
 	})
@@ -209,6 +213,20 @@ func (r *eventReader) listeners(e ast.Expr) {
 			name = it.Value
 		}
 		r.add(name, event{listens: true, class: r.class(), method: method})
+	}
+}
+
+// voltListeners reads a functional Volt component's `on(['saved' => …])`.
+func (r *eventReader) voltListeners(call *ast.Call) {
+	if call.Args == nil {
+		return
+	}
+	for _, a := range call.Args.Args {
+		value := a.Value
+		if fn, ok := value.(*ast.ArrowFunction); ok {
+			value = fn.Body
+		}
+		r.listeners(value)
 	}
 }
 

@@ -186,7 +186,10 @@ func typedView(files map[string]string, view string) TypedInputs {
 	for rel, src := range files {
 		uri := "file:///app/" + rel
 		data.IndexFile(uri, src)
-		if class, ok := livewire.ClassSource(src); ok {
+		if class, block := livewire.FunctionalClass(uri, src); class != nil {
+			idx.IndexFile(uri, block)
+			idx.DeclareClass(uri, class)
+		} else if class, ok := livewire.ClassSource(src); ok {
 			idx.IndexFile(uri, class)
 		} else if !strings.HasSuffix(rel, ".blade.php") {
 			idx.IndexFile(uri, src)
@@ -210,6 +213,37 @@ func withLivewire(files map[string]string) map[string]string {
 	all := maps.Clone(livewireFiles)
 	maps.Copy(all, files)
 	return all
+}
+
+// The view gets what the component's with() returns, wherever it is written.
+func TestLivewireWithIsTyped(t *testing.T) {
+	const method = "public function with(): array { $f = function () { return ['no' => 1]; }; if ($x) { return ['post' => Post::first()]; } return ['size' => 3, 'a-b' => 1, ...$more]; }"
+	for name, files := range map[string]map[string]string{
+		"in the view":     {"resources/views/x.blade.php": "<?php\nuse App\\Models\\Post;\nnew class extends Livewire\\Component {\n" + method + "\n};\n?>\n<p></p>"},
+		"in a class":      {"app/Livewire/X.php": "<?php\nnamespace App\\Livewire;\nuse App\\Models\\Post;\nclass Other { public function with() { return ['no' => 1]; } }\nclass X extends \\Livewire\\Component { public function render() { return view('x'); }\n" + method + "\n}\n"},
+		"Volt's array":    {"resources/views/x.blade.php": "<?php\nuse App\\Models\\Post;\nuse function Livewire\\Volt\\{state, with};\nstate('a');\nwith(['post' => fn () => Post::first(), 'size' => 3]);\n?>\n"},
+		"Volt's closure":  {"resources/views/x.blade.php": "<?php\nuse App\\Models\\Post;\nuse function Livewire\\Volt\\{state, with};\nstate('a');\nwith(fn () => ['post' => Post::first(), 'size' => 3]);\n?>\n"},
+		"Volt's function": {"resources/views/x.blade.php": "<?php\nuse App\\Models\\Post;\nuse function Livewire\\Volt\\{state, with};\nstate('a');\nwith(function () { return ['post' => Post::first(), 'size' => 3]; });\n?>\n"},
+		"Volt's names":    {"resources/views/x.blade.php": "<?php\nuse App\\Models\\Post;\nuse function Livewire\\Volt\\{state, with};\nstate('a');\nwith(post: Post::first(), size: 3);\n?>\n"},
+		"Volt's pair":     {"resources/views/x.blade.php": "<?php\nuse App\\Models\\Post;\nuse function Livewire\\Volt\\{state, with};\nstate('a');\nwith('post', Post::first());\nwith('size', 3);\n?>\n"},
+	} {
+		in := typedView(withLivewire(files), "resources/views/x.blade.php")
+		if post, size := typeOf(in, "post"), typeOf(in, "size"); in.This == "" || post != `App\Models\Post` || size != "int" {
+			t.Errorf("%s: $this %q, $post %q, $size %q", name, in.This, post, size)
+		}
+		for _, v := range in.Vars {
+			if v.Name == "no" || v.Name == "a-b" {
+				t.Errorf("%s: $%s", name, v.Name)
+			}
+			if v.Name == "size" {
+				site := v.Sites[0]
+				src := withLivewire(files)[strings.TrimPrefix(site.URI, "file:///app/")]
+				if line := strings.Split(src, "\n")[site.Line]; line[site.Col:site.EndCol] != "size" {
+					t.Errorf("%s: $size is at %q", name, line[site.Col:site.EndCol])
+				}
+			}
+		}
+	}
 }
 
 // A property a file input is bound to holds what Livewire uploads.
