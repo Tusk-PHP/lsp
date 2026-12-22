@@ -142,7 +142,7 @@ func (s *Server) handleReferences(msg *jsonRPCMessage) {
 		if params.Context != nil && !params.Context.IncludeDeclaration {
 			locs = refs.Uses()
 		}
-		return p.locationsOut(req.locations(locs))
+		return p.locationsOut(req.fromSource(locs))
 	})
 }
 
@@ -205,7 +205,7 @@ func (s *Server) handleDocumentHighlight(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, []protocol.DocumentHighlight{})
 		return
 	}
-	s.sendResponse(msg.ID, p.highlightsOut(uri, req.highlights(req.folder.session.Analyzer().GetDocumentHighlights(req.uri, req.source, req.pos))))
+	s.sendResponse(msg.ID, p.highlightsOut(uri, req.highlights(req.folder.session.Analyzer().DocumentHighlights(req.uri, req.source, req.pos, s.openDocumentReader()))))
 }
 
 func (s *Server) handleWorkspaceSymbol(msg *jsonRPCMessage) {

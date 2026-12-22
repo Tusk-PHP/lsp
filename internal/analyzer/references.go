@@ -8,7 +8,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
@@ -59,7 +58,7 @@ func (a *Analyzer) symbolReferences(ctx context.Context, r *resolve.Resolver, sy
 	if ctx.Err() != nil {
 		return References{}
 	}
-	refs.declarations = a.declarationsAmong(refs.Locations, sym)
+	refs.declarations = refs.request.inSource(a.declarationsAmong(refs.Locations, sym))
 	refs.Locations = append(refs.Locations, a.diMentions(sym)...)
 	refs.Locations = append(refs.Locations, a.drupalHookImplementations(sym)...)
 	return refs
@@ -196,12 +195,14 @@ func (a *Analyzer) declarationsAmong(locs []protocol.Location, sym *symbols.Symb
 //
 // uri and source are the document the request came from. When it's a template,
 // source is its virtual PHP and its locations are positions in that PHP, which
-// the caller maps back; locations in other templates are mapped here.
+// the caller maps back; locations in other templates are mapped here. When
+// it's the class a view starts with, all of that view's are places in it.
 //
 // Once ctx is done it stops taking files and returns what it found so far:
 // the caller checks ctx before using the result.
 func (a *Analyzer) findSymbolOccurrences(ctx context.Context, r *resolve.Resolver, sym *symbols.Symbol, readDocument func(string) string, uri, source string) References {
 	target := a.referenceTargetOf(sym)
+	request := a.templateRequest(uri, source, readDocument)
 	locs := target.declarations()
 	sources := make(map[string]string)
 	docs := make(map[string]*sourcectx.Document)
@@ -209,12 +210,15 @@ func (a *Analyzer) findSymbolOccurrences(ctx context.Context, r *resolve.Resolve
 	for _, found := range a.occurrencesInFiles(ctx, r, uris, target, readDocument) {
 		if len(found.locs) > 0 {
 			locs = append(locs, found.locs...)
-			sources[found.locs[0].URI] = found.source
+			if !indexing.IsBlade(found.locs[0].URI) {
+				// The class of a view isn't all of its text.
+				sources[found.locs[0].URI] = found.source
+			}
 			docs[found.locs[0].URI] = found.doc
 		}
 	}
-	locs = append(locs, a.templateOccurrences(ctx, r, target, readDocument, uri, source)...)
-	return References{Locations: deduplicateLocations(locs), Sources: sources, docs: docs}
+	locs = append(request.inSource(locs), a.templateOccurrences(ctx, r, target, readDocument, request.uri, source)...)
+	return References{Locations: deduplicateLocations(locs), Sources: sources, docs: docs, request: request}
 }
 
 // References are the locations found for a symbol, with the source each
@@ -228,6 +232,8 @@ type References struct {
 	// declarations are the Locations that declare the symbol, or where a
 	// variable is first bound.
 	declarations []protocol.Location
+	// request is set when the request was made on a view's virtual PHP.
+	request templateRequest
 }
 
 // Uses are the Locations that don't declare the symbol.
@@ -264,6 +270,7 @@ func (a *Analyzer) occurrencesInFiles(ctx context.Context, r *resolve.Resolver, 
 				if !mayMention(src, target.sym) {
 					continue
 				}
+				src = indexedText(uris[i], src)
 				if buf = lexer.AppendLexSource(buf[:0], src, token.Latest); !mentionedIn(src, buf, target.sym) {
 					continue
 				}
@@ -353,9 +360,11 @@ func locationsIn(uri string, ranges []protocol.Range) []protocol.Location {
 	return locs
 }
 
+// templateOccurrences finds target in the PHP of templates. uri is empty
+// unless the request was made on that template's virtual PHP, source.
 func (a *Analyzer) templateOccurrences(ctx context.Context, r *resolve.Resolver, target referenceTarget, readDocument func(string) string, uri, source string) []protocol.Location {
 	templates := a.index.TemplateFileURIs()
-	if indexing.IsBlade(uri) {
+	if uri != "" {
 		locs := locationsIn(uri, a.occurrencesIn(r, target, uri, source))
 		templates = slices.DeleteFunc(templates, func(t string) bool { return t == uri })
 		return append(locs, a.otherTemplateOccurrences(ctx, r, target, readDocument, templates)...)
@@ -369,23 +378,8 @@ func (a *Analyzer) otherTemplateOccurrences(ctx context.Context, r *resolve.Reso
 		if ctx.Err() != nil {
 			return locs
 		}
-		var src string
-		if readDocument != nil {
-			src = readDocument(t)
-		}
-		if src == "" {
-			src = a.readFileFromDisk(t)
-		}
-		if !mayMention(src, target.sym) {
-			continue
-		}
-		doc := blade.Compile(src)
-		for _, rng := range a.occurrencesIn(r, target, t, doc.PHP) {
-			sl, sc, el, ec, ok := doc.TemplateRange(rng.Start.Line, rng.Start.Character, rng.End.Line, rng.End.Character)
-			if !ok || sl != el || ec-sc != rng.End.Character-rng.Start.Character {
-				continue
-			}
-			locs = append(locs, protocol.Location{URI: t, Range: protocol.Range{Start: protocol.Position{Line: sl, Character: sc}, End: protocol.Position{Line: el, Character: ec}}})
+		if src := a.textOf(t, readDocument); mayMention(src, target.sym) {
+			locs = append(locs, locationsIn(t, a.occurrencesInView(r, target, t, src))...)
 		}
 	}
 	return locs

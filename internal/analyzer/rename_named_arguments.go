@@ -93,7 +93,7 @@ func (a *Analyzer) namedArgumentEdits(ctx context.Context, callable *symbols.Sym
 			return source
 		}
 		if readDocument != nil {
-			return readDocument(u)
+			return indexedText(u, readDocument(u))
 		}
 		return ""
 	}

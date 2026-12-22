@@ -4,6 +4,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/container"
 	frameworkdrupal "github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
+	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
 	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
@@ -29,6 +30,7 @@ type Analyzer struct {
 	symfonyTemplates    *frameworksymfony.Templates
 	twigTypes           *frameworksymfony.TwigTypes
 	livewireViews       *livewire.Views
+	viewPHP             func(uri, text string) *blade.Document
 	symfonyHandlers     *frameworksymfony.MessageHandlers
 	symfonyForms        *frameworksymfony.FormTypes
 	symfonyBundles      *frameworksymfony.BundleCatalog

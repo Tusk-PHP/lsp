@@ -334,8 +334,8 @@ func TestIsEventArg(t *testing.T) {
 		{`$this->dispatch('a‸')`, `App\Livewire\Cart`, true},
 		{`$this->dispatch(event: 'a‸')`, `App\Livewire\Cart`, true},
 		{`$this->emitTo('cart', 'a‸')`, `App\Livewire\Cart`, true},
-		{`$this->dispatch('a‸')`, `App\Livewire\Hears`, true},  // a trait
-		{`$this->dispatch('a‸')`, `class@anonymous@3@x`, true}, // a single-file component's
+		{`$this->dispatch('a‸')`, `App\Livewire\Hears`, true}, // a trait
+		{`$this->dispatch('a‸')`, `class@anonymous@3@x`, false},
 		{`$this->emitTo('a‸', 'b')`, `App\Livewire\Cart`, false},
 		{`$this->dispatch('b', 'a‸')`, `App\Livewire\Cart`, false},
 		{`$this->dispatch('b', id: 'a‸')`, `App\Livewire\Cart`, false},

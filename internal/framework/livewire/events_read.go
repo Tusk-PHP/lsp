@@ -107,12 +107,7 @@ func IsEventArg(idx *symbols.Index, arg ast.CallArg, classesOf func(ast.Expr) []
 	}
 	return slices.ContainsFunc(classesOf(arg.Receiver), func(class string) bool {
 		sym := idx.Lookup(class)
-		if sym == nil {
-			// The class of a single-file component goes by another name in the
-			// PHP made of its view.
-			return parser.IsAnonymousClass(class)
-		}
-		return sym.Kind == symbols.KindTrait || IsComponent(idx, class)
+		return sym != nil && (sym.Kind == symbols.KindTrait || IsComponent(idx, class))
 	})
 }
 

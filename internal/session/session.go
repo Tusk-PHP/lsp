@@ -200,6 +200,9 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.analyzer.SetDrupalPlugins(ws.DrupalPlugins)
 	s.analyzer.SetDrupalRoutes(ws.DrupalRoutes)
 	s.analyzer.SetLivewireViews(livewireViews)
+	s.analyzer.SetViewPHP(func(uri, text string) *blade.Document {
+		return blade.CompileWith(text, blade.CompileOptions{Vars: s.viewTypes.For(uri).BladeVars(), Custom: s.providers.Custom()})
+	})
 	s.SetConfig(cfg)
 	return s
 }

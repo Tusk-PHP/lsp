@@ -61,11 +61,16 @@ func (a *Analyzer) IncomingCalls(ctx context.Context, item protocol.CallHierarch
 	}
 	var calls []protocol.CallHierarchyIncomingCall
 	for uri, ranges := range byURI {
-		if indexing.IsBlade(uri) {
-			calls = append(calls, protocol.CallHierarchyIncomingCall{From: fileCallHierarchyItem(uri), FromRanges: ranges})
-			continue
-		}
 		doc, ok := refs.docs[uri]
+		if indexing.IsBlade(uri) {
+			// The class a view may start with makes calls as any other does.
+			inClass := func(rng protocol.Range) bool { return ok && comparePositions(rng.Start, endOf(doc)) < 0 }
+			markup := slices.DeleteFunc(slices.Clone(ranges), inClass)
+			if len(markup) > 0 {
+				calls = append(calls, protocol.CallHierarchyIncomingCall{From: fileCallHierarchyItem(uri), FromRanges: markup})
+			}
+			ranges = slices.DeleteFunc(ranges, func(rng protocol.Range) bool { return !inClass(rng) })
+		}
 		if !ok {
 			continue // only declarations were found there
 		}
@@ -75,6 +80,11 @@ func (a *Analyzer) IncomingCalls(ctx context.Context, item protocol.CallHierarch
 		return cmp.Or(cmp.Compare(x.From.URI, y.From.URI), comparePositions(x.FromRanges[0].Start, y.FromRanges[0].Start))
 	})
 	return calls, refs.Sources
+}
+
+func endOf(doc *sourcectx.Document) protocol.Position {
+	tokens := doc.Tokens()
+	return doc.Position(tokens[len(tokens)-1].End)
 }
 
 // incomingCallsIn groups the references in one file that are calls by the
@@ -119,7 +129,7 @@ func (a *Analyzer) OutgoingCalls(item protocol.CallHierarchyItem, readDocument f
 	}
 	var src string
 	if readDocument != nil {
-		src = readDocument(sym.URI)
+		src = indexedText(sym.URI, readDocument(sym.URI))
 	}
 	if src == "" {
 		src = a.index.GetFileSource(sym.URI)
