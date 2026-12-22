@@ -81,6 +81,15 @@ func writeSurface(w *surfaceWriter, sym *Symbol) {
 			w.str(alias.Import.FromFQN, alias.Import.ImportedAs)
 		}
 	}
+	if f := m.Forward; f != nil {
+		w.str(f.Class, f.Default)
+		w.num(uint64(f.Param), uint64(len(f.Steps)))
+		w.flag(f.Nullable, f.DefaultClass)
+		for _, step := range f.Steps {
+			w.str(step.Name)
+			w.flag(step.Property)
+		}
+	}
 	if r := m.traitRules; r != nil {
 		excluded := make([]string, 0, len(r.excluded))
 		for key, ok := range r.excluded {

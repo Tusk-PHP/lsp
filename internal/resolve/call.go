@@ -229,10 +229,17 @@ func (r *Resolver) keepsLiterals(b ResolvedType) bool {
 // up through @extends and friends to the declaring class) and, for a call,
 // from its arguments; conditional return types are decided by the arguments;
 // and what nothing binds falls back to the template's default or bound.
+//
+// A method that says nothing of what it returns and only hands an argument to
+// the container gives what the container does (container_forwards.go).
 func (r *Resolver) MemberTypeForCall(member *symbols.Symbol, file *parser.FileNode, callerFQN string, typeContext []ResolvedType, call *CallSite) ResolvedType {
 	if member == nil {
 		return ResolvedType{}
 	}
+	return r.orForwarded(r.memberTypeForCall(member, file, callerFQN, typeContext, call), member, callerFQN, call)
+}
+
+func (r *Resolver) memberTypeForCall(member *symbols.Symbol, file *parser.FileNode, callerFQN string, typeContext []ResolvedType, call *CallSite) ResolvedType {
 	if len(typeContext) > 0 && member.Kind == symbols.KindMethod {
 		if rt := r.mappedTemplateReturn(member.ParentFQN, member.Name, typeContext); !rt.IsEmpty() {
 			return r.applyMapping(rt, member, file, callerFQN)
@@ -248,7 +255,7 @@ func (r *Resolver) MemberTypeForCall(member *symbols.Symbol, file *parser.FileNo
 			if caller == "" {
 				caller = member.ParentFQN
 			}
-			inherited := r.MemberTypeForCall(inh, file, caller, typeContext, call)
+			inherited := r.memberTypeForCall(inh, file, caller, typeContext, call)
 			native := strings.TrimSpace(member.ReturnType)
 			if native == "" || r.preferDocType(native, inherited.FullString(), nil, member.ParentFQN) != native {
 				return inherited
@@ -327,11 +334,16 @@ func (r *Resolver) memberTypeFallback(member *symbols.Symbol, file *parser.FileN
 
 // FunctionTypeForCall returns what a call to a function gives, binding the
 // function's templates from the call's arguments and deciding its
-// conditional return type.
+// conditional return type, or what the container gives for the argument the
+// function hands it, as MemberTypeForCall does.
 func (r *Resolver) FunctionTypeForCall(fn *symbols.Symbol, file *parser.FileNode, call *CallSite) ResolvedType {
 	if fn == nil {
 		return ResolvedType{}
 	}
+	return r.orForwarded(r.functionTypeForCall(fn, file, call), fn, "", call)
+}
+
+func (r *Resolver) functionTypeForCall(fn *symbols.Symbol, file *parser.FileNode, call *CallSite) ResolvedType {
 	raw := r.functionReturnType(fn)
 	if raw == "" || raw == "void" {
 		return ResolvedType{}

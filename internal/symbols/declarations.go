@@ -1,6 +1,12 @@
 package symbols
 
-import "github.com/Tusk-PHP/lsp/internal/parser"
+import (
+	"slices"
+	"strings"
+
+	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/parser/token"
+)
 
 func fileDeclarations(uri string, file *parser.FileNode) []*Symbol {
 	decls := make([]*Symbol, 0, len(file.Classes)+len(file.AnonymousClasses)+len(file.Interfaces)+
@@ -100,7 +106,7 @@ func FunctionSymbol(uri string, fn *parser.FunctionNode) *Symbol {
 	resolve := namespaceResolver(fn.Namespace)
 	sym := &Symbol{Name: fn.Name, FQN: fn.FullName, Kind: KindFunction, URI: uri, ReturnType: resolve(fn.ReturnType.Name), Flags: FlagIf(FlagReturnsByRef, fn.ByRef),
 		DocComment: qualifyDocTypes(fn.DocComment, fn.Namespace.Uses), Range: symRange(fn.StartLine, fn.StartCol, len(fn.Name))}
-	sym.more = moreOf(symbolMore{Attributes: indexAttributes(fn.Attributes, resolve), Templates: docTemplates(sym.DocComment, resolve)})
+	sym.more = moreOf(symbolMore{Attributes: indexAttributes(fn.Attributes, resolve), Templates: docTemplates(sym.DocComment, resolve), Forward: paramForward(fn.Forward, resolve, fn.Namespace.Uses)})
 	sym.Params = paramInfos(fn.Params, resolve)
 	return sym
 }
@@ -114,6 +120,38 @@ func paramInfos(params []parser.ParamNode, resolve func(string) string) []ParamI
 		out[i] = ParamInfo{Name: p.Name, Type: resolve(p.Type.Name), DefaultValue: p.DefaultValue, DefaultType: p.DefaultType, IsVariadic: p.IsVariadic, IsReference: p.IsReference}
 	}
 	return out
+}
+
+// paramForward is f with the names it's written with resolved: its classes,
+// and a function that is imported or qualified, which then starts with `\`.
+func paramForward(f *parser.ParamForward, resolve func(string) string, uses []parser.UseNode) *parser.ParamForward {
+	if f == nil {
+		return nil
+	}
+	out := *f
+	out.Steps = slices.Clone(out.Steps)
+	if out.DefaultClass {
+		out.Default = resolve(out.Default)
+	}
+	switch out.Class {
+	case "$this":
+		return &out
+	case "":
+	default:
+		out.Class = resolve(out.Class)
+		return &out
+	}
+	name := out.Steps[0].Name
+	if strings.Contains(name, `\`) {
+		name = `\` + strings.TrimPrefix(resolve(name), `\`)
+	}
+	for _, u := range uses {
+		if u.Kind == "function" && token.EqualFold(u.Alias, name) {
+			name = `\` + u.FullName
+		}
+	}
+	out.Steps[0].Name = name
+	return &out
 }
 
 func addMethods(uri string, parent *Symbol, methods []parser.MethodNode, resolve func(string) string, uses []parser.UseNode) {
@@ -130,7 +168,7 @@ func addMethods(uri string, parent *Symbol, methods []parser.MethodNode, resolve
 			ParentFQN:  parent.FQN,
 			Range:      symRange(m.StartLine, m.StartCol, len(m.Name)),
 		}
-		ms.more = moreOf(symbolMore{Attributes: indexAttributes(m.Attributes, resolve), Templates: docTemplates(ms.DocComment, resolve)})
+		ms.more = moreOf(symbolMore{Attributes: indexAttributes(m.Attributes, resolve), Templates: docTemplates(ms.DocComment, resolve), Forward: paramForward(m.Forward, resolve, uses)})
 		ms.Params = paramInfos(m.Params, resolve)
 		parent.Children = append(parent.Children, ms)
 	}

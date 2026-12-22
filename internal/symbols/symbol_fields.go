@@ -108,6 +108,7 @@ type symbolMore struct {
 	// alias's own name in the class or trait whose use block makes it.
 	AliasOf     *Symbol
 	TypeAliases map[string]TypeAlias
+	Forward     *parser.ParamForward
 	traitRules  *traitRules
 }
 
@@ -125,7 +126,7 @@ func moreOf(m symbolMore) *symbolMore {
 func (m *symbolMore) empty() bool {
 	return m.Extends == "" && m.BackedType == "" && m.Value == "" && m.ValueType == "" &&
 		m.Implements == nil && m.Traits == nil && m.Templates == nil && m.Supertypes == nil &&
-		m.Hooks == nil && m.Attributes == nil && m.AliasOf == nil && m.TypeAliases == nil && m.traitRules == nil
+		m.Hooks == nil && m.Attributes == nil && m.AliasOf == nil && m.TypeAliases == nil && m.Forward == nil && m.traitRules == nil
 }
 
 func (s *Symbol) get() *symbolMore {
@@ -182,6 +183,10 @@ func (s *Symbol) AliasOf() *Symbol { return s.get().AliasOf }
 
 // TypeAliases are the PHPDoc type aliases a class-like declares or imports.
 func (s *Symbol) TypeAliases() map[string]TypeAlias { return s.get().TypeAliases }
+
+// Forward is the call a function or method hands one of its parameters to and
+// returns the result of, with its class names resolved; nil for any other.
+func (s *Symbol) Forward() *parser.ParamForward { return s.get().Forward }
 
 func (s *Symbol) traitRules() *traitRules { return s.get().traitRules }
 

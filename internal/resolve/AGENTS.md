@@ -11,6 +11,7 @@ Shared type and symbol resolution. Hover, completion, diagnostics, and the analy
 - `FindEnclosingClass(file, pos)` / `FindEnclosingMethod(file, pos)` — scope helpers used by every provider.
 - PHPDoc types are parsed by `internal/types` and read into `ResolvedType` through `parseType` (`parse_cache.go`) and `resolveDocType` (`resolve.go`).
 - `type_aliases.go` — `@phpstan-type` / `@phpstan-import-type` aliases.
+- `container_forwards.go` — a method or function that only hands an argument to the container, as Laravel's `Job::resolve($class)` does, gives what the container gives for it (the `ForwardedType` hook, also set by `container.NewEngine`). It is asked only for one the index recorded as doing so (`symbols.Symbol.Forward`) that declares nothing better than `mixed` or `object`.
 
 ### Generics engine (PHPStan semantics, issue #68)
 

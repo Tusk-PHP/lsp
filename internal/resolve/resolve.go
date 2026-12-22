@@ -34,6 +34,12 @@ type Engine struct {
 	// source call's offsets are in. ok is false when it isn't such a call; an
 	// empty type with ok set is one that gives a value rather than an object.
 	ContainerCall func(r *Resolver, src string, file *parser.FileNode, call ast.Expr) (rt ResolvedType, ok bool)
+	// ForwardedType, when set, gives what the project's container gives for
+	// the service id when a method or function hands it over
+	// (container_forwards.go): name is the method called on owner, or the
+	// function called when owner is empty. ok is false when that isn't the
+	// container, or it doesn't know the id.
+	ForwardedType func(owner ResolvedType, name, id string) (rt ResolvedType, ok bool)
 	// Preferences, when set, gives the classes the project's container
 	// hands out for an interface, the most likely first, such as a Magento
 	// di.xml <preference>. A member the interface doesn't declare is looked

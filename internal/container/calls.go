@@ -44,6 +44,7 @@ func NewEngine(index *symbols.Index, ca *ContainerAnalyzer) *resolve.Engine {
 	e := resolve.NewEngine(index)
 	if ca != nil {
 		e.ContainerCall = ca.CallType
+		e.ForwardedType = ca.ForwardedType
 		if config.FeatureFramework(ca.framework) == "symfony" {
 			e.InjectedProperty = ca.injectedProperty
 		}
@@ -79,16 +80,44 @@ func (ca *ContainerAnalyzer) CallType(r *resolve.Resolver, src string, file *par
 	if !ok {
 		return resolve.ResolvedType{}, false
 	}
-	if binding := ca.ResolveDependency(abstract.Name); binding != nil {
+	return ca.entryType(abstract.Name)
+}
+
+// entryType is what the container gives for the id or class name; empty with
+// ok set for a binding whose class isn't known.
+func (ca *ContainerAnalyzer) entryType(name string) (rt resolve.ResolvedType, ok bool) {
+	if binding := ca.ResolveDependency(name); binding != nil {
 		if binding.Concrete == binding.Abstract && !ca.isClass(binding.Concrete) {
 			return resolve.ResolvedType{}, true
 		}
 		return bindingType(binding), true
 	}
-	if ca.isClass(abstract.Name) {
-		return resolve.ResolvedType{FQN: abstract.Name}, true
+	if ca.isClass(name) {
+		return resolve.ResolvedType{FQN: name}, true
 	}
 	return resolve.ResolvedType{}, false
+}
+
+// ForwardedType is what the container gives for id when a method or function
+// hands it over by calling name on owner, or the function name when owner is
+// empty (resolve.Engine.ForwardedType). Unlike a call typed where it's
+// written, the receiver has to be known to be a container: the method may
+// just as well ask a registry of its own.
+func (ca *ContainerAnalyzer) ForwardedType(owner resolve.ResolvedType, name, id string) (resolve.ResolvedType, bool) {
+	named := func(n string) bool { return token.EqualFold(n, name) }
+	var asks bool
+	switch {
+	case owner.IsEmpty():
+		asks = slices.ContainsFunc(ResolvingFunctions, named)
+	case named(drupal.ServiceMethod):
+		asks = token.EqualFold(owner.FQN, drupal.ServiceClass)
+	default:
+		asks = slices.ContainsFunc(ResolvingMethods, named) && ca.isContainerType(owner)
+	}
+	if !asks {
+		return resolve.ResolvedType{}, false
+	}
+	return ca.entryType(id)
 }
 
 // bindingType is the type a binding resolves to: its class, with its type

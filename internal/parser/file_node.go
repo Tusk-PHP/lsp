@@ -369,6 +369,7 @@ func (b *fileNodeBuilder) function(fn *ast.FunctionDecl) FunctionNode {
 		ByRef:      fn.ByRef,
 		DocComment: b.doc(fn.Doc),
 		Params:     b.params(fn.Params),
+		Forward:    b.paramForward(fn.Params, fn.ReturnType, fn.ByRef, fn.Body),
 	}
 	node.Name = b.text(fn.Name)
 	node.FullName = b.qualify(node.Name)
@@ -543,6 +544,7 @@ func (b *fileNodeBuilder) method(m *ast.Method) MethodNode {
 		ByRef:      m.ByRef,
 		DocComment: b.doc(m.Doc),
 		EndLine:    b.endLine(m.Span),
+		Forward:    b.paramForward(m.Params, m.ReturnType, m.ByRef, m.Body),
 	}
 	node.Name = b.text(m.Name)
 	node.StartLine, node.StartCol = b.position(m.Name.Start)

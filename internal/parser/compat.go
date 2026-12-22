@@ -139,6 +139,7 @@ type MethodNode struct {
 	StartLine  int
 	StartCol   int
 	EndLine    int
+	Forward    *ParamForward
 }
 
 type ConstantNode struct {
@@ -258,6 +259,7 @@ type FunctionNode struct {
 	StartLine  int
 	StartCol   int
 	DocComment string
+	Forward    *ParamForward
 }
 
 type FileNode struct {
