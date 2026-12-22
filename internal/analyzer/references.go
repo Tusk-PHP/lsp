@@ -40,8 +40,8 @@ func (a *Analyzer) References(ctx context.Context, uri, source string, pos proto
 		return References{}
 	}
 	if a.mayBeLocalVariable(name) {
-		if locs := a.findVariableReferences(uri, source, pos, name.SymbolText); locs != nil {
-			return References{Locations: locs}
+		if refs := a.findVariableReferences(uri, source, pos, name.SymbolText); refs.Locations != nil {
+			return refs
 		}
 	}
 	sym := a.resolveSymbolAt(r, name, source)
@@ -52,6 +52,7 @@ func (a *Analyzer) References(ctx context.Context, uri, source string, pos proto
 	if ctx.Err() != nil {
 		return References{}
 	}
+	refs.declarations = a.declarationsAmong(refs.Locations, sym)
 	refs.Locations = append(refs.Locations, a.diMentions(sym)...)
 	refs.Locations = append(refs.Locations, a.drupalHookImplementations(sym)...)
 	return refs
@@ -147,17 +148,39 @@ func (a *Analyzer) traitAliasIn(classFQN, name string) *symbols.Symbol {
 }
 
 // findVariableReferences finds all occurrences of a variable within its enclosing function scope.
-func (a *Analyzer) findVariableReferences(uri, source string, pos protocol.Position, varName string) []protocol.Location {
+func (a *Analyzer) findVariableReferences(uri, source string, pos protocol.Position, varName string) References {
 	doc := scope.Collect(source)
 	binding := doc.BindingAt(pos)
 	if binding == nil || binding.Name != varName {
-		return nil
+		return References{}
 	}
 	var locs []protocol.Location
 	for _, occurrence := range doc.Occurrences(binding) {
 		locs = append(locs, protocol.Location{URI: uri, Range: occurrence.Range})
 	}
-	return locs
+	declaration := protocol.Location{URI: uri, Range: bindingRoot(binding).Decl}
+	return References{Locations: locs, declarations: []protocol.Location{declaration}}
+}
+
+// declarationsAmong returns where, in the files of locs, sym and the members
+// of its family are declared: also a declaration the index doesn't resolve
+// their name to, such as a second one of a function in a function_exists().
+func (a *Analyzer) declarationsAmong(locs []protocol.Location, sym *symbols.Symbol) []protocol.Location {
+	target := a.referenceTargetOf(sym)
+	declarations := target.declarations()
+	seen := map[string]bool{}
+	for _, loc := range locs {
+		if seen[loc.URI] {
+			continue
+		}
+		seen[loc.URI] = true
+		for _, declared := range a.index.GetFileSymbols(loc.URI) {
+			if token.EqualFold(declared.Name, sym.Name) && declared.AliasOf() == nil && target.is(declared) {
+				declarations = append(declarations, protocol.Location{URI: loc.URI, Range: declared.Range})
+			}
+		}
+	}
+	return declarations
 }
 
 // findSymbolOccurrences finds the references to sym, and to the members of
@@ -195,6 +218,16 @@ type References struct {
 	Sources   map[string]string
 	// docs are the parsed Sources, for a caller that reads them further.
 	docs map[string]*sourcectx.Document
+	// declarations are the Locations that declare the symbol, or where a
+	// variable is first bound.
+	declarations []protocol.Location
+}
+
+// Uses are the Locations that don't declare the symbol.
+func (r References) Uses() []protocol.Location {
+	return slices.DeleteFunc(slices.Clone(r.Locations), func(loc protocol.Location) bool {
+		return slices.Contains(r.declarations, loc)
+	})
 }
 
 // fileOccurrences are the locations of a symbol found in one file, with

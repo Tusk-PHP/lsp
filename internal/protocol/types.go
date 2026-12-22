@@ -617,6 +617,20 @@ type ParameterInformation struct {
 	Documentation string `json:"documentation,omitempty"`
 }
 
+// ReferenceParams for textDocument/references.
+type ReferenceParams struct {
+	TextDocument TextDocumentIdentifier `json:"textDocument"`
+	Position     Position               `json:"position"`
+	// Context is nil when a client leaves it out, though the protocol
+	// requires it.
+	Context *ReferenceContext `json:"context"`
+}
+
+// ReferenceContext says which references a client wants.
+type ReferenceContext struct {
+	IncludeDeclaration bool `json:"includeDeclaration"`
+}
+
 // --- Rename types ---
 
 // RenameOptions for rename support.

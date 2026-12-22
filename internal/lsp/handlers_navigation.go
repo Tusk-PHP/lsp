@@ -110,7 +110,7 @@ func (s *Server) handleImplementation(msg *jsonRPCMessage) {
 }
 
 func (s *Server) handleReferences(msg *jsonRPCMessage) {
-	params, ok := s.decodeParams[protocol.TextDocumentPositionParams](msg)
+	params, ok := s.decodeParams[protocol.ReferenceParams](msg)
 	if !ok {
 		return
 	}
@@ -123,7 +123,11 @@ func (s *Server) handleReferences(msg *jsonRPCMessage) {
 	s.answerInBackground(msg, req, func(ctx context.Context) any {
 		refs := s.analyzer.References(ctx, req.uri, req.source, req.pos, s.openDocumentReader())
 		p.known = refs.Sources
-		return p.locationsOut(req.locations(refs.Locations))
+		locs := refs.Locations
+		if params.Context != nil && !params.Context.IncludeDeclaration {
+			locs = refs.Uses()
+		}
+		return p.locationsOut(req.locations(locs))
 	})
 }
 
