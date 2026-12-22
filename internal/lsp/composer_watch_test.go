@@ -115,7 +115,7 @@ func TestAVendorFileClosedWithUnsavedEditsIsIndexedFromDiskAgain(t *testing.T) {
 	t.Parallel()
 	h, root := startComposerProject(t)
 	waitForLog(t, h, "PHP LSP: Indexed 3 vendor files")
-	index := h.server.index
+	index := h.server.mainFolder().index()
 	widget := symbols.PathToURI(filepath.Join(root, "vendor/acme/lib/src/Widget.php"))
 
 	openDocument(h, widget, "<?php\nnamespace Acme;\nclass Widget {}\n")
@@ -141,7 +141,7 @@ func TestASavedVendorFileClosedInTheEditorIsAVendorFileAgain(t *testing.T) {
 	t.Parallel()
 	h, root := startComposerProject(t)
 	waitForLog(t, h, "PHP LSP: Indexed 3 vendor files")
-	index := h.server.index
+	index := h.server.mainFolder().index()
 	widget := symbols.PathToURI(filepath.Join(root, "vendor/acme/lib/src/Widget.php"))
 
 	openDocument(h, widget, "<?php\nnamespace Acme;\nclass Widget {}\n")
@@ -160,7 +160,7 @@ func TestVendorFileChangesWaitForComposerToFinish(t *testing.T) {
 	t.Parallel()
 	h, root := startComposerProject(t)
 	waitForLog(t, h, "PHP LSP: Indexed 3 vendor files")
-	index := h.server.index
+	index := h.server.mainFolder().index()
 	changed := func(names ...string) {
 		changes := make([]map[string]interface{}, len(names))
 		for i, name := range names {

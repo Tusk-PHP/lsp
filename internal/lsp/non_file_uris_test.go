@@ -11,7 +11,7 @@ func TestFileFeaturesAnswerNothingForADocumentThatIsNotAFile(t *testing.T) {
 	if affectsComponents("/p", uri) {
 		t.Error("a document that is not a file changes no components")
 	}
-	if got := (&Server{rootPath: "/p"}).relativePath(uri); got != uri {
+	if got := newFolder("/p").relativePath(uri); got != uri {
 		t.Errorf("a document that is not a file is named by its URI, got %q", got)
 	}
 	if edit := buildCreateObjectEdit("untitled:app", "class", "Order", nil); edit != nil {

@@ -31,7 +31,7 @@ func BenchmarkDidOpenLargeFile(b *testing.B) {
 	uri := "file:///big.php"
 	published := make(publishSignal, 1)
 	s := newServerWithWorkspace(b, published)
-	s.analysis = session.New(s.workspace, session.Options{})
+	s.mainFolder().analysis = session.New(s.mainFolder().workspace, session.Options{})
 	open := didOpenMessage(b, uri, 1, src.String())
 	closeParams, err := json.Marshal(map[string]any{"textDocument": map[string]any{"uri": uri}})
 	if err != nil {

@@ -34,11 +34,11 @@ func (f *formattingRegistration) change(registered bool) bool {
 // it dynamically once Pint can run, and unregisters it once Pint can't, so
 // installing Pint or turning pintEnabled on needs no restart. Other clients
 // get the capability from initialize, as Pint was then.
-func (s *Server) syncFormatting() {
+func (s *Server) syncFormatting(f *folder) {
 	if !s.clientRegistersFormatting {
 		return
 	}
-	can := s.session.CanFormat()
+	can := f.session.CanFormat()
 	if !s.formatting.change(can) {
 		return
 	}
@@ -66,13 +66,14 @@ func (s *Server) handleFormatting(msg *jsonRPCMessage) {
 		return
 	}
 	uri := params.TextDocument.URI
-	if !s.isPHPDocument(uri) || indexing.IsTemplate(uri) || !s.session.CanFormat() {
+	f := s.folderFor(uri)
+	if !s.isPHPDocument(uri) || indexing.IsTemplate(uri) || !f.session.CanFormat() {
 		s.sendResponse(msg.ID, []protocol.TextEdit{})
 		return
 	}
 	source := s.getDocument(uri)
 	s.answerInBackground(msg, bladeRequest{uri: uri, source: source}, func(ctx context.Context) any {
-		edits, _ := s.positionsOf(uri, source).convertTextEdits(uri, s.session.Format(ctx, source))
+		edits, _ := s.positionsOf(uri, source).convertTextEdits(uri, f.session.Format(ctx, source))
 		return edits
 	})
 }

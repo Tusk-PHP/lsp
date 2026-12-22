@@ -39,7 +39,7 @@ func openTwig(t *testing.T, composer string) (*lspHarness, string, string) {
 		"src/AbstractController.php":           "<?php\nnamespace Symfony\\Bundle\\FrameworkBundle\\Controller;\nabstract class AbstractController { protected function render(string $view, array $parameters = []) {} }\n",
 		"templates/product/show.html.twig":     twigTemplate,
 	}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	uri := symbols.PathToURI(filepath.Join(root, "templates", "product", "show.html.twig"))
 	h.notify("textDocument/didOpen", map[string]interface{}{
 		"textDocument": map[string]interface{}{"uri": uri, "languageId": "twig", "version": 1, "text": twigTemplate},
@@ -124,9 +124,9 @@ func TestTwigIsNeverCheckedAsPHP(t *testing.T) {
 		"textDocument":   map[string]interface{}{"uri": uri, "version": 2},
 		"contentChanges": []interface{}{map[string]interface{}{"text": "<?php\nclass FromTwig {}\nundefined_function($x);\n"}},
 	})
-	h.server.republishOpenDocuments()
+	h.server.republishOpenDocuments(h.server.mainFolder())
 	yamlRequest(t, h, "textDocument/hover", uri, map[string]interface{}{"line": 0, "character": 0})
-	if h.server.workspace.Index.Lookup("FromTwig") != nil {
+	if h.server.mainFolder().index().Lookup("FromTwig") != nil {
 		t.Error("a template was indexed as PHP")
 	}
 	for {

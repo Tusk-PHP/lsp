@@ -51,7 +51,7 @@ func newDependentsHarness(t *testing.T, aSrc, bSrc string) *dependentsHarness {
 	h.initialize(root)
 	// Wait for the re-publish that follows indexing too, so it can't be
 	// taken for a re-check the test caused.
-	h.await("indexing", h.server.settled)
+	h.await("indexing", h.server.mainFolder().settled)
 	for name, uri := range files {
 		h.notify("textDocument/didOpen", map[string]interface{}{
 			"textDocument": map[string]interface{}{"uri": *uri, "languageId": "php", "version": 1, "text": sources[name]},
@@ -166,8 +166,8 @@ func TestEditingAModelRechecksAFileUsingItsRelations(t *testing.T) {
 	h := newHarness(t)
 	defer h.close()
 	h.initialize(root)
-	h.await("indexing", h.server.indexed)
-	h.await("model analysis", h.server.modelsAnalyzed)
+	h.await("indexing", h.server.mainFolder().indexed)
+	h.await("model analysis", h.server.mainFolder().modelsAnalyzed)
 
 	open := func(uri, text string) {
 		h.notify("textDocument/didOpen", map[string]interface{}{
@@ -214,19 +214,19 @@ func TestNoRecheckIsScheduledWithoutDiagnosticsOrBeforeIndexing(t *testing.T) {
 	t.Parallel()
 	s := newServerWithWorkspace(t, io.Discard)
 	pending := func() bool {
-		s.dependents.mu.Lock()
-		defer s.dependents.mu.Unlock()
-		return s.dependents.timer != nil
+		s.mainFolder().dependents.mu.Lock()
+		defer s.mainFolder().dependents.mu.Unlock()
+		return s.mainFolder().dependents.timer != nil
 	}
-	s.scheduleDependentsRecheck("file:///A.php")
+	s.scheduleDependentsRecheck(s.mainFolder(), "file:///A.php")
 	if pending() {
 		t.Error("a re-check was scheduled before the workspace was indexed")
 	}
-	close(s.indexed)
-	cfg := *s.config()
+	close(s.mainFolder().indexed)
+	cfg := *s.mainFolder().config()
 	cfg.DiagnosticsEnabled = false
-	s.cfg.Store(&cfg)
-	s.scheduleDependentsRecheck("file:///A.php")
+	s.mainFolder().cfg.Store(&cfg)
+	s.scheduleDependentsRecheck(s.mainFolder(), "file:///A.php")
 	if pending() {
 		t.Error("a re-check was scheduled with diagnostics turned off")
 	}

@@ -17,8 +17,9 @@ func (s *Server) handleDocumentLink(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, []protocol.DocumentLink{})
 		return
 	}
+	f := s.folderFor(uri)
 	source := s.getDocument(uri)
-	s.sendResponse(msg.ID, s.positionsOf(uri, source).documentLinksOut(uri, s.analyzer.DocumentLinks(uri, source, s.rootPath, fileExists)))
+	s.sendResponse(msg.ID, s.positionsOf(uri, source).documentLinksOut(uri, f.session.Analyzer().DocumentLinks(uri, source, f.root, fileExists)))
 }
 
 func fileExists(path string) bool {

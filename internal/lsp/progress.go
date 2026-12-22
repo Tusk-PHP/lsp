@@ -72,11 +72,11 @@ func (s *Server) beginRequestProgress(msg *jsonRPCMessage) workDone {
 // begins only once a file is indexed, so a refresh that re-reads saved files
 // shows nothing and a Composer change shows the re-indexing of its packages.
 // The last count is reported before the end, however soon indexing ends.
-func (s *Server) reportIndexing(title string, eager bool) (stop func()) {
+func (s *Server) reportIndexing(f *folder, title string, eager bool) (stop func()) {
 	if !s.clientSupportsWorkDoneProgress {
 		return func() {}
 	}
-	base := s.workspace.FilesIndexed()
+	base := f.workspace.FilesIndexed()
 	w := workDone{s: s}
 	start := func(message string) {
 		w.token = "tusk-php/indexing/" + strconv.FormatInt(atomic.AddInt64(&s.requestIDCounter, 1), 10)
@@ -92,7 +92,7 @@ func (s *Server) reportIndexing(title string, eager bool) (stop func()) {
 		defer close(done)
 		ticker := time.NewTicker(progressInterval)
 		defer ticker.Stop()
-		last := throttledReports(ticker.C, stopped, func() int64 { return s.workspace.FilesIndexed() - base }, func(n int64) {
+		last := throttledReports(ticker.C, stopped, func() int64 { return f.workspace.FilesIndexed() - base }, func(n int64) {
 			if w.token == nil {
 				start(filesMessage(n))
 				return

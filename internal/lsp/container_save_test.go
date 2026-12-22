@@ -13,7 +13,7 @@ import (
 func waitForBinding(t *testing.T, h *lspHarness, service string, bound bool) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
-	for (h.server.container.LookupBinding(service) != nil) != bound {
+	for (h.server.mainFolder().workspace.Container.LookupBinding(service) != nil) != bound {
 		if time.Now().After(deadline) {
 			t.Fatalf("%s bound = %v, want %v", service, !bound, bound)
 		}
@@ -27,7 +27,7 @@ func TestSavingSymfonyServicesYAMLUpdatesTheContainer(t *testing.T) {
 		"composer.json":        `{"require": {"symfony/framework-bundle": "^7.0"}}`,
 		"config/services.yaml": "services:\n    app.mailer:\n        class: App\\Mailer\n",
 	}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	waitForBinding(t, h, "app.mailer", true)
 
 	writeProjectFiles(t, root, map[string]string{"config/services.yaml": "services:\n    app.notifier:\n        class: App\\Notifier\n"})
@@ -44,7 +44,7 @@ func TestSymfonyServicesYAMLChangedOutsideTheEditorUpdatesTheContainer(t *testin
 		"composer.json":        `{"require": {"symfony/framework-bundle": "^7.0"}}`,
 		"config/services.yaml": "services:\n    app.mailer:\n        class: App\\Mailer\n",
 	}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	waitForBinding(t, h, "app.mailer", true)
 
 	writeProjectFiles(t, root, map[string]string{"config/services.yaml": "services:\n    app.notifier:\n        class: App\\Notifier\n"})
@@ -59,7 +59,7 @@ func TestSavingAServicesConfigTheContainerCannotReadIsLogged(t *testing.T) {
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json": `{"require": {"symfony/framework-bundle": "^7.0"}}`,
 	}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	logs := &lockedBuffer{}
 	h.server.logger.SetOutput(logs)
 	path := filepath.Join(root, "config", "services.yaml")

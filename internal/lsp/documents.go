@@ -30,13 +30,13 @@ func (s *Server) handleDidOpen(msg *jsonRPCMessage) {
 	}
 	s.docIndex.reopened(uri)
 	s.indexDocumentMaybeAsync(uri, doc.Text)
-	if s.config().DiagnosticsEnabled {
+	if s.folderFor(uri).config().DiagnosticsEnabled {
 		s.publishDiagnosticsInBackground(doc)
 	}
 }
 
 func (s *Server) openDocument(uri string, version int, text string) document.Snapshot {
-	unsaved := s.index.GetFileSource(uri) != textpos.CoreText(text)
+	unsaved := s.folderFor(uri).index().GetFileSource(uri) != textpos.CoreText(text)
 	return s.docs.Open(uri, version, text, unsaved)
 }
 
@@ -87,7 +87,7 @@ func (s *Server) documentChanged(doc document.Snapshot) {
 	if !s.edits.queued {
 		s.indexHeldBack()
 	}
-	if s.config().DiagnosticsEnabled {
+	if s.folderFor(doc.URI).config().DiagnosticsEnabled {
 		s.scheduleDiagnostics(doc.URI)
 	}
 }
@@ -97,7 +97,7 @@ func (s *Server) documentChanged(doc document.Snapshot) {
 // documents — composer.json, tsconfig.json, etc. — can be opened
 // without polluting the symbol index or generating diagnostics.
 func (s *Server) isPHPDocument(uri string) bool {
-	return indexing.SourcesFor(s.framework).Has(uri)
+	return indexing.SourcesFor(s.folderFor(uri).workspace.Framework).Has(uri)
 }
 
 func (s *Server) handleDidClose(msg *jsonRPCMessage) {
@@ -112,20 +112,19 @@ func (s *Server) handleDidClose(msg *jsonRPCMessage) {
 	s.cancelDiagnostics(uri)
 	s.publishes.forget(uri)
 	s.semanticResults.forget(uri)
-	if s.analysis != nil {
-		s.analysis.Closed(uri)
-	}
+	f := s.folderFor(uri)
+	f.analysis.Closed(uri)
 	if !s.isPHPDocument(uri) {
 		return
 	}
 	s.docIndex.afterClose(uri, func() {
 		path, err := symbols.URIToPath(uri)
 		if err != nil {
-			s.refreshModelsInBackground(s.workspace.RemoveFile(uri))
+			s.refreshModelsInBackground(f, f.workspace.RemoveFile(uri))
 			return
 		}
-		if unsaved || s.workspace.IsVendorFile(uri) {
-			s.queueRefresh([]string{path}, false)
+		if unsaved || f.workspace.IsVendorFile(uri) {
+			s.queueRefresh(f, []string{path}, false)
 		}
 	})
 }
@@ -136,6 +135,7 @@ func (s *Server) handleDidSave(msg *jsonRPCMessage) {
 		return
 	}
 	uri := params.TextDocument.URI
+	f := s.folderFor(uri)
 	if text, ok := s.savedText(uri, params.Text); ok {
 		if !s.docs.Save(uri, text) {
 			s.logger.Printf("didSave: %s is not open, so its saved text is not kept as an open document", uri)
@@ -148,30 +148,30 @@ func (s *Server) handleDidSave(msg *jsonRPCMessage) {
 	}
 	if path, err := symbols.URIToPath(uri); err == nil {
 		s.goSafe("container.Update", func() {
-			if err := s.workspace.Container.Update(path); err != nil {
+			if err := f.workspace.Container.Update(path); err != nil {
 				s.logger.Printf("container: %v", err)
 			}
 		})
-		s.goSafe("workspace.NamesChanged", func() { s.workspace.NamesChanged([]string{path}) })
+		s.goSafe("workspace.NamesChanged", func() { f.workspace.NamesChanged([]string{path}) })
 	}
 	if !s.isPHPDocument(uri) {
 		return
 	}
-	if affectsComponents(s.rootPath, uri) {
-		s.session.Components().Invalidate()
+	if affectsComponents(f.root, uri) {
+		f.session.Components().Invalidate()
 	}
-	if s.config().DiagnosticsEnabled {
+	if f.config().DiagnosticsEnabled {
 		s.goSafe("diagnostics.RunTools", func() {
 			// PHPStan and Pint run on .php files only: Pint would reformat a
 			// template, and PHPStan doesn't analyse .phtml unless configured to.
-			if filePath, err := symbols.URIToPath(uri); err == nil && !indexing.IsTemplate(uri) && !s.analysis.RunTools(uri, filePath) {
+			if filePath, err := symbols.URIToPath(uri); err == nil && !indexing.IsTemplate(uri) && !f.analysis.RunTools(uri, filePath) {
 				return
 			}
 			doc, open := s.docs.Get(uri)
 			if !open {
 				return
 			}
-			s.analysis.Saved(uri, doc.Text)
+			f.analysis.Saved(uri, doc.Text)
 			s.publishDiagnostics(doc)
 		})
 	}
@@ -219,13 +219,14 @@ func (s *Server) getDocument(uri string) string {
 	return source
 }
 
-// republishOpenDocuments re-runs diagnostics for every open PHP document.
+// republishOpenDocuments re-runs diagnostics for every open PHP document f
+// answers for.
 // Called after async workspace + composer indexing settles so any findings
 // that depended on a populated index (or were soft-moded during warm-up)
 // produce their authoritative result.
-func (s *Server) republishOpenDocuments() {
+func (s *Server) republishOpenDocuments(f *folder) {
 	for _, doc := range s.docs.All() {
-		if s.isPHPDocument(doc.URI) {
+		if s.folderFor(doc.URI) == f && s.isPHPDocument(doc.URI) {
 			s.publishDiagnostics(doc)
 		}
 	}

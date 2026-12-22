@@ -29,7 +29,7 @@ func fileOpsProject(t *testing.T, files map[string]string) (*lspHarness, string,
 		"capabilities": map[string]interface{}{"workspace": map[string]interface{}{"applyEdit": true}},
 	}))
 	h.notify("initialized", map[string]interface{}{})
-	h.await("indexing", h.server.indexed)
+	h.await("indexing", h.server.mainFolder().indexed)
 	result := resp["result"].(map[string]interface{})
 	return h, root, result["capabilities"].(map[string]interface{})
 }
@@ -95,7 +95,7 @@ func TestRenamingAFileUpdatesItsClassAndReindexes(t *testing.T) {
 	writeProjectFile(t, root, "app/Blog/Article.php", "<?php\nnamespace App\\Blog;\nclass Article {}\n")
 	h.notify("workspace/didRenameFiles", files)
 	deadline := time.Now().Add(serverTimeout)
-	for h.server.index.Lookup(`App\Blog\Article`) == nil || h.server.index.Lookup(`App\Models\Post`) != nil {
+	for h.server.mainFolder().index().Lookup(`App\Blog\Article`) == nil || h.server.mainFolder().index().Lookup(`App\Models\Post`) != nil {
 		if time.Now().After(deadline) {
 			t.Fatal("the renamed file was not indexed again")
 		}

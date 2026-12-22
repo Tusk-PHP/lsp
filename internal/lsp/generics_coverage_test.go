@@ -29,7 +29,7 @@ func TestHandleInitializeWiresGenericResolvers(t *testing.T) {
 	id := json.RawMessage("1")
 	s.handleInitialize(&jsonRPCMessage{ID: &id, Params: params})
 
-	if s.completion == nil || s.hover == nil {
+	if s.mainFolder().session.Completion() == nil || s.mainFolder().session.Hover() == nil {
 		t.Fatal("expected completion and hover providers to be initialized")
 	}
 
@@ -55,7 +55,7 @@ $item = Arr::first($rows);
 $item;
 `
 	uri := "file:///generic-hover.php"
-	s.index.IndexFile(uri, source)
+	s.mainFolder().index().IndexFile(uri, source)
 	var pos protocol.Position
 	for i, line := range strings.Split(source, "\n") {
 		if strings.Contains(line, "$item;") {
@@ -63,7 +63,7 @@ $item;
 			break
 		}
 	}
-	hover := s.hover.GetHover(uri, source, pos)
+	hover := s.mainFolder().session.Hover().GetHover(uri, source, pos)
 	if hover == nil {
 		t.Fatal("expected hover result for generic variable")
 	}

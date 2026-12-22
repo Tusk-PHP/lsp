@@ -12,23 +12,23 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 )
 
-func (s *Server) loadConfig() *config.Config {
-	return s.readConfigFile().WithClientOptions(s.initOptions).WithClientOptions(s.clientSettings.Load())
+func (s *Server) loadConfig(f *folder) *config.Config {
+	return s.readConfigFile(f).WithClientOptions(s.initOptions).WithClientOptions(s.clientSettings.Load())
 }
 
-func (s *Server) readConfigFile() *config.Config {
-	cfg, err := config.LoadFromFile(filepath.Join(s.rootPath, config.FileName))
+func (s *Server) readConfigFile(f *folder) *config.Config {
+	cfg, err := config.LoadFromFile(filepath.Join(f.root, config.FileName))
 	if err != nil {
-		return s.lastGoodConfigFile(err)
+		return s.lastGoodConfigFile(f, err)
 	}
-	for _, problem := range s.configProblems.unreported(cfg.Problems()) {
+	for _, problem := range f.configProblems.unreported(cfg.Problems()) {
 		s.logger.Printf("Config problem: %v", problem)
 		s.sendNotification("window/showMessage", map[string]interface{}{
 			"type":    protocol.MessageTypeWarning,
 			"message": "Tusk PHP skipped part of its configuration: " + problem.Error(),
 		})
 	}
-	s.fileConfig.Store(cfg)
+	f.fileConfig.Store(cfg)
 	return cfg
 }
 
@@ -53,9 +53,9 @@ func (r *reportedProblems) unreported(problems []error) []error {
 	return fresh
 }
 
-func (s *Server) lastGoodConfigFile(err error) *config.Config {
+func (s *Server) lastGoodConfigFile(f *folder, err error) *config.Config {
 	s.logger.Printf("Config error: %v", err)
-	last := s.fileConfig.Load()
+	last := f.fileConfig.Load()
 	message := "Tusk PHP kept its previous configuration: " + err.Error()
 	if last == nil {
 		last = config.DefaultConfig()

@@ -155,6 +155,10 @@ Requests are handled on the loop, so the loop does no work that grows with the w
 
 Progress goes to clients that advertise `window.workDoneProgress` (`lsp/progress.go`). Indexing, at startup and after a Composer change, creates a token with `window/workDoneProgress/create` and reports how many files are indexed ("12,000 files") at most every 100 ms: `workspace` counts each committed file with one atomic add, and a ticker reads the count. No percentage is given, as the walk runs only a few files ahead of the parsing and the total isn't known until the end. `textDocument/references`, `textDocument/rename` and `workspace/symbol` begin and end progress on the `workDoneToken` a client sends with them.
 
+### Folders
+
+What belongs to a project is on `folder` (`lsp/folder.go`): its `workspace`, `session`, settings, coverage store and the work queued on them. What belongs to the client's connection is on `Server`: open documents, output, requests, capabilities. Handlers ask `folderFor(uri)` for the folder that answers for a file.
+
 ### Documents
 
 Positions inside the server count columns in bytes. `initialize` picks the client's column unit: UTF-8 when the client offers it in `general.positionEncodings`, otherwise UTF-16, the LSP default, and advertises it as `positionEncoding`. Every handler converts request positions to bytes and every position it sends back to the client's unit, in `lsp/positions.go`, against the text of the file each position belongs to (the open document, else the source the index keeps, else the file on disk, read at most once per request). `document.Columns` does the conversion; a line that is ASCII up to the column needs none. LSP counts a lone `\r` as a line break, as PHP does; the language core splits lines on `\n`. So the core reads every file through `textpos.ReadText` and every open document through `document.Store`, both of which give it the text with each lone `\r` turned into `\n`: the same length, so byte offsets agree, and the same lines the client counts. The store keeps the editor's exact text to apply edits to.

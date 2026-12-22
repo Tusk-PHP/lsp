@@ -18,9 +18,10 @@ func (s *Server) handleCodeLens(msg *jsonRPCMessage) {
 	}
 	uri := params.TextDocument.URI
 	lenses := []protocol.CodeLens{}
-	if s.config().CodeLens.Enabled && s.isPHPDocument(uri) && !indexing.IsBlade(uri) {
+	f := s.folderFor(uri)
+	if f.config().CodeLens.Enabled && s.isPHPDocument(uri) && !indexing.IsBlade(uri) {
 		source := s.getDocument(uri)
-		lenses = append(lenses, s.positionsOf(uri, source).codeLensesOut(uri, s.analyzer.CodeLenses(uri, source))...)
+		lenses = append(lenses, s.positionsOf(uri, source).codeLensesOut(uri, f.session.Analyzer().CodeLenses(uri, source))...)
 	}
 	s.sendResponse(msg.ID, lenses)
 }
@@ -33,12 +34,13 @@ func (s *Server) handleCodeLensResolve(msg *jsonRPCMessage) {
 		return
 	}
 	s.answerCancellable(msg, func(ctx context.Context) (any, *rpcError) {
-		done, ok := s.lensTurn(ctx)
+		f := s.folderFor(lens.Data.URI)
+		done, ok := s.lensTurn(ctx, f)
 		if !ok {
 			return nil, nil
 		}
 		defer done()
-		refs := s.analyzer.CodeLensLocations(ctx, lens.Data, s.openDocumentReader())
+		refs := f.session.Analyzer().CodeLensLocations(ctx, lens.Data, s.openDocumentReader())
 		p := s.positions()
 		p.known = refs.Sources
 		lens.Command = showReferencesCommand(lens, p.locationsOut(refs.Locations))
@@ -46,14 +48,14 @@ func (s *Server) handleCodeLensResolve(msg *jsonRPCMessage) {
 	})
 }
 
-// lensTurn waits until the workspace is indexed, as a count from part of it
+// lensTurn waits until f is indexed, as a count from part of it
 // would be wrong, and until no other lens is being resolved: an editor asks
 // for every lens on screen at once, and each search already uses every CPU.
 // It reports false, with nothing to call, once ctx is done; otherwise done
 // passes the turn on.
-func (s *Server) lensTurn(ctx context.Context) (done func(), ok bool) {
+func (s *Server) lensTurn(ctx context.Context, f *folder) (done func(), ok bool) {
 	select {
-	case <-s.indexed:
+	case <-f.indexed:
 	case <-ctx.Done():
 		return nil, false
 	}

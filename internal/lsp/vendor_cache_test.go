@@ -35,7 +35,7 @@ func TestTheServerKeepsTheVendorIndexInItsCacheDirectory(t *testing.T) {
 	h.readResponse(h.send("initialize", map[string]interface{}{"rootUri": symbols.PathToURI(root), "processId": nil, "capabilities": map[string]interface{}{}}))
 	h.notify("initialized", map[string]interface{}{})
 	deadline := time.Now().Add(10 * time.Second)
-	for !h.server.index.Ready() {
+	for !h.server.mainFolder().index().Ready() {
 		if time.Now().After(deadline) {
 			t.Fatal("the workspace is indexed")
 		}

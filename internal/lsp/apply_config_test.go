@@ -35,8 +35,8 @@ func TestConfiguredFrameworkAndComposerOpenOnDefinitionWithoutShowDocument(t *te
 		".tusk-php.json": `{"framework": "symfony", "composer": {"openOnDefinition": true}}`,
 	}, map[string]interface{}{}, nil)
 	waitForLogMessage(t, h, "composer.openOnDefinition is enabled but the client does not advertise window/showDocument support")
-	if h.server.framework != "symfony" {
-		t.Errorf("a framework named in the configuration is used as it is, got %q", h.server.framework)
+	if h.server.mainFolder().workspace.Framework != "symfony" {
+		t.Errorf("a framework named in the configuration is used as it is, got %q", h.server.mainFolder().workspace.Framework)
 	}
 }
 
@@ -53,7 +53,7 @@ func TestTheFileLimitWarningUsesTheCurrentMaxIndexFiles(t *testing.T) {
 func TestWatchedChangesWithoutAFilePathAreIgnored(t *testing.T) {
 	t.Parallel()
 	h, root := startWatchedProject(t, map[string]string{"composer.json": `{"require": {"php": "^8.1"}}`}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	writeProjectFiles(t, root, map[string]string{"app/Invoice.php": "<?php\nnamespace App;\nclass Invoice {}\n"})
 	h.notify("workspace/didChangeWatchedFiles", map[string]interface{}{"changes": []map[string]interface{}{
 		{"uri": "untitled:Untitled-1", "type": 2},

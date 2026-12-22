@@ -22,8 +22,8 @@ func TestUnknownRelationOnSave(t *testing.T) {
 	h := newHarness(t)
 	defer h.close()
 	h.initialize(root)
-	h.await("model analysis", h.server.modelsAnalyzed)
-	if h.server.index.Lookup(`App\Models\Product::$title`) == nil {
+	h.await("model analysis", h.server.mainFolder().modelsAnalyzed)
+	if h.server.mainFolder().index().Lookup(`App\Models\Product::$title`) == nil {
 		t.Fatal("model analysis didn't add Product's title column")
 	}
 

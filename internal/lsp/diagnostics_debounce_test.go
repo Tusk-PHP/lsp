@@ -38,8 +38,8 @@ func slowDiagnosticsServer(t testing.TB) (s *Server, out *lockedBuffer, release 
 	out = &lockedBuffer{}
 	s = newServerWithWorkspace(t, out)
 	s.diagDebounce.delay = 20 * time.Millisecond
-	slow := &slowAnalysis{Session: session.New(s.workspace, session.Options{}), release: make(chan struct{}), seen: map[string]bool{}}
-	s.analysis = slow
+	slow := &slowAnalysis{Session: session.New(s.mainFolder().workspace, session.Options{}), release: make(chan struct{}), seen: map[string]bool{}}
+	s.mainFolder().analysis = slow
 	return s, out, slow.release, slow.analyzed
 }
 
@@ -49,7 +49,7 @@ func boundedSlowDiagnosticsServer(t testing.TB, slots int) (s *Server, out *lock
 	t.Helper()
 	s, out, release, _ = slowDiagnosticsServer(t)
 	s.diagSlots = make(chan struct{}, slots)
-	return s, out, release, s.analysis.(*slowAnalysis)
+	return s, out, release, s.mainFolder().analysis.(*slowAnalysis)
 }
 
 // slowAnalysis is a session whose passes each block until release is
@@ -370,8 +370,8 @@ func TestAnEarlierPassOfTheSameVersionNeverReplacesALaterOne(t *testing.T) {
 	t.Parallel()
 	out := &lockedBuffer{}
 	s := newServerWithWorkspace(t, out)
-	first := &firstPassBlocksAnalysis{Session: session.New(s.workspace, session.Options{}), release: make(chan struct{}), started: make(chan struct{})}
-	s.analysis = first
+	first := &firstPassBlocksAnalysis{Session: session.New(s.mainFolder().workspace, session.Options{}), release: make(chan struct{}), started: make(chan struct{})}
+	s.mainFolder().analysis = first
 	doc := s.openDocument("file:///a.php", 1, "<?php\nfunction broken($name {\n    return $name;\n}\n")
 
 	earlier := make(chan struct{})

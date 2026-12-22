@@ -38,13 +38,14 @@ func (s *Server) handleWillRenameFiles(msg *jsonRPCMessage) {
 		return
 	}
 	s.answerCancellable(msg, func(ctx context.Context) (any, *rpcError) {
+		f := s.mainFolder()
 		select {
-		case <-s.indexed:
+		case <-f.indexed:
 		case <-ctx.Done():
 			return nil, nil
 		}
-		autoload := composer.GetAutoloadPaths(s.rootPath)
-		return s.positions().workspaceEditOut(s.analyzer.RenameFiles(ctx, params.Files, autoload, s.openDocumentReader())), nil
+		autoload := composer.GetAutoloadPaths(f.root)
+		return s.positions().workspaceEditOut(f.session.Analyzer().RenameFiles(ctx, params.Files, autoload, s.openDocumentReader())), nil
 	})
 }
 
@@ -61,7 +62,7 @@ func (s *Server) handleDidRenameFiles(msg *jsonRPCMessage) {
 			}
 		}
 	}
-	s.queueRefresh(paths, false)
+	s.queueRefresh(s.mainFolder(), paths, false)
 }
 
 // handleDidCreateFiles writes a class skeleton into each new, empty class
@@ -73,13 +74,14 @@ func (s *Server) handleDidCreateFiles(msg *jsonRPCMessage) {
 		return
 	}
 	s.goSafe(msg.Method, func() {
-		<-s.indexed
-		autoload := composer.GetAutoloadPaths(s.rootPath)
+		f := s.mainFolder()
+		<-f.indexed
+		autoload := composer.GetAutoloadPaths(f.root)
 		for _, file := range params.Files {
 			if _, own := s.ownSkeletons.LoadAndDelete(file.URI); own {
 				continue
 			}
-			skeleton := s.newFileSkeleton(file.URI, autoload)
+			skeleton := f.newFileSkeleton(file.URI, autoload)
 			if skeleton == "" || !s.isEmptyFile(file.URI) {
 				continue
 			}
@@ -109,7 +111,7 @@ func (s *Server) isEmptyFile(uri string) bool {
 // a Blade view, or one whose name isn't a class name in PSR-4 projects'
 // style, which starts with a capital (`config/app.php`, `routes/web.php`
 // and `helpers.php` don't, even under a root).
-func (s *Server) newFileSkeleton(uri string, autoload []composer.AutoloadEntry) string {
+func (f *folder) newFileSkeleton(uri string, autoload []composer.AutoloadEntry) string {
 	path, err := symbols.URIToPath(uri)
 	if err != nil || indexing.IsBlade(uri) {
 		return ""
@@ -119,10 +121,10 @@ func (s *Server) newFileSkeleton(uri string, autoload []composer.AutoloadEntry) 
 		return ""
 	}
 	namespace := composer.PathToNamespace(path, autoload)
-	if namespace == "" || !analyzer.ValidClassName(namespace+`\`+name) || strings.HasPrefix(path, filepath.Join(s.rootPath, "vendor")+string(filepath.Separator)) {
+	if namespace == "" || !analyzer.ValidClassName(namespace+`\`+name) || strings.HasPrefix(path, filepath.Join(f.root, "vendor")+string(filepath.Separator)) {
 		return ""
 	}
-	return renderSkeleton(namespace, "class", name, s.neighboursUseStrictTypes(path))
+	return renderSkeleton(namespace, "class", name, f.neighboursUseStrictTypes(path))
 }
 
 // strictTypesSample is how many files neighboursUseStrictTypes reads.
@@ -131,24 +133,24 @@ const strictTypesSample = 20
 // neighboursUseStrictTypes reports whether most of the project's files
 // nearest to path, in its folder or the closest one above that has any,
 // declare strict types.
-func (s *Server) neighboursUseStrictTypes(path string) bool {
+func (f *folder) neighboursUseStrictTypes(path string) bool {
 	self := symbols.PathToURI(path)
 	for dir := filepath.Dir(path); ; dir = filepath.Dir(dir) {
-		uris := slices.DeleteFunc(s.index.FilesUnder(dir), func(uri string) bool {
-			return uri == self || indexing.IsBlade(uri) || s.index.IsVendorFile(uri)
+		uris := slices.DeleteFunc(f.index().FilesUnder(dir), func(uri string) bool {
+			return uri == self || indexing.IsBlade(uri) || f.index().IsVendorFile(uri)
 		})
 		if len(uris) > 0 {
 			slices.Sort(uris)
 			uris = uris[:min(len(uris), strictTypesSample)]
 			strict := 0
 			for _, uri := range uris {
-				if declaresStrictTypes(s.index.GetFileSource(uri)) {
+				if declaresStrictTypes(f.index().GetFileSource(uri)) {
 					strict++
 				}
 			}
 			return strict*2 > len(uris)
 		}
-		if dir == filepath.Clean(s.rootPath) || dir == filepath.Dir(dir) {
+		if dir == filepath.Clean(f.root) || dir == filepath.Dir(dir) {
 			return false
 		}
 	}

@@ -368,13 +368,13 @@ func waitForShowMessage(t *testing.T, h *lspHarness, prefix string) {
 
 func settleRefreshes(t *testing.T, h *lspHarness, root, class string) {
 	t.Helper()
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	name := "app/" + class + ".php"
 	writeProjectFiles(t, root, map[string]string{name: "<?php\nnamespace App;\nclass " + class + " {}\n"})
 	notifyWatched(h, root, name)
 	waitForSymbols(t, h, class, func(names []string) bool { return slices.Contains(names, class) })
-	h.server.watch.refresh.Lock()
-	h.server.watch.refresh.Unlock()
+	h.server.mainFolder().watch.refresh.Lock()
+	h.server.mainFolder().watch.refresh.Unlock()
 }
 
 func TestClientSettingsMergeOverTheInitializationOptions(t *testing.T) {
@@ -385,13 +385,13 @@ func TestClientSettingsMergeOverTheInitializationOptions(t *testing.T) {
 
 	h.notify("workspace/didChangeConfiguration", map[string]interface{}{"settings": map[string]interface{}{}})
 	symbolNames(t, h, "Anything")
-	if cfg := h.server.loadConfig(); cfg.PHPVersion != "7.4" || !cfg.IsPHPVersionExplicitlySet() {
+	if cfg := h.server.loadConfig(h.server.mainFolder()); cfg.PHPVersion != "7.4" || !cfg.IsPHPVersionExplicitlySet() {
 		t.Errorf("settings with no Tusk PHP keys leave the initialization options in place: PHP %s", cfg.PHPVersion)
 	}
 
 	h.notify("workspace/didChangeConfiguration", map[string]interface{}{"settings": map[string]interface{}{"diagnosticsEnabled": false}})
 	symbolNames(t, h, "Anything")
-	cfg := h.server.loadConfig()
+	cfg := h.server.loadConfig(h.server.mainFolder())
 	if cfg.PHPVersion != "7.4" || !slices.Equal(cfg.ExcludePaths, []string{"vendor", "legacy"}) {
 		t.Errorf("settings apply over the initialization options instead of replacing them: PHP %s, excludePaths %v", cfg.PHPVersion, cfg.ExcludePaths)
 	}
@@ -401,7 +401,7 @@ func TestClientSettingsMergeOverTheInitializationOptions(t *testing.T) {
 
 	h.notify("workspace/didChangeConfiguration", map[string]interface{}{"settings": map[string]interface{}{"phpVersion": "8.4"}})
 	symbolNames(t, h, "Anything")
-	if cfg := h.server.loadConfig(); cfg.PHPVersion != "8.4" || !cfg.DiagnosticsEnabled {
+	if cfg := h.server.loadConfig(h.server.mainFolder()); cfg.PHPVersion != "8.4" || !cfg.DiagnosticsEnabled {
 		t.Errorf("newer settings replace older settings: PHP %s, diagnostics %v", cfg.PHPVersion, cfg.DiagnosticsEnabled)
 	}
 }
@@ -443,7 +443,7 @@ func TestAConfigFileWithASyntaxErrorKeepsTheLastGoodOne(t *testing.T) {
 	notifyWatched(h, root, ".tusk-php.json")
 	waitForShowMessage(t, h, "Tusk PHP kept its previous configuration")
 	settleRefreshes(t, h, root, "AfterBrokenSave")
-	if version := h.server.workspace.Profile().PHPVersion; version != "7.4" {
+	if version := h.server.mainFolder().workspace.Profile().PHPVersion; version != "7.4" {
 		t.Errorf("a half-edited config file keeps the last good PHP version, got %s", version)
 	}
 
@@ -463,7 +463,7 @@ func TestADocumentOpenedWhileItsDiskTextIsIndexedGetsTheEditorsTextBack(t *testi
 	uri := symbols.PathToURI(filepath.Join(root, "app/Invoice.php"))
 	openDocument(h, uri, "<?php\nnamespace App;\nclass Invoice {}\nclass EditedInEditor {}\n")
 	waitForSymbols(t, h, "EditedInEditor", func(names []string) bool { return len(names) == 1 })
-	h.server.workspace.IndexFile(uri, "<?php\nnamespace App;\nclass Invoice {}\nclass WrittenOnDisk {}\n")
+	h.server.mainFolder().workspace.IndexFile(uri, "<?php\nnamespace App;\nclass Invoice {}\nclass WrittenOnDisk {}\n")
 	h.server.handBackToEditor([]string{uri, symbols.PathToURI(filepath.Join(root, "app/Closed.php"))})
 	waitForSymbols(t, h, "EditedInEditor", func(names []string) bool { return len(names) == 1 })
 	if names := symbolNames(t, h, "WrittenOnDisk"); len(names) != 0 {
@@ -476,7 +476,7 @@ func TestMalformedOrEmptyChangeNotificationsChangeNothing(t *testing.T) {
 	h, root := startWatchedProject(t, map[string]string{
 		"composer.json": `{"name": "app/app"}`,
 	}, map[string]interface{}{}, map[string]interface{}{"phpVersion": "8.2"})
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	writeProjectFiles(t, root, map[string]string{"app/Unseen.php": "<?php\nnamespace App;\nclass Unseen {}\n"})
 
 	h.notify("workspace/didChangeWatchedFiles", map[string]interface{}{"changes": "app/Unseen.php"})
@@ -487,7 +487,7 @@ func TestMalformedOrEmptyChangeNotificationsChangeNothing(t *testing.T) {
 	if names := symbolNames(t, h, "Unseen"); len(names) != 0 {
 		t.Errorf("no valid notification named the new file, so it isn't indexed yet: %v", names)
 	}
-	if version := h.server.loadConfig().PHPVersion; version != "8.2" {
+	if version := h.server.loadConfig(h.server.mainFolder()).PHPVersion; version != "8.2" {
 		t.Errorf("malformed settings leave the configuration alone, got PHP %s", version)
 	}
 	notifyWatched(h, root, "app/Unseen.php")
@@ -502,7 +502,7 @@ func TestSettingsOfTheWrongTypeAreReportedAndIgnored(t *testing.T) {
 
 	h.notify("workspace/didChangeConfiguration", map[string]interface{}{"settings": map[string]interface{}{"phpVersion": 7.4}})
 	waitForShowMessage(t, h, "Tusk PHP ignored the new settings")
-	if version := h.server.loadConfig().PHPVersion; version != "8.2" {
+	if version := h.server.loadConfig(h.server.mainFolder()).PHPVersion; version != "8.2" {
 		t.Errorf("settings that can't be read leave the previous ones in place, got PHP %s", version)
 	}
 }
@@ -591,7 +591,7 @@ func TestAnOpenDocumentUnderAPathWithASpaceKeepsTheEditorsText(t *testing.T) {
 				"composer.json":   `{"require": {"php": "^8.1"}}`,
 				"app/Invoice.php": "<?php\nnamespace App;\nclass Invoice {}\n",
 			}, map[string]interface{}{}, nil)
-			<-h.server.indexed
+			<-h.server.mainFolder().indexed
 			path := filepath.Join(root, "app", "Invoice.php")
 			uri := tc.editorURI(path)
 			openDocument(h, uri, "<?php\nnamespace App;\nclass Invoice {}\nclass EditedInEditor {}\n")
@@ -638,7 +638,7 @@ func TestClosingADocumentReadsTheDiskBackOnlyWhenItHadUnsavedChanges(t *testing.
 		"app/Invoice.php":  invoice,
 		"app/Checkout.php": "<?php\nnamespace App;\nfunction checkout() { return new Invoice(); }\n",
 	}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	other := symbols.PathToURI(filepath.Join(root, "app", "Checkout.php"))
 	openDocument(h, other, "<?php\nnamespace App;\nfunction checkout() { return new Invoice(); }\n")
 	diagnosticsPublishedFor(h, other, 3*watchedFilesDelay)
@@ -685,7 +685,7 @@ func TestClosingADocumentWhileItIsIndexedInTheBackgroundLetsTheDiskTextLandLast(
 		"composer.json": `{"require": {"php": "^8.1"}}`,
 		"app/Big.php":   "<?php\nnamespace App;\nclass OnDisk {}\n",
 	}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	uri := symbols.PathToURI(filepath.Join(root, "app", "Big.php"))
 	inFlight := func(uri, source string) {
 		q := &h.server.docIndex
@@ -784,7 +784,7 @@ func TestClosingADocumentTheEditorSavedWithItsTextKeepsThatText(t *testing.T) {
 		"app/Invoice.php":  "<?php\nnamespace App;\nclass Invoice {}\n",
 		"app/Checkout.php": "<?php\nnamespace App;\nfunction checkout() { return new Invoice(); }\n",
 	}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	other := symbols.PathToURI(filepath.Join(root, "app", "Checkout.php"))
 	openDocument(h, other, "<?php\nnamespace App;\nfunction checkout() { return new Invoice(); }\n")
 	diagnosticsPublishedFor(h, other, 3*watchedFilesDelay)

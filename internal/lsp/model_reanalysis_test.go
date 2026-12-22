@@ -67,7 +67,7 @@ class ProductProbeController
 		return out
 	}
 
-	h.await("model analysis", h.server.modelsAnalyzed)
+	h.await("model analysis", h.server.mainFolder().modelsAnalyzed)
 	if m := missing(members(), columns...); len(m) > 0 {
 		t.Fatalf("model analysis didn't add Product's columns: missing %v", m)
 	}
@@ -149,7 +149,7 @@ func TestEditingACastClassRetypesTheAttribute(t *testing.T) {
 
 	// Order is opened once model analysis has run, so its own analysis
 	// records what its casts depend on.
-	h.await("model analysis", h.server.modelsAnalyzed)
+	h.await("model analysis", h.server.mainFolder().modelsAnalyzed)
 	open("Order.php", "<?php\nnamespace App\\CastProbe;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass Order extends Model\n{\n    protected $casts = ['total' => MoneyCast::class];\n}\n")
 	waitFor("inCents", "before the edit")
 

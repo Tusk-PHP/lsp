@@ -24,11 +24,11 @@ func TestSuggestedExtensionsReachLSPIndex(t *testing.T) {
 		t.Fatalf("initialize: %v", resp)
 	}
 	for _, name := range []string{"Imagick::readImage", "ssh2_connect"} {
-		if h.server.index.Lookup(name) == nil {
+		if h.server.mainFolder().index().Lookup(name) == nil {
 			t.Errorf("missing %s from LSP index", name)
 		}
 	}
-	if h.server.index.Lookup("Redis") != nil {
+	if h.server.mainFolder().index().Lookup("Redis") != nil {
 		t.Error("unselected Redis extension was indexed")
 	}
 }

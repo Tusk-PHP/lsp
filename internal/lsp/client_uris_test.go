@@ -37,7 +37,7 @@ func TestAClientsOwnSpellingOfAURIFindsTheIndexedFileAndComesBack(t *testing.T) 
 	h.readResponse(h.send("initialize", map[string]interface{}{"rootUri": symbols.PathToURI(root), "processId": nil, "capabilities": map[string]interface{}{}}))
 	h.notify("initialized", map[string]interface{}{})
 	deadline := time.Now().Add(10 * time.Second)
-	for !h.server.index.Ready() {
+	for !h.server.mainFolder().index().Ready() {
 		if time.Now().After(deadline) {
 			t.Fatal("the workspace is indexed")
 		}
@@ -63,7 +63,7 @@ func TestAClientsOwnSpellingOfAURIFindsTheIndexedFileAndComesBack(t *testing.T) 
 	}
 
 	var indexed []string
-	for _, uri := range h.server.index.GetAllFileURIs() {
+	for _, uri := range h.server.mainFolder().index().GetAllFileURIs() {
 		if strings.HasSuffix(uri, "/app/Checkout.php") {
 			indexed = append(indexed, uri)
 		}
@@ -118,7 +118,7 @@ func TestClosingADocumentOpenedUnderAnotherSpellingLeavesOnlyTheDiskText(t *test
 		"composer.json":   `{"require": {"php": "^8.1"}}`,
 		"app/Invoice.php": "<?php\nnamespace App;\nclass Invoice {}\n",
 	}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	canonical := symbols.PathToURI(filepath.Join(root, "app/Invoice.php"))
 	client := strings.Replace(canonical, "team@shop", "team%40shop", 1)
 	if client == canonical {
@@ -130,7 +130,7 @@ func TestClosingADocumentOpenedUnderAnotherSpellingLeavesOnlyTheDiskText(t *test
 	h.notify("textDocument/didClose", map[string]interface{}{"textDocument": map[string]interface{}{"uri": client}})
 	waitForSymbols(t, h, "EditedInEditor", func(names []string) bool { return len(names) == 0 })
 	var indexed []string
-	for _, uri := range h.server.index.GetAllFileURIs() {
+	for _, uri := range h.server.mainFolder().index().GetAllFileURIs() {
 		if strings.HasSuffix(uri, "/app/Invoice.php") {
 			indexed = append(indexed, uri)
 		}
@@ -165,7 +165,7 @@ func TestAFileURIThatDoesNotParseIsIndexedUnderTheClientsURIUntilClosed(t *testi
 func assertIndexedUnderTheClientsURIUntilClosed(t *testing.T, uri string) {
 	t.Helper()
 	h, _ := startWatchedProject(t, map[string]string{"composer.json": `{"require": {"php": "^8.1"}}`}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	var logged syncBuffer
 	h.server.logger.SetOutput(&logged)
 	indexedUnder := func(name string) []string {
@@ -197,7 +197,7 @@ func assertIndexedUnderTheClientsURIUntilClosed(t *testing.T, uri string) {
 		t.Errorf("the edited document stays under the client's URI %s: %v", uri, got)
 	}
 	var scratch []string
-	for _, indexed := range h.server.index.GetAllFileURIs() {
+	for _, indexed := range h.server.mainFolder().index().GetAllFileURIs() {
 		if strings.Contains(indexed, "Scratch") {
 			scratch = append(scratch, indexed)
 		}
@@ -208,7 +208,7 @@ func assertIndexedUnderTheClientsURIUntilClosed(t *testing.T, uri string) {
 
 	h.notify("textDocument/didClose", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}})
 	waitForSymbols(t, h, "ScratchEdited", func(names []string) bool { return len(names) == 0 })
-	if got := h.server.index.GetAllFileURIs(); slices.Contains(got, uri) {
+	if got := h.server.mainFolder().index().GetAllFileURIs(); slices.Contains(got, uri) {
 		t.Errorf("closing the document drops it from the index: %v", got)
 	}
 	if n := strings.Count(logged.String(), "kept under the client's URI"); n != 1 || !strings.Contains(logged.String(), uri) {
@@ -219,7 +219,7 @@ func assertIndexedUnderTheClientsURIUntilClosed(t *testing.T, uri string) {
 func TestADocumentThatIsNotAFileLeavesTheIndexWhenClosed(t *testing.T) {
 	t.Parallel()
 	h, _ := startWatchedProject(t, map[string]string{"composer.json": `{"require": {"php": "^8.1"}}`}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	uri := "untitled:Scratch.php"
 	openDocument(h, uri, "<?php\nclass Scratchpad {}\n")
 	waitForSymbols(t, h, "Scratchpad", func(names []string) bool { return len(names) == 1 })
@@ -234,7 +234,7 @@ func TestADocumentOpenedUnderLocalhostIsTheLocalFile(t *testing.T) {
 		"composer.json":   `{"require": {"php": "^8.1"}}`,
 		"app/Invoice.php": "<?php\nnamespace App;\nclass Invoice {}\n",
 	}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	canonical := symbols.PathToURI(filepath.Join(root, "app/Invoice.php"))
 	u, err := url.Parse(canonical)
 	if err != nil {
@@ -244,7 +244,7 @@ func TestADocumentOpenedUnderLocalhostIsTheLocalFile(t *testing.T) {
 	client := u.String()
 	indexedInvoices := func() []string {
 		var indexed []string
-		for _, uri := range h.server.index.GetAllFileURIs() {
+		for _, uri := range h.server.mainFolder().index().GetAllFileURIs() {
 			if strings.HasSuffix(uri, "/app/Invoice.php") {
 				indexed = append(indexed, uri)
 			}

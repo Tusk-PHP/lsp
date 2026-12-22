@@ -1,6 +1,10 @@
 package lsp
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/Tusk-PHP/lsp/internal/analyzer"
+)
 
 func (s *Server) handleMessage(msg *jsonRPCMessage) {
 	// Responses to server-initiated requests (e.g. window/showDocument) are
@@ -16,7 +20,7 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 		s.exitFunc(0)
 		return
 	}
-	if s.workspace == nil {
+	if s.folder == nil {
 		s.rejectBeforeInitialize(msg)
 		return
 	}
@@ -34,12 +38,8 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 	case "shutdown":
 		s.shutdown = true
 		s.cancelAllDiagnostics()
-		if s.session != nil {
-			s.session.StopTools()
-		}
-		if s.coverage != nil {
-			s.coverage.Stop()
-		}
+		s.mainFolder().session.StopTools()
+		s.mainFolder().coverage.Stop()
 		s.sendResponse(msg.ID, nil)
 	case "textDocument/didOpen":
 		s.handleDidOpen(msg)
@@ -70,9 +70,9 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 	case "textDocument/prepareTypeHierarchy":
 		s.handlePrepareTypeHierarchy(msg)
 	case "typeHierarchy/supertypes":
-		s.handleTypeHierarchyRelations(msg, s.analyzer.Supertypes)
+		s.handleTypeHierarchyRelations(msg, (*analyzer.Analyzer).Supertypes)
 	case "typeHierarchy/subtypes":
-		s.handleTypeHierarchyRelations(msg, s.analyzer.Subtypes)
+		s.handleTypeHierarchyRelations(msg, (*analyzer.Analyzer).Subtypes)
 	case "textDocument/prepareCallHierarchy":
 		s.handlePrepareCallHierarchy(msg)
 	case "callHierarchy/incomingCalls":

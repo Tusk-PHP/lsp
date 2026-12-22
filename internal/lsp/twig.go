@@ -19,17 +19,18 @@ func (s *Server) handleTwigRequest(msg *jsonRPCMessage) {
 	}
 	uri := params.TextDocument.URI
 	p := s.positions()
+	f := s.folderFor(uri)
 	source, pos := s.getDocument(uri), p.posIn(uri, params.Position)
 	switch msg.Method {
 	case "textDocument/completion":
-		items := s.completion.GetTwigCompletions(uri, source, pos)
+		items := f.session.Completion().GetTwigCompletions(uri, source, pos)
 		if items == nil {
 			items = []protocol.CompletionItem{}
 		}
 		s.sendResponse(msg.ID, p.completionsOut(uri, items))
 	case "textDocument/hover":
-		s.sendResponse(msg.ID, p.hoverOut(uri, s.hover.GetTwigHover(uri, source, pos)))
+		s.sendResponse(msg.ID, p.hoverOut(uri, f.session.Hover().GetTwigHover(uri, source, pos)))
 	case "textDocument/definition":
-		s.sendResponse(msg.ID, p.locationsOut(s.analyzer.FindTwigDefinition(uri, source, pos)))
+		s.sendResponse(msg.ID, p.locationsOut(f.session.Analyzer().FindTwigDefinition(uri, source, pos)))
 	}
 }

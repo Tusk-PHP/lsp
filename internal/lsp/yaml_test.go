@@ -34,9 +34,9 @@ func openYAML(t *testing.T, composer string, waitForParameters bool) (*lspHarnes
 		"config/services.yaml": servicesYAML,
 		".env":                 "APP_ENV=dev\nMAILER_DSN=smtp://localhost\n",
 	}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	deadline := time.Now().Add(10 * time.Second)
-	for waitForParameters && h.server.container.Parameter("app.admin_email") == nil {
+	for waitForParameters && h.server.mainFolder().workspace.Container.Parameter("app.admin_email") == nil {
 		if time.Now().After(deadline) {
 			t.Fatal("the container never read the parameters")
 		}
@@ -143,7 +143,7 @@ func TestYAMLIsNeverCheckedAsPHP(t *testing.T) {
 	h.notify("textDocument/didOpen", map[string]interface{}{
 		"textDocument": map[string]interface{}{"uri": phpURI, "languageId": "php", "version": 1, "text": "<?php\nfunction probe() {}\n"},
 	})
-	h.server.republishOpenDocuments()
+	h.server.republishOpenDocuments(h.server.mainFolder())
 	// A response is written after every notification sent before it.
 	h.readResponse(h.send("textDocument/hover", map[string]interface{}{
 		"textDocument": map[string]interface{}{"uri": phpURI}, "position": map[string]interface{}{"line": 0, "character": 0},

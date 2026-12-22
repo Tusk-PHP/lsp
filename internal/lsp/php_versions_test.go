@@ -398,7 +398,7 @@ func runPHPVersionCase(t *testing.T, tc phpVersionCase) {
 	h := newHarness(t)
 	defer h.close()
 	h.initialize(root)
-	h.await("indexing", h.server.indexed)
+	h.await("indexing", h.server.mainFolder().indexed)
 	h.notify("textDocument/didOpen", map[string]interface{}{
 		"textDocument": map[string]interface{}{"uri": uri, "languageId": "php", "version": 1, "text": src},
 	})

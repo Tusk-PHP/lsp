@@ -5,12 +5,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Tusk-PHP/lsp/internal/composer/cardhover"
 	"github.com/Tusk-PHP/lsp/internal/config"
-	"github.com/Tusk-PHP/lsp/internal/coverage"
 	"github.com/Tusk-PHP/lsp/internal/document"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
-	"github.com/Tusk-PHP/lsp/internal/session"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
@@ -20,13 +17,12 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 	if !ok {
 		return
 	}
-	s.rootPath = params.RootPath
-	if root, err := symbols.URIToPath(params.RootURI); err == nil {
-		s.rootPath = root
+	root := params.RootPath
+	if path, err := symbols.URIToPath(params.RootURI); err == nil {
+		root = path
 	}
-	s.logger.Printf("Initializing for workspace: %s", s.rootPath)
+	s.logger.Printf("Initializing for workspace: %s", root)
 	s.initOptions = params.InitializationOptions.settings()
-	cfg := s.loadConfig()
 	s.encoding = document.Negotiate(params.Capabilities.General.PositionEncodings)
 	s.clientSupportsShowDocument = params.Capabilities.Window.ShowDocument.Support
 	s.clientWatchesFiles = params.Capabilities.Workspace.DidChangeWatchedFiles.DynamicRegistration
@@ -38,54 +34,21 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 	if !s.clientSupportsShowDocument {
 		s.logger.Printf("PHP LSP: client does not advertise window/showDocument support; builtin Cmd+Click → manual will be disabled if enabled in config")
 	}
-	if cfg.Framework == "auto" {
-		s.framework = config.DetectFramework(s.rootPath)
-	} else {
-		s.framework = cfg.Framework
-	}
-	s.logger.Printf("Detected framework: %s", s.framework)
-	profile := s.resolveBuiltinProfile(cfg)
-	s.workspace = workspace.New(workspace.Options{
-		RootPath:       s.rootPath,
-		Framework:      s.framework,
-		Config:         cfg,
-		Logger:         s.logger,
-		BuiltinProfile: profile,
-		VendorCacheDir: s.vendorCacheDir,
-	})
-	s.index = s.workspace.Index
-	s.container = s.workspace.Container
-	s.routeIndex = s.workspace.RouteIndex
-	s.schemaCache = s.workspace.SchemaCache
-	s.session = session.New(s.workspace, session.Options{Read: s.getDocumentReader(), Logger: s.logger})
-	s.analysis = s.session
-	s.completion = s.session.Completion()
 	// Clients that resolve documentation and detail later get member items
 	// without them, which keeps long member lists cheap to send.
-	lazyDoc, lazyDetail := false, false
 	for _, prop := range params.Capabilities.TextDocument.Completion.CompletionItem.ResolveSupport.Properties {
 		switch prop {
 		case "documentation":
-			lazyDoc = true
+			s.clientResolvesDocumentation = true
 		case "detail":
-			lazyDetail = true
+			s.clientResolvesDetail = true
 		}
 	}
-	s.completion.SetLazyResolve(lazyDoc, lazyDetail)
-	s.inlayHint = s.session.InlayHints()
-	s.hover = s.session.Hover()
-	s.coverage = coverage.NewStore(s.rootPath, cfg.CoverageReportPath, s.logger)
-	s.hover.SetCoverage(s.coverage)
-	s.coverageNotifications = params.InitializationOptions != nil && params.InitializationOptions.CoverageNotifications
-	if s.coverageNotifications {
-		s.coverage.OnChange(func() { s.sendNotification("tusk/coverageChanged", nil) })
-	}
-	s.composerHover = cardhover.NewProvider(s.rootPath, func() string { return s.workspace.Profile().PHPVersion })
-	s.analyzer = s.session.Analyzer()
 	if opts := params.InitializationOptions; opts != nil {
-		s.analyzer.SetClientCommands(opts.ClientCommands)
+		s.coverageNotifications = opts.CoverageNotifications
+		s.clientCommands = opts.ClientCommands
 	}
-	s.applyConfig(cfg)
+	s.folder = s.openFolder(root)
 	s.sendResponse(msg.ID, protocol.InitializeResult{
 		Capabilities: protocol.ServerCapabilities{
 			PositionEncoding: s.encoding.String(),
@@ -121,7 +84,7 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 				Full:   protocol.SemanticTokensFullOptions{Delta: true},
 				Range:  true,
 			},
-			DocumentFormattingProvider: !s.clientRegistersFormatting && s.session.CanFormat(),
+			DocumentFormattingProvider: !s.clientRegistersFormatting && s.mainFolder().session.CanFormat(),
 			Workspace:                  &protocol.WorkspaceCapabilities{FileOperations: s.fileOperations()},
 			Experimental:               &protocol.ExperimentalCapabilities{TuskCoverage: true},
 		},
@@ -129,11 +92,11 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 	})
 }
 
-func (s *Server) applyConfig(cfg *config.Config) {
-	s.cfg.Store(cfg)
-	s.session.SetConfig(cfg)
-	s.composerHover.SetEnabled(cfg.Composer.Hover.Enable)
-	s.composerHover.SetOpenOnDefinition(cfg.Composer.OpenOnDefinition)
+func (s *Server) applyConfig(f *folder, cfg *config.Config) {
+	f.cfg.Store(cfg)
+	f.session.SetConfig(cfg)
+	f.composerHover.SetEnabled(cfg.Composer.Hover.Enable)
+	f.composerHover.SetOpenOnDefinition(cfg.Composer.OpenOnDefinition)
 	if s.clientSupportsShowDocument {
 		return
 	}
@@ -155,9 +118,9 @@ func (s *Server) applyConfig(cfg *config.Config) {
 	}
 }
 
-func (s *Server) resolveBuiltinProfile(cfg *config.Config) symbols.BuiltinProfile {
+func (s *Server) resolveBuiltinProfile(root string, cfg *config.Config) symbols.BuiltinProfile {
 	timeout := time.Duration(cfg.PHPDetectTimeoutMs) * time.Millisecond
-	profile, _ := workspace.ResolveBuiltinProfileWithConfig(s.rootPath, cfg.PHPBinary, timeout, cfg, s.logInfo)
+	profile, _ := workspace.ResolveBuiltinProfileWithConfig(root, cfg.PHPBinary, timeout, cfg, s.logInfo)
 	return profile
 }
 
@@ -169,22 +132,23 @@ func (s *Server) logInfo(msg string) {
 }
 
 func (s *Server) handleInitialized(msg *jsonRPCMessage) {
-	s.index.SetClassLoader(s.workspace.ClassLoader())
+	f := s.mainFolder()
+	f.index().SetClassLoader(f.workspace.ClassLoader())
 	var indexWg sync.WaitGroup
 	indexWg.Add(2)
-	stopProgress := s.reportIndexing("Indexing", true)
+	stopProgress := s.reportIndexing(f, "Indexing", true)
 	s.goSafe("indexWorkspace", func() {
 		defer indexWg.Done()
-		indexed := s.workspace.IndexWorkspace()
-		s.workspace.AnalyzeModelClasses()
-		s.sendNotification("window/logMessage", map[string]interface{}{"type": protocol.MessageTypeInfo, "message": fmt.Sprintf("PHP LSP: Indexed %d files (%s framework)", indexed.Count, s.framework)})
+		indexed := f.workspace.IndexWorkspace()
+		f.workspace.AnalyzeModelClasses()
+		s.sendNotification("window/logMessage", map[string]interface{}{"type": protocol.MessageTypeInfo, "message": fmt.Sprintf("PHP LSP: Indexed %d files (%s framework)", indexed.Count, f.workspace.Framework)})
 		if indexed.Truncated {
-			s.sendNotification("window/logMessage", map[string]interface{}{"type": protocol.MessageTypeWarning, "message": "PHP LSP: " + workspace.MaxIndexFilesWarning(s.config().MaxIndexFiles)})
+			s.sendNotification("window/logMessage", map[string]interface{}{"type": protocol.MessageTypeWarning, "message": "PHP LSP: " + workspace.MaxIndexFilesWarning(f.config().MaxIndexFiles)})
 		}
 	})
 	s.goSafe("indexComposerDeps", func() {
 		defer indexWg.Done()
-		vendorCount := s.workspace.IndexComposerDependencies()
+		vendorCount := f.workspace.IndexComposerDependencies()
 		if vendorCount > 0 {
 			s.sendNotification("window/logMessage", map[string]interface{}{"type": protocol.MessageTypeInfo, "message": fmt.Sprintf("PHP LSP: Indexed %d vendor files", vendorCount)})
 		}
@@ -194,49 +158,49 @@ func (s *Server) handleInitialized(msg *jsonRPCMessage) {
 		stopProgress()
 		// A template list read while vendor was being indexed lacks the
 		// bundles whose classes weren't indexed yet.
-		s.workspace.SymfonyTemplates.Invalidate()
+		f.workspace.SymfonyTemplates.Invalidate()
 		// Shopware's entity repositories are typed from the index, so they
 		// are read before it is reported ready (tens of milliseconds).
-		s.workspace.ScanShopwareEntities()
-		s.index.MarkReady()
-		close(s.indexed)
+		f.workspace.ScanShopwareEntities()
+		f.index().MarkReady()
+		close(f.indexed)
 		s.logInfo("PHP LSP: Index ready")
-		s.republishOpenDocuments()
+		s.republishOpenDocuments(f)
 		if s.clientRefreshesTokens {
 			s.sendServerRequest("workspace/semanticTokens/refresh", nil)
 		}
-		close(s.settled)
+		close(f.settled)
 		releaseMemory()
 	})
-	s.watchFiles()
-	s.syncFormatting()
+	s.watchFiles(f)
+	s.syncFormatting(f)
 	s.goSafe("container.Analyze", func() {
-		if err := s.workspace.Container.Analyze(); err != nil {
+		if err := f.workspace.Container.Analyze(); err != nil {
 			s.logger.Printf("container: %v", err)
 		}
 	})
-	s.goSafe("coverage.Refresh", s.coverage.Refresh)
+	s.goSafe("coverage.Refresh", f.coverage.Refresh)
 	if s.coverageNotifications {
-		s.goSafe("coverage.Watch", s.coverage.Watch)
+		s.goSafe("coverage.Watch", f.coverage.Watch)
 	}
-	if s.routeIndex != nil {
+	if f.workspace.RouteIndex != nil {
 		s.goSafe("laravelRoutes.ScanWorkspace", func() {
-			_ = s.workspace.ScanRoutes()
-			s.workspace.ScanAuthorization()
+			_ = f.workspace.ScanRoutes()
+			f.workspace.ScanAuthorization()
 		})
 	}
 	// Run model analysis after both workspace and vendor indexing complete
 	s.goSafe("analyzeModels", func() {
 		indexWg.Wait()
-		s.workspace.AnalyzeModels()
-		close(s.modelsAnalyzed)
+		f.workspace.AnalyzeModels()
+		close(f.modelsAnalyzed)
 	})
 	s.goSafe("symfonyCommands", func() {
 		indexWg.Wait()
-		s.workspace.ScanSymfonyCommands()
-		s.workspace.ScanSymfonyMessageHandlers()
-		s.workspace.ScanSymfonyBundles()
-		s.workspace.ScanDrupalHooks()
+		f.workspace.ScanSymfonyCommands()
+		f.workspace.ScanSymfonyMessageHandlers()
+		f.workspace.ScanSymfonyBundles()
+		f.workspace.ScanDrupalHooks()
 		// Message handlers and hook implementations count in lenses.
 		s.refreshCodeLenses()
 	})

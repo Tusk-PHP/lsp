@@ -294,7 +294,7 @@ func awaitTokensRefresh(t *testing.T, refreshSupport bool) bool {
 		"workspace": map[string]interface{}{"semanticTokens": map[string]interface{}{"refreshSupport": refreshSupport}},
 	})
 	defer h.close()
-	h.await("indexing", h.server.settled)
+	h.await("indexing", h.server.mainFolder().settled)
 	// Everything sent before the response to this request was sent before it.
 	sync := h.send("workspace/symbol", map[string]interface{}{"query": "x"})
 	deadline := time.After(5 * time.Second)

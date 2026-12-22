@@ -26,7 +26,7 @@ func symfonyFixture(t *testing.T, src string) (*lspHarness, string, string) {
 	h.readResponse(h.send("initialize", map[string]interface{}{"rootUri": symbols.PathToURI(root), "capabilities": map[string]interface{}{}}))
 	h.notify("initialized", map[string]interface{}{})
 	deadline := time.Now().Add(30 * time.Second)
-	for !h.server.index.Ready() || h.server.workspace.SymfonyCommands.Find("app:sync-products") == nil {
+	for !h.server.mainFolder().index().Ready() || h.server.mainFolder().workspace.SymfonyCommands.Find("app:sync-products") == nil {
 		if time.Now().After(deadline) {
 			h.close()
 			t.Fatal("indexing or the console command scan never finished")

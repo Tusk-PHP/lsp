@@ -17,20 +17,11 @@ import (
 // place it is passed, when a request first needs it.
 
 // viewVars returns what the Blade view at uri receives, typed.
-func (s *Server) viewVars(uri string) frameworklaravel.TypedInputs {
-	if s.session == nil || !indexing.IsBlade(uri) {
+func (f *folder) viewVars(uri string) frameworklaravel.TypedInputs {
+	if !indexing.IsBlade(uri) {
 		return frameworklaravel.TypedInputs{}
 	}
-	return s.session.ViewTypes().For(uri)
-}
-
-// bladeCustom is what the project registers with Blade, or nil before
-// initialize.
-func (s *Server) bladeCustom() *blade.Custom {
-	if s.session == nil {
-		return nil
-	}
-	return s.session.BladeProviders().Custom()
+	return f.session.ViewTypes().For(uri)
 }
 
 // variableAt returns the `$name` at offset in a template, without `$`.
@@ -135,7 +126,7 @@ func withViewVarCompletions(items []protocol.CompletionItem, vars []frameworklar
 
 // viewVarHover adds where a variable passed to the view comes from to the
 // hover on it.
-func (s *Server) viewVarHover(h *protocol.Hover, vars []frameworklaravel.TypedVar, src string, offset int) *protocol.Hover {
+func (f *folder) viewVarHover(h *protocol.Hover, vars []frameworklaravel.TypedVar, src string, offset int) *protocol.Hover {
 	name, rng, ok := variableAt(src, offset)
 	if !ok {
 		return h
@@ -161,7 +152,7 @@ func (s *Server) viewVarHover(h *protocol.Hover, vars []frameworklaravel.TypedVa
 				b.WriteString("\n- and " + itoa(len(v.Sites)-5) + " more")
 				break
 			}
-			b.WriteString("\n- `" + s.relativePath(site.URI) + ":" + itoa(site.Line+1) + "`")
+			b.WriteString("\n- `" + f.relativePath(site.URI) + ":" + itoa(site.Line+1) + "`")
 		}
 		h.Contents.Value = b.String()
 		return h
@@ -193,12 +184,12 @@ func viewVarDefinition(vars []frameworklaravel.TypedVar, src string, offset int)
 	return nil, false
 }
 
-func (s *Server) relativePath(uri string) string {
+func (f *folder) relativePath(uri string) string {
 	path, err := symbols.URIToPath(uri)
 	if err != nil {
 		return uri
 	}
-	root := strings.TrimSuffix(s.rootPath, "/") + "/"
+	root := strings.TrimSuffix(f.root, "/") + "/"
 	return strings.TrimPrefix(path, root)
 }
 

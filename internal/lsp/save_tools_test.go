@@ -39,9 +39,9 @@ func saveOpenOrder(t *testing.T, latest bool) (*endedToolRuns, string) {
 	t.Helper()
 	text := "<?php\nclass Order {}\n"
 	h, root := startWatchedProject(t, map[string]string{"composer.json": `{"require": {"php": "^8.1"}}`, "app/Order.php": text}, map[string]interface{}{}, nil)
-	<-h.server.indexed
-	analysis := &endedToolRuns{fileAnalysis: h.server.analysis, latest: latest, ran: make(chan struct{}, 1)}
-	h.server.analysis = analysis
+	<-h.server.mainFolder().indexed
+	analysis := &endedToolRuns{fileAnalysis: h.server.mainFolder().analysis, latest: latest, ran: make(chan struct{}, 1)}
+	h.server.mainFolder().analysis = analysis
 	uri := symbols.PathToURI(filepath.Join(root, "app/Order.php"))
 	h.notify("textDocument/didOpen", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri, "languageId": "php", "version": 1, "text": text}})
 	h.notify("textDocument/didSave", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}})

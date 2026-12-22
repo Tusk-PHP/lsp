@@ -64,6 +64,7 @@ func (v *bladeViews) forget(uri string) {
 // bladeRequest is a request on a document as the providers see it: for a Blade
 // view its virtual PHP and the position in it, otherwise the document as is.
 type bladeRequest struct {
+	folder *folder
 	uri    string
 	source string
 	pos    protocol.Position
@@ -79,33 +80,35 @@ type bladeRequest struct {
 // in a Blade view but outside the PHP in it, where PHP features have nothing
 // to say.
 func (s *Server) phpRequest(uri string, pos protocol.Position) (bladeRequest, bool) {
+	f := s.folderFor(uri)
 	source := s.getDocument(uri)
 	if !indexing.IsBlade(uri) {
-		return bladeRequest{uri: uri, source: source, pos: pos}, true
+		return bladeRequest{folder: f, uri: uri, source: source, pos: pos}, true
 	}
-	in := s.viewVars(uri)
+	in := f.viewVars(uri)
 	vars := in.Vars
-	doc := s.blade.get(uri, source, in.BladeVars(), s.bladeCustom())
+	doc := s.blade.get(uri, source, in.BladeVars(), f.session.BladeProviders().Custom())
 	line, col, ok := doc.PHPPosition(pos.Line, pos.Character)
 	if !ok {
 		return bladeRequest{}, false
 	}
 	return bladeRequest{
-		uri: uri, source: doc.PHP, pos: protocol.Position{Line: line, Character: col}, doc: doc,
+		folder: f, uri: uri, source: doc.PHP, pos: protocol.Position{Line: line, Character: col}, doc: doc,
 		template: source, offset: blade.NewLines(source).Offset(pos.Line, pos.Character), vars: vars,
 	}, true
 }
 
 // phpDocument prepares a whole-document request, such as inlay hints.
 func (s *Server) phpDocument(uri string) bladeRequest {
+	f := s.folderFor(uri)
 	source := s.getDocument(uri)
 	if !indexing.IsBlade(uri) {
-		return bladeRequest{uri: uri, source: source}
+		return bladeRequest{folder: f, uri: uri, source: source}
 	}
-	in := s.viewVars(uri)
+	in := f.viewVars(uri)
 	vars := in.Vars
-	doc := s.blade.get(uri, source, in.BladeVars(), s.bladeCustom())
-	return bladeRequest{uri: uri, source: doc.PHP, doc: doc, template: source, vars: vars}
+	doc := s.blade.get(uri, source, in.BladeVars(), f.session.BladeProviders().Custom())
+	return bladeRequest{folder: f, uri: uri, source: doc.PHP, doc: doc, template: source, vars: vars}
 }
 
 // text is the document the request was made on, as the client sent it.

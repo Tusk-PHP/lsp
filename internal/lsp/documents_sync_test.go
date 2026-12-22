@@ -17,7 +17,6 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/document"
 	"github.com/Tusk-PHP/lsp/internal/session"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
-	"github.com/Tusk-PHP/lsp/internal/workspace"
 )
 
 // choppyWriter writes each frame in small pieces, yielding in between, the
@@ -93,8 +92,8 @@ func TestBackgroundIndexingKeepsTheNewestVersion(t *testing.T) {
 			}
 			time.Sleep(time.Millisecond)
 		}
-		if s.index.Lookup("OldName") != nil || s.index.Lookup("NewName") == nil {
-			t.Fatalf("round %d: the older version won: OldName=%v NewName=%v", i, s.index.Lookup("OldName") != nil, s.index.Lookup("NewName") != nil)
+		if s.mainFolder().index().Lookup("OldName") != nil || s.mainFolder().index().Lookup("NewName") == nil {
+			t.Fatalf("round %d: the older version won: OldName=%v NewName=%v", i, s.mainFolder().index().Lookup("OldName") != nil, s.mainFolder().index().Lookup("NewName") != nil)
 		}
 	}
 }
@@ -105,7 +104,7 @@ func TestDiagnosticsArePublishedOnlyForTheCurrentVersion(t *testing.T) {
 	t.Parallel()
 	var out bytes.Buffer
 	s := newServerWithWorkspace(t, &out)
-	s.analysis = session.New(s.workspace, session.Options{})
+	s.mainFolder().analysis = session.New(s.mainFolder().workspace, session.Options{})
 	uri := "file:///a.php"
 	text := "<?php\necho $a;\n"
 	stale := s.openDocument(uri, 1, text)
@@ -185,9 +184,9 @@ func saveMessage(t *testing.T, uri, text string) *jsonRPCMessage {
 
 func newServerWithWorkspace(t testing.TB, out io.Writer) *Server {
 	t.Helper()
-	s := NewServer(strings.NewReader(""), out, log.New(io.Discard, "", 0))
-	s.workspace = workspace.New(workspace.Options{RootPath: t.TempDir(), Framework: "none", Logger: log.New(io.Discard, "", 0)})
-	s.index = s.workspace.Index
+	s := NewServer(strings.NewReader(""), io.Discard, log.New(io.Discard, "", 0))
+	s.folder = s.openFolder(t.TempDir())
+	s.writer = out
 	return s
 }
 
@@ -323,7 +322,7 @@ func TestSavingAPHPDocumentThatIsNotOpenPublishesNoDiagnostics(t *testing.T) {
 		"text":         "<?php\nclass NeverOpenedSave { public function f() { return $undefined; } }\n",
 	})
 	deadline := time.Now().Add(5 * time.Second)
-	for h.server.index.Lookup("NeverOpenedSave") == nil {
+	for h.server.mainFolder().index().Lookup("NeverOpenedSave") == nil {
 		if time.Now().After(deadline) {
 			t.Fatal("the saved text was never indexed")
 		}

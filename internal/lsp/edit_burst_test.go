@@ -25,7 +25,7 @@ func framed(t *testing.T, msgs ...*jsonRPCMessage) string {
 }
 
 func indexedText(s *Server, uri string) string {
-	return s.index.GetFileSource(uri)
+	return s.mainFolder().index().GetFileSource(uri)
 }
 
 // While more messages are waiting, an edit holds back re-indexing its file;

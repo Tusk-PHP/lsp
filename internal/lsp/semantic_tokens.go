@@ -137,7 +137,7 @@ func (s *Server) handleSemanticTokensDelta(msg *jsonRPCMessage) {
 // within (in client columns) when it is not nil.
 func (s *Server) semanticTokensOf(uri string, within *protocol.Range) []uint32 {
 	source := s.getDocument(uri)
-	tree, _ := sourcectx.IndexedTree(s.index, uri, source)
+	tree, _ := sourcectx.IndexedTree(s.folderFor(uri).index(), uri, source)
 	lines := ast.NewLines(source)
 	cols := document.NewColumns(source, s.encoding)
 	span := wholeFile

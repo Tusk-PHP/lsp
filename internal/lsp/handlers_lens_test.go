@@ -143,7 +143,7 @@ func TestCodeLensRefreshesAfterReindexingAndFollowsTheSetting(t *testing.T) {
 func TestCodeLensRefreshIsOnlySentToClientsThatTakeIt(t *testing.T) {
 	t.Parallel()
 	h, _ := startWatchedProject(t, map[string]string{"composer.json": `{}`}, map[string]interface{}{}, nil)
-	h.await("indexing", h.server.settled)
+	h.await("indexing", h.server.mainFolder().settled)
 	h.server.refreshCodeLenses()
 	h.expectOnlyProbe()
 }
@@ -151,7 +151,7 @@ func TestCodeLensRefreshIsOnlySentToClientsThatTakeIt(t *testing.T) {
 func TestCodeLensResolveIsCancelledWhileItWaits(t *testing.T) {
 	t.Parallel()
 	h, _ := startWatchedProject(t, map[string]string{"composer.json": `{}`}, map[string]interface{}{}, nil)
-	h.await("indexing", h.server.settled)
+	h.await("indexing", h.server.mainFolder().settled)
 	h.server.lensSlot <- struct{}{} // another lens is being resolved
 	id := h.send("codeLens/resolve", protocol.CodeLens{Data: protocol.CodeLensData{FQN: `App\Port`}})
 	h.notify("$/cancelRequest", map[string]interface{}{"id": id})
@@ -165,14 +165,15 @@ func TestCodeLensResolveIsCancelledWhileItWaits(t *testing.T) {
 func TestCodeLensResolveWaitsItsTurn(t *testing.T) {
 	t.Parallel()
 	s := NewServer(nil, nil, nil)
+	f := newFolder("")
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, ok := s.lensTurn(cancelled); ok {
+	if _, ok := s.lensTurn(cancelled, f); ok {
 		t.Error("a cancelled lens doesn't wait for indexing")
 	}
 	turn := make(chan func(), 1)
 	go func() {
-		done, _ := s.lensTurn(context.Background())
+		done, _ := s.lensTurn(context.Background(), f)
 		turn <- done
 	}()
 	select {
@@ -180,13 +181,13 @@ func TestCodeLensResolveWaitsItsTurn(t *testing.T) {
 		t.Fatal("a lens is resolved before the workspace is indexed")
 	case <-time.After(20 * time.Millisecond):
 	}
-	close(s.indexed)
+	close(f.indexed)
 	done := <-turn
-	if _, ok := s.lensTurn(cancelled); ok {
+	if _, ok := s.lensTurn(cancelled, f); ok {
 		t.Error("a cancelled lens doesn't wait for the one being resolved")
 	}
 	done()
-	if done, ok := s.lensTurn(context.Background()); !ok {
+	if done, ok := s.lensTurn(context.Background(), f); !ok {
 		t.Error("the turn passes on")
 	} else {
 		done()

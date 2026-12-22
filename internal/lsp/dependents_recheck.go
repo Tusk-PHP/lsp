@@ -23,11 +23,11 @@ type dependentsRecheck struct {
 // indexEditorText indexes the editor's text of uri, and schedules a re-check
 // of the other open documents when the edit changed what uri declares.
 // castDependents are as for workspace.IndexFile.
-func (s *Server) indexEditorText(uri, source string) (castDependents []string) {
-	before := s.workspace.Index.FileSurface(uri)
-	castDependents = s.workspace.IndexFile(uri, source)
-	if s.workspace.Index.FileSurface(uri) != before {
-		s.scheduleDependentsRecheck(uri)
+func (s *Server) indexEditorText(f *folder, uri, source string) (castDependents []string) {
+	before := f.workspace.Index.FileSurface(uri)
+	castDependents = f.workspace.IndexFile(uri, source)
+	if f.workspace.Index.FileSurface(uri) != before {
+		s.scheduleDependentsRecheck(f, uri)
 	}
 	return castDependents
 }
@@ -37,16 +37,16 @@ func (s *Server) indexEditorText(uri, source string) (castDependents []string) {
 // so typing a signature checks them again once, when it pauses. Until the
 // workspace is indexed there is nothing to do: every open document is
 // checked again once it is.
-func (s *Server) scheduleDependentsRecheck(edited string) {
+func (s *Server) scheduleDependentsRecheck(f *folder, edited string) {
 	select {
-	case <-s.indexed:
+	case <-f.indexed:
 	default:
 		return
 	}
-	if !s.config().DiagnosticsEnabled {
+	if !f.config().DiagnosticsEnabled {
 		return
 	}
-	r := &s.dependents
+	r := &f.dependents
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.timer != nil {
@@ -64,21 +64,22 @@ func (s *Server) scheduleDependentsRecheck(edited string) {
 		edited := r.edited
 		r.timer, r.edited = nil, ""
 		r.mu.Unlock()
-		s.goSafe("recheckOpenDocuments", func() { s.recheckOpenDocuments(edited) })
+		s.goSafe("recheckOpenDocuments", func() { s.recheckOpenDocuments(f, edited) })
 	})
 	r.timer = t
 }
 
 // recheckOpenDocuments works out the on-save rules' findings of the saved
 // documents again, then publishes diagnostics again for the open PHP
-// documents other than edited, in the background. edited is left out as its
-// own diagnostics run after its last edit, which came after the last change
-// to any other file's declarations; a document edited earlier is checked
-// again, as a later edit to another file may have changed what it reads.
-func (s *Server) recheckOpenDocuments(edited string) {
-	s.session.RecheckSaved()
+// documents f answers for other than edited, in the background. edited is left
+// out as its own diagnostics run after its last edit, which came after the
+// last change to any other file's declarations; a document edited earlier is
+// checked again, as a later edit to another file may have changed what it
+// reads.
+func (s *Server) recheckOpenDocuments(f *folder, edited string) {
+	f.session.RecheckSaved()
 	for _, doc := range s.docs.All() {
-		if doc.URI != edited && s.isPHPDocument(doc.URI) {
+		if doc.URI != edited && s.folderFor(doc.URI) == f && s.isPHPDocument(doc.URI) {
 			s.publishDiagnosticsInBackground(doc)
 		}
 	}

@@ -40,7 +40,7 @@ func TestLoneCRLineEndings(t *testing.T) {
 			}
 			h.readResponse(h.send("initialize", map[string]interface{}{"rootUri": symbols.PathToURI(root), "capabilities": caps, "processId": nil}))
 			h.notify("initialized", map[string]interface{}{})
-			waitFor(t, "the index to be ready", h.server.index.Ready)
+			waitFor(t, "the index to be ready", h.server.mainFolder().index().Ready)
 			shop := symbols.PathToURI(shopPath)
 			use := symbols.PathToURI(filepath.Join(root, "src", "use.php"))
 			script := symbols.PathToURI(filepath.Join(root, "src", "script.php"))
@@ -140,7 +140,7 @@ func TestClosingADocumentWithLoneCRsOpenedAsOnDiskReadsNothingBack(t *testing.T)
 		"app/Shop.php":     loneCRShop,
 		"app/Checkout.php": "<?php\nnamespace App;\nfunction checkout() { return new Shop(); }\n",
 	}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	other := symbols.PathToURI(filepath.Join(root, "app", "Checkout.php"))
 	openDocument(h, other, "<?php\nnamespace App;\nfunction checkout() { return new Shop(); }\n")
 	diagnosticsPublishedFor(h, other, 3*watchedFilesDelay)

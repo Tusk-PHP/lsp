@@ -43,7 +43,7 @@ func (s *Server) handleCompletion(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, []protocol.CompletionItem{})
 		return
 	}
-	items := req.completions(s.completion.GetCompletions(req.uri, req.source, req.pos))
+	items := req.completions(req.folder.session.Completion().GetCompletions(req.uri, req.source, req.pos))
 	if req.doc != nil {
 		items = withViewVarCompletions(items, req.vars, req.template, req.offset)
 	}
@@ -57,7 +57,7 @@ func (s *Server) handleCompletionResolve(msg *jsonRPCMessage) {
 	if !ok {
 		return
 	}
-	s.sendResponse(msg.ID, s.completion.ResolveCompletionItem(item))
+	s.sendResponse(msg.ID, s.mainFolder().session.Completion().ResolveCompletionItem(item))
 }
 
 func (s *Server) handleHover(msg *jsonRPCMessage) {
@@ -69,7 +69,7 @@ func (s *Server) handleHover(msg *jsonRPCMessage) {
 	p := s.positions()
 	pos := p.posIn(uri, params.Position)
 	if cardhover.IsComposerJSON(uri) {
-		s.sendResponse(msg.ID, p.hoverOut(uri, s.composerHover.Hover(uri, s.getDocument(uri), pos)))
+		s.sendResponse(msg.ID, p.hoverOut(uri, s.folderFor(uri).composerHover.Hover(uri, s.getDocument(uri), pos)))
 		return
 	}
 	if h, ok := s.livewireHover(uri, pos); ok {
@@ -85,9 +85,9 @@ func (s *Server) handleHover(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, nil)
 		return
 	}
-	h := req.hover(s.hover.GetHover(req.uri, req.source, req.pos))
+	h := req.hover(req.folder.session.Hover().GetHover(req.uri, req.source, req.pos))
 	if req.doc != nil {
-		h = s.viewVarHover(h, req.vars, req.template, req.offset)
+		h = req.folder.viewVarHover(h, req.vars, req.template, req.offset)
 	}
 	s.sendResponse(msg.ID, p.hoverOut(uri, h))
 }
@@ -108,7 +108,7 @@ func (s *Server) handleSignatureHelp(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, nil)
 		return
 	}
-	s.sendResponse(msg.ID, s.analyzer.GetSignatureHelp(req.uri, req.source, req.pos))
+	s.sendResponse(msg.ID, req.folder.session.Analyzer().GetSignatureHelp(req.uri, req.source, req.pos))
 }
 
 func (s *Server) handlePrepareRename(msg *jsonRPCMessage) {
@@ -123,7 +123,7 @@ func (s *Server) handlePrepareRename(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, nil)
 		return
 	}
-	result := s.analyzer.PrepareRename(req.uri, req.source, req.pos)
+	result := req.folder.session.Analyzer().PrepareRename(req.uri, req.source, req.pos)
 	if result != nil && req.doc != nil {
 		rng, ok := req.toView(result.Range)
 		if !ok {
@@ -147,7 +147,7 @@ func (s *Server) handleRename(msg *jsonRPCMessage) {
 		return
 	}
 	s.answerInBackground(msg, req, func(ctx context.Context) any {
-		edit, err := s.analyzer.Rename(ctx, req.uri, req.source, req.pos, params.NewName, s.openDocumentReader())
+		edit, err := req.folder.session.Analyzer().Rename(ctx, req.uri, req.source, req.pos, params.NewName, s.openDocumentReader())
 		if err != nil {
 			return &rpcError{Code: codeRequestFailed, Message: err.Error()}
 		}
@@ -166,10 +166,10 @@ func (s *Server) handleCodeAction(msg *jsonRPCMessage) {
 	params.Range = p.rangeIn(uri, params.Range)
 	params.Context.Diagnostics = p.diagnosticsIn(uri, params.Context.Diagnostics)
 	if indexing.IsBlade(uri) {
-		s.sendResponse(msg.ID, p.codeActionsOut(uri, analyzer.BladeIgnoreDiagnosticActions(uri, source, params, s.bladeCustom())))
+		s.sendResponse(msg.ID, p.codeActionsOut(uri, analyzer.BladeIgnoreDiagnosticActions(uri, source, params, s.folderFor(uri).session.BladeProviders().Custom())))
 		return
 	}
-	s.sendResponse(msg.ID, p.codeActionsOut(uri, s.analyzer.GetCodeActions(uri, source, params)))
+	s.sendResponse(msg.ID, p.codeActionsOut(uri, s.folderFor(uri).session.Analyzer().GetCodeActions(uri, source, params)))
 }
 
 func (s *Server) handleInlayHint(msg *jsonRPCMessage) {
@@ -179,7 +179,7 @@ func (s *Server) handleInlayHint(msg *jsonRPCMessage) {
 	}
 	uri := params.TextDocument.URI
 	req := s.phpDocument(uri)
-	hints := s.positionsOf(uri, s.getDocument(uri)).inlayHintsOut(uri, req.inlayHints(s.inlayHint.GetInlayHints(req.uri, req.source, &s.config().InlayHints)))
+	hints := s.positionsOf(uri, s.getDocument(uri)).inlayHintsOut(uri, req.inlayHints(req.folder.session.InlayHints().GetInlayHints(req.uri, req.source, &req.folder.config().InlayHints)))
 	// Filter to the requested line range.
 	filtered := hints[:0]
 	for _, h := range hints {

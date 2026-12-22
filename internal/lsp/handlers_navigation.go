@@ -17,7 +17,7 @@ func (s *Server) handleDefinition(msg *jsonRPCMessage) {
 	pos := p.posIn(uri, params.Position)
 
 	if cardhover.IsComposerJSON(uri) {
-		result := s.composerHover.Definition(uri, s.getDocument(uri), pos)
+		result := s.folderFor(uri).composerHover.Definition(uri, s.getDocument(uri), pos)
 		if result.ExternalURL != "" && s.clientSupportsShowDocument {
 			s.sendServerRequest("window/showDocument", protocol.ShowDocumentParams{
 				URI:       result.ExternalURL,
@@ -48,9 +48,9 @@ func (s *Server) handleDefinition(msg *jsonRPCMessage) {
 			return
 		}
 	}
-	cfg := s.config()
+	cfg := req.folder.config()
 	openManual := cfg.PHPManualOpenOnDefinition && s.clientSupportsShowDocument
-	result := s.analyzer.FindDefinitionWithManual(req.uri, req.source, req.pos, openManual, cfg.PHPManualLocale)
+	result := req.folder.session.Analyzer().FindDefinitionWithManual(req.uri, req.source, req.pos, openManual, cfg.PHPManualLocale)
 
 	if result.ExternalManualURL != "" {
 		s.sendServerRequest("window/showDocument", protocol.ShowDocumentParams{
@@ -86,7 +86,7 @@ func (s *Server) handleDeclaration(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, nil)
 		return
 	}
-	s.sendResponse(msg.ID, p.locationOut(req.location(s.analyzer.FindDeclaration(req.uri, req.source, req.pos))))
+	s.sendResponse(msg.ID, p.locationOut(req.location(req.folder.session.Analyzer().FindDeclaration(req.uri, req.source, req.pos))))
 }
 
 func (s *Server) handleTypeDefinition(msg *jsonRPCMessage) {
@@ -100,7 +100,7 @@ func (s *Server) handleTypeDefinition(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, []protocol.Location{})
 		return
 	}
-	s.sendResponse(msg.ID, p.locationsOut(req.locations(s.analyzer.FindTypeDefinition(req.uri, req.source, req.pos))))
+	s.sendResponse(msg.ID, p.locationsOut(req.locations(req.folder.session.Analyzer().FindTypeDefinition(req.uri, req.source, req.pos))))
 }
 
 func (s *Server) handleImplementation(msg *jsonRPCMessage) {
@@ -114,7 +114,7 @@ func (s *Server) handleImplementation(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, []protocol.Location{})
 		return
 	}
-	s.sendResponse(msg.ID, p.locationsOut(req.locations(s.analyzer.FindImplementation(req.uri, req.source, req.pos))))
+	s.sendResponse(msg.ID, p.locationsOut(req.locations(req.folder.session.Analyzer().FindImplementation(req.uri, req.source, req.pos))))
 }
 
 func (s *Server) handleReferences(msg *jsonRPCMessage) {
@@ -129,7 +129,7 @@ func (s *Server) handleReferences(msg *jsonRPCMessage) {
 		return
 	}
 	s.answerInBackground(msg, req, func(ctx context.Context) any {
-		refs := s.analyzer.References(ctx, req.uri, req.source, req.pos, s.openDocumentReader())
+		refs := req.folder.session.Analyzer().References(ctx, req.uri, req.source, req.pos, s.openDocumentReader())
 		p.known = refs.Sources
 		locs := refs.Locations
 		if params.Context != nil && !params.Context.IncludeDeclaration {
@@ -174,7 +174,7 @@ func (s *Server) handleDocumentSymbol(msg *jsonRPCMessage) {
 	}
 	uri := params.TextDocument.URI
 	source := s.getDocument(uri)
-	s.sendResponse(msg.ID, s.positionsOf(uri, source).documentSymbolsOut(uri, s.analyzer.GetDocumentSymbols(uri, source)))
+	s.sendResponse(msg.ID, s.positionsOf(uri, source).documentSymbolsOut(uri, s.folderFor(uri).session.Analyzer().GetDocumentSymbols(uri, source)))
 }
 
 func (s *Server) handleFoldingRange(msg *jsonRPCMessage) {
@@ -183,7 +183,7 @@ func (s *Server) handleFoldingRange(msg *jsonRPCMessage) {
 		return
 	}
 	source := s.getDocument(params.TextDocument.URI)
-	s.sendResponse(msg.ID, s.analyzer.GetFoldingRanges(params.TextDocument.URI, source))
+	s.sendResponse(msg.ID, s.folderFor(params.TextDocument.URI).session.Analyzer().GetFoldingRanges(params.TextDocument.URI, source))
 }
 
 func (s *Server) handleDocumentHighlight(msg *jsonRPCMessage) {
@@ -198,7 +198,7 @@ func (s *Server) handleDocumentHighlight(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, []protocol.DocumentHighlight{})
 		return
 	}
-	s.sendResponse(msg.ID, p.highlightsOut(uri, req.highlights(s.analyzer.GetDocumentHighlights(req.uri, req.source, req.pos))))
+	s.sendResponse(msg.ID, p.highlightsOut(uri, req.highlights(req.folder.session.Analyzer().GetDocumentHighlights(req.uri, req.source, req.pos))))
 }
 
 func (s *Server) handleWorkspaceSymbol(msg *jsonRPCMessage) {
@@ -207,7 +207,7 @@ func (s *Server) handleWorkspaceSymbol(msg *jsonRPCMessage) {
 		return
 	}
 	progress := s.beginRequestProgress(msg)
-	symbols := s.positions().symbolInformationOut(s.analyzer.GetWorkspaceSymbols(params.Query))
+	symbols := s.positions().symbolInformationOut(s.mainFolder().session.Analyzer().GetWorkspaceSymbols(params.Query))
 	progress.end("")
 	s.sendResponse(msg.ID, symbols)
 }
@@ -224,5 +224,5 @@ func (s *Server) handleLinkedEditingRange(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, nil)
 		return
 	}
-	s.sendResponse(msg.ID, p.linkedEditingOut(uri, req.linkedEditing(s.analyzer.LinkedEditingRanges(req.uri, req.source, req.pos))))
+	s.sendResponse(msg.ID, p.linkedEditingOut(uri, req.linkedEditing(req.folder.session.Analyzer().LinkedEditingRanges(req.uri, req.source, req.pos))))
 }

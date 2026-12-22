@@ -52,7 +52,7 @@ func TestReadyDoesNotWaitForTheDatabase(t *testing.T) {
 	h.notify("initialized", map[string]interface{}{})
 
 	deadline := time.Now().Add(20 * time.Second)
-	for !h.server.index.Ready() {
+	for !h.server.mainFolder().index().Ready() {
 		if time.Now().After(deadline) {
 			t.Fatal("the index waited for a database that never answers before becoming ready")
 		}

@@ -84,7 +84,7 @@ func TestEmptyClientSettingsKeepTheInitializationOptions(t *testing.T) {
 
 	h.notify("workspace/didChangeConfiguration", map[string]interface{}{"settings": map[string]interface{}{}})
 	settleRefreshes(t, h, root, "AfterEmptySettings")
-	if cfg := h.server.config(); cfg.DiagnosticsEnabled || !slices.Contains(cfg.ExcludePaths, "legacy") {
+	if cfg := h.server.mainFolder().config(); cfg.DiagnosticsEnabled || !slices.Contains(cfg.ExcludePaths, "legacy") {
 		t.Errorf("settings without Tusk PHP keys change nothing: diagnostics %v, excludePaths %v", cfg.DiagnosticsEnabled, cfg.ExcludePaths)
 	}
 	if names := symbolNames(t, h, "OldOrder"); len(names) != 0 {
@@ -93,7 +93,7 @@ func TestEmptyClientSettingsKeepTheInitializationOptions(t *testing.T) {
 
 	h.notify("workspace/didChangeConfiguration", map[string]interface{}{"settings": map[string]interface{}{"phpstanEnabled": false}})
 	settleRefreshes(t, h, root, "AfterPHPStanSetting")
-	if cfg := h.server.config(); cfg.DiagnosticsEnabled || !slices.Contains(cfg.ExcludePaths, "legacy") {
+	if cfg := h.server.mainFolder().config(); cfg.DiagnosticsEnabled || !slices.Contains(cfg.ExcludePaths, "legacy") {
 		t.Errorf("settings apply over the initialization options: diagnostics %v, excludePaths %v", cfg.DiagnosticsEnabled, cfg.ExcludePaths)
 	}
 }
@@ -115,7 +115,7 @@ func TestAConfigFileWithASyntaxErrorKeepsItsExclusions(t *testing.T) {
 	if names := symbolNames(t, h, "OldOrder"); len(names) != 0 {
 		t.Errorf("a half-edited config file keeps the last good exclusions: %v", names)
 	}
-	if h.server.config().IsRuleEnabled("unknown-class") {
+	if h.server.mainFolder().config().IsRuleEnabled("unknown-class") {
 		t.Error("a half-edited config file keeps the last good rules")
 	}
 }
@@ -123,11 +123,11 @@ func TestAConfigFileWithASyntaxErrorKeepsItsExclusions(t *testing.T) {
 func TestSettingsWithoutTuskPHPKeysQueueNoRefresh(t *testing.T) {
 	t.Parallel()
 	h, _ := startWatchedProject(t, map[string]string{"composer.json": `{"require": {"php": "^8.1"}}`}, map[string]interface{}{}, nil)
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	for _, settings := range []interface{}{map[string]interface{}{}, map[string]interface{}{"editor.tabSize": 4}, nil} {
 		h.notify("workspace/didChangeConfiguration", map[string]interface{}{"settings": settings})
 		symbolNames(t, h, "Anything")
-		w := &h.server.watch
+		w := &h.server.mainFolder().watch
 		w.mu.Lock()
 		queued := w.config
 		w.mu.Unlock()

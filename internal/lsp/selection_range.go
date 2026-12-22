@@ -29,7 +29,7 @@ func (s *Server) handleSelectionRange(msg *jsonRPCMessage) {
 	for i, pos := range params.Positions {
 		positions[i] = p.posIn(uri, pos)
 	}
-	tree, _ := sourcectx.IndexedTree(s.index, uri, source)
+	tree, _ := sourcectx.IndexedTree(s.folderFor(uri).index(), uri, source)
 	chains := buildSelectionChains(source, tree, positions)
 	for i, chain := range chains {
 		chains[i] = p.selectionRangeOut(uri, chain)

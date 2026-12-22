@@ -12,18 +12,15 @@ import (
 // handleCoverageReport answers tusk/coverageReport with the loaded report's files
 // and their totals. It reads from disk, so it doesn't hold up other requests.
 func (s *Server) handleCoverageReport(msg *jsonRPCMessage) {
-	if s.coverage == nil {
-		s.sendResponse(msg.ID, nil)
-		return
-	}
+	store := s.mainFolder().coverage
 	s.goSafe("tusk/coverageReport", func() {
-		s.coverage.Refresh()
-		s.sendResponse(msg.ID, s.coverageReport())
+		store.Refresh()
+		s.sendResponse(msg.ID, coverageReport(store))
 	})
 }
 
-func (s *Server) coverageReport() *protocol.CoverageReport {
-	reportPath, generated, ok := s.coverage.ReportInfo()
+func coverageReport(store *coverage.Store) *protocol.CoverageReport {
+	reportPath, generated, ok := store.ReportInfo()
 	if !ok {
 		return nil
 	}
@@ -32,12 +29,12 @@ func (s *Server) coverageReport() *protocol.CoverageReport {
 		Generated: generated.UTC().Format(time.RFC3339),
 		Files:     []protocol.CoverageFileSummary{},
 	}
-	for _, f := range s.coverage.Files() {
-		local := s.coverage.LocalPath(f)
+	for _, f := range store.Files() {
+		local := store.LocalPath(f)
 		if local == "" {
 			continue
 		}
-		file, stale := s.coverage.File(local)
+		file, stale := store.File(local)
 		if file == nil {
 			continue
 		}
@@ -69,17 +66,14 @@ func (s *Server) handleFileCoverage(msg *jsonRPCMessage) {
 	if !ok {
 		return
 	}
-	if s.coverage == nil {
-		s.sendResponse(msg.ID, nil)
-		return
-	}
-	s.coverage.RefreshAsync()
+	store := s.folderFor(params.TextDocument.URI).coverage
+	store.RefreshAsync()
 	path, err := symbols.URIToPath(params.TextDocument.URI)
 	if err != nil {
 		s.sendResponse(msg.ID, nil)
 		return
 	}
-	file, stale := s.coverage.File(path)
+	file, stale := store.File(path)
 	if file == nil {
 		s.sendResponse(msg.ID, nil)
 		return

@@ -32,7 +32,7 @@ func (s *Server) positionText(uri string) (string, bool) {
 	if source, open := s.docs.Text(uri); open {
 		return source, true
 	}
-	if source := s.index.GetFileSource(uri); source != "" {
+	if source := s.folderFor(uri).index().GetFileSource(uri); source != "" {
 		return source, true
 	}
 	content, err := symbols.ReadURIText(uri)

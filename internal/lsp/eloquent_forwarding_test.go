@@ -53,7 +53,7 @@ func TestEloquentStaticCallsRightAfterStartup(t *testing.T) {
 	// the server reports itself ready, then ask straight away. The model
 	// analysis that injects relation properties starts only then, in the
 	// background, so it hasn't run yet.
-	h.await("indexing", h.server.indexed)
+	h.await("indexing", h.server.mainFolder().indexed)
 
 	// The same positions as the benchmark's Eloquent cases.
 	if got := responseText(h.readResponse(h.send("textDocument/completion", at("Category::first();", 10)))); !strings.Contains(got, `"label":"where"`) || !strings.Contains(got, `"label":"orderBy"`) {
@@ -88,7 +88,7 @@ func TestEloquentLocalScopesThroughTheServer(t *testing.T) {
 	h := newHarness(t)
 	defer h.close()
 	h.initialize(root)
-	h.await("indexing", h.server.indexed)
+	h.await("indexing", h.server.mainFolder().indexed)
 
 	modelURI := symbols.PathToURI(filepath.Join(root, "app/Models/ScopedPost.php"))
 	model := `<?php

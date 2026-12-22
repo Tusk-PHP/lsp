@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/Tusk-PHP/lsp/internal/checks"
 	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/introspect"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
@@ -22,7 +21,7 @@ func (s *Server) handleExecuteCommand(msg *jsonRPCMessage) {
 		if !ok {
 			return
 		}
-		s.sendResponse(msg.ID, s.analyzer.GetFileNamespace(uri, s.getDocument(uri)))
+		s.sendResponse(msg.ID, s.folderFor(uri).session.Analyzer().GetFileNamespace(uri, s.getDocument(uri)))
 	case protocol.CommandNamespaceForPath:
 		uri, ok := s.commandURI(msg, params, 0)
 		if !ok {
@@ -33,7 +32,7 @@ func (s *Server) handleExecuteCommand(msg *jsonRPCMessage) {
 			s.sendError(msg.ID, codeInvalidParams, err.Error())
 			return
 		}
-		autoload := composer.GetAutoloadPaths(s.rootPath)
+		autoload := composer.GetAutoloadPaths(s.folderFor(uri).root)
 		s.sendResponse(msg.ID, composer.PathToNamespace(path, autoload))
 	case protocol.CommandMoveToNamespace:
 		uri, ok := s.commandURI(msg, params, 0)
@@ -44,8 +43,9 @@ func (s *Server) handleExecuteCommand(msg *jsonRPCMessage) {
 		if !ok {
 			return
 		}
-		autoload := composer.GetAutoloadPaths(s.rootPath)
-		s.sendResponse(msg.ID, s.positions().workspaceEditOut(s.analyzer.MoveToNamespace(uri, s.getDocument(uri), targetNS, autoload, s.getDocumentReader())))
+		f := s.folderFor(uri)
+		autoload := composer.GetAutoloadPaths(f.root)
+		s.sendResponse(msg.ID, s.positions().workspaceEditOut(f.session.Analyzer().MoveToNamespace(uri, s.getDocument(uri), targetNS, autoload, s.getDocumentReader())))
 	case protocol.CommandCreateObject:
 		dirURI, ok := s.commandURI(msg, params, 0)
 		if !ok {
@@ -59,7 +59,7 @@ func (s *Server) handleExecuteCommand(msg *jsonRPCMessage) {
 		if !ok {
 			return
 		}
-		autoload := composer.GetAutoloadPaths(s.rootPath)
+		autoload := composer.GetAutoloadPaths(s.folderFor(dirURI).root)
 		edit := buildCreateObjectEdit(dirURI, kind, name, autoload)
 		if edit != nil {
 			s.ownSkeletons.Store(edit.DocumentChanges[0].CreateFile.URI, struct{}{})
@@ -75,7 +75,7 @@ func (s *Server) handleExecuteCommand(msg *jsonRPCMessage) {
 			return
 		}
 		source := s.getDocument(uri)
-		s.sendResponse(msg.ID, s.analyzer.CopyReference(uri, source, s.positionsOf(uri, source).posIn(uri, position)))
+		s.sendResponse(msg.ID, s.folderFor(uri).session.Analyzer().CopyReference(uri, source, s.positionsOf(uri, source).posIn(uri, position)))
 	case protocol.CommandDebugDocument:
 		uri, ok := s.commandURI(msg, params, 0)
 		if !ok {
@@ -115,6 +115,7 @@ func (s *Server) commandURI(msg *jsonRPCMessage, params protocol.ExecuteCommandP
 }
 
 func (s *Server) debugDocument(uri string) string {
+	f := s.folderFor(uri)
 	source := s.getDocument(uri)
 	_, inBuffer := s.docs.Text(uri)
 	bufferState := "disk"
@@ -122,29 +123,19 @@ func (s *Server) debugDocument(uri string) string {
 		bufferState = "live-buffer"
 	}
 
-	var findings []checks.Finding
-	if s.analysis != nil {
-		findings = s.analysis.NativeFindings(uri, source)
-	}
-
-	v := introspect.ParseVerbosity(s.config().Introspection.Verbosity)
-
-	var profile string
-	if s.workspace != nil {
-		bp := s.workspace.Profile()
-		profile = introspect.FormatProfile(bp.PHPVersion, bp.Extensions)
-	}
+	v := introspect.ParseVerbosity(f.config().Introspection.Verbosity)
+	profile := f.workspace.Profile()
 
 	in := introspect.Input{
 		URI:           uri,
 		Source:        source,
-		Index:         s.index,
-		Container:     s.container,
-		Framework:     s.framework,
+		Index:         f.index(),
+		Container:     f.workspace.Container,
+		Framework:     f.workspace.Framework,
 		ServerVersion: ServerVersion,
-		Profile:       profile,
+		Profile:       introspect.FormatProfile(profile.PHPVersion, profile.Extensions),
 		BufferState:   bufferState,
-		Diagnostics:   findings,
+		Diagnostics:   f.analysis.NativeFindings(uri, source),
 		Verbosity:     v,
 	}
 	return introspect.Render(introspect.Document(in), v)

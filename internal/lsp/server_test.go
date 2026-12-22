@@ -171,7 +171,7 @@ func (h *lspHarness) initialize(root string) {
 	h.notify("initialized", map[string]interface{}{})
 }
 
-// await waits until the server closes ready, such as server.indexed.
+// await waits until the server closes ready, such as server.mainFolder().indexed.
 func (h *lspHarness) await(what string, ready <-chan struct{}) {
 	h.t.Helper()
 	select {

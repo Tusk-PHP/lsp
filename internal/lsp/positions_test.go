@@ -72,7 +72,7 @@ func newPositionsCase(t *testing.T, offered []string) *positionsCase {
 	init := h.readResponse(h.send("initialize", map[string]interface{}{"rootUri": symbols.PathToURI(root), "capabilities": caps, "processId": nil}))
 	enc, _ := init["result"].(map[string]interface{})["capabilities"].(map[string]interface{})["positionEncoding"].(string)
 	h.notify("initialized", map[string]interface{}{})
-	waitFor(t, "the index to be ready", h.server.index.Ready)
+	waitFor(t, "the index to be ready", h.server.mainFolder().index().Ready)
 	c := &positionsCase{t: t, h: h, enc: enc, shop: symbols.PathToURI(shopPath), view: symbols.PathToURI(viewPath), use: symbols.PathToURI(filepath.Join(root, "src", "use.php")), useSrc: positionsUse}
 	h.notify("textDocument/didOpen", map[string]interface{}{
 		"textDocument": map[string]interface{}{"uri": c.use, "languageId": "php", "version": 1, "text": positionsUse},
@@ -338,7 +338,8 @@ func TestDefinitionInComposerJSONReadsTheClientColumn(t *testing.T) {
 func TestPositionsOfAFileWithoutTextAreSentAsBytes(t *testing.T) {
 	t.Parallel()
 	var logged strings.Builder
-	s := NewServer(strings.NewReader(""), io.Discard, log.New(&logged, "", 0))
+	s := newServerWithWorkspace(t, io.Discard)
+	s.logger = log.New(&logged, "", 0)
 	uri := symbols.PathToURI(filepath.Join(t.TempDir(), "missing.php"))
 
 	pos := protocol.Position{Line: 2, Character: 7}

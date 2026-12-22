@@ -11,20 +11,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/Tusk-PHP/lsp/internal/analyzer"
-	"github.com/Tusk-PHP/lsp/internal/completion"
-	"github.com/Tusk-PHP/lsp/internal/composer/cardhover"
 	"github.com/Tusk-PHP/lsp/internal/config"
-	"github.com/Tusk-PHP/lsp/internal/container"
-	"github.com/Tusk-PHP/lsp/internal/coverage"
 	"github.com/Tusk-PHP/lsp/internal/document"
-	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
-	"github.com/Tusk-PHP/lsp/internal/hover"
-	"github.com/Tusk-PHP/lsp/internal/inlayhint"
-	"github.com/Tusk-PHP/lsp/internal/models"
-	"github.com/Tusk-PHP/lsp/internal/session"
-	"github.com/Tusk-PHP/lsp/internal/symbols"
-	"github.com/Tusk-PHP/lsp/internal/workspace"
+	"github.com/Tusk-PHP/lsp/internal/protocol"
 )
 
 const ServerName = "tusk-php"
@@ -40,25 +29,9 @@ var ServerVersion = "0.5.0"
 const largeDocThreshold = 5000
 
 type Server struct {
-	cfg           atomic.Pointer[config.Config]
-	workspace     *workspace.Bootstrapped
-	index         *symbols.Index
-	container     *container.ContainerAnalyzer
-	completion    *completion.Provider
-	hover         *hover.Provider
-	coverage      *coverage.Store
-	composerHover *cardhover.Provider
-	inlayHint     *inlayhint.Provider
-	// session is the project's analysis: diagnostics and Blade; set by
-	// initialize.
-	session *session.Session
-	// analysis is where diagnostics come from: the session, or a stand-in in
-	// tests.
-	analysis    fileAnalysis
-	analyzer    *analyzer.Analyzer
-	routeIndex  *frameworklaravel.RouteIndex
-	schemaCache *models.SchemaCache
-	docs        *document.Store
+	// folder is the project the server answers for; nil until initialize.
+	folder *folder
+	docs   *document.Store
 	// blade keeps the compiled PHP of open Blade views (see blade.go).
 	blade bladeViews
 	// writeMu keeps frames whole on the output stream (see writeMessage).
@@ -80,41 +53,35 @@ type Server struct {
 	// diagDebounce delays diagnostics after edits (see scheduleDiagnostics).
 	diagDebounce diagDebouncer
 	encoding     document.Encoding
-	rootPath     string
-	framework    string
 	reader       *bufio.Reader
 	writer       io.Writer
 	logger       *log.Logger
 	shutdown     bool
 	strict       bool      // when true, recovered panics are re-raised after logging
 	exitFunc     func(int) // called by the "exit" notification handler; defaults to os.Exit
-	// dependents re-checks the other open documents after an edit changes
-	// what a file declares (see scheduleDependentsRecheck).
-	dependents dependentsRecheck
 	// vendorCacheDir is where the workspace keeps the index of its Composer
 	// dependencies between runs; see SetVendorCacheDir.
 	vendorCacheDir string
 
 	clientSupportsShowDocument bool
 	clientWatchesFiles         bool
-	clientAppliesEdits         bool // the client takes workspace/applyEdit
-	clientRefreshesTokens      bool // the client takes workspace/semanticTokens/refresh
+	// clientResolvesDocumentation and clientResolvesDetail are whether the
+	// client asks for these of a completion item later, so lists go without.
+	clientResolvesDocumentation, clientResolvesDetail bool
+
+	clientCommands        []protocol.CommandName // the commands the client runs itself
+	clientAppliesEdits    bool                   // the client takes workspace/applyEdit
+	clientRefreshesTokens bool                   // the client takes workspace/semanticTokens/refresh
+	clientRefreshesLenses bool                   // the client takes workspace/codeLens/refresh
 	// ownSkeletons are the URIs of the files createObject told the client to
 	// create, until it reports them created: they get their text with it.
-	ownSkeletons          sync.Map
-	clientRefreshesLenses bool // the client takes workspace/codeLens/refresh
+	ownSkeletons sync.Map
 	// lensSlot is held while a code lens is resolved (see lensTurn).
 	lensSlot chan struct{}
 	// semanticResults keeps each open document's last semantic tokens, for delta requests.
 	semanticResults       semanticResults
 	initOptions           *config.ClientOptions
 	clientSettings        atomic.Pointer[config.ClientOptions]
-	fileConfig            atomic.Pointer[config.Config]
-	configProblems        reportedProblems
-	indexed               chan struct{}
-	settled               chan struct{} // closed once the documents open at the end of indexing are published again
-	modelsAnalyzed        chan struct{}
-	watch                 watchedFiles
 	coverageNotifications bool
 
 	// clientSupportsWorkDoneProgress is whether the client takes
@@ -142,13 +109,7 @@ type Server struct {
 }
 
 func NewServer(reader io.Reader, writer io.Writer, logger *log.Logger) *Server {
-	s := &Server{index: symbols.NewIndex(), schemaCache: models.NewSchemaCache(), docs: document.NewStore(), indexed: make(chan struct{}), settled: make(chan struct{}), modelsAnalyzed: make(chan struct{}), diagSlots: make(chan struct{}, runtime.GOMAXPROCS(0)), lensSlot: make(chan struct{}, 1), reader: bufio.NewReaderSize(reader, readBufferSize), writer: writer, logger: logger, exitFunc: os.Exit}
-	s.cfg.Store(config.DefaultConfig())
-	return s
-}
-
-func (s *Server) config() *config.Config {
-	return s.cfg.Load()
+	return &Server{docs: document.NewStore(), diagSlots: make(chan struct{}, runtime.GOMAXPROCS(0)), lensSlot: make(chan struct{}, 1), reader: bufio.NewReaderSize(reader, readBufferSize), writer: writer, logger: logger, exitFunc: os.Exit}
 }
 
 // SetVendorCacheDir sets where the index of the workspace's Composer

@@ -3,6 +3,7 @@ package lsp
 import (
 	"context"
 
+	"github.com/Tusk-PHP/lsp/internal/analyzer"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 )
 
@@ -17,15 +18,15 @@ func (s *Server) handlePrepareTypeHierarchy(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, nil)
 		return
 	}
-	s.sendResponse(msg.ID, p.typeHierarchyOut(s.analyzer.PrepareTypeHierarchy(req.uri, req.source, req.pos)))
+	s.sendResponse(msg.ID, p.typeHierarchyOut(req.folder.session.Analyzer().PrepareTypeHierarchy(req.uri, req.source, req.pos)))
 }
 
-func (s *Server) handleTypeHierarchyRelations(msg *jsonRPCMessage, related func(protocol.TypeHierarchyItem) []protocol.TypeHierarchyItem) {
+func (s *Server) handleTypeHierarchyRelations(msg *jsonRPCMessage, related func(*analyzer.Analyzer, protocol.TypeHierarchyItem) []protocol.TypeHierarchyItem) {
 	params, ok := s.decodeParams[protocol.TypeHierarchyItemParams](msg)
 	if !ok {
 		return
 	}
-	s.sendResponse(msg.ID, s.positions().typeHierarchyOut(related(params.Item)))
+	s.sendResponse(msg.ID, s.positions().typeHierarchyOut(related(s.folderFor(params.Item.URI).session.Analyzer(), params.Item)))
 }
 
 func (s *Server) handlePrepareCallHierarchy(msg *jsonRPCMessage) {
@@ -39,7 +40,7 @@ func (s *Server) handlePrepareCallHierarchy(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, nil)
 		return
 	}
-	s.sendResponse(msg.ID, p.typeHierarchyOut(s.analyzer.PrepareCallHierarchy(req.uri, req.source, req.pos)))
+	s.sendResponse(msg.ID, p.typeHierarchyOut(req.folder.session.Analyzer().PrepareCallHierarchy(req.uri, req.source, req.pos)))
 }
 
 // handleIncomingCalls searches the workspace as find references does, so it
@@ -50,7 +51,7 @@ func (s *Server) handleIncomingCalls(msg *jsonRPCMessage) {
 		return
 	}
 	s.answerCancellable(msg, func(ctx context.Context) (any, *rpcError) {
-		calls, sources := s.analyzer.IncomingCalls(ctx, params.Item, s.openDocumentReader())
+		calls, sources := s.folderFor(params.Item.URI).session.Analyzer().IncomingCalls(ctx, params.Item, s.openDocumentReader())
 		p := s.positions()
 		p.known = sources
 		out := make([]protocol.CallHierarchyIncomingCall, len(calls))
@@ -67,7 +68,7 @@ func (s *Server) handleOutgoingCalls(msg *jsonRPCMessage) {
 		return
 	}
 	s.answerCancellable(msg, func(context.Context) (any, *rpcError) {
-		calls := s.analyzer.OutgoingCalls(params.Item, s.openDocumentReader())
+		calls := s.folderFor(params.Item.URI).session.Analyzer().OutgoingCalls(params.Item, s.openDocumentReader())
 		p := s.positions()
 		out := make([]protocol.CallHierarchyOutgoingCall, len(calls))
 		for i, call := range calls {

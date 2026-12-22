@@ -92,14 +92,14 @@ func TestIndexingReportsProgressToClientsThatTakeIt(t *testing.T) {
 	if last.token != token || last.message != "Indexed 4 files" {
 		t.Errorf("progress ends with the files indexed, project and vendor: %+v", last)
 	}
-	h.await("indexing", h.server.indexed)
+	h.await("indexing", h.server.mainFolder().indexed)
 }
 
 func TestIndexingReportsNoProgressToOtherClients(t *testing.T) {
 	t.Parallel()
 	h, _ := startProgressProject(t, watchingClient())
-	h.await("indexing", h.server.indexed)
-	h.await("settling", h.server.settled)
+	h.await("indexing", h.server.mainFolder().indexed)
+	h.await("settling", h.server.mainFolder().settled)
 	quiet := time.After(300 * time.Millisecond)
 	for {
 		select {
@@ -121,7 +121,7 @@ func TestComposerReindexReportsProgress(t *testing.T) {
 	t.Parallel()
 	h, root := startProgressProject(t, progressClient())
 	awaitProgressEnd(t, h, nil)
-	h.await("indexing", h.server.indexed)
+	h.await("indexing", h.server.mainFolder().indexed)
 
 	writeProjectFiles(t, root, map[string]string{
 		"vendor/acme/lib/src/Gadget.php": "<?php\nnamespace Acme;\nclass Gadget extends Widget {}\n",
@@ -139,7 +139,7 @@ func TestComposerReindexReportsProgress(t *testing.T) {
 func TestRequestsReportProgressOnTheirWorkDoneToken(t *testing.T) {
 	t.Parallel()
 	h, root := startProgressProject(t, watchingClient())
-	h.await("indexing", h.server.indexed)
+	h.await("indexing", h.server.mainFolder().indexed)
 	widget := symbols.PathToURI(filepath.Join(root, "vendor/acme/lib/src/Widget.php"))
 	openDocument(h, widget, "<?php\nnamespace Acme;\nclass Widget {}\n")
 

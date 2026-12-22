@@ -144,7 +144,7 @@ func TestFormattingIsRegisteredOnceComposerInstallsPint(t *testing.T) {
 		t.Errorf("a client that registers formatting dynamically doesn't get it from initialize, got %v", caps["documentFormattingProvider"])
 	}
 	h.notify("initialized", map[string]interface{}{})
-	<-h.server.indexed
+	<-h.server.mainFolder().indexed
 	if got := h.formattingRegistrations(300 * time.Millisecond); len(got) != 0 {
 		t.Errorf("without Pint formatting isn't registered, got %v", got)
 	}

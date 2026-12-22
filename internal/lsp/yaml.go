@@ -52,7 +52,7 @@ func (s *Server) handleYAMLRequest(msg *jsonRPCMessage) {
 		}
 		uri := params.TextDocument.URI
 		p := s.positions()
-		items := s.completion.GetYAMLCompletions(uri, s.getDocument(uri), p.posIn(uri, params.Position))
+		items := s.folderFor(uri).session.Completion().GetYAMLCompletions(uri, s.getDocument(uri), p.posIn(uri, params.Position))
 		if items == nil {
 			items = []protocol.CompletionItem{}
 		}
@@ -64,7 +64,7 @@ func (s *Server) handleYAMLRequest(msg *jsonRPCMessage) {
 		}
 		uri := params.TextDocument.URI
 		p := s.positions()
-		s.sendResponse(msg.ID, p.locationOut(s.analyzer.FindYAMLDefinition(uri, s.getDocument(uri), p.posIn(uri, params.Position))))
+		s.sendResponse(msg.ID, p.locationOut(s.folderFor(uri).session.Analyzer().FindYAMLDefinition(uri, s.getDocument(uri), p.posIn(uri, params.Position))))
 	default:
 		s.sendResponse(msg.ID, nil)
 	}

@@ -66,7 +66,8 @@ func (s *Server) indexDocumentMaybeAsync(uri, source string) {
 	q.mu.Lock()
 	if !q.running[uri] && strings.Count(source, "\n") <= largeDocThreshold {
 		q.mu.Unlock()
-		s.refreshModelsInBackground(s.indexEditorText(uri, source))
+		f := s.folderFor(uri)
+		s.refreshModelsInBackground(f, s.indexEditorText(f, uri, source))
 		return
 	}
 	start := q.queueLocked(uri, source)
@@ -120,16 +121,17 @@ func (s *Server) drainDocIndex(uri string) {
 
 func (s *Server) indexDocumentVersion(uri, source string) {
 	defer s.recoverPanic("indexFileByURI:" + uri)
-	s.workspace.RefreshModels(s.indexEditorText(uri, source))
+	f := s.folderFor(uri)
+	f.workspace.RefreshModels(s.indexEditorText(f, uri, source))
 }
 
 // refreshModelsInBackground re-analyses the model files uris, whose cast
 // types an edit to another file may have changed, off the message loop.
-func (s *Server) refreshModelsInBackground(uris []string) {
+func (s *Server) refreshModelsInBackground(f *folder, uris []string) {
 	if len(uris) == 0 {
 		return
 	}
-	s.goSafe("refreshModels", func() { s.workspace.RefreshModels(uris) })
+	s.goSafe("refreshModels", func() { f.workspace.RefreshModels(uris) })
 }
 
 func (q *docIndexQueue) doneLocked(uri string) func() {
@@ -212,9 +214,10 @@ func (p *diagnosticsPublishes) forget(uri string) {
 // diagnostics nor an older pass's arrive after a newer one's.
 func (s *Server) publishDiagnostics(doc document.Snapshot) {
 	pass := s.publishes.start()
+	f := s.folderFor(doc.URI)
 	diagnostics := []protocol.Diagnostic{}
-	if s.config().DiagnosticsEnabled {
-		diagnostics = session.LSPDiagnostics(s.analysis.Analyze(doc.URI, doc.Text))
+	if f.config().DiagnosticsEnabled {
+		diagnostics = session.LSPDiagnostics(f.analysis.Analyze(doc.URI, doc.Text))
 	}
 	diagnostics = s.positionsOf(doc.URI, doc.Text).diagnosticsOut(doc.URI, diagnostics)
 	s.publishes.mu.Lock()
