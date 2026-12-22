@@ -696,6 +696,8 @@ type serviceDefinition struct {
 	// (injected.go), and argCount how many positional arguments it has.
 	args     map[string]string
 	argCount int
+	// firstArgument is ServiceBinding.FirstArgument.
+	firstArgument string
 }
 
 func (d *serviceDefinition) setAlias(target string) {
@@ -755,4 +757,5 @@ func (set *bindingSet) define(d serviceDefinition) {
 	if len(d.args) > 0 {
 		b.Arguments = d.args
 	}
+	b.FirstArgument = d.firstArgument
 }

@@ -179,6 +179,7 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 		ws.AnalyzeModels()
 		ws.ScanSymfonyMessageHandlers()
 		ws.ScanDrupalHooks()
+		ws.ScanDrupalPlugins()
 		ws.ScanShopwareEntities()
 		// The bundles' classes are indexed again: a new bundle's routes and
 		// translations are read now.

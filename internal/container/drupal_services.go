@@ -215,3 +215,23 @@ func (set *bindingSet) reachesAltered(id string) bool {
 	}
 	return false
 }
+
+// ServiceArgument is the text the service e fetches from the container is
+// built with first (see ServiceBinding.FirstArgument), or "" when e fetches
+// none by a literal id. A Drupal plugin manager that serves several types is
+// given the type that way.
+func (ca *ContainerAnalyzer) ServiceArgument(src string, e ast.Expr) string {
+	args := ResolvingArgs(src, e)
+	if ca == nil || args == nil || len(args.Args) == 0 {
+		return ""
+	}
+	id, ok := ast.StringValue(args.Args[0].Value, src)
+	if !ok {
+		return ""
+	}
+	binding := ca.ResolveDependency(id)
+	if binding == nil {
+		return ""
+	}
+	return binding.FirstArgument
+}

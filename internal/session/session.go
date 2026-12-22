@@ -151,6 +151,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.completion.SetSymfonyBundles(ws.SymfonyBundles)
 	s.completion.SetShopwareConfig(ws.ShopwareConfig)
 	s.completion.SetDrupalHooks(ws.DrupalHooks)
+	s.completion.SetDrupalPlugins(ws.DrupalPlugins)
 	s.completion.SetLivewireViews(livewireViews)
 	if ws.Authorization != nil {
 		s.diag.Authorization, s.diag.AuthNames = ws.Authorization, s.completion
@@ -165,6 +166,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.hover.SetEnvKeys(ws.EnvKeys)
 	s.hover.SetShopwareConfig(ws.ShopwareConfig)
 	s.hover.SetDrupalHooks(ws.DrupalHooks)
+	s.hover.SetDrupalPlugins(ws.DrupalPlugins)
 	s.hover.SetTwigTypes(twigTypes)
 	s.hover.SetLivewireViews(livewireViews)
 
@@ -192,6 +194,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.analyzer.SetSymfonyBundles(ws.SymfonyBundles)
 	s.analyzer.SetShopwareConfig(ws.ShopwareConfig)
 	s.analyzer.SetDrupalHooks(ws.DrupalHooks)
+	s.analyzer.SetDrupalPlugins(ws.DrupalPlugins)
 	s.analyzer.SetLivewireViews(livewireViews)
 	s.SetConfig(cfg)
 	return s

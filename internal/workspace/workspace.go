@@ -98,8 +98,12 @@ type Bootstrapped struct {
 	// implementations; nil unless the framework is Drupal. Filled by
 	// ScanDrupalHooks, then kept current file by file.
 	DrupalHooks *frameworkdrupal.Hooks
-	SchemaCache *models.SchemaCache
-	Schema      *models.Schema
+	// DrupalPlugins knows the plugins a Drupal project's classes declare;
+	// nil unless the framework is Drupal. Filled by ScanDrupalPlugins, then
+	// kept current file by file.
+	DrupalPlugins *frameworkdrupal.Plugins
+	SchemaCache   *models.SchemaCache
+	Schema        *models.Schema
 	// Views, Translations, ArrayKeys and EnvKeys read what a Laravel app
 	// names outside its classes: views, translation keys, config files and
 	// dotenv keys. Refresh forgets what they read when it changes.
@@ -149,8 +153,10 @@ func New(opts Options) *Bootstrapped {
 		index.SetClassGenerator(frameworkmagento.GeneratedClasses{})
 	}
 	var drupalHooks *frameworkdrupal.Hooks
+	var drupalPlugins *frameworkdrupal.Plugins
 	if opts.Framework == "drupal" {
 		drupalHooks = frameworkdrupal.NewHooks()
+		drupalPlugins = frameworkdrupal.NewPlugins()
 	}
 	var wpTemplates *frameworkwordpress.TemplateData
 	if opts.Framework == "wordpress" {
@@ -224,6 +230,7 @@ func New(opts Options) *Bootstrapped {
 		SymfonyBundles:         bundles,
 		ShopwareConfig:         shopwareConfig,
 		DrupalHooks:            drupalHooks,
+		DrupalPlugins:          drupalPlugins,
 		SchemaCache:            models.NewSchemaCache(),
 		Views:                  frameworklaravel.NewViews(opts.RootPath),
 		Translations:           frameworklaravel.NewTranslationResolver(opts.RootPath),
@@ -296,6 +303,7 @@ func (ws *Bootstrapped) Load(ctx context.Context) error {
 	ws.ScanSymfonyCommands()
 	ws.ScanSymfonyMessageHandlers()
 	ws.ScanDrupalHooks()
+	ws.ScanDrupalPlugins()
 	ws.ScanShopwareEntities()
 	ws.Index.WarmSearchIndexes()
 	ws.Index.MarkReady()
@@ -685,6 +693,15 @@ func (ws *Bootstrapped) ScanDrupalHooks() {
 	ws.DrupalHooks.ReplaceWith(frameworkdrupal.DiscoverHooks(ws.Index))
 }
 
+// ScanDrupalPlugins finds the plugins a Drupal project's classes declare. It
+// reads the index only, so it runs once indexing is done.
+func (ws *Bootstrapped) ScanDrupalPlugins() {
+	if ws == nil || ws.DrupalPlugins == nil {
+		return
+	}
+	ws.DrupalPlugins.ReplaceWith(frameworkdrupal.DiscoverPlugins(ws.Index))
+}
+
 // ScanShopwareEntities finds the DAL entities a Shopware project's indexed
 // code defines, whose repositories are container services. It reads the
 // index only, so it runs once indexing is done.
@@ -710,6 +727,7 @@ func (ws *Bootstrapped) UpdateFile(uri, source string) {
 	ws.SymfonyMessageHandlers.UpdateFile(ws.Index, uri)
 	ws.SymfonyForms.UpdateFile(uri)
 	ws.DrupalHooks.UpdateFile(ws.Index, uri)
+	ws.DrupalPlugins.UpdateFile(ws.Index, uri)
 	ws.Container.UpdateShopwareEntities(uri)
 }
 

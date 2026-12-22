@@ -41,6 +41,7 @@ type Provider struct {
 	symfonyBundles      *frameworksymfony.BundleCatalog
 	shopwareConfig      *frameworkshopware.ConfigKeys
 	drupalHooks         *frameworkdrupal.Hooks
+	drupalPlugins       *frameworkdrupal.Plugins
 	validation          *frameworklaravel.ValidationRules
 	// lazyDocumentation and lazyDetail leave those properties of member
 	// items to completionItem/resolve, for clients that ask for them later.
@@ -199,6 +200,9 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 	}
 	if hook, ok := p.drupalHookArg(r, ctx); ok {
 		return sanitizeCompletions(p.completeDrupalHooks(hook))
+	}
+	if name, ok := p.drupalPlugins.NameAt(r, p.index, ctx.File, ctx.Offset, p.container.ServiceArgument); ok {
+		return sanitizeCompletions(p.completeDrupalPlugins(name, uri, pos))
 	}
 	rk := newNameRanker(file.Namespace, file.Uses)
 

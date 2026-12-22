@@ -37,6 +37,9 @@ type ServiceBinding struct {
 	// Arguments are the services the configuration passes to Concrete's
 	// constructor, by the parameter's position ("0") or name ("$repo").
 	Arguments map[string]string
+	// FirstArgument is the text a YAML definition passes Concrete's
+	// constructor first, "" when that is a service, a parameter or nothing.
+	FirstArgument string
 }
 
 type ContainerAnalyzer struct {
@@ -401,6 +404,7 @@ func parseSymfonyServicesYAML(path, content string) []part {
 		current          = -1
 		currentIndent    int
 		inTags           bool
+		inArguments      bool
 		inParameters     bool
 		parametersIndent = -1
 		parameterIndent  = -1
@@ -416,7 +420,7 @@ func parseSymfonyServicesYAML(path, content string) []part {
 		if inServices && indent <= servicesIndent {
 			inServices = false
 			current = -1
-			inTags = false
+			inTags, inArguments = false, false
 			serviceIndent = -1
 		}
 		if inParameters && indent <= parametersIndent {
@@ -458,7 +462,7 @@ func parseSymfonyServicesYAML(path, content string) []part {
 		defs := &sections[at].defs
 		if isMapping && (serviceIndent == -1 || indent == serviceIndent) {
 			current = -1
-			inTags = false
+			inTags, inArguments = false, false
 			if serviceIndent == -1 {
 				serviceIndent = indent
 			}
@@ -490,6 +494,13 @@ func parseSymfonyServicesYAML(path, content string) []part {
 			continue
 		}
 		inTags = false
+		if inArguments {
+			inArguments = false
+			if item, ok := strings.CutPrefix(trimmed, "- "); ok {
+				def.firstArgument = yamlLiteral(item)
+				continue
+			}
+		}
 
 		if !isMapping {
 			continue
@@ -508,6 +519,11 @@ func parseSymfonyServicesYAML(path, content string) []part {
 			def.sharing = sharingShared
 			if value == "false" {
 				def.sharing = sharingUnshared
+			}
+		case "arguments":
+			inArguments = value == ""
+			if list, ok := strings.CutPrefix(value, "["); ok {
+				def.firstArgument = yamlLiteral(list[:strings.IndexAny(list+"]", ",]")])
 			}
 		case "tags":
 			inTags = true
@@ -685,6 +701,16 @@ func parseYAMLMappingKey(trimmed string) (string, bool) {
 
 func yamlMappingValue(trimmed string) string {
 	return normalizeYAMLScalar(trimmed[strings.Index(trimmed, ":")+1:])
+}
+
+// yamlLiteral is a scalar's text, or "" for a reference to a service or a
+// parameter.
+func yamlLiteral(value string) string {
+	value = normalizeYAMLScalar(value)
+	if strings.HasPrefix(value, "@") || strings.Contains(value, "%") {
+		return ""
+	}
+	return value
 }
 
 func yamlServiceReference(value string) (string, bool) {

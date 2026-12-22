@@ -40,6 +40,7 @@ type Provider struct {
 	shopwareConfig *frameworkshopware.ConfigKeys
 	livewireViews  *livewire.Views
 	drupalHooks    *frameworkdrupal.Hooks
+	drupalPlugins  *frameworkdrupal.Plugins
 	twigTypes      *frameworksymfony.TwigTypes
 }
 
@@ -126,6 +127,9 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 	}
 
 	if h := p.drupalHookNameHover(r, ctx); h != nil {
+		return h
+	}
+	if h := p.drupalPluginHover(r, ctx); h != nil {
 		return h
 	}
 
