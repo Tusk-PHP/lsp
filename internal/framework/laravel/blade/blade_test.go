@@ -1,6 +1,7 @@
 package blade
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,6 +59,23 @@ func TestParse(t *testing.T) {
 				t.Errorf("got  %q\nwant %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// A component's tag that is still being typed doesn't take in the next one,
+// nor is each read to the end of the view.
+func TestParseOfTagsNeverClosed(t *testing.T) {
+	src := `<x-card <livewire:counter :count="$a" <x-badge :$b >{{ $c }}`
+	var got []string
+	for _, n := range Parse(src) {
+		got = append(got, src[n.Span.Start:n.Span.End])
+	}
+	want := []string{"<x-card", "<livewire:counter", `:count="$a"`, "<x-badge", ":$b", "{{ $c }}"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if n := tagClose(src, len("<x-card"), len(src)); src[n:n+1] != "<" {
+		t.Errorf("the first tag ends at %d", n)
 	}
 }
 

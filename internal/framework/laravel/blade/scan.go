@@ -284,7 +284,8 @@ func isComponentTagStart(s string) bool {
 }
 
 // tagClose returns the end of a tag starting before i: just after its `>`,
-// skipping quoted values and `{{ }}` echoes, which may contain `>`.
+// skipping quoted values and `{{ }}` echoes, which may contain `>`. A tag
+// never closed ends where the next component's starts.
 func tagClose(src string, i, end int) int {
 	for i < end {
 		switch c := src[i]; {
@@ -300,6 +301,8 @@ func tagClose(src string, i, end int) int {
 				continue
 			}
 			return end
+		case c == '<' && isComponentTagStart(src[i:end]):
+			return i
 		case c == '>':
 			return i + 1
 		}
