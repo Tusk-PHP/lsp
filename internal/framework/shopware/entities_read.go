@@ -2,6 +2,7 @@ package shopware
 
 import (
 	"cmp"
+	"slices"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -36,10 +37,14 @@ type reader struct {
 	index *symbols.Index
 	files map[string]*parsedFile
 	defs  map[string]definition
+	// fields are the field classes read so far, nil for a class that is none.
+	fields map[string]*fieldClass
+	// consts are the string constants put together from others read so far.
+	consts map[*symbols.Symbol]string
 }
 
 func newReader(index *symbols.Index) *reader {
-	return &reader{index: index, files: make(map[string]*parsedFile), defs: make(map[string]definition)}
+	return &reader{index: index, files: make(map[string]*parsedFile), defs: make(map[string]definition), fields: make(map[string]*fieldClass), consts: make(map[*symbols.Symbol]string)}
 }
 
 func (r *reader) parse(uri, src string) *parsedFile {
@@ -59,35 +64,64 @@ func (r *reader) parse(uri, src string) *parsedFile {
 	return p
 }
 
-// entitiesIn reads the entities the classes of uri, whose text is src,
-// define: definitions and #[Entity] classes. A definition that names no
-// entity defines none.
-func (r *reader) entitiesIn(uri, src string, classes []*symbols.Symbol) []Entity {
-	p := r.parse(uri, src)
+// read reads what the classes of uri say about entities.
+func (r *reader) read(uri string, classes entityClasses) fileEntities {
+	p := r.parse(uri, r.index.GetFileSource(uri))
 	if p == nil {
-		return nil
+		return fileEntities{}
 	}
-	var out []Entity
-	for _, sym := range classes {
+	var out fileEntities
+	for _, sym := range classes.definitions {
 		decl := p.classDecl(sym.FQN)
 		if decl == nil {
 			continue
 		}
-		e := Entity{Definition: sym.FQN, URI: sym.URI, Range: sym.Range}
-		if attr := p.entityAttribute(decl); attr != nil {
-			e.Name, e.EntityClass, e.CollectionClass = p.attributeEntity(attr, sym.FQN)
-		} else {
-			def := r.definitionOf(sym.FQN, 0)
-			e.Name, e.EntityClass, e.CollectionClass = def.name, def.entityClass, def.collectionClass
-		}
-		if e.Name == "" {
+		out.classes = append(out.classes, r.definitionFields(p, decl, sym))
+		if sym.IsAbstract() {
 			continue
 		}
-		e.EntityClass = cmp.Or(e.EntityClass, ArrayEntityClass)
-		e.CollectionClass = cmp.Or(e.CollectionClass, EntityCollectionClass)
-		out = append(out, e)
+		def := r.definitionOf(sym.FQN, 0)
+		out.addEntity(sym, def.name, def.entityClass, def.collectionClass)
+	}
+	for _, sym := range classes.attributeEntities {
+		if decl := p.classDecl(sym.FQN); decl != nil {
+			if attr := p.entityAttribute(decl); attr != nil {
+				name, entityClass, collectionClass := p.attributeEntity(attr, sym.FQN)
+				out.addEntity(sym, name, entityClass, collectionClass)
+				if !slices.Contains(classes.fieldHolders, sym.FQN) {
+					// Its fields are its parents' and traits'.
+					classes.fieldHolders = append(classes.fieldHolders, sym.FQN)
+				}
+			}
+		}
+	}
+	for _, fqn := range classes.fieldHolders {
+		if members := p.classMembers(fqn); members != nil {
+			out.classes = append(out.classes, r.attributeFields(p, members, uri, fqn))
+		}
+	}
+	for _, sym := range classes.extensions {
+		if inTests(sym.FQN) {
+			continue
+		}
+		if decl := p.classDecl(sym.FQN); decl != nil {
+			out.extensions = append(out.extensions, r.extensionsOf(p, decl, sym)...)
+		}
 	}
 	return out
+}
+
+// addEntity adds the entity sym defines; a definition that names no entity
+// defines none.
+func (f *fileEntities) addEntity(sym *symbols.Symbol, name, entityClass, collectionClass string) {
+	if name == "" {
+		return
+	}
+	f.entities = append(f.entities, Entity{
+		Name: name, Definition: sym.FQN, URI: sym.URI, Range: sym.Range,
+		EntityClass:     cmp.Or(entityClass, ArrayEntityClass),
+		CollectionClass: cmp.Or(collectionClass, EntityCollectionClass),
+	})
 }
 
 // definitionOf reads the definition class fqn, and its parents for what it
@@ -126,29 +160,54 @@ func (r *reader) definitionOf(fqn string, depth int) definition {
 // returned is the value method of class decl returns, when it is one this
 // reads; a class name when class is set.
 func (r *reader) returned(p *parsedFile, decl *ast.ClassDecl, self, method string, class bool) string {
-	for _, m := range decl.Members {
-		fn, ok := m.(*ast.Method)
-		if !ok || fn.Name == nil || fn.Body == nil || !token.EqualFold(p.text(fn.Name), method) {
-			continue
-		}
-		for _, stmt := range fn.Body.Stmts {
-			if ret, ok := stmt.(*ast.Return); ok && ret.Value != nil {
-				return r.value(p, ret.Value, self, class)
-			}
-		}
-		return ""
-	}
-	return ""
+	value, _ := r.returnedAt(p, decl, self, method, class)
+	return value
 }
 
-// value is the string or class name e gives: a string literal, X::class, or
-// a class constant holding a string.
+// returnedAt is returned with the expression that gives the value, nil when
+// the method returns nothing.
+func (r *reader) returnedAt(p *parsedFile, decl *ast.ClassDecl, self, method string, class bool) (string, ast.Expr) {
+	fn := p.method(decl, method)
+	if fn == nil {
+		return "", nil
+	}
+	for _, stmt := range fn.Body.Stmts {
+		if ret, ok := stmt.(*ast.Return); ok && ret.Value != nil {
+			return r.value(p, ret.Value, self, class), ret.Value
+		}
+	}
+	return "", nil
+}
+
+// method is decl's method by that name, when it has a body.
+func (p *parsedFile) method(decl *ast.ClassDecl, name string) *ast.Method {
+	for _, m := range decl.Members {
+		if fn, ok := m.(*ast.Method); ok && fn.Name != nil && fn.Body != nil && token.EqualFold(p.text(fn.Name), name) {
+			return fn
+		}
+	}
+	return nil
+}
+
+// maxStringLength bounds a string put together from constants, which could
+// double in length with each one.
+const maxStringLength = 256
+
+// value is the string or class name e gives: a string literal, X::class, a
+// class constant holding a string, or several joined with a dot.
 func (r *reader) value(p *parsedFile, e ast.Expr, self string, class bool) string {
 	if s, ok := ast.StringValue(e, p.src); ok {
 		if class {
 			return trimLeadingSlash(s)
 		}
 		return s
+	}
+	if join, ok := e.(*ast.Binary); ok && join.Op == token.Dot {
+		left, right := r.value(p, join.Left, self, false), r.value(p, join.Right, self, false)
+		if left == "" || right == "" || len(left)+len(right) > maxStringLength {
+			return ""
+		}
+		return left + right
 	}
 	fetch, ok := e.(*ast.ClassConstFetch)
 	if !ok {
@@ -168,15 +227,41 @@ func (r *reader) value(p *parsedFile, e ast.Expr, self string, class bool) strin
 	// A constant's name has no $, so it names no property; a method by the
 	// same name has no value.
 	for _, member := range r.index.ClassMembersNamed(owner, name) {
-		if s, ok := parser.StringLiteral(member.Value()); ok {
-			if class {
-				return trimLeadingSlash(s)
-			}
-			return s
+		s, ok := parser.StringLiteral(member.Value())
+		if !ok {
+			s = r.constant(member)
 		}
-		return ""
+		if class {
+			return trimLeadingSlash(s)
+		}
+		return s
 	}
 	return ""
+}
+
+// constant is the string the class constant sym is put together from, such
+// as ProductDefinition::ENTITY_NAME . '_translation'.
+func (r *reader) constant(sym *symbols.Symbol) string {
+	if s, ok := r.consts[sym]; ok {
+		return s
+	}
+	r.consts[sym] = "" // a cycle in broken code ends here
+	p := r.parse(sym.URI, r.index.GetFileSource(sym.URI))
+	if p == nil {
+		return ""
+	}
+	for _, m := range p.classMembers(sym.ParentFQN) {
+		list, ok := m.(*ast.ClassConst)
+		if !ok {
+			continue
+		}
+		for _, item := range list.Items {
+			if join, ok := item.Value.(*ast.Binary); ok && p.text(item.Name) == sym.Name {
+				r.consts[sym] = r.value(p, join, sym.ParentFQN, false)
+			}
+		}
+	}
+	return r.consts[sym]
 }
 
 // attributeEntity reads #[Entity('name', collectionClass: X::class)] on the
@@ -224,21 +309,42 @@ func (p *parsedFile) entityAttribute(decl *ast.ClassDecl) *ast.Attribute {
 
 // classDecl is the declaration of the class fqn in the file.
 func (p *parsedFile) classDecl(fqn string) *ast.ClassDecl {
-	var found *ast.ClassDecl
+	decl, _ := p.declaration(fqn).(*ast.ClassDecl)
+	return decl
+}
+
+// classMembers are the members of the class or trait fqn in the file.
+func (p *parsedFile) classMembers(fqn string) []ast.Member {
+	switch decl := p.declaration(fqn).(type) {
+	case *ast.ClassDecl:
+		return decl.Members
+	case *ast.TraitDecl:
+		return decl.Members
+	}
+	return nil
+}
+
+// declaration is the class or trait fqn's declaration in the file, or nil.
+func (p *parsedFile) declaration(fqn string) ast.Node {
+	var found ast.Node
 	ast.Walk(p.tree, func(n ast.Node) bool {
-		if found != nil {
-			return false
+		var name *ast.Identifier
+		switch decl := n.(type) {
+		case *ast.ClassDecl:
+			name = decl.Name
+		case *ast.TraitDecl:
+			name = decl.Name
+		default:
+			return found == nil
 		}
-		decl, ok := n.(*ast.ClassDecl)
-		if !ok {
-			return true
-		}
-		if decl.Name != nil {
-			line, col := p.lines.Position(decl.Name.Start)
-			for i := range p.file.Classes {
-				if cls := &p.file.Classes[i]; cls.StartLine == line && cls.StartCol == col && token.EqualFold(cls.FullName, fqn) {
-					found = decl
-				}
+		if found == nil && name != nil {
+			line, col := p.lines.Position(name.Start)
+			declared := p.text(name)
+			if ns := p.file.NamespaceAt(line, col); ns != nil && ns.Name != "" {
+				declared = ns.Name + `\` + declared
+			}
+			if token.EqualFold(declared, fqn) {
+				found = n
 			}
 		}
 		return false

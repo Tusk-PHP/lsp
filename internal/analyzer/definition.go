@@ -282,6 +282,14 @@ func (a *Analyzer) definitionForCallArg(r *resolve.Resolver, arg ast.CallArg, fi
 			return nil
 		}
 	}
+	if entities := a.container.ShopwareEntities(); entities != nil {
+		if path, ok := frameworkshopware.FieldPathArg(r, entities, file, arg); ok {
+			if uri, at, ok := path.Declaration(); ok {
+				return &protocol.Location{URI: uri, Range: at}
+			}
+			return nil
+		}
+	}
 	if config.FeatureFramework(a.framework) == "symfony" {
 		return a.symfonyCallArgDefinition(r, arg, file)
 	}

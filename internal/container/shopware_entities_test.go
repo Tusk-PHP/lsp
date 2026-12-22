@@ -289,3 +289,13 @@ func TestShopwareRepositoryFollowsItsDefinition(t *testing.T) {
 		t.Error("swag_renamed.repository not bound after the rename")
 	}
 }
+
+func TestShopwareEntitiesOnlyInShopware(t *testing.T) {
+	idx := symbols.NewIndex()
+	if NewContainerAnalyzer(idx, "", "shopware").ShopwareEntities() == nil {
+		t.Error("a Shopware project has no entities")
+	}
+	if NewContainerAnalyzer(idx, "", "symfony").ShopwareEntities() != nil || (*ContainerAnalyzer)(nil).ShopwareEntities() != nil {
+		t.Error("another project has Shopware entities")
+	}
+}

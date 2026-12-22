@@ -247,6 +247,11 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 			return sanitizeCompletions(p.completeShopwareConfigKeys(keyCtx, pos))
 		}
 	}
+	if entities := p.container.ShopwareEntities(); inArg && entities != nil {
+		if path, ok := frameworkshopware.FieldPathArg(r, entities, file, arg); ok {
+			return sanitizeCompletions(completeShopwareFields(entities, path, pos))
+		}
+	}
 	if config.FeatureFramework(p.framework) == "symfony" && inArg {
 		if frameworksymfony.IsRouteNameArg(arg) {
 			return sanitizeCompletions(p.completeSymfonyRouteNames(arg.Partial, arg.Quote))

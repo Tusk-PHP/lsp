@@ -47,6 +47,8 @@ class Names {
     public const PLAIN = 'swag_from_constant';
     public const ENTITY = 'Swag\Edges\ConstEntity';
     public const COMPUTED = self::PLAIN . '_x';
+    public const LOOP = self::LOOP_BACK . 'a', LOOP_BACK = self::LOOP . 'b';
+    public const CALLED = PHP_OS . '_x';
 }
 // The entity class in a constant, and no leading backslash.
 class ConstDefinition extends EntityDefinition {
@@ -58,9 +60,16 @@ class ConstDefinition extends EntityDefinition {
 class OrphanDefinition extends UnknownDefinition {
     public function getEntityName(): string { return 'swag_orphan'; }
 }
-// Names this reads nothing from.
+// A constant put together from others.
 class ComputedDefinition extends EntityDefinition {
     public function getEntityName(): string { return Names::COMPUTED; }
+}
+// Names this reads nothing from.
+class LoopDefinition extends EntityDefinition {
+    public function getEntityName(): string { return Names::LOOP; }
+}
+class CalledDefinition extends EntityDefinition {
+    public function getEntityName(): string { return Names::CALLED; }
 }
 class MissingConstantDefinition extends EntityDefinition {
     public function getEntityName(): string { return Names::NOPE; }
@@ -84,6 +93,7 @@ class StringCollectionEntity extends Entity {}
 	entities := DiscoverEntities(idx)
 	want := map[string]Entity{
 		"swag_from_constant":     {EntityClass: `Swag\Edges\ConstEntity`, CollectionClass: `Swag\Edges\ConstCollection`},
+		"swag_from_constant_x":   {EntityClass: ArrayEntityClass, CollectionClass: EntityCollectionClass},
 		"swag_string_collection": {EntityClass: `Swag\Edges\StringCollectionEntity`, CollectionClass: `Swag\Edges\StringCollection`},
 	}
 	all := entities.All()

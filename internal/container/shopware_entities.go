@@ -30,6 +30,15 @@ func (ca *ContainerAnalyzer) UpdateShopwareEntities(uri string) {
 	ca.entities.UpdateFile(ca.index, uri)
 }
 
+// ShopwareEntities are the DAL entities of a Shopware project, with their
+// fields; nil in any other.
+func (ca *ContainerAnalyzer) ShopwareEntities() *shopware.Entities {
+	if ca == nil {
+		return nil
+	}
+	return ca.entities
+}
+
 // entityBinding is the binding of the repository service id when it is an
 // entity's: EntityRepository of the entity's collection, defined where the
 // entity is. The caller checks the project is a Shopware one.
