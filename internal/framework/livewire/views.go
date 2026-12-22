@@ -21,6 +21,11 @@ type Views struct {
 	// Component returns the component a view belongs to, or "". only is set
 	// when nothing else renders the view.
 	Component func(uri string) (class string, only bool)
+	// Renderers returns every component a view is rendered by.
+	Renderers func(uri string) []*symbols.Symbol
+	// Given returns the components whose property a variable of a view may be;
+	// passed is set when other code gives the view one of that name.
+	Given func(uri, name string) (components []*symbols.Symbol, passed bool)
 	// Custom returns what the project registers with Blade, or nil.
 	Custom func() *blade.Custom
 	// Components finds the project's Blade components, or is nil.
@@ -74,6 +79,8 @@ type Target struct {
 	// Declared is where an array's key is, when it's written in the
 	// property's default.
 	Declared *Location
+	// Item is set when the name is an array's key.
+	Item bool
 	// Doc describes a name that is Livewire's own.
 	Doc string
 }
@@ -158,8 +165,11 @@ func (p *place) nameText() string { return p.src[p.name.Start:p.name.End] }
 func (p *place) language() (language, bool) { return attributeLanguage(p.src, p.attribute) }
 
 func attributeLanguage(src string, a attribute) (language, bool) {
-	tag := src[a.tag.Start:a.tag.End]
-	return languageOf(src[a.name.Start:a.name.End], isComponentTag(tag), strings.HasPrefix(tag, tagPrefix))
+	tag, name := src[a.tag.Start:a.tag.End], src[a.name.Start:a.name.End]
+	if tag == "flux:modal" && (name == "@close" || name == "@cancel") {
+		return actionLanguage, true // Flux writes them as `wire:close` and `wire:cancel`
+	}
+	return languageOf(name, isComponentTag(tag), strings.HasPrefix(tag, tagPrefix))
 }
 
 func isComponentTag(tag string) bool {
@@ -506,7 +516,7 @@ func (v *Views) target(class string, r ref, i int) (Target, bool) {
 	}
 	w := walker{views: v}
 	val, ok := w.walk(class, r.segs[:i+1])
-	return Target{Symbol: val.symbol, Declared: val.declared}, ok
+	return Target{Symbol: val.symbol, Declared: val.declared, Item: val.item}, ok
 }
 
 // CallAt returns the component's method whose arguments pos is in, and

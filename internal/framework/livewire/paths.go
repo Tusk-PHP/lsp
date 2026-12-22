@@ -34,6 +34,8 @@ type value struct {
 	array    *ast.Array
 	file     *phpFile
 	declared *Location
+	// item is set for an item of the property's value.
+	item bool
 }
 
 func (w *walker) walk(class string, segs []segment) (value, bool) {
@@ -69,7 +71,7 @@ func (w *walker) item(from value, s segment) (value, bool) {
 			return val, true
 		}
 	}
-	to := value{symbol: from.symbol}
+	to := value{symbol: from.symbol, item: true}
 	if s.unknown {
 		// Whichever item it is, they are of one type.
 		s.name = ""

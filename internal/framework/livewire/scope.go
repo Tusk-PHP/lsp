@@ -13,12 +13,14 @@ import (
 
 // alpineScope is the names some markup gives Alpine expressions.
 type alpineScope struct {
-	names   map[string]bool
-	unknown bool // some come from code that can't be read
+	// names are all the words of the code that gives them, and defined those
+	// it surely gives.
+	names, defined map[string]bool
+	unknown        bool // some come from code that can't be read
 }
 
 func newAlpineScope(nodes []blade.Node) *alpineScope {
-	s := &alpineScope{names: map[string]bool{}}
+	s := &alpineScope{names: map[string]bool{}, defined: map[string]bool{}}
 	for _, n := range nodes {
 		// `@component('modal')` puts what follows in another template.
 		s.unknown = s.unknown || n.Kind == blade.KindDirective && strings.HasPrefix(n.Name, "component")
@@ -39,6 +41,7 @@ func (s *alpineScope) add(src string, a attribute, nodes []blade.Node) bool {
 		return false
 	}
 	toks, whole := tokens(src, a.value, nodes)
+	s.define(src, toks, name == "x-for")
 	if !whole || name == "x-data" && len(toks) > 0 && toks[0].punct != '{' {
 		s.unknown = true
 		return true
@@ -58,6 +61,39 @@ func (s *alpineScope) add(src string, a attribute, nodes []blade.Node) bool {
 		}
 	}
 	return true
+}
+
+// define adds what an `x-data` or an `x-for` defines: the keys of its object,
+// or the names before `in`.
+func (s *alpineScope) define(src string, toks []jsToken, loop bool) {
+	depth := 0
+	punct := func(i int) byte {
+		if i >= len(toks) {
+			return 0
+		}
+		return toks[i].punct
+	}
+	for i, t := range toks {
+		text := src[t.span.Start:t.span.End]
+		switch {
+		case t.kind == tokPunct && strings.IndexByte("([{", t.punct) >= 0:
+			depth++
+		case t.kind == tokPunct && strings.IndexByte(")]}", t.punct) >= 0:
+			depth--
+		case t.kind != tokName && t.kind != tokString:
+		case loop:
+			if text == "in" || text == "of" {
+				return
+			}
+			s.defined[text] = true
+		case depth == 1:
+			// `a: 1`, `a() {}`, `a,` and `get a() {}`, but no value.
+			before := toks[i-1].kind == tokName || punct(i-1) == '{' || punct(i-1) == ','
+			if after := punct(i + 1); before && strings.IndexByte(":(,}", after) >= 0 && after != 0 {
+				s.defined[text] = true
+			}
+		}
+	}
 }
 
 // enclosing is a Blade component's tag, and those it is in.
@@ -122,12 +158,26 @@ func (d *diagnosis) fromAlpine(name string, in *enclosing) bool {
 	return false
 }
 
+// alpineDefines reports whether an `x-data` or an `x-for` that can be read
+// defines a name, in the view or around an element in these components.
+func (d *diagnosis) alpineDefines(name string, in *enclosing) bool {
+	if d.scope.defined[name] || in != nil && in.depth > maxEnclosing {
+		return true
+	}
+	for ; in != nil; in = in.parent {
+		if d.template(in.tag).defined[name] {
+			return true
+		}
+	}
+	return false
+}
+
 // template returns the scope a component's template gives what is in it.
 func (d *diagnosis) template(tag string) *alpineScope {
 	if s, ok := d.templates[tag]; ok {
 		return s
 	}
-	s := &alpineScope{names: map[string]bool{}}
+	s := &alpineScope{names: map[string]bool{}, defined: map[string]bool{}}
 	d.readTemplate(s, tag, map[string]bool{})
 	if d.templates == nil {
 		d.templates = map[string]*alpineScope{}

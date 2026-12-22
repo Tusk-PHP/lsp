@@ -37,6 +37,21 @@ func tokens(src string, span blade.Span, nodes []blade.Node) (out []jsToken, who
 	add := func(kind tokenKind, start, end int) {
 		out = append(out, jsToken{kind: kind, span: blade.Span{Start: start, End: end}})
 	}
+	// braces counts, for each template string being read, the braces open in
+	// its `${…}`, innermost last.
+	var braces []int
+	template := func(i int) int {
+		start := i
+		end, code := m.template(i+1, span.End)
+		add(tokValue, start, end)
+		if code {
+			// What `${…}` holds is read as an argument is.
+			out = append(out, jsToken{kind: tokPunct, span: blade.Span{Start: end, End: end + 2}, punct: '('})
+			braces = append(braces, 0)
+			end += 2
+		}
+		return end
+	}
 	for i := span.Start; i < span.End; {
 		if end, ok := m.skip(i); ok {
 			add(tokValue, i, min(end, span.End))
@@ -64,12 +79,15 @@ func tokens(src string, span blade.Span, nodes []blade.Node) (out []jsToken, who
 			}
 			add(tokValue, start, i)
 		case c == '\'' || c == '"':
-			end := m.quoted(i, span.End, true)
+			end := m.quoted(i, span.End)
 			out = append(out, jsToken{kind: tokString, span: blade.Span{Start: i + 1, End: end}, open: end >= span.End || src[end] != c})
 			i = min(end+1, span.End)
 		case c == '`':
-			i = min(m.quoted(i, span.End, false)+1, span.End)
-			add(tokValue, start, i)
+			i = template(i)
+		case c == '}' && len(braces) > 0 && braces[len(braces)-1] == 0:
+			braces = braces[:len(braces)-1]
+			out = append(out, jsToken{kind: tokPunct, span: blade.Span{Start: i, End: i}, punct: ')'})
+			i = template(i)
 		case c == '/' && next == '/':
 			for i < span.End && src[i] != '\n' {
 				i++
@@ -85,6 +103,11 @@ func tokens(src string, span blade.Span, nodes []blade.Node) (out []jsToken, who
 			add(tokValue, start, i)
 		default:
 			punct := c
+			if n := len(braces); n > 0 && c == '{' {
+				braces[n-1]++
+			} else if n > 0 && c == '}' {
+				braces[n-1]--
+			}
 			switch {
 			case c == '?' && next == '.':
 				punct = '.'
@@ -100,10 +123,31 @@ func tokens(src string, span blade.Span, nodes []blade.Node) (out []jsToken, who
 	return out, true
 }
 
+// template returns where the text of a template string that goes on at i ends:
+// past its closing quote, at a `${` (code is then true), or at end.
+func (m *markup) template(i, end int) (at int, code bool) {
+	for ; i < end; i++ {
+		if past, ok := m.skip(i); ok {
+			i = past - 1
+			continue
+		}
+		switch m.src[i] {
+		case '`':
+			return i + 1, false
+		case '$':
+			if i+1 < end && m.src[i+1] == '{' {
+				return i, true
+			}
+		case '\\':
+			i++
+		}
+	}
+	return end, false
+}
+
 // quoted returns the offset of the quote that closes the one at i, or where
-// the string ends without it: at end, or at the line's end when it can't
-// span lines.
-func (m *markup) quoted(i, end int, oneLine bool) int {
+// the string ends without it: at end, or at the line's end.
+func (m *markup) quoted(i, end int) int {
 	quote := m.src[i]
 	for i++; i < end; i++ {
 		if past, ok := m.skip(i); ok {
@@ -111,7 +155,7 @@ func (m *markup) quoted(i, end int, oneLine bool) int {
 			continue
 		}
 		switch c := m.src[i]; {
-		case c == quote, c == '\n' && oneLine:
+		case c == quote, c == '\n':
 			return i
 		case c == '\\':
 			i++
@@ -235,6 +279,9 @@ func readExpression(src string, span blade.Span, nodes []blade.Node, lang langua
 	for i := 0; i < len(e.toks); i++ {
 		t, called := e.toks[i], callee
 		callee = -1
+		if t.kind == tokValue && text(t) == "@this" {
+			t.kind = tokName // Blade's directive for `$wire`
+		}
 		switch t.kind {
 		case tokPunct:
 			e.punct(t.punct, called)
@@ -251,8 +298,8 @@ func readExpression(src string, span blade.Span, nodes []blade.Node, lang langua
 			}
 		case tokName:
 			name := text(t)
-			explicit := name == "$wire"
-			if !explicit && (lang == alpineLanguage || notMembers[name] || keywords[name] || i > 0 && e.toks[i-1].punct == '.' || e.punctAt(i+1) == ':' && e.isKey(i)) {
+			explicit := name == "$wire" || name == "@this"
+			if !explicit && (lang == alpineLanguage || notMembers[name] || keywords[name] && !e.standsAlone(i) || i > 0 && e.toks[i-1].punct == '.' || e.punctAt(i+1) == ':' && e.isKey(i)) {
 				continue
 			}
 			r := ref{statement: e.startsStatement(i), explicit: explicit}
@@ -301,6 +348,17 @@ func (e *expression) punctAt(i int) byte {
 func (e *expression) isKey(i int) bool {
 	c := e.punctAt(i - 1)
 	return c == '{' || c == ','
+}
+
+// standsAlone reports whether the word at i is all of a statement, or called:
+// Livewire then takes even a word of JavaScript for a member, as in
+// `wire:click="delete"`.
+func (e *expression) standsAlone(i int) bool {
+	if !e.startsStatement(i) {
+		return false
+	}
+	c := e.punctAt(i + 1)
+	return i+1 == len(e.toks) || c == '(' || c == ',' || c == ';'
 }
 
 // startsStatement reports whether token i starts a statement of an action.

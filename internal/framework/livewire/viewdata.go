@@ -94,18 +94,7 @@ func (r *passedReader) given(e ast.Expr) {
 	}
 }
 
-func (r *passedReader) returned(body *ast.Block) {
-	ast.Walk(body, func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.Return:
-			r.given(n.Value)
-			return false
-		case *ast.Closure, *ast.ClassDecl, *ast.FunctionDecl:
-			return false // returns of their own
-		}
-		return true
-	})
-}
+func (r *passedReader) returned(body *ast.Block) { returned(body, r.given) }
 
 func (r *passedReader) keyed(key, value ast.Expr) {
 	if name, ok := ast.StringValue(key, r.src); ok {

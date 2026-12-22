@@ -26,6 +26,8 @@ type markup struct {
 	// onTag is called with a tag's name when it opens and when it closes, and
 	// how far the tag is read. It may be nil.
 	onTag func(name blade.Span, event tagEvent, at int)
+	// onRaw is called with what a script or a style holds. It may be nil.
+	onRaw func(content blade.Span)
 }
 
 type tagEvent int
@@ -126,7 +128,11 @@ func (m *markup) tag(i, limit int, visit func(attribute) bool) (int, bool) {
 			if src[i-1] == '/' {
 				m.event(name, tagEmpty, i)
 			}
-			return rawText(src, name, i+1), true
+			end := rawText(src, name, i+1)
+			if end > i+1 && m.onRaw != nil {
+				m.onRaw(blade.Span{Start: i + 1, End: end})
+			}
+			return end, true
 		case c == '<':
 			return i, true // the tag was never closed
 		case isSpace(c) || strings.IndexByte(`/="'`, c) >= 0:

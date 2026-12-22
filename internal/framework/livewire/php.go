@@ -36,8 +36,9 @@ type phpSource struct {
 	anonymous map[int]string
 }
 
-func parsePHP(src string) *phpSource {
-	file := parser.ParseFile(src, token.Latest)
+func parsePHP(src string) *phpSource { return phpSourceOf(src, parser.ParseFile(src, token.Latest)) }
+
+func phpSourceOf(src string, file *parser.FileNode) *phpSource {
 	p := &phpSource{src: src, tree: file.Tree, lines: ast.NewLines(src), uses: file.Uses, namespace: file.Namespace,
 		classes: map[string]string{}, functions: map[string]string{}, anonymous: map[int]string{}}
 	for _, u := range file.Uses {
