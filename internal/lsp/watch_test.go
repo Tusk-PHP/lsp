@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -632,51 +633,53 @@ func diagnosticsPublishedFor(h *lspHarness, uri string, quiet time.Duration) int
 
 func TestClosingADocumentReadsTheDiskBackOnlyWhenItHadUnsavedChanges(t *testing.T) {
 	t.Parallel()
-	const invoice = "<?php\nnamespace App;\nclass Invoice {}\n"
-	h, root := startWatchedProject(t, map[string]string{
-		"composer.json":    `{"require": {"php": "^8.1"}}`,
-		"app/Invoice.php":  invoice,
-		"app/Checkout.php": "<?php\nnamespace App;\nfunction checkout() { return new Invoice(); }\n",
-	}, map[string]interface{}{}, nil)
-	<-h.server.mainFolder().indexed
-	other := symbols.PathToURI(filepath.Join(root, "app", "Checkout.php"))
-	openDocument(h, other, "<?php\nnamespace App;\nfunction checkout() { return new Invoice(); }\n")
-	diagnosticsPublishedFor(h, other, 3*watchedFilesDelay)
+	synctest.Test(t, func(t *testing.T) {
+		const invoice = "<?php\nnamespace App;\nclass Invoice {}\n"
+		h, root := startWatchedProject(t, map[string]string{
+			"composer.json":    `{"require": {"php": "^8.1"}}`,
+			"app/Invoice.php":  invoice,
+			"app/Checkout.php": "<?php\nnamespace App;\nfunction checkout() { return new Invoice(); }\n",
+		}, map[string]interface{}{}, nil)
+		<-h.server.mainFolder().indexed
+		other := symbols.PathToURI(filepath.Join(root, "app", "Checkout.php"))
+		openDocument(h, other, "<?php\nnamespace App;\nfunction checkout() { return new Invoice(); }\n")
+		diagnosticsPublishedFor(h, other, 3*watchedFilesDelay)
 
-	uri := symbols.PathToURI(filepath.Join(root, "app", "Invoice.php"))
-	close := func() {
-		h.notify("textDocument/didClose", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}})
-	}
-	openDocument(h, uri, invoice)
-	close()
-	if n := diagnosticsPublishedFor(h, other, 3*watchedFilesDelay); n != 0 {
-		t.Errorf("closing a document with no unsaved changes re-diagnoses the open documents %d times", n)
-	}
+		uri := symbols.PathToURI(filepath.Join(root, "app", "Invoice.php"))
+		close := func() {
+			h.notify("textDocument/didClose", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}})
+		}
+		openDocument(h, uri, invoice)
+		close()
+		if n := diagnosticsPublishedFor(h, other, 3*watchedFilesDelay); n != 0 {
+			t.Errorf("closing a document with no unsaved changes re-diagnoses the open documents %d times", n)
+		}
 
-	openDocument(h, uri, invoice)
-	h.notify("textDocument/didChange", map[string]interface{}{
-		"textDocument":   map[string]interface{}{"uri": uri, "version": 2},
-		"contentChanges": []map[string]interface{}{{"text": invoice + "class Draft {}\n"}},
+		openDocument(h, uri, invoice)
+		h.notify("textDocument/didChange", map[string]interface{}{
+			"textDocument":   map[string]interface{}{"uri": uri, "version": 2},
+			"contentChanges": []map[string]interface{}{{"text": invoice + "class Draft {}\n"}},
+		})
+		h.notify("textDocument/didSave", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}})
+		// The edit declared a class, which re-checks the open documents: let
+		// that pass before counting what closing does.
+		diagnosticsPublishedFor(h, other, 3*watchedFilesDelay)
+		close()
+		if n := diagnosticsPublishedFor(h, other, 3*watchedFilesDelay); n != 0 {
+			t.Errorf("closing a document right after saving it re-diagnoses the open documents %d times", n)
+		}
+
+		openDocument(h, uri, invoice)
+		h.notify("textDocument/didChange", map[string]interface{}{
+			"textDocument":   map[string]interface{}{"uri": uri, "version": 2},
+			"contentChanges": []map[string]interface{}{{"text": invoice + "class Draft {}\n"}},
+		})
+		close()
+		waitForSymbols(t, h, "Draft", func(names []string) bool { return len(names) == 0 })
+		if n := diagnosticsPublishedFor(h, other, 3*watchedFilesDelay); n == 0 {
+			t.Error("closing a document with unsaved changes re-diagnoses the open documents against the disk text")
+		}
 	})
-	h.notify("textDocument/didSave", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}})
-	// The edit declared a class, which re-checks the open documents: let
-	// that pass before counting what closing does.
-	diagnosticsPublishedFor(h, other, 3*watchedFilesDelay)
-	close()
-	if n := diagnosticsPublishedFor(h, other, 3*watchedFilesDelay); n != 0 {
-		t.Errorf("closing a document right after saving it re-diagnoses the open documents %d times", n)
-	}
-
-	openDocument(h, uri, invoice)
-	h.notify("textDocument/didChange", map[string]interface{}{
-		"textDocument":   map[string]interface{}{"uri": uri, "version": 2},
-		"contentChanges": []map[string]interface{}{{"text": invoice + "class Draft {}\n"}},
-	})
-	close()
-	waitForSymbols(t, h, "Draft", func(names []string) bool { return len(names) == 0 })
-	if n := diagnosticsPublishedFor(h, other, 3*watchedFilesDelay); n == 0 {
-		t.Error("closing a document with unsaved changes re-diagnoses the open documents against the disk text")
-	}
 }
 
 func TestClosingADocumentWhileItIsIndexedInTheBackgroundLetsTheDiskTextLandLast(t *testing.T) {
@@ -779,34 +782,36 @@ func TestAConfigurationProblemIsShownOnceUntilItChanges(t *testing.T) {
 
 func TestClosingADocumentTheEditorSavedWithItsTextKeepsThatText(t *testing.T) {
 	t.Parallel()
-	h, root := startWatchedProject(t, map[string]string{
-		"composer.json":    `{"require": {"php": "^8.1"}}`,
-		"app/Invoice.php":  "<?php\nnamespace App;\nclass Invoice {}\n",
-		"app/Checkout.php": "<?php\nnamespace App;\nfunction checkout() { return new Invoice(); }\n",
-	}, map[string]interface{}{}, nil)
-	<-h.server.mainFolder().indexed
-	other := symbols.PathToURI(filepath.Join(root, "app", "Checkout.php"))
-	openDocument(h, other, "<?php\nnamespace App;\nfunction checkout() { return new Invoice(); }\n")
-	diagnosticsPublishedFor(h, other, 3*watchedFilesDelay)
+	synctest.Test(t, func(t *testing.T) {
+		h, root := startWatchedProject(t, map[string]string{
+			"composer.json":    `{"require": {"php": "^8.1"}}`,
+			"app/Invoice.php":  "<?php\nnamespace App;\nclass Invoice {}\n",
+			"app/Checkout.php": "<?php\nnamespace App;\nfunction checkout() { return new Invoice(); }\n",
+		}, map[string]interface{}{}, nil)
+		<-h.server.mainFolder().indexed
+		other := symbols.PathToURI(filepath.Join(root, "app", "Checkout.php"))
+		openDocument(h, other, "<?php\nnamespace App;\nfunction checkout() { return new Invoice(); }\n")
+		diagnosticsPublishedFor(h, other, 3*watchedFilesDelay)
 
-	uri := symbols.PathToURI(filepath.Join(root, "app", "Invoice.php"))
-	saved := "<?php\nnamespace App;\nclass Invoice {}\nclass Saved {}\n"
-	openDocument(h, uri, "<?php\nnamespace App;\nclass Invoice {}\n")
-	h.notify("textDocument/didSave", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}, "text": saved})
-	waitForSymbols(t, h, "Saved", func(names []string) bool { return len(names) == 1 })
-	// The save declared a class, which re-checks the open documents: let
-	// that pass before counting what closing does.
-	diagnosticsPublishedFor(h, other, 3*watchedFilesDelay)
-	h.notify("textDocument/didClose", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}})
+		uri := symbols.PathToURI(filepath.Join(root, "app", "Invoice.php"))
+		saved := "<?php\nnamespace App;\nclass Invoice {}\nclass Saved {}\n"
+		openDocument(h, uri, "<?php\nnamespace App;\nclass Invoice {}\n")
+		h.notify("textDocument/didSave", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}, "text": saved})
+		waitForSymbols(t, h, "Saved", func(names []string) bool { return len(names) == 1 })
+		// The save declared a class, which re-checks the open documents: let
+		// that pass before counting what closing does.
+		diagnosticsPublishedFor(h, other, 3*watchedFilesDelay)
+		h.notify("textDocument/didClose", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}})
 
-	manifest := symbols.PathToURI(filepath.Join(root, "composer.json"))
-	h.notify("textDocument/didOpen", map[string]interface{}{"textDocument": map[string]interface{}{"uri": manifest, "languageId": "json", "version": 1, "text": `{"require": {"php": "^8.2"}}`}})
-	h.notify("textDocument/didClose", map[string]interface{}{"textDocument": map[string]interface{}{"uri": manifest}})
+		manifest := symbols.PathToURI(filepath.Join(root, "composer.json"))
+		h.notify("textDocument/didOpen", map[string]interface{}{"textDocument": map[string]interface{}{"uri": manifest, "languageId": "json", "version": 1, "text": `{"require": {"php": "^8.2"}}`}})
+		h.notify("textDocument/didClose", map[string]interface{}{"textDocument": map[string]interface{}{"uri": manifest}})
 
-	if n := diagnosticsPublishedFor(h, other, 3*watchedFilesDelay); n != 0 {
-		t.Errorf("closing a document saved with its text, or one that isn't PHP, re-diagnoses the open documents %d times", n)
-	}
-	if names := symbolNames(t, h, "Saved"); len(names) != 1 {
-		t.Errorf("the text the editor saved stays indexed: %v", names)
-	}
+		if n := diagnosticsPublishedFor(h, other, 3*watchedFilesDelay); n != 0 {
+			t.Errorf("closing a document saved with its text, or one that isn't PHP, re-diagnoses the open documents %d times", n)
+		}
+		if names := symbolNames(t, h, "Saved"); len(names) != 1 {
+			t.Errorf("the text the editor saved stays indexed: %v", names)
+		}
+	})
 }

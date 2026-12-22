@@ -233,6 +233,7 @@ func anyDiagnostics([]map[string]interface{}) bool { return true }
 
 func (h *lspHarness) close() {
 	h.in.Close()
+	h.out.Close()
 }
 
 func TestServerInitialize(t *testing.T) {
