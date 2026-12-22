@@ -19,6 +19,7 @@ Each file is a focused context with its own tests:
 - `config.go` — Laravel config keys.
 - `container.go` — `app()`, `resolve()`, `$this->app->make()` argument completion driven by `internal/container/`.
 - `laravel_routes.go` — route name completion (`route('...')`).
+- `twig.go` — variables and their members in Symfony's Twig templates (`framework/symfony`'s `TwigTypes` finds them).
 - `laravel_views.go` — view names; `symfony_names.go` — Symfony route and console command names.
 - (Views/translations live under `internal/framework/laravel/` and are consumed here.)
 

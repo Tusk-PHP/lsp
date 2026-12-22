@@ -87,7 +87,7 @@ menu (`editor: toggle code actions`). `Restart Server` maps to Zed's built-in
 require('lspconfig.configs').php_lsp = {
   default_config = {
     cmd = { 'tusk-php', '--transport', 'stdio' },
-    filetypes = { 'php' },
+    filetypes = { 'php', 'twig' },
     root_dir = require('lspconfig.util').root_pattern('composer.json', '.git'),
   }
 }
@@ -101,6 +101,9 @@ Any LSP client works. The server uses **stdio** with JSON-RPC 2.0:
 ```bash
 tusk-php --transport stdio
 ```
+
+In a Symfony project, start it for Twig templates (`.twig`, language id `twig`) too: they get
+completion, hover and go to definition for the variables your PHP passes them.
 
 ## Installing the binary
 
