@@ -1,12 +1,14 @@
 package diagnostics
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/checks"
 	"github.com/Tusk-PHP/lsp/internal/container"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
+	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/rule"
@@ -40,7 +42,7 @@ func TestEveryRuleCodeIsEmittedByARule(t *testing.T) {
 			emitted[code] = true
 		}
 	}
-	for _, code := range blade.Codes {
+	for _, code := range slices.Concat(blade.Codes, livewire.Codes) {
 		emitted[code] = true
 	}
 	for _, code := range rule.All {

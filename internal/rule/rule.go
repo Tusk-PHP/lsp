@@ -37,6 +37,8 @@ const (
 	UnknownView           Code = "unknown-view"
 	UnknownComponent      Code = "unknown-component"
 	UnclosedDirective     Code = "unclosed-directive"
+	InvalidWireAction     Code = "invalid-wire-action"
+	InvalidWireModel      Code = "invalid-wire-model"
 	UnknownValidationRule Code = "unknown-validation-rule"
 	UnhandledMessage      Code = "unhandled-message"
 )
@@ -70,6 +72,8 @@ var All = []Code{
 	UnknownView,
 	UnknownComponent,
 	UnclosedDirective,
+	InvalidWireAction,
+	InvalidWireModel,
 	UnknownValidationRule,
 	UnhandledMessage,
 }

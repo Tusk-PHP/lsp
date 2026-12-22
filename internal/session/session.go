@@ -108,6 +108,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 			Custom:     s.providers.Custom,
 			Components: s.components,
 		}
+		s.diag.Livewire = livewireViews
 	}
 
 	s.symfonyTranslations = frameworksymfony.NewTranslationResolver(ws.RootPath)

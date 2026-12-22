@@ -449,6 +449,9 @@ func TestNoViews(t *testing.T) {
 	if _, _, ok := v.CallAt(viewURI, "", textpos.Position{}); ok {
 		t.Error("call")
 	}
+	if got := v.Diagnose(viewURI, `<a wire:click="x">`); got != nil {
+		t.Error("diagnose")
+	}
 	v = testViews(t, counterClass)
 	if _, ok := v.CompletionsAt(viewURI, "<a>", textpos.Position{Line: 9}); ok {
 		t.Error("a position past the end")

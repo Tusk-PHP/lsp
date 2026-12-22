@@ -28,3 +28,15 @@ func BenchmarkCompletionInALargeView(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkDiagnoseALargeView(b *testing.B) {
+	v := testViews(b, counterClass)
+	src := largeView("")
+	b.ReportAllocs()
+	b.SetBytes(int64(len(src)))
+	for b.Loop() {
+		if got := v.Diagnose(viewURI, src); len(got) != 0 {
+			b.Fatalf("%+v", got[0])
+		}
+	}
+}

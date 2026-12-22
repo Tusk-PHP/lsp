@@ -15,6 +15,7 @@ They fall into seven groups:
 - **Laravel**: columns, relations, validation rules, Gate abilities and middleware that don't exist.
 - **Symfony**: Messenger messages no handler takes.
 - **Blade**: unclosed directives, and views and components that don't exist.
+- **Livewire**: `wire:` attributes that call a method or bind a property the component doesn't have or doesn't let the page use.
 
 Each check has a code. Use it to change the check's severity, turn it off or ignore one
 finding; see [Diagnostics](diagnostics.md). A check that can't be sure stays quiet: a
@@ -520,4 +521,62 @@ An `<x-…>` component that the project and its packages don't define. *Warning.
 ```blade
 {{-- Fine --}}
 <x-app-logo />
+```
+
+## Livewire
+
+These two checks run only on a view that is surely one component's: its `render()`, its name or
+the class in the same file says so, and no other class or view uses it. They stay quiet when the
+component is abstract or extended, when one of its parents or traits can't be read, and when it
+has a `__call`, or a `__get` or `__set`, of its own.
+
+### `invalid-wire-action`
+
+A `wire:click`, `wire:submit` or other event attribute that calls a method the component doesn't
+have, or one that is protected, private or static. *Warning.*
+
+```php
+class EditPost extends Component
+{
+    public string $title = '';
+
+    #[Locked]
+    public int $postId;
+
+    public function save(): void { /* ... */ }
+}
+```
+
+```blade
+{{-- Reported --}}
+<button wire:click="svae">Save</button>
+```
+
+```blade
+{{-- Fine --}}
+<button wire:click="save">Save</button>
+<button wire:click="$refresh">Refresh</button>
+```
+
+Only plain calls are checked (`save`, `save(1), close()`), not other JavaScript. Names from an
+`x-data` are left alone, whether it is in the view or in the template of a Blade component around
+the element. When an `x-data` is built elsewhere (`x-data="menu()"`), or the component's template
+can't be read, as for a class component, the names aren't known and the actions there aren't
+checked.
+
+### `invalid-wire-model`
+
+A `wire:model` on a property the component doesn't have, or one that is protected, private,
+static or `#[Locked]`. In a path into a form object, `form.title`, the form's property is checked
+too. *Warning.*
+
+```blade
+{{-- Reported: no such property, and one the page can't change --}}
+<input wire:model="titel">
+<input wire:model="postId">
+```
+
+```blade
+{{-- Fine --}}
+<input wire:model.live="title">
 ```

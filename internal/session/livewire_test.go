@@ -10,7 +10,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
-// Completion, hover, definition, and signature help answer a
+// Completion, hover, definition, signature help and diagnostics answer a
 // Livewire view's `wire:` attributes from one component.
 func TestLivewireAttributesThroughTheSession(t *testing.T) {
 	root := t.TempDir()
@@ -49,5 +49,14 @@ func TestLivewireAttributesThroughTheSession(t *testing.T) {
 	}
 	if help, ok := s.Analyzer().GetLivewireSignatureHelp(uri, view, textpos.Position{Character: strings.Index(view, "1")}); !ok || help.Signatures[0].Label != "save(int $id): void" {
 		t.Errorf("signature help: %+v", help)
+	}
+	found := s.Analyze(uri, view)
+	if len(found) != 1 || found[0].Code != "invalid-wire-model" {
+		t.Errorf("diagnostics: %+v", found)
+	}
+	// The project's Blade components say what they define for Alpine.
+	inMenu := `<x-menu><a wire:click="close()"></a><a wire:click="closed()"></a></x-menu>`
+	if found := s.Analyze(uri, inMenu); len(found) != 1 || !strings.Contains(found[0].Message, "`closed`") {
+		t.Errorf("inside a component with an x-data: %+v", found)
 	}
 }

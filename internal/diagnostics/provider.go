@@ -12,6 +12,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/config"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
+	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -58,6 +59,9 @@ type Provider struct {
 	// ViewTypes types the variables Blade views receive, and says when all
 	// of them are known. Set by the server for a Laravel app.
 	ViewTypes *frameworklaravel.ViewTypes
+	// Livewire checks the `wire:` attributes of a Livewire component's view.
+	// Set by the server for a Laravel app.
+	Livewire *livewire.Views
 	// ValidationRules are the Laravel validation rules unknown-validation-rule
 	// checks rule strings against.
 	ValidationRules *frameworklaravel.ValidationRules
@@ -155,7 +159,7 @@ func (p *Provider) analyze(uri, source string, withSaveRules bool) []Diagnostic 
 		in := p.ViewTypes.For(uri)
 		doc := blade.CompileWith(source, blade.CompileOptions{Vars: in.BladeVars(), Defined: in.Complete, Custom: p.bladeCustom()})
 		diags = toTemplate(doc, p.analyzeNative(cfg, uri, doc.PHP, shared, doc, !in.Complete))
-		diags = append(diags, p.analyzeBlade(cfg, source)...)
+		diags = append(diags, p.analyzeBlade(cfg, uri, source)...)
 	} else {
 		diags = p.analyzeNative(cfg, uri, source, shared, nil, indexing.IsTemplate(uri))
 	}
@@ -177,6 +181,7 @@ func (p *Provider) analyze(uri, source string, withSaveRules bool) []Diagnostic 
 	// during the warm-up window.
 	if p.index != nil && !p.index.Ready() {
 		diags = filterOutCodes(diags, rule.UnknownClass, rule.UnknownFunction, rule.UnknownMember, rule.InvalidOverride)
+		diags = filterOutCodes(diags, livewire.Codes...)
 	}
 
 	return p.dropSuppressed(cfg, uri, source, shared, diags)
@@ -256,11 +261,14 @@ func (p *Provider) bladeCustom() *blade.Custom {
 	return p.Blade.Custom()
 }
 
-func (p *Provider) analyzeBlade(cfg *config.Config, source string) []Diagnostic {
-	if p.Blade == nil {
-		return nil
+func (p *Provider) analyzeBlade(cfg *config.Config, uri, source string) []Diagnostic {
+	var found []blade.Diagnostic
+	if p.Blade != nil {
+		found = p.Blade.Diagnose(source)
 	}
-	found := p.Blade.Diagnose(source)
+	if slices.ContainsFunc(livewire.Codes, cfg.IsRuleEnabled) {
+		found = append(found, p.Livewire.Diagnose(uri, source)...)
+	}
 	if len(found) == 0 {
 		return nil
 	}
