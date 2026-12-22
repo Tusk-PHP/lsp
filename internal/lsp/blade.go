@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"slices"
 	"strings"
 	"sync"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
+	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
 // Requests on a Blade view run on its virtual PHP: the position is moved into
@@ -132,14 +134,15 @@ func (r bladeRequest) toView(rng protocol.Range) (protocol.Range, bool) {
 }
 
 // locations moves the locations in this document to the view and drops those
-// in generated PHP. Locations in other files are left alone.
+// in generated PHP. Locations in other files are left alone, and so are those
+// of the class a view declares: it is indexed from the view's own text.
 func (r bladeRequest) locations(locs []protocol.Location) []protocol.Location {
 	if r.doc == nil {
 		return locs
 	}
 	out := make([]protocol.Location, 0, len(locs))
 	for _, l := range locs {
-		if l.URI == r.uri {
+		if l.URI == r.uri && !r.declares(l.Range) {
 			rng, ok := r.toView(l.Range)
 			if !ok {
 				continue
@@ -149,6 +152,12 @@ func (r bladeRequest) locations(locs []protocol.Location) []protocol.Location {
 		out = append(out, l)
 	}
 	return out
+}
+
+// declares reports whether a range is one the index has for the class the view
+// declares, so it is in the view already.
+func (r bladeRequest) declares(rng protocol.Range) bool {
+	return slices.ContainsFunc(r.folder.index().GetFileSymbols(r.uri), func(s *symbols.Symbol) bool { return s.Range == rng })
 }
 
 func (r bladeRequest) location(loc *protocol.Location) *protocol.Location {
@@ -288,7 +297,9 @@ func (r bladeRequest) workspaceEdit(edit *protocol.WorkspaceEdit) *protocol.Work
 	}
 	out := make([]protocol.TextEdit, 0, len(edits))
 	for _, e := range edits {
-		if rng, ok := r.toView(e.Range); ok {
+		if r.declares(e.Range) {
+			out = append(out, e)
+		} else if rng, ok := r.toView(e.Range); ok {
 			e.Range = rng
 			out = append(out, e)
 		}

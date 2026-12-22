@@ -443,8 +443,23 @@ func TestLivewire4SingleAndMultiFileComponents(t *testing.T) {
 	if v := livewireHover(t, h, uri, livewireSingleFile, "doubled }}", 2); !strings.Contains(v, "int") {
 		t.Errorf("a single-file component's #[Computed] property: %q", v)
 	}
-	if locs := livewireDefinition(t, h, uri, livewireSingleFile, "increment() }}", 2); len(locs) != 1 || locs[0].URI != uri || locs[0].Range.Start.Line != 11 {
+	if locs := livewireDefinition(t, h, uri, livewireSingleFile, "increment() }}", 2); len(locs) != 1 || locs[0].URI != uri || locs[0].Range.Start.Line != 11 || locs[0].Range.Start.Character != strings.Index(strings.Split(livewireSingleFile, "\n")[11], "increment") {
 		t.Errorf("definition of a single-file component's method should be in the file, got %+v", locs)
+	}
+
+	var edit struct {
+		Changes map[string][]struct {
+			Range struct{ Start struct{ Line, Character int } }
+		}
+	}
+	request(t, h, "textDocument/rename", uri, posOf(t, livewireSingleFile, "increment() }}", 2), map[string]interface{}{"newName": "raise"}, &edit)
+	for _, e := range edit.Changes[uri] {
+		if line := strings.Split(livewireSingleFile, "\n")[e.Range.Start.Line]; !strings.HasPrefix(line[e.Range.Start.Character:], "increment") {
+			t.Errorf("a rename from the view rewrites %q", line[e.Range.Start.Character:])
+		}
+	}
+	if len(edit.Changes[uri]) != 2 {
+		t.Errorf("a rename from the view: %+v", edit)
 	}
 
 	uri = livewireURI(root, multi)
