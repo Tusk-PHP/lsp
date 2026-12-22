@@ -1,9 +1,11 @@
 package symfony
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
 // twigPath is a folder twig.paths in config/packages/twig.yaml adds to the
@@ -18,13 +20,62 @@ func twigConfigFile(root string) string {
 	return filepath.Join(root, "config", "packages", "twig.yaml")
 }
 
-// readTwigPaths reads twig.paths from the app's config/packages/twig.yaml.
-func readTwigPaths(root string) []twigPath {
-	data, err := os.ReadFile(twigConfigFile(root))
+// twigConfig is what config/packages/twig.yaml says that the templates need.
+type twigConfig struct {
+	paths   []twigPath
+	globals []twigGlobal
+}
+
+// readTwigConfig reads the app's config/packages/twig.yaml.
+func readTwigConfig(root string) twigConfig {
+	path := twigConfigFile(root)
+	source, err := textpos.ReadText(path)
 	if err != nil {
-		return nil
+		return twigConfig{}
 	}
-	return parseTwigPaths(root, string(data))
+	return twigConfig{paths: parseTwigPaths(root, source), globals: parseTwigGlobals(symbols.PathToURI(path), source)}
+}
+
+// yamlLine is a line of a YAML file, without its comment.
+type yamlLine struct {
+	number, indent int
+	text           string
+}
+
+// twigConfigEntry returns the lines nested below an entry of the top-level
+// twig key, such as `paths`.
+func twigConfigEntry(content, entry string) []yamlLine {
+	var (
+		lines     []yamlLine
+		inTwig    bool
+		twigChild = -1
+		inEntry   bool
+	)
+	for number, line := range strings.Split(content, "\n") {
+		trimmed := strings.TrimSpace(stripYAMLComment(line))
+		if trimmed == "" {
+			continue
+		}
+		indent := len(line) - len(strings.TrimLeft(line, " \t"))
+		if indent == 0 {
+			inTwig, inEntry, twigChild = trimmed == "twig:", false, -1
+			continue
+		}
+		if !inTwig {
+			continue
+		}
+		if twigChild == -1 {
+			twigChild = indent
+		}
+		if indent <= twigChild {
+			inEntry = indent == twigChild && trimmed == entry+":"
+			continue
+		}
+		if inEntry {
+			lines = append(lines, yamlLine{number: number, indent: indent, text: trimmed})
+		}
+	}
+	return lines
 }
 
 // parseTwigPaths reads the paths entry of the top-level twig key, written as
@@ -32,43 +83,13 @@ func readTwigPaths(root string) []twigPath {
 // A folder is relative to the project, or starts with %kernel.project_dir%;
 // one naming another parameter can't be found and is skipped.
 func parseTwigPaths(root, content string) []twigPath {
-	var (
-		paths       []twigPath
-		inTwig      bool
-		twigChild   = -1
-		inPaths     bool
-		pathsIndent = -1
-	)
-	for _, line := range strings.Split(content, "\n") {
-		trimmed := strings.TrimSpace(stripYAMLComment(line))
-		if trimmed == "" {
-			continue
-		}
-		indent := len(line) - len(strings.TrimLeft(line, " \t"))
-		if indent == 0 {
-			inTwig, inPaths, twigChild = strings.TrimSpace(trimmed) == "twig:", false, -1
-			continue
-		}
-		if !inTwig {
-			continue
-		}
-		if inPaths && indent <= pathsIndent {
-			inPaths = false
-		}
-		if !inPaths {
-			if twigChild == -1 {
-				twigChild = indent
-			}
-			if indent == twigChild && trimmed == "paths:" {
-				inPaths, pathsIndent = true, indent
-			}
-			continue
-		}
+	var paths []twigPath
+	for _, line := range twigConfigEntry(content, "paths") {
 		var dir, namespace string
-		if item, ok := strings.CutPrefix(trimmed, "- "); ok {
+		if item, ok := strings.CutPrefix(line.text, "- "); ok {
 			dir = unquoteYAML(item)
 		} else {
-			key, value, ok := cutYAMLKey(trimmed)
+			key, value, ok := cutYAMLKey(line.text)
 			if !ok {
 				continue
 			}

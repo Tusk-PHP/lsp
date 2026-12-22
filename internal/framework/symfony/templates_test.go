@@ -160,6 +160,20 @@ class ProductController extends \Symfony\Bundle\FrameworkBundle\Controller\Abstr
 	}
 }
 
+func TestTemplatesPath(t *testing.T) {
+	root := t.TempDir()
+	templates := NewTemplates(root, symbols.NewIndex())
+	for uri, want := range map[string]string{
+		symbols.PathToURI(filepath.Join(root, "src", "C.php")): "src/C.php",
+		"file:///elsewhere/C.php":                              "/elsewhere/C.php",
+		"untitled:C":                                           "untitled:C",
+	} {
+		if got := templates.Path(uri); got != want {
+			t.Errorf("Path(%s) = %s, want %s", uri, got, want)
+		}
+	}
+}
+
 // @!Namespace names a bundle's own template past the app's override, and is
 // offered only once typed.
 func TestTemplatesBundleOriginal(t *testing.T) {

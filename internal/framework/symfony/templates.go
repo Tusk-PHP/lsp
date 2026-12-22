@@ -41,7 +41,9 @@ type Templates struct {
 type templateSet struct {
 	names  []string // sorted
 	byName map[string]string
-	uris   map[string]bool
+	uris   map[string][]string // each file's names
+	// globals are the variables twig.globals gives every template.
+	globals []twigGlobal
 }
 
 const (
@@ -98,7 +100,7 @@ func (t *Templates) FilesChanged(paths []string) {
 // is still there, so a change to it is an edit.
 func (t *Templates) isKnownFile(path string) bool {
 	set := t.read.Load()
-	if set == nil || !set.uris[symbols.PathToURI(path)] {
+	if set == nil || set.uris[symbols.PathToURI(path)] == nil {
 		return false
 	}
 	_, err := os.Stat(path)
@@ -108,6 +110,10 @@ func (t *Templates) isKnownFile(path string) bool {
 func (t *Templates) loaded() templateSet {
 	return (*t.set.Load())()
 }
+
+// TemplateWatchGlob matches the files Templates reads, so one created or
+// deleted outside the editor is known.
+const TemplateWatchGlob = "**/*" + twigExtension
 
 // Matching returns the templates whose name starts with prefix, sorted by
 // name. A bundle's own templates under `@!Namespace` are offered only once
@@ -140,8 +146,45 @@ func (t *Templates) Find(name string) *Template {
 	return &Template{Name: name, URI: uri}
 }
 
+// NamesOf returns the names that render the template file at uri: none for
+// a file that isn't a template, or whose names another file takes over.
+func (t *Templates) NamesOf(uri string) []string {
+	if t == nil {
+		return nil
+	}
+	set := t.loaded()
+	var names []string
+	for _, name := range set.uris[uri] {
+		if set.byName[name] == uri {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// Path writes the path of a file as the project's templates and PHP are
+// shown: from the project's root, or whole outside it.
+func (t *Templates) Path(uri string) string {
+	path, err := symbols.URIToPath(uri)
+	if err != nil {
+		return uri
+	}
+	if t != nil && inside(t.rootPath, path) {
+		path, _ = filepath.Rel(t.rootPath, path)
+	}
+	return filepath.ToSlash(path)
+}
+
+// globals are the variables twig.globals gives every template.
+func (t *Templates) globals() []twigGlobal {
+	if t == nil {
+		return nil
+	}
+	return t.loaded().globals
+}
+
 func (t *Templates) readSet() templateSet {
-	set := templateSet{byName: make(map[string]string), uris: make(map[string]bool)}
+	set := templateSet{byName: make(map[string]string), uris: make(map[string][]string)}
 	add := func(dir, namespace string) {
 		filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -165,7 +208,7 @@ func (t *Templates) readSet() templateSet {
 				name = "@" + namespace + "/" + name
 			}
 			uri := symbols.PathToURI(path)
-			set.uris[uri] = true
+			set.uris[uri] = append(set.uris[uri], name)
 			if _, seen := set.byName[name]; !seen {
 				set.byName[name] = uri
 				set.names = append(set.names, name)
@@ -173,8 +216,10 @@ func (t *Templates) readSet() templateSet {
 			return nil
 		})
 	}
+	twig := readTwigConfig(t.rootPath)
+	set.globals = twig.globals
 	// Symfony adds twig.paths first, so a name they hold wins.
-	for _, p := range readTwigPaths(t.rootPath) {
+	for _, p := range twig.paths {
 		add(p.dir, p.namespace)
 	}
 	appTemplates := filepath.Join(t.rootPath, templatesDir)
@@ -247,20 +292,23 @@ func TemplateNameArg(index *symbols.Index, arg ast.CallArg, receiverType func(as
 	if arg.Index != 0 || arg.Name != "" || arg.Receiver == nil || arg.Static || receiverType == nil {
 		return false
 	}
-	var owners []string
-	for owner, methods := range templateNameMethods {
-		if slices.Contains(methods, arg.Method) {
-			owners = append(owners, owner)
-		}
-	}
-	if len(owners) == 0 {
+	if !hasTemplateMethod(index, "", arg.Method) {
 		return false
 	}
 	fqn := strings.TrimPrefix(receiverType(arg.Receiver), `\`)
 	if fqn == "" {
 		return false
 	}
-	return slices.ContainsFunc(owners, func(owner string) bool {
-		return fqn == owner || index != nil && index.IsSubtypeOf(fqn, owner)
-	})
+	return hasTemplateMethod(index, fqn, arg.Method)
+}
+
+// hasTemplateMethod reports whether a method of the class fqn takes a
+// template name, or whether one of any class does when fqn is "".
+func hasTemplateMethod(index *symbols.Index, fqn, method string) bool {
+	for owner, methods := range templateNameMethods {
+		if slices.Contains(methods, method) && (fqn == "" || fqn == owner || index != nil && index.IsSubtypeOf(fqn, owner)) {
+			return true
+		}
+	}
+	return false
 }
