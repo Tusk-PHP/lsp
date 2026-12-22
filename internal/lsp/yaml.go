@@ -13,9 +13,10 @@ import (
 // providers, which answer for a framework's config files (Symfony's container
 // configuration); every other request on it gets an empty result.
 //
-// A further non-PHP language (Twig, …) is wired the same way: a predicate in
-// indexing, a case in documentRequest, and Get…Completions / Find…Definition
-// on the providers that dispatch to the framework.
+// Twig templates are wired the same way (see twig.go), and a further non-PHP
+// language would be: a predicate in indexing, a case in documentRequest, and
+// Get…Completions / Find…Definition on the providers that dispatch to the
+// framework.
 
 // documentRequest answers a request on a document the PHP handlers must not
 // see, and reports whether it did.
@@ -28,10 +29,17 @@ func (s *Server) documentRequest(msg *jsonRPCMessage) bool {
 			URI string `json:"uri"`
 		} `json:"textDocument"`
 	}
-	if err := json.Unmarshal(msg.Params, &params); err != nil || !indexing.IsYAML(params.TextDocument.URI) {
+	if err := json.Unmarshal(msg.Params, &params); err != nil {
 		return false
 	}
-	s.handleYAMLRequest(msg)
+	switch uri := params.TextDocument.URI; {
+	case indexing.IsYAML(uri):
+		s.handleYAMLRequest(msg)
+	case indexing.IsTwig(uri):
+		s.handleTwigRequest(msg)
+	default:
+		return false
+	}
 	return true
 }
 

@@ -24,6 +24,7 @@ type Analyzer struct {
 	symfonyTranslations *frameworksymfony.TranslationResolver
 	symfonyCommands     *frameworksymfony.CommandIndex
 	symfonyTemplates    *frameworksymfony.Templates
+	twigTypes           *frameworksymfony.TwigTypes
 	symfonyHandlers     *frameworksymfony.MessageHandlers
 	symfonyForms        *frameworksymfony.FormTypes
 	symfonyBundles      *frameworksymfony.BundleCatalog

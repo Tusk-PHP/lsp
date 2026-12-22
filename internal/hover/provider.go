@@ -13,6 +13,7 @@ import (
 	frameworkdrupal "github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
+	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/models"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
@@ -37,6 +38,7 @@ type Provider struct {
 	// shopwareConfig is nil unless the framework is Shopware.
 	shopwareConfig *frameworkshopware.ConfigKeys
 	drupalHooks    *frameworkdrupal.Hooks
+	twigTypes      *frameworksymfony.TwigTypes
 }
 
 func NewProvider(index *symbols.Index, ca *container.ContainerAnalyzer, framework string) *Provider {

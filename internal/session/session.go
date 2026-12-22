@@ -100,6 +100,21 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.symfonyTranslations = frameworksymfony.NewTranslationResolver(ws.RootPath)
 	s.symfonyTranslations.SetBundles(ws.SymfonyBundles)
 
+	var twigTypes *frameworksymfony.TwigTypes
+	if ws.TwigData != nil {
+		twigTypes = &frameworksymfony.TwigTypes{
+			Data:      ws.TwigData,
+			Templates: ws.SymfonyTemplates,
+			Index:     ws.Index,
+			ServiceClass: func(id string) string {
+				if binding := ws.Container.ResolveDependency(id); binding != nil {
+					return binding.Concrete
+				}
+				return ""
+			},
+		}
+	}
+
 	s.completion = completion.NewProvider(ws.Index, ws.Container, ws.Framework)
 	s.completion.SetArrayResolver(ws.ArrayKeys)
 	s.completion.SetEnvKeys(ws.EnvKeys)
@@ -112,6 +127,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.completion.SetSymfonyTranslationResolver(s.symfonyTranslations)
 	s.completion.SetSymfonyCommands(ws.SymfonyCommands)
 	s.completion.SetSymfonyTemplates(ws.SymfonyTemplates)
+	s.completion.SetTwigTypes(twigTypes)
 	s.completion.SetSymfonyForms(ws.SymfonyForms)
 	s.completion.SetSymfonyBundles(ws.SymfonyBundles)
 	s.completion.SetShopwareConfig(ws.ShopwareConfig)
@@ -129,6 +145,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.hover.SetEnvKeys(ws.EnvKeys)
 	s.hover.SetShopwareConfig(ws.ShopwareConfig)
 	s.hover.SetDrupalHooks(ws.DrupalHooks)
+	s.hover.SetTwigTypes(twigTypes)
 
 	validationRules := frameworklaravel.NewValidationRules(ws.Index, ws.ValidationExtensions, ws.ValidationHelpers, read)
 	s.completion.SetValidationRules(validationRules)
@@ -148,6 +165,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 	s.analyzer.SetSymfonyTranslationResolver(s.symfonyTranslations)
 	s.analyzer.SetSymfonyCommands(ws.SymfonyCommands)
 	s.analyzer.SetSymfonyTemplates(ws.SymfonyTemplates)
+	s.analyzer.SetTwigTypes(twigTypes)
 	s.analyzer.SetSymfonyForms(ws.SymfonyForms)
 	s.analyzer.SetSymfonyMessageHandlers(ws.SymfonyMessageHandlers)
 	s.analyzer.SetSymfonyBundles(ws.SymfonyBundles)
