@@ -302,51 +302,55 @@ func notifyChanges(h *lspHarness, root string, changes map[string]int) {
 
 func TestDeletedDirectoryLeavesTheIndex(t *testing.T) {
 	t.Parallel()
-	h, root := startWatchedProject(t, map[string]string{
-		"composer.json":               `{"require": {"php": "^8.1"}}`,
-		"app/Billing/Invoice.php":     "<?php\nnamespace App\\Billing;\nclass Invoice {}\n",
-		"app/Billing/Tax/Rate.php":    "<?php\nnamespace App\\Billing\\Tax;\nclass Rate {}\n",
-		"app/BillingKept/Receipt.php": "<?php\nnamespace App\\BillingKept;\nclass Receipt {}\n",
-	}, watchingClient(), nil)
-	waitForSymbols(t, h, "Rate", func(names []string) bool { return slices.Contains(names, "Rate") })
+	synctest.Test(t, func(t *testing.T) {
+		h, root := startWatchedProject(t, map[string]string{
+			"composer.json":               `{"require": {"php": "^8.1"}}`,
+			"app/Billing/Invoice.php":     "<?php\nnamespace App\\Billing;\nclass Invoice {}\n",
+			"app/Billing/Tax/Rate.php":    "<?php\nnamespace App\\Billing\\Tax;\nclass Rate {}\n",
+			"app/BillingKept/Receipt.php": "<?php\nnamespace App\\BillingKept;\nclass Receipt {}\n",
+		}, watchingClient(), nil)
+		waitForSymbols(t, h, "Rate", func(names []string) bool { return slices.Contains(names, "Rate") })
 
-	if err := os.RemoveAll(filepath.Join(root, "app/Billing")); err != nil {
-		t.Fatal(err)
-	}
-	notifyChanges(h, root, map[string]int{"app/Billing": 3})
-	waitForSymbols(t, h, "Invoice", func(names []string) bool { return len(names) == 0 })
-	if names := symbolNames(t, h, "Rate"); len(names) != 0 {
-		t.Errorf("classes in a deleted directory's subdirectories leave too: %v", names)
-	}
-	if names := symbolNames(t, h, "Receipt"); !slices.Contains(names, "Receipt") {
-		t.Errorf("a sibling directory sharing the name's prefix stays: %v", names)
-	}
+		if err := os.RemoveAll(filepath.Join(root, "app/Billing")); err != nil {
+			t.Fatal(err)
+		}
+		notifyChanges(h, root, map[string]int{"app/Billing": 3})
+		// The directory's files leave the index one at a time, in no set order.
+		for _, class := range []string{"Invoice", "Rate"} {
+			waitForSymbols(t, h, class, func(names []string) bool { return len(names) == 0 })
+		}
+		if names := symbolNames(t, h, "Receipt"); !slices.Contains(names, "Receipt") {
+			t.Errorf("a sibling directory sharing the name's prefix stays: %v", names)
+		}
+	})
 }
 
 func TestRenamedDirectoryResolvesAtTheNewPlace(t *testing.T) {
 	t.Parallel()
-	h, root := startWatchedProject(t, map[string]string{
-		"composer.json":         `{"require": {"php": "^8.1"}}`,
-		"app/Old/Shipment.php":  "<?php\nnamespace App\\Ship;\nclass Shipment {}\n",
-		"app/Old/Track/Leg.php": "<?php\nnamespace App\\Ship;\nclass Leg {}\n",
-	}, watchingClient(), nil)
-	waitForSymbols(t, h, "Leg", func(names []string) bool { return slices.Contains(names, "Leg") })
+	synctest.Test(t, func(t *testing.T) {
+		h, root := startWatchedProject(t, map[string]string{
+			"composer.json":         `{"require": {"php": "^8.1"}}`,
+			"app/Old/Shipment.php":  "<?php\nnamespace App\\Ship;\nclass Shipment {}\n",
+			"app/Old/Track/Leg.php": "<?php\nnamespace App\\Ship;\nclass Leg {}\n",
+		}, watchingClient(), nil)
+		waitForSymbols(t, h, "Leg", func(names []string) bool { return slices.Contains(names, "Leg") })
 
-	if err := os.Rename(filepath.Join(root, "app/Old"), filepath.Join(root, "app/New")); err != nil {
-		t.Fatal(err)
-	}
-	notifyChanges(h, root, map[string]int{"app/Old": 3, "app/New": 1})
-	want := symbols.PathToURI(filepath.Join(root, "app/New/Track/Leg.php"))
-	deadline := time.Now().Add(10 * time.Second)
-	for !slices.Equal(symbolURIs(t, h, "Leg"), []string{want}) {
-		if time.Now().After(deadline) {
-			t.Fatalf("Leg is declared at the new place only: %v", symbolURIs(t, h, "Leg"))
+		if err := os.Rename(filepath.Join(root, "app/Old"), filepath.Join(root, "app/New")); err != nil {
+			t.Fatal(err)
 		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	if got := symbolURIs(t, h, "Shipment"); !slices.Equal(got, []string{symbols.PathToURI(filepath.Join(root, "app/New/Shipment.php"))}) {
-		t.Errorf("Shipment is declared at the new place only: %v", got)
-	}
+		notifyChanges(h, root, map[string]int{"app/Old": 3, "app/New": 1})
+		// The directory's files are indexed again one at a time, in no set order.
+		for class, file := range map[string]string{"Leg": "app/New/Track/Leg.php", "Shipment": "app/New/Shipment.php"} {
+			want := []string{symbols.PathToURI(filepath.Join(root, file))}
+			deadline := time.Now().Add(10 * time.Second)
+			for got := symbolURIs(t, h, class); !slices.Equal(got, want); got = symbolURIs(t, h, class) {
+				if time.Now().After(deadline) {
+					t.Fatalf("%s is declared at the new place only: %v", class, got)
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+		}
+	})
 }
 
 func waitForShowMessage(t *testing.T, h *lspHarness, prefix string) {
