@@ -417,6 +417,12 @@ $request->validate(['email' => 'required|email']);
 A Gate ability that no `Gate::define()`, `Gate::resource()` or policy defines, in
 `Gate::allows()`, `$user->can()`, `@can` or `can:` middleware. *Warning.*
 
+Nothing is reported while the app may have abilities its code doesn't name: with
+`Gate::before()` or `Gate::after()`, an ability defined under a computed name, or a
+package that registers its own. That includes `spatie/laravel-permission`,
+`silber/bouncer` and `santigarcor/laratrust`: they answer any ability, checked against
+a model or not, from permissions stored in the database, where the server doesn't look.
+
 ```php
 // Reported
 Gate::define('edit-product', fn (User $user) => $user->isAdmin());
