@@ -126,6 +126,9 @@ func (h *lspHarness) readResponse(id int) map[string]interface{} {
 	for {
 		select {
 		case msg := <-h.responses:
+			if _, request := msg["method"]; request {
+				continue // the server's own request, whose id may be the same
+			}
 			if respID, ok := msg["id"]; ok {
 				var respIDInt int
 				switch v := respID.(type) {

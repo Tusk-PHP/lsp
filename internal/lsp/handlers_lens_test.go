@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/protocol"
@@ -113,31 +114,35 @@ func TestCodeLensIsEmptyOutsidePHPFiles(t *testing.T) {
 
 func TestCodeLensRefreshesAfterReindexingAndFollowsTheSetting(t *testing.T) {
 	t.Parallel()
-	h, root := startWatchedProject(t, map[string]string{"composer.json": `{}`, "app/Port.php": lensProbe}, refreshingLensClient(), nil)
-	uri := symbols.PathToURI(filepath.Join(root, "app/Port.php"))
-	openDocument(h, uri, lensProbe)
-	h.readServerRequest("workspace/codeLens/refresh") // once startup's indexing is done
+	synctest.Test(t, func(t *testing.T) {
+		// The PHP version is given: one read from the php on PATH is unknown while
+		// that php is slow to answer, and learning it later refreshes the lenses too.
+		h, root := startWatchedProject(t, map[string]string{"composer.json": `{"require": {"php": "^8.1"}}`, "app/Port.php": lensProbe}, refreshingLensClient(), nil)
+		uri := symbols.PathToURI(filepath.Join(root, "app/Port.php"))
+		openDocument(h, uri, lensProbe)
+		h.readServerRequest("workspace/codeLens/refresh") // once startup's indexing is done
 
-	writeProjectFiles(t, root, map[string]string{"app/Use.php": "<?php\nnamespace App;\ndial(new Tcp());\n"})
-	notifyWatched(h, root, "app/Use.php")
-	h.readServerRequest("workspace/codeLens/refresh")
-	if got := resolveLens(t, h, lensOn(t, h, uri, `App\dial`, false)).Command.Title; got != "1 reference" {
-		t.Errorf("after the refresh the new file counts: %s", got)
-	}
+		writeProjectFiles(t, root, map[string]string{"app/Use.php": "<?php\nnamespace App;\ndial(new Tcp());\n"})
+		notifyWatched(h, root, "app/Use.php")
+		h.readServerRequest("workspace/codeLens/refresh")
+		if got := resolveLens(t, h, lensOn(t, h, uri, `App\dial`, false)).Command.Title; got != "1 reference" {
+			t.Errorf("after the refresh the new file counts: %s", got)
+		}
 
-	settings := func(enabled bool) map[string]interface{} {
-		return map[string]interface{}{"settings": map[string]interface{}{"codeLens": map[string]interface{}{"enabled": enabled}}}
-	}
-	h.notify("workspace/didChangeConfiguration", settings(false))
-	h.readServerRequest("workspace/codeLens/refresh")
-	if got := codeLenses(t, h, uri); len(got) != 0 {
-		t.Errorf("turned off, a file has no lenses, got %+v", got)
-	}
-	h.notify("workspace/didChangeConfiguration", settings(true))
-	h.readServerRequest("workspace/codeLens/refresh")
-	if got := codeLenses(t, h, uri); len(got) == 0 {
-		t.Error("turned on again, the lenses are back")
-	}
+		settings := func(enabled bool) map[string]interface{} {
+			return map[string]interface{}{"settings": map[string]interface{}{"codeLens": map[string]interface{}{"enabled": enabled}}}
+		}
+		h.notify("workspace/didChangeConfiguration", settings(false))
+		h.readServerRequest("workspace/codeLens/refresh")
+		if got := codeLenses(t, h, uri); len(got) != 0 {
+			t.Errorf("turned off, a file has no lenses, got %+v", got)
+		}
+		h.notify("workspace/didChangeConfiguration", settings(true))
+		h.readServerRequest("workspace/codeLens/refresh")
+		if got := codeLenses(t, h, uri); len(got) == 0 {
+			t.Error("turned on again, the lenses are back")
+		}
+	})
 }
 
 func TestCodeLensRefreshIsOnlySentToClientsThatTakeIt(t *testing.T) {
