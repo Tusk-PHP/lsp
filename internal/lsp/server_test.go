@@ -338,8 +338,7 @@ func TestServerHoverIntegration(t *testing.T) {
 
 	h.notify("initialized", map[string]interface{}{})
 
-	// Wait for async indexing to complete
-	time.Sleep(2 * time.Second)
+	h.await("indexing", h.server.mainFolder().indexed)
 
 	// Open the Service.php file
 	source, err := os.ReadFile(filepath.Join(root, "src", "Service.php"))

@@ -6,7 +6,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
@@ -29,7 +28,7 @@ func TestLaravelViewCompletionAndDefinition(t *testing.T) {
 	})
 	h.readResponse(initID)
 	h.notify("initialized", map[string]interface{}{})
-	time.Sleep(500 * time.Millisecond)
+	h.await("indexing", h.server.mainFolder().indexed)
 
 	uri := symbols.PathToURI(filepath.Join(root, "app", "Providers", "FortifyServiceProvider.php"))
 	sourceBytes, err := os.ReadFile(filepath.Join(root, "app", "Providers", "FortifyServiceProvider.php"))
@@ -43,7 +42,6 @@ func TestLaravelViewCompletionAndDefinition(t *testing.T) {
 			"uri": uri, "languageId": "php", "version": 1, "text": source,
 		},
 	})
-	time.Sleep(200 * time.Millisecond)
 
 	lines := strings.Split(source, "\n")
 	line := -1

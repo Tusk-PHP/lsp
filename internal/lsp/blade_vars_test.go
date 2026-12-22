@@ -67,7 +67,7 @@ func varsWorkspace(t *testing.T) (h *lspHarness, root, viewURI, layoutURI string
 		"rootUri": symbols.PathToURI(root), "capabilities": map[string]interface{}{}, "processId": nil,
 	}))
 	h.notify("initialized", map[string]interface{}{})
-	time.Sleep(500 * time.Millisecond)
+	h.await("indexing", h.server.mainFolder().indexed)
 	viewURI = symbols.PathToURI(filepath.Join(root, "resources", "views", "profile", "show.blade.php"))
 	layoutURI = symbols.PathToURI(filepath.Join(root, "resources", "views", "layouts", "app.blade.php"))
 	for uri, text := range map[string]string{viewURI: varsView, layoutURI: varsLayout} {
@@ -75,7 +75,6 @@ func varsWorkspace(t *testing.T) (h *lspHarness, root, viewURI, layoutURI string
 			"textDocument": map[string]interface{}{"uri": uri, "languageId": "blade", "version": 1, "text": text},
 		})
 	}
-	time.Sleep(200 * time.Millisecond)
 	return h, root, viewURI, layoutURI
 }
 
@@ -199,7 +198,7 @@ class ProfileController
 	defer h.close()
 	h.readResponse(h.send("initialize", map[string]interface{}{"rootUri": symbols.PathToURI(root), "capabilities": map[string]interface{}{}, "processId": nil}))
 	h.notify("initialized", map[string]interface{}{})
-	time.Sleep(500 * time.Millisecond)
+	h.await("indexing", h.server.mainFolder().indexed)
 	uri := symbols.PathToURI(filepath.Join(root, "resources", "views", "profile", "show.blade.php"))
 	h.notify("textDocument/didOpen", map[string]interface{}{
 		"textDocument": map[string]interface{}{"uri": uri, "languageId": "blade", "version": 1, "text": view},
@@ -289,7 +288,7 @@ class OrderShipped extends Mailable
 	defer h.close()
 	h.readResponse(h.send("initialize", map[string]interface{}{"rootUri": symbols.PathToURI(root), "capabilities": map[string]interface{}{}, "processId": nil}))
 	h.notify("initialized", map[string]interface{}{})
-	time.Sleep(800 * time.Millisecond)
+	h.await("indexing", h.server.mainFolder().indexed)
 
 	hover := func(rel, text, needle string) string {
 		uri := symbols.PathToURI(filepath.Join(root, filepath.FromSlash(rel)))

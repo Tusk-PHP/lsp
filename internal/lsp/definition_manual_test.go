@@ -320,8 +320,8 @@ func TestDefinitionManual_FlagOnCapOn_ProjectSymbol(t *testing.T) {
 	h := initHarnessWithOpts(t, caps, opts)
 	defer h.close()
 
-	// Wait for async indexing so helpers.php (which defines app_version) is indexed.
-	time.Sleep(2 * time.Second)
+	// helpers.php, which defines app_version, is indexed by then.
+	h.await("indexing", h.server.mainFolder().indexed)
 
 	uri, source := openProjectDoc(t, h)
 

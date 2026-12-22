@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf16"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -212,7 +211,6 @@ func TestLivewireRenameAcrossComponents(t *testing.T) {
 	posts, part := views+"livewire/posts.blade.php", views+"livewire/part.blade.php"
 	h, root := livewireApp(t, files, posts, part, dir+"Sorts.php", dir+"PostForm.php", dir+"Posts.php", dir+"One.php", views+"livewire/volt.blade.php")
 	defer h.close()
-	time.Sleep(200 * time.Millisecond)
 
 	for _, c := range []struct {
 		from, needle string

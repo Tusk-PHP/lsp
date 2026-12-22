@@ -158,13 +158,16 @@ func livewireApp(t *testing.T, files map[string]string, open ...string) (*lspHar
 	h := newHarness(t)
 	h.readResponse(h.send("initialize", map[string]interface{}{"rootUri": symbols.PathToURI(root), "capabilities": map[string]interface{}{}, "processId": nil}))
 	h.notify("initialized", map[string]interface{}{})
-	time.Sleep(800 * time.Millisecond)
+	// Startup publishes open documents again: a view opened before that is over
+	// gets a publish the test could take for a later change's.
+	h.await("indexing", h.server.mainFolder().settled)
+	// Computed properties are added once the vendor classes are indexed too.
+	h.await("reading the components", h.server.mainFolder().modelsAnalyzed)
 	for _, rel := range open {
 		h.notify("textDocument/didOpen", map[string]interface{}{
 			"textDocument": map[string]interface{}{"uri": livewireURI(root, rel), "languageId": "blade", "version": 1, "text": all[rel]},
 		})
 	}
-	time.Sleep(200 * time.Millisecond)
 	return h, root
 }
 

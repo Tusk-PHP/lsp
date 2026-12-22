@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
@@ -58,7 +57,7 @@ func bladeWorkspace(t *testing.T, view string) (h *lspHarness, modelURI, viewURI
 	})
 	h.readResponse(id)
 	h.notify("initialized", map[string]interface{}{})
-	time.Sleep(500 * time.Millisecond)
+	h.await("indexing", h.server.mainFolder().indexed)
 
 	modelURI = symbols.PathToURI(modelPath)
 	viewURI = symbols.PathToURI(viewPath)
@@ -71,7 +70,6 @@ func bladeWorkspace(t *testing.T, view string) (h *lspHarness, modelURI, viewURI
 			"textDocument": map[string]interface{}{"uri": uri, "languageId": lang, "version": 1, "text": text},
 		})
 	}
-	time.Sleep(200 * time.Millisecond)
 	return h, modelURI, viewURI
 }
 

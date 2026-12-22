@@ -231,22 +231,24 @@ func TestAPullBeforeIndexingAnswersAtOnceAndIsAskedForAgain(t *testing.T) {
 
 func TestAnEditIsFollowedByARefreshOnlyWhenItChangesWhatOtherOpenFilesRead(t *testing.T) {
 	t.Parallel()
-	text := "<?php\nfunction make(int $id) {\n    return $id;\n}\n"
-	h, dir := startFolders(t, map[string]string{"app/a.php": text}, pullingClient(), "app")
-	h.refreshesWithin(4 * diagnosticsRefreshDelay)
-	a := h.open(filepath.Join(dir, "app/a.php"), text)
-	signature := strings.Replace(text, "int $id", "int $id, int $other", 1)
-	h.edit(a, 2, signature)
-	if n := h.refreshesWithin(3 * defaultDiagnosticsDelay); n != 0 {
-		t.Errorf("no other file is open, so the client is asked %d times to pull again, want none", n)
-	}
-	h.open(filepath.Join(dir, "app/b.php"), "<?php\nmake(1);\n")
-	h.edit(a, 3, strings.Replace(signature, "return $id;", "return $id * 2;", 1))
-	if n := h.refreshesWithin(3 * defaultDiagnosticsDelay); n != 0 {
-		t.Errorf("a body-only edit asks %d times to pull again, want none", n)
-	}
-	h.edit(a, 4, text)
-	h.readServerRequest("workspace/diagnostic/refresh")
+	synctest.Test(t, func(t *testing.T) {
+		text := "<?php\nfunction make(int $id) {\n    return $id;\n}\n"
+		h, dir := startFolders(t, map[string]string{"app/a.php": text}, pullingClient(), "app")
+		h.refreshesWithin(4 * diagnosticsRefreshDelay)
+		a := h.open(filepath.Join(dir, "app/a.php"), text)
+		signature := strings.Replace(text, "int $id", "int $id, int $other", 1)
+		h.edit(a, 2, signature)
+		if n := h.refreshesWithin(3 * defaultDiagnosticsDelay); n != 0 {
+			t.Errorf("no other file is open, so the client is asked %d times to pull again, want none", n)
+		}
+		h.open(filepath.Join(dir, "app/b.php"), "<?php\nmake(1);\n")
+		h.edit(a, 3, strings.Replace(signature, "return $id;", "return $id * 2;", 1))
+		if n := h.refreshesWithin(3 * defaultDiagnosticsDelay); n != 0 {
+			t.Errorf("a body-only edit asks %d times to pull again, want none", n)
+		}
+		h.edit(a, 4, text)
+		h.readServerRequest("workspace/diagnostic/refresh")
+	})
 }
 
 func TestARunOfChangesAsksForOneRefresh(t *testing.T) {

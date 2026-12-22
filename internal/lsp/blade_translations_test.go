@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
@@ -41,12 +40,11 @@ func bladeTranslationWorkspace(t *testing.T, view string) (h *lspHarness, viewUR
 		"rootUri": symbols.PathToURI(root), "capabilities": map[string]interface{}{}, "processId": nil,
 	}))
 	h.notify("initialized", map[string]interface{}{})
-	time.Sleep(500 * time.Millisecond)
+	h.await("indexing", h.server.mainFolder().indexed)
 	viewURI = symbols.PathToURI(viewPath)
 	h.notify("textDocument/didOpen", map[string]interface{}{
 		"textDocument": map[string]interface{}{"uri": viewURI, "languageId": "blade", "version": 1, "text": view},
 	})
-	time.Sleep(200 * time.Millisecond)
 	return h, viewURI, langPath
 }
 

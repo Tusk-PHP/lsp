@@ -64,12 +64,11 @@ func componentsWorkspace(t *testing.T, page string) (h *lspHarness, root, uri st
 		"rootUri": symbols.PathToURI(root), "capabilities": map[string]interface{}{}, "processId": nil,
 	}))
 	h.notify("initialized", map[string]interface{}{})
-	time.Sleep(500 * time.Millisecond)
+	h.await("indexing", h.server.mainFolder().indexed)
 	uri = symbols.PathToURI(filepath.Join(root, "resources", "views", "page.blade.php"))
 	h.notify("textDocument/didOpen", map[string]interface{}{
 		"textDocument": map[string]interface{}{"uri": uri, "languageId": "blade", "version": 1, "text": page},
 	})
-	time.Sleep(200 * time.Millisecond)
 	return h, root, uri
 }
 
