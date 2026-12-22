@@ -113,3 +113,52 @@ func cpuTime(t *testing.T) time.Duration {
 	}
 	return time.Duration(used.Utime.Nano() + used.Stime.Nano())
 }
+
+// Nor may reading the events of a file.
+func TestHostileFiles(t *testing.T) {
+	const imports = "<?php\nuse function Livewire\\Volt\\{state, on, with, computed};\nuse Livewire\\Attributes\\On;\n"
+	for name, file := range map[string]func(n int) string{
+		"dispatches":        func(n int) string { return "<?php\n" + strings.Repeat("$this->dispatch('a');", n) },
+		"one after another": func(n int) string { return "<?php\n$this" + strings.Repeat("->dispatch('a')->to('b')", n) + ";" },
+		"nested classes": func(n int) string {
+			return "<?php\n" + strings.Repeat("new class { function f() { $this->dispatch('a'); ", n)
+		},
+		"classes": func(n int) string {
+			return "<?php\n" + strings.Repeat("new class { #[On('a')] function with() { return ['a' => 1]; } };\n", n)
+		},
+		"imports": func(n int) string {
+			var b strings.Builder
+			b.WriteString(imports)
+			for i := range n {
+				b.WriteString("use function A\\f" + strconv.Itoa(i) + "; use A\\C" + strconv.Itoa(i) + "; #[C] class D {}\n")
+			}
+			return b.String()
+		},
+		"states":       func(n int) string { return imports + strings.Repeat("state('a', 1)->locked();", n) },
+		"options":      func(n int) string { return imports + "state('a')" + strings.Repeat("->locked()", n) + ";" },
+		"properties":   func(n int) string { return imports + "state([" + strings.Repeat("'a' => 1, ", n) + "]);" },
+		"variables":    func(n int) string { return imports + "state('a');" + strings.Repeat("$a = computed(fn () => 1);", n) },
+		"listeners":    func(n int) string { return imports + "on([" + strings.Repeat("'a' => fn () => 1, ", n) + "]);" },
+		"data":         func(n int) string { return imports + "with(" + strings.Repeat("fn () => ", n) + "['a' => 1]);" },
+		"open strings": func(n int) string { return imports + strings.Repeat("state('", n) },
+		"open tags":    func(n int) string { return strings.Repeat("<?php ", n) },
+		"file inputs":  func(n int) string { return strings.Repeat(`<input type="file" wire:model="a">`, n) },
+		"attributes": func(n int) string {
+			return `<input type="file" ` + strings.Repeat(`wire:model="a" @a.b="$dispatch('a')" `, n) + ">"
+		},
+		"modifiers": func(n int) string { return `<a @a` + strings.Repeat(`.dot.camel`, n) + `="x">` },
+		"calls": func(n int) string {
+			return `<a @click="` + strings.Repeat(`$dispatchTo('a', 'b'), $wire.on('a', `, n) + `">`
+		},
+	} {
+		for question, ask := range map[string]func(src string){
+			"events":        func(src string) { readEvents(viewURI, src) },
+			"events of PHP": func(src string) { readEvents(counterURI, src) },
+		} {
+			growsWithLength(t, name+", "+question, func(n int) func() {
+				src := file(n)
+				return func() { ask(src) }
+			})
+		}
+	}
+}

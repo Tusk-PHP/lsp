@@ -12,6 +12,7 @@ import (
 // RefreshModels, in the background.
 func (ws *Bootstrapped) IndexFile(uri, source string) (castDependents []string) {
 	ws.ViewData.IndexFile(uri, source)
+	ws.LivewireEvents.IndexFile(uri, source)
 	if indexing.IsBlade(uri) {
 		ws.indexViewClass(uri, source)
 		ws.Index.AddTemplateFile(uri)
@@ -77,6 +78,7 @@ func (ws *Bootstrapped) RemoveFile(uri string) (castDependents []string) {
 func (ws *Bootstrapped) forgetProjectFile(uri string) {
 	ws.castDependents.set(uri, nil)
 	ws.ViewData.IndexFile(uri, "")
+	ws.LivewireEvents.IndexFile(uri, "")
 	ws.WordPressTemplates.IndexFile(uri, "")
 	ws.TwigData.IndexFile(uri, "")
 	ws.ValidationHelpers.IndexFile(uri, "")

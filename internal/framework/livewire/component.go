@@ -79,16 +79,8 @@ func ClassSource(view string) (string, bool) {
 	if !declaresClass(view) {
 		return "", false
 	}
-	start := strings.TrimLeft(view, " \t\r\n")
-	if !strings.HasPrefix(start, "<?php") {
-		return "", false
-	}
-	end := len(view)
-	if k := strings.Index(view, "?>"); k >= 0 {
-		end = k + len("?>")
-	}
-	block := view[:end]
-	if !declaresClass(block) {
+	block, ok := phpBlock(view)
+	if !ok || !declaresClass(block) {
 		return "", false
 	}
 	return block, true

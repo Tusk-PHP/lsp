@@ -131,3 +131,36 @@ func TestLivewireLayoutDefinition(t *testing.T) {
 		}
 	}
 }
+
+func TestLivewireEventNavigation(t *testing.T) {
+	idx := symbols.NewIndex()
+	views := livewireNames(idx)
+	views.Events = livewire.NewEvents()
+	const src = "<?php\nnamespace App\\Livewire;\nclass Counter extends \\Livewire\\Component {\n#[\\Livewire\\Attributes\\On('saved')] function g() {} }\n"
+	const uri, view = "file:///v.blade.php", `<a wire:click="$dispatch('saved')">`
+	views.Events.IndexFile(livewireComponentURI, src)
+	views.Events.IndexFile(uri, view)
+	a := NewAnalyzer(idx, nil)
+	inView, inClass := protocol.Position{Character: strings.Index(view, "saved")}, protocol.Position{Line: 3, Character: 30}
+	if _, ok := a.FindLivewireReferences(uri, view, inView, true); ok {
+		t.Error("answered without Livewire")
+	}
+	a.SetLivewireViews(views)
+	if locs, ok := a.FindLivewireDefinition(uri, view, inView); !ok || len(locs) != 1 || locs[0].URI != livewireComponentURI || locs[0].Range.Start.Line != 3 {
+		t.Errorf("from the dispatch: %+v", locs)
+	}
+	if locs, ok := a.FindLivewireDefinition(livewireComponentURI, src, inClass); !ok || len(locs) != 1 || locs[0].URI != uri {
+		t.Errorf("from the listener: %+v", locs)
+	}
+	if _, ok := a.FindLivewireDefinition(livewireComponentURI, src, protocol.Position{Line: 2, Character: 8}); ok {
+		t.Error("answered on a class's name in PHP")
+	}
+	for declarations, want := range map[bool]int{true: 2, false: 1} {
+		if locs, ok := a.FindLivewireReferences(uri, view, inView, declarations); !ok || len(locs) != want || locs[0].URI != uri {
+			t.Errorf("references, declarations %v: %+v", declarations, locs)
+		}
+	}
+	if _, ok := a.FindLivewireReferences(uri, view, protocol.Position{Character: 5}, true); ok {
+		t.Error("answered on an attribute")
+	}
+}

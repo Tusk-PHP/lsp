@@ -112,6 +112,7 @@ func New(ws *workspace.Bootstrapped, opts Options) *Session {
 				uri, _ := ws.Views.ViewURI(ws.ViewData.ViewOf(class.URI, class.FQN))
 				return uri
 			},
+			Events: ws.LivewireEvents,
 		}
 		s.diag.Livewire = livewireViews
 	}

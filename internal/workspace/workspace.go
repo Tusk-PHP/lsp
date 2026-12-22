@@ -56,6 +56,9 @@ type Bootstrapped struct {
 	Authorization *frameworklaravel.Authorization
 	// ViewData indexes the data a Laravel app passes to its views.
 	ViewData *frameworklaravel.ViewData
+	// LivewireEvents indexes the events a Laravel app's Livewire components
+	// and views dispatch and listen for.
+	LivewireEvents *livewire.Events
 	// WordPressTemplates indexes the data a WordPress site, theme or plugin
 	// passes to its templates.
 	WordPressTemplates *frameworkwordpress.TemplateData
@@ -168,6 +171,7 @@ func New(opts Options) *Bootstrapped {
 	var authorization *frameworklaravel.Authorization
 	var aliases *frameworklaravel.Aliases
 	var viewData *frameworklaravel.ViewData
+	var livewireEvents *livewire.Events
 	var validationExtensions *frameworklaravel.ValidationExtensions
 	var validationHelpers *frameworklaravel.ValidationHelpers
 	var commands *frameworksymfony.CommandIndex
@@ -201,6 +205,7 @@ func New(opts Options) *Bootstrapped {
 		routeIndex = frameworklaravel.NewRouteIndex(opts.RootPath, index.GrammarOf)
 		authorization = frameworklaravel.NewAuthorization(opts.RootPath, index, index.GrammarOf)
 		viewData = frameworklaravel.NewViewData(opts.RootPath)
+		livewireEvents = livewire.NewEvents()
 		validationExtensions = frameworklaravel.NewValidationExtensions(index.GrammarOf)
 		validationHelpers = frameworklaravel.NewValidationHelpers(index.GrammarOf)
 		aliases = frameworklaravel.NewAliases(opts.RootPath, index.GrammarOf)
@@ -219,6 +224,7 @@ func New(opts Options) *Bootstrapped {
 		Authorization:          authorization,
 		ValidationExtensions:   validationExtensions,
 		ViewData:               viewData,
+		LivewireEvents:         livewireEvents,
 		WordPressTemplates:     wpTemplates,
 		ValidationHelpers:      validationHelpers,
 		Aliases:                aliases,
@@ -341,6 +347,7 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 					var prepared *symbols.PreparedFile
 					if content, err := textpos.ReadText(path); err == nil {
 						ws.ViewData.IndexFile(uri, content)
+						ws.LivewireEvents.IndexFile(uri, content)
 						// A Livewire 4 single-file component's class.
 						if class, ok := livewire.ClassSource(content); ok {
 							prepared = ws.Index.PrepareFile(uri, class, symbols.SourceProject)
@@ -367,6 +374,7 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 				}
 				prepared := ws.Index.PrepareFile(uri, content, symbols.SourceProject)
 				ws.ViewData.IndexFile(uri, content)
+				ws.LivewireEvents.IndexFile(uri, content)
 				ws.WordPressTemplates.IndexFile(uri, content)
 				ws.TwigData.IndexFile(uri, content)
 				ws.ValidationExtensions.IndexFile(uri, content)
@@ -630,6 +638,7 @@ func (ws *Bootstrapped) AnalyzeModelClasses() {
 		ws.castDependents.replaceAll(models.AnalyzeEloquentModels(ws.Index, ws.RootPath))
 		// Livewire computed properties are members made from methods too.
 		livewire.AddAllComputedProperties(ws.Index)
+		ws.LivewireEvents.AddVendorListeners(ws.Index)
 	case "symfony":
 		models.AnalyzeDoctrineEntities(ws.Index, ws.RootPath)
 	}

@@ -2,9 +2,11 @@ package livewire
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
@@ -86,5 +88,55 @@ func BenchmarkDiagnoseAViewOfComponents(b *testing.B) {
 		if got := v.Diagnose(viewURI, src); len(got) != 200 {
 			b.Fatalf("%d findings", len(got))
 		}
+	}
+}
+
+func BenchmarkReadEvents(b *testing.B) {
+	view := largeView("")
+	for name, tt := range map[string]struct{ uri, src string }{
+		"class":              {counterURI, strings.Replace(counterClass, "public function clear() {}", "public function clear() { $this->dispatch('cleared'); }", 1)},
+		"class of no events": {counterURI, counterClass},
+		"large view":         {viewURI, view},
+	} {
+		b.Run(name, func(b *testing.B) {
+			b.ReportAllocs()
+			b.SetBytes(int64(len(tt.src)))
+			for b.Loop() {
+				readEvents(tt.uri, tt.src)
+			}
+		})
+	}
+}
+
+// manyEvents are the components and views of an app with n events, each
+// dispatched and listened for.
+func manyEvents(b *testing.B, n int) *Views {
+	v, _ := eventViews(b)
+	for i := range n {
+		id := strconv.Itoa(i)
+		uri, src := "file:///app/app/Livewire/C"+id+".php", "<?php\nnamespace App\\Livewire;\nuse Livewire\\Attributes\\On;\nclass C"+id+" extends \\Livewire\\Component {\n#[On('event-"+id+"')] function f() { $this->dispatch('event-"+id+"'); }\n}\n"
+		v.Index.IndexFile(uri, src)
+		v.Events.IndexFile(uri, src)
+	}
+	return v
+}
+
+func BenchmarkEventTarget(b *testing.B) {
+	v := manyEvents(b, 1000)
+	src := largeView("") + `<a @click="$dispatch('saved')">`
+	line, col := blade.NewLines(src).Position(strings.LastIndex(src, "saved"))
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, ok := v.EventAt(viewURI, src, textpos.Position{Line: line, Character: col}); !ok {
+			b.Fatal("no event")
+		}
+	}
+}
+
+func BenchmarkEventItems(b *testing.B) {
+	v := manyEvents(b, 1000)
+	b.ReportAllocs()
+	for b.Loop() {
+		v.EventItems()
 	}
 }

@@ -30,6 +30,8 @@ type Views struct {
 	Sources func() Sources
 	// View returns the view a class component renders, or "". It may be nil.
 	View func(class *symbols.Symbol) string
+	// Events are the events the project names. It may be nil.
+	Events *Events
 }
 
 func (v *Views) nodes(src string) []blade.Node {
@@ -46,6 +48,7 @@ type Item struct {
 	Snippet bool
 	Symbol  *symbols.Symbol // the method or property, if it is one
 	Class   bool            // it names a component
+	Event   bool            // it names an event
 	Detail  string
 	Doc     string
 }
@@ -163,12 +166,7 @@ func isComponentTag(tag string) bool {
 	return strings.HasPrefix(tag, "x-") || strings.HasPrefix(tag, tagPrefix) || strings.HasPrefix(tag, "flux:")
 }
 
-func (p *place) rangeOf(s blade.Span) textpos.Range {
-	var r textpos.Range
-	r.Start.Line, r.Start.Character = p.lines.Position(s.Start)
-	r.End.Line, r.End.Character = p.lines.Position(s.End)
-	return r
-}
+func (p *place) rangeOf(s blade.Span) textpos.Range { return rangeIn(p.lines, s) }
 
 // CompletionsAt completes at pos. ok is false where Livewire has nothing to
 // say, and something else may answer.
@@ -195,6 +193,9 @@ func (v *Views) CompletionsAt(uri, src string, pos textpos.Position) (found Comp
 	}
 	if typed := src[p.value.Start:p.offset]; inBlade(typed) {
 		return found, false
+	}
+	if found, ok := v.completeEvent(&p); ok {
+		return found, true
 	}
 	class, _ := v.Component(uri)
 	if class == "" {
@@ -250,6 +251,24 @@ func (v *Views) completeName(p *place) (found Completions, ok bool) {
 		found.Items = append(found.Items, item)
 	}
 	return found, true
+}
+
+// completeEvent offers the events, or the components they're for, where an
+// expression names one: `$dispatch('sa…')`.
+func (v *Views) completeEvent(p *place) (Completions, bool) {
+	typed, _ := tokens(p.src, blade.Span{Start: p.value.Start, End: p.offset}, p.nodes)
+	names := eventNames(p.src, typed)
+	if len(names) == 0 || !names[len(names)-1].open || v.Events == nil {
+		return Completions{}, false
+	}
+	name := names[len(names)-1]
+	for name.at.End < p.value.End && isEventByte(p.src[name.at.End]) {
+		name.at.End++
+	}
+	if name.component {
+		return v.completeComponent(p, name.at)
+	}
+	return Completions{Range: p.rangeOf(name.at), Items: v.EventItems()}, true
 }
 
 // completeValue offers what can be at the cursor in an attribute's value,

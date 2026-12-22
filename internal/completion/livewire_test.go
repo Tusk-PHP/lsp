@@ -138,3 +138,61 @@ func TestLivewireLayoutCompletion(t *testing.T) {
 		}
 	}
 }
+
+const livewireEventsComponent = `<?php
+namespace App\Livewire;
+use Livewire\Attributes\On;
+class Counter extends \Livewire\Component {
+    #[On('post-saved')] public function refresh() {}
+    public function save() { $this->dispatch(''); }
+}
+`
+
+// Event names complete where a component dispatches or listens for one.
+func TestLivewireEventCompletions(t *testing.T) {
+	idx := symbols.NewIndex()
+	views := livewireNames(idx)
+	views.Events = livewire.NewEvents()
+	views.Events.IndexFile(livewireComponentURI, livewireEventsComponent)
+	p := NewProvider(idx, nil, "laravel")
+	p.SetLivewireViews(views)
+	const head = "<?php\nnamespace App\\Livewire;\nuse Livewire\\Attributes\\On;\n"
+	for _, tt := range []struct {
+		body string
+		want bool
+	}{
+		{`class A extends \Livewire\Component { function f() { $this->dispatch('‸'); } }`, true},
+		{`class A extends \Livewire\Component { function f() { $this->dispatch('post-‸'); } }`, true},
+		{`class A extends \Livewire\Component { function f() { $this->dispatch(event: '‸'); } }`, true},
+		{`class A extends \Livewire\Component { function f() { $this->emitTo('counter', '‸'); } }`, true},
+		{`trait T { function f() { $this->dispatch('‸'); } }`, true},
+		{`class A extends \Livewire\Component { #[On('‸')] function f() {} }`, true},
+		{`class A extends \Livewire\Component { #[On(['post-saved', '‸'])] function f() {} }`, true},
+		{`class A extends \Livewire\Component { function f() { $this->dispatch('x', '‸'); } }`, false},
+		{`class A extends \Livewire\Component { function f() { $this->dispatch('x', id: '‸'); } }`, false},
+		{`class A extends \Livewire\Component { function f() { $this->other('‸'); } }`, false},
+		{`class A { function f() { $this->dispatch('‸'); } }`, false},
+		{`class A extends \Livewire\Component { #[Other('‸')] function f() {} }`, false},
+	} {
+		src := head + tt.body
+		at := strings.Index(src, "‸")
+		src = strings.Replace(src, "‸", "", 1)
+		line := src[strings.LastIndex(src[:at], "\n")+1 : at]
+		pos := protocol.Position{Line: strings.Count(src[:at], "\n"), Character: len(line)}
+		found := false
+		idx.IndexFile("file:///app/Livewire/A.php", src)
+		for _, item := range p.GetCompletions("file:///app/Livewire/A.php", src, pos) {
+			if item.Label != "post-saved" {
+				continue
+			}
+			found = true
+			typed := line[strings.LastIndex(line, "'")+1:]
+			if item.Kind != protocol.CompletionItemKindEvent || item.TextEdit == nil || item.TextEdit.Range.Start.Character != len(line)-len(typed) || !strings.Contains(item.Detail, "Counter::refresh()") {
+				t.Errorf("%s: %+v", tt.body, item)
+			}
+		}
+		if found != tt.want {
+			t.Errorf("%s: offered %v", tt.body, found)
+		}
+	}
+}

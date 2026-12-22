@@ -21,7 +21,7 @@ Each file is a focused context with its own tests:
 - `laravel_routes.go` — route name completion (`route('...')`).
 - `twig.go` — variables and their members in Symfony's Twig templates (`framework/symfony`'s `TwigTypes` finds them).
 - `laravel_views.go` — view names; `symfony_names.go` — Symfony route and console command names.
-- `livewire.go` — `wire:` attributes and `$wire` in a Livewire view, and the components views and routes name, answered by `livewire.Views`.
+- `livewire.go` — `wire:` attributes and `$wire` in a Livewire view, the components views and routes name, and the events components dispatch and listen for, answered by `livewire.Views`.
 - `drupal_hooks.go`, `drupal_plugins.go` — Drupal's hook names and plugin ids, recognized by `framework/drupal`.
 - (Views/translations live under `internal/framework/laravel/` and are consumed here.)
 

@@ -31,6 +31,13 @@ func (p *Provider) completeLivewireNames(partial string, pos protocol.Position) 
 	return p.livewireItems(livewire.Completions{Range: protocol.Range{Start: start, End: pos}, Items: p.livewireViews.ComponentItems(partial)})
 }
 
+// completeLivewireEvents completes the event a component dispatches or
+// listens for in PHP: `$this->dispatch('saved')`, `#[On('saved')]`.
+func (p *Provider) completeLivewireEvents(partial string, pos protocol.Position) []protocol.CompletionItem {
+	start := protocol.Position{Line: pos.Line, Character: pos.Character - len(partial)}
+	return p.livewireItems(livewire.Completions{Range: protocol.Range{Start: start, End: pos}, Items: p.livewireViews.EventItems()})
+}
+
 func (p *Provider) livewireItems(found livewire.Completions) []protocol.CompletionItem {
 	items := make([]protocol.CompletionItem, 0, len(found.Items))
 	for i, f := range found.Items {
@@ -45,6 +52,9 @@ func (p *Provider) livewireItems(found livewire.Completions) []protocol.Completi
 		}
 		if f.Class {
 			item.Kind = protocol.CompletionItemKindClass
+		}
+		if f.Event {
+			item.Kind = protocol.CompletionItemKindEvent
 		}
 		if f.Symbol != nil {
 			item.Kind = symKind(f.Symbol.Kind)

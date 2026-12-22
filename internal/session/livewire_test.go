@@ -1,6 +1,7 @@
 package session
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -93,6 +94,29 @@ func TestLivewireComponentsOfTheLaravelFixture(t *testing.T) {
 			}
 		}
 	}
+	// One page opens another's modal, which tells it when it's done.
+	settings := filepath.Join(root, "resources", "views", "pages", "settings")
+	security, modal := filepath.Join(settings, "⚡security.blade.php"), filepath.Join(settings, "⚡two-factor-setup-modal.blade.php")
+	for _, tt := range []struct {
+		from, needle, to string
+		places           int
+	}{
+		{security, "$dispatch('start-two-factor-setup", modal, 1},
+		{security, "On('two-factor-enabled", modal, 2},
+		{modal, "On('start-two-factor-setup", security, 1},
+		{modal, "dispatch('two-factor-enabled", security, 1},
+	} {
+		src, err := os.ReadFile(tt.from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := string(src[:strings.Index(string(src), tt.needle)+len(tt.needle)])
+		pos := textpos.Position{Line: strings.Count(before, "\n"), Character: len(before) - 1 - strings.LastIndex(before, "\n")}
+		locs, ok := s.Analyzer().FindLivewireDefinition(symbols.PathToURI(tt.from), string(src), pos)
+		if !ok || len(locs) != tt.places || locs[0].URI != symbols.PathToURI(tt.to) {
+			t.Errorf("%s: %+v", tt.needle, locs)
+		}
+	}
 	const uri = "file:///x.blade.php"
 	items, _ := s.Completion().GetLivewireCompletions(uri, "<livewire:pages::settings.", textpos.Position{Character: len("<livewire:pages::settings.")})
 	var names []string
@@ -113,5 +137,55 @@ func TestLivewireComponentsOfTheLaravelFixture(t *testing.T) {
 	}
 	if got := codes(`<livewire:nothing-here />`); len(got) != 1 || got[0] != "unknown-component" {
 		t.Errorf("one that doesn't: %v", got)
+	}
+}
+
+// livewireProject opens an app with Livewire, Volt and files.
+func livewireProject(t *testing.T, files map[string]string) (string, *Session) {
+	t.Helper()
+	root := t.TempDir()
+	all := map[string]string{
+		"artisan":                        "",
+		"composer.json":                  `{"require": {"laravel/framework": "^12.0", "livewire/livewire": "^3.6", "livewire/volt": "^1.7"}, "autoload": {"psr-4": {"App\\": "app/"}}}`,
+		"vendor/composer/installed.json": `{"packages": [{"name": "livewire/livewire", "install-path": "../livewire/livewire", "autoload": {"psr-4": {"Livewire\\": "src/"}}}, {"name": "livewire/volt", "install-path": "../livewire/volt", "autoload": {"psr-4": {"Livewire\\Volt\\": "src/"}, "files": ["functions.php"]}}]}`,
+		"vendor/livewire/livewire/src/Component.php":     "<?php\nnamespace Livewire;\nabstract class Component {}\n",
+		"vendor/livewire/livewire/src/Attributes/On.php": "<?php\nnamespace Livewire\\Attributes;\n#[\\Attribute]\nclass On {}\n",
+		"vendor/livewire/livewire/src/Bell.php":          "<?php\nnamespace Livewire;\nclass Bell extends Component { #[Attributes\\On('rang')] public function ring() {} }\n",
+		"vendor/livewire/volt/src/Component.php":         "<?php\nnamespace Livewire\\Volt;\nabstract class Component extends \\Livewire\\Component {}\n",
+		"vendor/livewire/volt/functions.php":             "<?php\nnamespace Livewire\\Volt;\nfunction state(mixed ...$properties) {}\nfunction on(\\Closure|array|string ...$listeners): void {}\n",
+		"app/Providers/VoltServiceProvider.php":          "<?php\nnamespace App\\Providers;\nuse Illuminate\\Support\\ServiceProvider;\nuse Livewire\\Volt\\Volt;\nclass VoltServiceProvider extends ServiceProvider { public function boot(): void { Volt::mount([resource_path('views/livewire'), resource_path('views/pages')]); } }\n",
+	}
+	maps.Copy(all, files)
+	for rel, content := range all {
+		path := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := Open(t.Context(), root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root, s
+}
+
+// The hover on a component names the view its class renders: the one its
+// render() names, or the one Livewire gives it.
+func TestLivewireComponentsViewThroughTheSession(t *testing.T) {
+	_, s := livewireProject(t, map[string]string{
+		"app/Livewire/Named.php":                   "<?php\nnamespace App\\Livewire;\nclass Named extends \\Livewire\\Component { public function render() { return view('other.place'); } }\n",
+		"app/Livewire/Usual.php":                   "<?php\nnamespace App\\Livewire;\nclass Usual extends \\Livewire\\Component {}\n",
+		"app/Livewire/Lost.php":                    "<?php\nnamespace App\\Livewire;\nclass Lost extends \\Livewire\\Component { public function render() { return view('no.such'); } }\n",
+		"resources/views/other/place.blade.php":    "<p></p>",
+		"resources/views/livewire/usual.blade.php": "<p></p>",
+	})
+	for name, want := range map[string]string{"named": "View `resources/views/other/place.blade.php`", "usual": "View `resources/views/livewire/usual.blade.php`", "lost": ""} {
+		h, ok := s.Hover().GetLivewireHover("file:///x.blade.php", "<livewire:"+name+" />", textpos.Position{Character: len("<livewire:") + 1})
+		if !ok || !strings.Contains(h.Contents.Value, want) || want == "" && strings.Contains(h.Contents.Value, "View `") {
+			t.Errorf("%s: %+v", name, h)
+		}
 	}
 }

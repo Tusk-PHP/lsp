@@ -103,3 +103,31 @@ func TestLivewireComponentHover(t *testing.T) {
 		}
 	}
 }
+
+func TestLivewireEventHover(t *testing.T) {
+	idx := symbols.NewIndex()
+	views := livewireNames(idx)
+	views.Events = livewire.NewEvents()
+	const src = "<?php\nnamespace App\\Livewire;\nclass Counter extends \\Livewire\\Component { function f() { $this->dispatch('saved'); } }\n"
+	const view = `<div @saved.window="x">`
+	views.Events.IndexFile(livewireComponentURI, src)
+	views.Events.IndexFile("file:///v.blade.php", view)
+	p := NewProvider(idx, nil, "laravel")
+	p.SetLivewireViews(views)
+	line := strings.Split(src, "\n")[2]
+	for uri, at := range map[string]struct {
+		src string
+		pos protocol.Position
+	}{
+		livewireComponentURI:  {src, protocol.Position{Line: 2, Character: strings.Index(line, "saved") + 2}},
+		"file:///v.blade.php": {view, protocol.Position{Character: 7}},
+	} {
+		h, ok := p.GetLivewireHover(uri, at.src, at.pos)
+		if !ok || !strings.Contains(h.Contents.Value, "Livewire event `saved`") || h.Range.End.Character-h.Range.Start.Character != len("saved") {
+			t.Errorf("%s: %+v", uri, h)
+		}
+	}
+	if h, ok := p.GetLivewireHover(livewireComponentURI, src, protocol.Position{Line: 2, Character: 8}); ok {
+		t.Errorf("on a class's name in PHP: %+v", h)
+	}
+}

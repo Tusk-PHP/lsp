@@ -3,6 +3,7 @@ package hover
 import (
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	sourcectx "github.com/Tusk-PHP/lsp/internal/source"
 )
@@ -15,8 +16,15 @@ func (p *Provider) SetLivewireViews(views *livewire.Views) {
 
 // GetLivewireHover answers hover on a `wire:` attribute's name, on the
 // methods and properties its value or `$wire` names, and on another component
-// a view names and what its tag passes it. ok is false anywhere else.
+// a view names and what its tag passes it, and on an event in a view or a PHP
+// file. ok is false anywhere else.
 func (p *Provider) GetLivewireHover(uri, source string, pos protocol.Position) (*protocol.Hover, bool) {
+	if event, ok := p.livewireViews.EventAt(uri, source, pos); ok {
+		return p.livewireTargetHover(livewire.Target{Range: event.Range, Doc: event.Doc}), true
+	}
+	if !indexing.IsBlade(uri) {
+		return nil, false
+	}
 	target, ok := p.livewireViews.TargetAt(uri, source, pos)
 	if !ok {
 		return nil, false

@@ -181,9 +181,15 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 	if inArg && p.framework == "laravel" && frameworklaravel.IsLivewireNameArg(arg) {
 		return p.completeLivewireNames(arg.Partial, pos)
 	}
-	if !inArg && p.framework == "laravel" && p.views != nil {
+	if inArg && p.framework == "laravel" && livewire.IsEventArg(p.index, arg, func(e ast.Expr) []string { return r.NodeType(file, e).ClassNames() }) {
+		return p.completeLivewireEvents(arg.Partial, pos)
+	}
+	if !inArg && p.framework == "laravel" {
 		if attribute, ok := ctx.AttributeArg(); ok {
-			if viewCtx, ok := frameworklaravel.LayoutViewArg(attribute, func(name string) string { return r.ResolveClassName(name, file) }); ok {
+			if livewire.IsListenerArg(attribute, func(name string) string { return r.ResolveClassName(name, file) }) {
+				return p.completeLivewireEvents(attribute.Partial, pos)
+			}
+			if viewCtx, ok := frameworklaravel.LayoutViewArg(attribute, func(name string) string { return r.ResolveClassName(name, file) }); ok && p.views != nil {
 				return sanitizeCompletions(p.completeLaravelViews(viewCtx))
 			}
 		}

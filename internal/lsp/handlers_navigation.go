@@ -123,8 +123,14 @@ func (s *Server) handleReferences(msg *jsonRPCMessage) {
 	if !ok {
 		return
 	}
+	uri := params.TextDocument.URI
 	p := s.positions()
-	req, ok := s.phpRequest(params.TextDocument.URI, p.posIn(params.TextDocument.URI, params.Position))
+	pos := p.posIn(uri, params.Position)
+	if locs, ok := s.livewireReferences(params, pos); ok {
+		s.sendResponse(msg.ID, p.locationsOut(locs))
+		return
+	}
+	req, ok := s.phpRequest(uri, pos)
 	if !ok {
 		s.sendResponse(msg.ID, []protocol.Location{})
 		return
