@@ -10,6 +10,7 @@ import (
 	sourcectx "github.com/Tusk-PHP/lsp/internal/source"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 const searchStub = `<?php
@@ -253,6 +254,56 @@ func TestCriteriaPathCycles(t *testing.T) {
 	p, _ = criteriaPath(t, "$f = new EqualsFilter('product."+strings.Repeat("manufacturer.products.", 20000)+"manu|', 1);")
 	if got := candidates(p); got != "" {
 		t.Errorf("past the limit: %q", got)
+	}
+}
+
+// Variables reassigned from each other in branches don't multiply what a
+// Criteria can be, and one that can be too many things is unknown.
+func TestCriteriaValuesAreBounded(t *testing.T) {
+	flow := func(body, variable string) (*criteriaFlow, ast.Expr) {
+		idx, entities := catalogueWith(t, map[string]string{"file:///vendor/search.php": searchStub})
+		src := finderHead + body + "\n    }\n}\n"
+		const uri = "file:///plugin/finder.php"
+		idx.IndexFile(uri, src)
+		tree, file, _ := idx.IndexedParse(uri, src)
+		f := &criteriaFlow{r: resolve.NewEngine(idx).ResolverFor(uri, src), file: file, entities: entities}
+		var last ast.Expr
+		ast.Walk(tree, func(n ast.Node) bool {
+			if v, ok := n.(*ast.Variable); ok && v.Bounds().Text(src) == variable {
+				last = v
+			}
+			return true
+		})
+		f.read(last)
+		return f, last
+	}
+
+	// Each search leaves its variable's values for the next ones to build on.
+	var chain strings.Builder
+	chain.WriteString("$v0 = new Criteria(); ")
+	for i := range 18 {
+		fmt.Fprintf(&chain, "if ($flag) { $v%d = $v%d; } else { $v%d = $v%d; } $this->products->search($v%d, $context);\n", i+1, i, i+1, i, i+1)
+	}
+	f, last := flow(chain.String(), "$v18")
+	for _, call := range f.calls {
+		f.valuesOf(call.criteria, 0)
+	}
+	if values := f.valuesOf(last, 0); len(values) != 1 {
+		t.Errorf("one Criteria through 18 branches is %d values", len(values))
+	}
+
+	var branches strings.Builder
+	branches.WriteString("$c = new Criteria(); ")
+	for _, v := range []string{"$x", "$y", "$z"} {
+		fmt.Fprintf(&branches, "%s = new Criteria();\n", v)
+		for i := range maxCriteriaValues / 3 {
+			fmt.Fprintf(&branches, "if ($context == %d) { %s = new Criteria(); }\n", i, v)
+		}
+		fmt.Fprintf(&branches, "if ($flag) { $c = %s; }\n", v)
+	}
+	f, last = flow(branches.String()+"$this->products->search($c, $context);", "$c")
+	if values := f.valuesOf(last, 0); len(values) != 0 {
+		t.Errorf("a Criteria made in too many places is %d values", len(values))
 	}
 }
 

@@ -25,6 +25,8 @@ const (
 	// maxCriteriaCalls bounds the calls to a repository looked at in one
 	// function, each of which has its receiver typed.
 	maxCriteriaCalls = 128
+	// maxCriteriaValues bounds the places one Criteria can come from.
+	maxCriteriaValues = 64
 )
 
 var (
@@ -261,24 +263,38 @@ func (f *criteriaFlow) binding(b *scope.Binding, at textpos.Position, depth int)
 	}
 	var out []criteriaValue
 	for _, write := range f.doc.ReachingWrites(b, at).Writes {
-		if write == scope.DeclWrite && b.Origin != nil {
-			// A closure's captured variable is the outer one where the
-			// closure is made.
-			out = append(out, f.binding(b.Origin, b.Scope.Range.Start, depth+1)...)
-			continue
-		}
-		site := b.Site(write).At
-		if off, ok := f.lines.Offset(site.Line, site.Character, len(f.file.Source)); ok {
-			if value := f.assigned[off]; value != nil {
-				if values := f.valuesOf(value, depth+1); len(values) > 0 {
-					out = append(out, values...)
-					continue
-				}
+		for _, v := range f.written(b, write, depth) {
+			// Branches that assign the same Criteria give it once: kept
+			// twice, it would double with each variable it goes through.
+			if slices.Contains(out, v) {
+				continue
 			}
+			if len(out) == maxCriteriaValues {
+				return nil
+			}
+			out = append(out, v)
 		}
-		out = append(out, criteriaValue{binding: b, write: write})
 	}
 	return out
+}
+
+// written is what one write to b gave it: the value assigned where it can be
+// followed, or else whatever that write made.
+func (f *criteriaFlow) written(b *scope.Binding, write, depth int) []criteriaValue {
+	if write == scope.DeclWrite && b.Origin != nil {
+		// A closure's captured variable is the outer one where the closure
+		// is made.
+		return f.binding(b.Origin, b.Scope.Range.Start, depth+1)
+	}
+	site := b.Site(write).At
+	if off, ok := f.lines.Offset(site.Line, site.Character, len(f.file.Source)); ok {
+		if value := f.assigned[off]; value != nil {
+			if values := f.valuesOf(value, depth+1); len(values) > 0 {
+				return values
+			}
+		}
+	}
+	return []criteriaValue{{binding: b, write: write}}
 }
 
 // searched is the entity of the repository e, from the collection its type
