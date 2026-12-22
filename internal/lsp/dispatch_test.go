@@ -36,6 +36,7 @@ var capabilityRequests = map[string][]string{
 	"selectionRangeProvider":     {"textDocument/selectionRange"},
 	"semanticTokensProvider":     {"textDocument/semanticTokens/full", "textDocument/semanticTokens/full/delta", "textDocument/semanticTokens/range"},
 	"callHierarchyProvider":      {"textDocument/prepareCallHierarchy", "callHierarchy/incomingCalls", "callHierarchy/outgoingCalls"},
+	"codeLensProvider":           {"textDocument/codeLens", "codeLens/resolve"},
 	"documentFormattingProvider": {"textDocument/formatting"},
 	"workspace":                  {"workspace/willRenameFiles"},
 }

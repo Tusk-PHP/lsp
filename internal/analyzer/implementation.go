@@ -26,7 +26,11 @@ func (a *Analyzer) FindImplementation(uri, source string, pos protocol.Position)
 	if sym == nil {
 		return nil
 	}
+	return a.implementationsOf(r, sym)
+}
 
+// implementationsOf is where sym is implemented, extended or used, by its kind.
+func (a *Analyzer) implementationsOf(r *resolve.Resolver, sym *symbols.Symbol) []protocol.Location {
 	switch sym.Kind {
 	case symbols.KindInterface:
 		return append(a.findTypeImplementations(sym), a.messageHandlerLocations(sym)...)

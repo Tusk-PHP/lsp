@@ -303,6 +303,11 @@ func (p *positions) documentLinksOut(uri string, links []protocol.DocumentLink) 
 	return out
 }
 
+func (p *positions) codeLensesOut(uri string, lenses []protocol.CodeLens) []protocol.CodeLens {
+	out, _ := convertEach(lenses, func(l *protocol.CodeLens) bool { return p.convertRange(uri, &l.Range) })
+	return out
+}
+
 func (p *positions) typeHierarchyOut(items []protocol.TypeHierarchyItem) []protocol.TypeHierarchyItem {
 	out, _ := convertEach(items, func(item *protocol.TypeHierarchyItem) bool {
 		rangeConverted := p.convertRange(item.URI, &item.Range)

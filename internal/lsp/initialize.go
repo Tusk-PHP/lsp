@@ -32,6 +32,7 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 	s.clientWatchesFiles = params.Capabilities.Workspace.DidChangeWatchedFiles.DynamicRegistration
 	s.clientAppliesEdits = params.Capabilities.Workspace.ApplyEdit
 	s.clientRefreshesTokens = params.Capabilities.Workspace.SemanticTokens.RefreshSupport
+	s.clientRefreshesLenses = params.Capabilities.Workspace.CodeLens.RefreshSupport
 	s.clientSupportsWorkDoneProgress = params.Capabilities.Window.WorkDoneProgress
 	s.clientRegistersFormatting = params.Capabilities.TextDocument.Formatting.DynamicRegistration
 	if !s.clientSupportsShowDocument {
@@ -114,6 +115,7 @@ func (s *Server) handleInitialize(msg *jsonRPCMessage) {
 			InlayHintProvider:          &protocol.InlayHintOptions{ResolveProvider: false},
 			SelectionRangeProvider:     true,
 			CallHierarchyProvider:      true,
+			CodeLensProvider:           &protocol.CodeLensOptions{ResolveProvider: true},
 			SemanticTokensProvider: &protocol.SemanticTokensOptions{
 				Legend: SemanticTokensLegend,
 				Full:   protocol.SemanticTokensFullOptions{Delta: true},
@@ -235,5 +237,7 @@ func (s *Server) handleInitialized(msg *jsonRPCMessage) {
 		s.workspace.ScanSymfonyMessageHandlers()
 		s.workspace.ScanSymfonyBundles()
 		s.workspace.ScanDrupalHooks()
+		// Message handlers and hook implementations count in lenses.
+		s.refreshCodeLenses()
 	})
 }

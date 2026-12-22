@@ -101,7 +101,10 @@ type Server struct {
 	clientRefreshesTokens      bool // the client takes workspace/semanticTokens/refresh
 	// ownSkeletons are the URIs of the files createObject told the client to
 	// create, until it reports them created: they get their text with it.
-	ownSkeletons sync.Map
+	ownSkeletons          sync.Map
+	clientRefreshesLenses bool // the client takes workspace/codeLens/refresh
+	// lensSlot is held while a code lens is resolved (see lensTurn).
+	lensSlot chan struct{}
 	// semanticResults keeps each open document's last semantic tokens, for delta requests.
 	semanticResults       semanticResults
 	initOptions           *config.ClientOptions
@@ -139,7 +142,7 @@ type Server struct {
 }
 
 func NewServer(reader io.Reader, writer io.Writer, logger *log.Logger) *Server {
-	s := &Server{index: symbols.NewIndex(), schemaCache: models.NewSchemaCache(), docs: document.NewStore(), indexed: make(chan struct{}), settled: make(chan struct{}), modelsAnalyzed: make(chan struct{}), diagSlots: make(chan struct{}, runtime.GOMAXPROCS(0)), reader: bufio.NewReaderSize(reader, readBufferSize), writer: writer, logger: logger, exitFunc: os.Exit}
+	s := &Server{index: symbols.NewIndex(), schemaCache: models.NewSchemaCache(), docs: document.NewStore(), indexed: make(chan struct{}), settled: make(chan struct{}), modelsAnalyzed: make(chan struct{}), diagSlots: make(chan struct{}, runtime.GOMAXPROCS(0)), lensSlot: make(chan struct{}, 1), reader: bufio.NewReaderSize(reader, readBufferSize), writer: writer, logger: logger, exitFunc: os.Exit}
 	s.cfg.Store(config.DefaultConfig())
 	return s
 }

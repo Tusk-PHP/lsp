@@ -294,6 +294,9 @@ type InitializeParams struct {
 			SemanticTokens struct {
 				RefreshSupport bool `json:"refreshSupport"`
 			} `json:"semanticTokens"`
+			CodeLens struct {
+				RefreshSupport bool `json:"refreshSupport"`
+			} `json:"codeLens"`
 		} `json:"workspace"`
 	} `json:"capabilities"`
 }
@@ -547,6 +550,7 @@ type ServerCapabilities struct {
 	Workspace                  *WorkspaceCapabilities    `json:"workspace,omitempty"`
 	Experimental               *ExperimentalCapabilities `json:"experimental,omitempty"`
 	CallHierarchyProvider      bool                      `json:"callHierarchyProvider"`
+	CodeLensProvider           *CodeLensOptions          `json:"codeLensProvider,omitempty"`
 	// DocumentFormattingProvider is advertised only when the project has
 	// Laravel Pint and pintEnabled is on.
 	DocumentFormattingProvider bool `json:"documentFormattingProvider,omitempty"`
@@ -856,6 +860,11 @@ var Commands = []CommandName{
 	CommandDebugDocument,
 }
 
+// ClientCommandShowReferences is the editor's own command for showing a list
+// of locations, with a URI, a position in it and the locations as arguments.
+// The client runs it, so it isn't one of Commands.
+const ClientCommandShowReferences = "editor.action.showReferences"
+
 // CodeActionOptions for code action support.
 type CodeActionOptions struct {
 	CodeActionKinds []CodeActionKind `json:"codeActionKinds,omitempty"`
@@ -966,6 +975,30 @@ type CallHierarchyIncomingCall struct {
 type CallHierarchyOutgoingCall struct {
 	To         CallHierarchyItem `json:"to"`
 	FromRanges []Range           `json:"fromRanges"`
+}
+
+type CodeLensOptions struct {
+	ResolveProvider bool `json:"resolveProvider"`
+}
+
+type CodeLensParams struct {
+	TextDocument TextDocumentIdentifier `json:"textDocument"`
+}
+
+// CodeLens is a line of text above Range. It has no Command until
+// codeLens/resolve works it out from Data.
+type CodeLens struct {
+	Range   Range        `json:"range"`
+	Command *Command     `json:"command,omitempty"`
+	Data    CodeLensData `json:"data"`
+}
+
+// CodeLensData names what a lens counts: the references to the declaration
+// FQN of the document URI, or its implementations.
+type CodeLensData struct {
+	URI             string `json:"uri"`
+	FQN             string `json:"fqn"`
+	Implementations bool   `json:"implementations,omitempty"`
 }
 
 type DocumentLinkOptions struct {

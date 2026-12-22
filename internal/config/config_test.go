@@ -759,3 +759,24 @@ func TestKnownSettingsReportNothing(t *testing.T) {
 		t.Errorf("settings the config reads, in any case, are not reported: %v", problems)
 	}
 }
+
+func TestCodeLensIsOnUntilTheFileOrTheClientTurnsItOff(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".tusk-php.json")
+	if err := os.WriteFile(path, []byte(`{"codeLens": {"enabled": false}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadFromFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !DefaultConfig().CodeLens.Enabled || cfg.CodeLens.Enabled || len(cfg.Problems()) != 0 {
+		t.Errorf("default %v, file %v, problems %v", DefaultConfig().CodeLens.Enabled, cfg.CodeLens.Enabled, cfg.Problems())
+	}
+	on := true
+	if !cfg.WithClientOptions(&ClientOptions{CodeLens: &CodeLensClientOptions{Enabled: &on}}).CodeLens.Enabled {
+		t.Error("the client's setting applies over the file's")
+	}
+	if cfg.WithClientOptions(&ClientOptions{CodeLens: &CodeLensClientOptions{}}).CodeLens.Enabled {
+		t.Error("a client that leaves the setting out keeps the file's")
+	}
+}

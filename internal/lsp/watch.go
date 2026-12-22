@@ -196,12 +196,14 @@ func (s *Server) refreshWorkspace() {
 	}
 	if len(result.Files) > 0 || result.Composer || result.ProfileChange != workspace.ProfileKept || configChanged {
 		s.republishOpenDocuments()
+		s.refreshCodeLenses()
 	}
 }
 
 func (s *Server) reparseForGrammars() {
 	if s.workspace.ReparseForGrammars() > 0 {
 		s.republishOpenDocuments()
+		s.refreshCodeLenses()
 	}
 }
 

@@ -74,7 +74,7 @@ Zed (as a dev extension for now), installing without a package manager, building
 **Navigate and understand**
 - Completion that follows method chains through return types and docblocks, and adds the `use` line for you.
 - Hover with signatures, docblocks, inheritance and container bindings; the PHP manual's description of built-ins, with a php.net link.
-- Go to definition, declaration, type definition and implementation; find references, type and call hierarchy, symbols, signature help, inlay hints and clickable `require` paths.
+- Go to definition, declaration, type definition and implementation; find references, type and call hierarchy, symbols, signature help, inlay hints, reference and implementation counts above declarations, and clickable `require` paths.
 
 **Refactor**
 - Rename variables, classes, methods and properties across the workspace, Blade views included.

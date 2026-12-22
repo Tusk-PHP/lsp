@@ -96,6 +96,12 @@ type InlayHintsConfig struct {
 	SuppressNameMatch   bool `json:"suppressNameMatch"`
 }
 
+// CodeLensConfig controls the reference and implementation counts shown above
+// declarations.
+type CodeLensConfig struct {
+	Enabled bool `json:"enabled"`
+}
+
 // AutoImportConfig controls the `use` statements completion adds.
 type AutoImportConfig struct {
 	// AliasStyle is how a class is imported when its short name is already
@@ -175,6 +181,7 @@ type Config struct {
 	// limit (the native default). Composer dependencies aren't counted.
 	MaxIndexFiles             int                 `json:"maxIndexFiles"`
 	InlayHints                InlayHintsConfig    `json:"inlayHints"`
+	CodeLens                  CodeLensConfig      `json:"codeLens"`
 	AutoImport                AutoImportConfig    `json:"autoImport"`
 	PHPManualLocale           string              `json:"php_manual_locale,omitempty"`
 	PHPManualOpenOnDefinition bool                `json:"php_manual_open_on_definition,omitempty"`
@@ -285,6 +292,7 @@ func DefaultConfig() *Config {
 			SuppressSingleParam: true,
 			SuppressNameMatch:   true,
 		},
+		CodeLens:   CodeLensConfig{Enabled: true},
 		AutoImport: AutoImportConfig{AliasStyle: "suffix"},
 		Composer: ComposerConfig{
 			Hover: ComposerHoverConfig{Enable: true, CacheTTLHours: 6, RequestTimeoutMs: 3000},
@@ -417,6 +425,9 @@ func (c *Config) mergeClientOptions(opts *ClientOptions) {
 		if ih.SuppressNameMatch != nil {
 			c.InlayHints.SuppressNameMatch = *ih.SuppressNameMatch
 		}
+	}
+	if opts.CodeLens != nil && opts.CodeLens.Enabled != nil {
+		c.CodeLens.Enabled = *opts.CodeLens.Enabled
 	}
 	if opts.AutoImport != nil && opts.AutoImport.AliasStyle != "" {
 		c.AutoImport.AliasStyle = opts.AutoImport.AliasStyle

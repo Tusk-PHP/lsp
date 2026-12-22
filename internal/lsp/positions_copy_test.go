@@ -81,6 +81,8 @@ func TestPositionConversionsLeaveTheProviderResultUnchanged(t *testing.T) {
 		}},
 		{"document links", func() any { return []protocol.DocumentLink{{Range: copyRange()}} },
 			func(p *positions, v any) any { return p.documentLinksOut(copyURI, v.([]protocol.DocumentLink)) }},
+		{"code lenses", func() any { return []protocol.CodeLens{{Range: copyRange()}} },
+			func(p *positions, v any) any { return p.codeLensesOut(copyURI, v.([]protocol.CodeLens)) }},
 		{"type hierarchy", func() any {
 			return []protocol.TypeHierarchyItem{{URI: copyURI, Range: copyRange(), SelectionRange: copyRange()}}
 		}, func(p *positions, v any) any { return p.typeHierarchyOut(v.([]protocol.TypeHierarchyItem)) }},

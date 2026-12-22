@@ -48,6 +48,13 @@ func (a *Analyzer) References(ctx context.Context, uri, source string, pos proto
 	if sym == nil || symbols.IsBuiltin(sym) {
 		return References{}
 	}
+	return a.symbolReferences(ctx, r, sym, readDocument, uri, source)
+}
+
+// symbolReferences are the references to sym, its declarations and the places
+// a framework's configuration names it included. uri and source are as for
+// findSymbolOccurrences.
+func (a *Analyzer) symbolReferences(ctx context.Context, r *resolve.Resolver, sym *symbols.Symbol, readDocument func(string) string, uri, source string) References {
 	refs := a.findSymbolOccurrences(ctx, r, sym, readDocument, uri, source)
 	if ctx.Err() != nil {
 		return References{}

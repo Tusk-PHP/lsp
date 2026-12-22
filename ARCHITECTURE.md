@@ -151,7 +151,7 @@ Vendor cache: what indexing each vendor file produced (its declarations, word fi
 
 `Server.Run()` reads one JSON-RPC message at a time and dispatches it (`dispatch.go`). Each handler runs under `recoverPanic`; background work runs through `goSafe`, which recovers panics too. In strict mode both re-panic.
 
-Requests are handled on the loop, so the loop does no work that grows with the workspace. Indexing, workspace-wide work, PHPStan and Pint run in the background. Requests that scan the workspace (references, rename) are answered off the loop under a context that `$/cancelRequest` for their id cancels (`cancel.go`): the scan stops taking files, and the request is answered `RequestCancelled` (`-32800`) instead of with a partial result. A cancel for a request already answered, or answered on the loop, does nothing. All output goes through one writer (`output.go`), so frames from the loop and from background goroutines never interleave.
+Requests are handled on the loop, so the loop does no work that grows with the workspace. Indexing, workspace-wide work, PHPStan and Pint run in the background. Requests that scan the workspace (references, rename, resolving a code lens) are answered off the loop under a context that `$/cancelRequest` for their id cancels (`cancel.go`): the scan stops taking files, and the request is answered `RequestCancelled` (`-32800`) instead of with a partial result. A cancel for a request already answered, or answered on the loop, does nothing. All output goes through one writer (`output.go`), so frames from the loop and from background goroutines never interleave.
 
 Progress goes to clients that advertise `window.workDoneProgress` (`lsp/progress.go`). Indexing, at startup and after a Composer change, creates a token with `window/workDoneProgress/create` and reports how many files are indexed ("12,000 files") at most every 100 ms: `workspace` counts each committed file with one atomic add, and a ticker reads the count. No percentage is given, as the walk runs only a few files ahead of the parsing and the total isn't known until the end. `textDocument/references`, `textDocument/rename` and `workspace/symbol` begin and end progress on the `workDoneToken` a client sends with them.
 
@@ -176,6 +176,7 @@ Open documents live in a `document.Store`: each one's text and version, the path
 | `textDocument/definition`, `declaration`, `typeDefinition`, `implementation`, `references` | `analyzer` |
 | `textDocument/prepareTypeHierarchy`, `typeHierarchy/supertypes`, `typeHierarchy/subtypes` | `analyzer` |
 | `textDocument/prepareCallHierarchy`, `callHierarchy/incomingCalls`, `callHierarchy/outgoingCalls` | `analyzer` |
+| `textDocument/codeLens`, `codeLens/resolve` | `analyzer`: a file's lenses come from its declarations alone; each is counted when the editor resolves it, as find references and go to implementation count, one at a time and once the workspace is indexed. Sends `workspace/codeLens/refresh` after startup's scans and each re-index |
 | `textDocument/documentSymbol`, `workspace/symbol` | `analyzer` |
 | `textDocument/documentHighlight`, `foldingRange` | `analyzer` |
 | `textDocument/documentLink` | `analyzer` (`framework/laravel` for the path helpers) |
