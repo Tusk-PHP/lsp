@@ -68,6 +68,9 @@ func (ca *ContainerAnalyzer) CallType(r *resolve.Resolver, src string, file *par
 	if cfg, ok := laravel.ParseConfigCall(src, call); ok {
 		return ca.configType(cfg)
 	}
+	if storage, ok := ca.drupalPlugins.StorageType(r, ca.index, src, file, call); ok {
+		return storage, true
+	}
 	if !ca.ResolvesFromContainer(r, src, file, call) {
 		return resolve.ResolvedType{}, false
 	}

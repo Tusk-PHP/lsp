@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"maps"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -251,6 +252,12 @@ func New(opts Options) *Bootstrapped {
 		ArrayKeys:              models.NewFrameworkArrayResolver(index, opts.RootPath, opts.Framework),
 		EnvKeys:                frameworklaravel.NewEnvKeys(opts.RootPath),
 		projectFiles:           indexing.NewBudget(cfg.MaxIndexFiles),
+	}
+	if drupalPlugins != nil {
+		mappings := frameworklaravel.TemplateMappings()
+		maps.Copy(mappings, frameworkdrupal.StorageMappings())
+		index.SetTemplateMappings(mappings)
+		ws.Container.SetDrupalPlugins(drupalPlugins)
 	}
 	if wpTemplates != nil {
 		types := &frameworkwordpress.TemplateTypes{Data: wpTemplates, Index: index}

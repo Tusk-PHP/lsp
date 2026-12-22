@@ -18,7 +18,15 @@ import (
 // another class, depending on which modules are enabled, which only the
 // database knows. Such a service isn't typed, and an id that names a class
 // or interface and refers to one is typed as that class or interface, which
-// whatever replaces the service still is.
+// whatever replaces the service still is. The entity type manager is typed
+// as its interface too, as most code that loads entities starts from it.
+
+// SetDrupalPlugins gives the container a Drupal project's plugins, which type
+// the storages the entity type manager gives. It is called before the first
+// request.
+func (ca *ContainerAnalyzer) SetDrupalPlugins(plugins *frameworkdrupal.Plugins) {
+	ca.drupalPlugins = plugins
+}
 
 func (ca *ContainerAnalyzer) isDrupal() bool {
 	return ca.framework == "drupal"
@@ -188,10 +196,13 @@ func (set *bindingSet) forgetAlteredClasses() {
 		if !set.reachesAltered(id) {
 			continue
 		}
-		if b.Alias != "" && isClassName(id) {
+		switch {
+		case b.Alias != "" && isClassName(id):
 			// Resolved as itself, not through the alias.
 			b.Concrete, b.Alias = id, ""
-		} else {
+		case id == frameworkdrupal.EntityTypeManagerService:
+			b.Concrete = frameworkdrupal.EntityTypeManagerInterface
+		default:
 			b.Concrete = ""
 		}
 		b.TypeArgs = nil

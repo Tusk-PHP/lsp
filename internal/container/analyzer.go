@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 
 	"github.com/Tusk-PHP/lsp/internal/config"
+	frameworkdrupal "github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	frameworkmagento "github.com/Tusk-PHP/lsp/internal/framework/magento"
 	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
@@ -78,6 +79,11 @@ type ContainerAnalyzer struct {
 	// entities are a Shopware project's DAL entities, whose repositories
 	// are services (shopware_entities.go); nil for any other framework.
 	entities *frameworkshopware.Entities
+
+	// drupalPlugins are a Drupal project's plugins, whose entity types'
+	// storages the entity type manager gives (SetDrupalPlugins); nil for any
+	// other framework.
+	drupalPlugins *frameworkdrupal.Plugins
 }
 
 func NewContainerAnalyzer(index *symbols.Index, rootPath, framework string) *ContainerAnalyzer {

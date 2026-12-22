@@ -18,6 +18,9 @@ const (
 	pluginAttributeFQN = `Drupal\Component\Plugin\Attribute\AttributeInterface`
 	// pluginAnnotationFQN is what every plugin annotation implements.
 	pluginAnnotationFQN = `Drupal\Component\Annotation\AnnotationInterface`
+	// bundleAttributeFQN declares a bundle's class. It extends an entity
+	// type's attribute, but its first argument is another entity type's id.
+	bundleAttributeFQN = `Drupal\Core\Entity\Attribute\Bundle`
 )
 
 // ElementPlugins are the render elements, the plugins a render array's
@@ -82,11 +85,14 @@ type Plugins struct {
 	// constructors holds the managers' constructors read so far, by folded
 	// class name.
 	constructors map[string]managerConstructor
+	// handlers holds the entity types' handlers read so far, by folded
+	// class name.
+	handlers map[string]entityHandlers
 }
 
 // NewPlugins returns an empty index of plugins.
 func NewPlugins() *Plugins {
-	return &Plugins{files: make(map[string][]Plugin), byID: make(map[string][]Plugin), constructors: make(map[string]managerConstructor)}
+	return &Plugins{files: make(map[string][]Plugin), byID: make(map[string][]Plugin), constructors: make(map[string]managerConstructor), handlers: make(map[string]entityHandlers)}
 }
 
 // DiscoverPlugins finds the plugins every indexed file declares.
@@ -110,7 +116,7 @@ func (p *Plugins) ReplaceWith(other *Plugins) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.files, p.byID, p.constructors = other.files, other.byID, other.constructors
+	p.files, p.byID, p.constructors, p.handlers = other.files, other.byID, other.constructors, other.handlers
 }
 
 // UpdateFile reads again what uri declares after it was re-indexed, or
@@ -128,6 +134,7 @@ func (p *Plugins) UpdateFile(index *symbols.Index, uri string) {
 		}
 	}
 	for _, plugin := range p.files[uri] {
+		delete(p.handlers, token.FoldName(plugin.Class))
 		// A new slice: Find reads the old one without the lock.
 		rest := slices.DeleteFunc(slices.Clone(p.byID[plugin.ID]), func(other Plugin) bool { return other.URI == uri })
 		if len(rest) == 0 {
@@ -292,6 +299,9 @@ func pluginsIn(syms []*symbols.Symbol) []Plugin {
 		}
 		for i := range class.Attributes() {
 			attr := &class.Attributes()[i]
+			if token.EqualFold(attr.FQN, bundleAttributeFQN) {
+				continue
+			}
 			if id := pluginID(class, attr); id != "" {
 				_, derives := attr.Args.Get("deriver", -1)
 				out = append(out, Plugin{ID: id, Class: class.FQN, URI: class.URI, derives: derives, dir: dir, attribute: attr.FQN, links: linksIn(attr)})

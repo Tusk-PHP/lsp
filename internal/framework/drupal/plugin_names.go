@@ -1,6 +1,7 @@
 package drupal
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -26,6 +27,8 @@ type PluginName struct {
 //
 //   - the id passed to a plugin manager's createInstance(), getDefinition()
 //     or hasDefinition();
+//   - the entity type id passed to an entity type manager's getStorage(),
+//     getListBuilder() and the like, or its getDefinition();
 //   - the '#type' of a render array, '#type' => '…' or
 //     $element['#type'] = '…', which names an element plugin.
 //
@@ -40,33 +43,42 @@ func (p *Plugins) NameAt(r *resolve.Resolver, index *symbols.Index, file *parser
 		return PluginName{Type: ElementPlugins, ID: id, Partial: partial}, true
 	}
 	arg, ok := ast.CallArgAt(file.Tree, file.Source, off)
-	if !ok || !isPluginIDArg(arg) {
+	namesPlugin, namesEntityType := isIDArg(arg, "plugin_id", pluginMethods), isIDArg(arg, "entity_type_id", entityTypeMethods)
+	if !ok || !namesPlugin && !namesEntityType {
 		return PluginName{}, false
 	}
 	manager := resolve.PlainTypeName(r.NodeType(file, arg.Receiver))
-	if !isPluginManager(index, manager) {
+	if namesEntityType && isAny(index, manager, EntityTypeManagerInterface) {
+		return PluginName{Type: EntityTypes, ID: arg.Text, Partial: arg.Partial}, true
+	}
+	if !namesPlugin || !isAny(index, manager, pluginManagerFQN) {
 		return PluginName{}, false
 	}
 	typ, ok := p.ManagedType(index, manager, serviceArgument(file.Source, arg.Receiver))
 	return PluginName{Type: typ, ID: arg.Text, Partial: arg.Partial}, ok
 }
 
-// isPluginIDArg reports whether arg is the string a manager's method that
-// takes a plugin id takes it in.
-func isPluginIDArg(arg ast.CallArg) bool {
+// pluginMethods are a plugin manager's methods that take a plugin's id
+// first, and entityTypeMethods an entity type manager's that take an entity
+// type's, lower-cased.
+var (
+	pluginMethods     = []string{"createinstance", "getdefinition", "hasdefinition"}
+	entityTypeMethods = []string{"getdefinition", "hasdefinition", "getstorage", "getlistbuilder", "getviewbuilder", "getaccesscontrolhandler", "getformobject", "gethandler", "hashandler", "getrouteproviders"}
+)
+
+// isIDArg reports whether arg is a string passed first, or as param, to one
+// of methods.
+func isIDArg(arg ast.CallArg, param string, methods []string) bool {
 	if arg.Value != ast.ArgString || arg.InArray || arg.Receiver == nil || arg.Static {
 		return false
 	}
-	switch strings.ToLower(arg.Method) {
-	case "createinstance", "getdefinition", "hasdefinition":
-		return arg.Name == "plugin_id" || arg.Name == "" && arg.Index == 0
-	}
-	return false
+	return slices.Contains(methods, strings.ToLower(arg.Method)) && (arg.Name == param || arg.Name == "" && arg.Index == 0)
 }
 
-func isPluginManager(index *symbols.Index, types string) bool {
+// isAny reports whether one of types, separated by |, is fqn or a subtype.
+func isAny(index *symbols.Index, types, fqn string) bool {
 	for part := range strings.SplitSeq(types, "|") {
-		if part != "" && index.IsSubtypeOf(strings.TrimPrefix(part, `\`), pluginManagerFQN) {
+		if part != "" && index.IsSubtypeOf(strings.TrimPrefix(part, `\`), fqn) {
 			return true
 		}
 	}
