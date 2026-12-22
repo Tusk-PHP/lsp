@@ -119,6 +119,15 @@ func (t *ViewTypes) of(uri string, st *typingState) TypedInputs {
 			complete = false
 		}
 	}
+	if this == "" {
+		// Part of the view of a component whose class is in the view itself,
+		// or beside it.
+		for _, from := range t.Data.origins(uri, "").views {
+			if this = livewire.ViewComponent(t.Index, from); this != "" {
+				break
+			}
+		}
+	}
 	if this != "" {
 		// A Livewire view gets the component's public properties, and
 		// data Livewire adds that the server doesn't follow.

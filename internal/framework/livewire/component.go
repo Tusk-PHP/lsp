@@ -34,29 +34,32 @@ func IsComponent(idx *symbols.Index, class string) bool {
 // (`⚡counter/counter.php` for `⚡counter/counter.blade.php`). It looks the
 // files up in the index, and returns "" for any other view.
 func ViewComponent(idx *symbols.Index, uri string) string {
-	if idx == nil {
-		return ""
+	if class := ViewComponentClass(idx, uri); class != nil {
+		return class.FQN
 	}
-	if class := componentIn(idx, uri); class != "" {
+	return ""
+}
+
+// ViewComponentClass is ViewComponent with the class itself, as declared in
+// that file, or nil. Its name alone may be another file's too (see
+// componentClassIn).
+func ViewComponentClass(idx *symbols.Index, uri string) *symbols.Symbol {
+	if idx == nil {
+		return nil
+	}
+	if class := componentClassIn(idx, uri); class != nil {
 		return class
 	}
 	path, err := symbols.URIToPath(uri)
 	if err != nil {
-		return ""
+		return nil
 	}
 	dir, file := filepath.Split(path)
 	name := strings.TrimSuffix(file, ".blade.php")
 	if strings.TrimPrefix(filepath.Base(dir), "⚡") != strings.TrimPrefix(name, "⚡") {
-		return ""
+		return nil
 	}
-	return componentIn(idx, symbols.PathToURI(filepath.Join(dir, name+".php")))
-}
-
-func componentIn(idx *symbols.Index, uri string) string {
-	if class := componentClassIn(idx, uri); class != nil {
-		return class.FQN
-	}
-	return ""
+	return componentClassIn(idx, symbols.PathToURI(filepath.Join(dir, name+".php")))
 }
 
 // componentClassIn returns the component a file declares, or nil. The name

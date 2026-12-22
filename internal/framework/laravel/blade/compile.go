@@ -57,6 +57,9 @@ type CompileOptions struct {
 	Defined bool
 	// Custom is what the project registers with Blade.
 	Custom *Custom
+	// Braces writes blocks with braces rather than PHP's alternative syntax,
+	// so scope can tell where each ends.
+	Braces bool
 }
 
 // bladeVariables are the variables Blade gives a view, or a block of it,
@@ -104,9 +107,9 @@ func CompileWith(template string, opts CompileOptions) *Document {
 		}
 		header.WriteString(" global " + strings.Join(names, ", ") + ";")
 	}
-	doc := compile(template, nodes, true, header.String(), opts.Custom)
+	doc := compile(template, nodes, true, header.String(), opts)
 	if !doc.Structured {
-		doc = compile(template, nodes, false, header.String(), opts.Custom)
+		doc = compile(template, nodes, false, header.String(), opts)
 	}
 	doc.phpLines = lineStarts(doc.PHP)
 	doc.tplLines = lineStarts(template)
@@ -134,6 +137,7 @@ type compiler struct {
 	ok       bool
 	opaque   bool
 	custom   *Custom
+	braces   bool
 }
 
 // lookup returns how a directive becomes PHP: Blade's own, or one the
@@ -149,8 +153,8 @@ func (c *compiler) registered(name string) bool {
 	return c.custom != nil && c.custom.Directives[strings.ToLower(name)] && !isDirective(name)
 }
 
-func compile(template string, nodes []Node, structured bool, header string, custom *Custom) *Document {
-	c := &compiler{tpl: template, ok: true, custom: custom}
+func compile(template string, nodes []Node, structured bool, header string, opts CompileOptions) *Document {
+	c := &compiler{tpl: template, ok: true, custom: opts.Custom, braces: opts.Braces}
 	c.out.Grow(len(template)/2 + len(header))
 	c.out.WriteString("<?php" + header + "\n")
 	for _, n := range nodes {
@@ -300,6 +304,21 @@ func (c *compiler) top() (block, bool) {
 	return c.stack[len(c.stack)-1], true
 }
 
+// withBraces are the parts of a block in PHP's alternative syntax, and the same
+// with braces.
+var withBraces = map[string]string{
+	"):": ") {", "else:": "} else {", "elseif (": "} elseif (", "endforeach; if (true):": "} if (true) {",
+	"endif;": "}", "endforeach;": "}", "endfor;": "}", "endwhile;": "}", "endswitch;": "}",
+}
+
+// block writes a part of a block.
+func (c *compiler) block(s string) {
+	if c.braces {
+		s = withBraces[s]
+	}
+	c.emit(s)
+}
+
 func (c *compiler) directive(n Node) {
 	d := c.lookup(n.Name)
 	switch d.kind {
@@ -308,33 +327,33 @@ func (c *compiler) directive(n Node) {
 		if d.cond == condEmpty && !n.HasArgs {
 			if top, ok := c.top(); ok && top == blockForelse {
 				c.stack[len(c.stack)-1] = blockForelseEmpty
-				c.emit("endforeach; if (true):")
+				c.block("endforeach; if (true):")
 				return
 			}
 		}
 		c.emit("if (")
 		c.condition(n, d)
-		c.emit("):")
+		c.block("):")
 		c.push(blockIf)
 	case dirElse:
 		if top, ok := c.top(); !ok || top != blockIf {
 			c.ok = false
 		}
-		c.emit("else:")
+		c.block("else:")
 	case dirElseIf:
 		if top, ok := c.top(); !ok || top != blockIf {
 			c.ok = false
 		}
-		c.emit("elseif (")
+		c.block("elseif (")
 		c.condition(n, d)
-		c.emit("):")
+		c.block("):")
 	case dirEndIf:
 		c.pop(blockIf)
-		c.emit("endif;")
+		c.block("endif;")
 	case dirForeach, dirForelse:
 		c.emit("foreach (")
 		c.copy(n.Args)
-		c.emit("):")
+		c.block("):")
 		if d.kind == dirForeach {
 			c.push(blockForeach)
 		} else {
@@ -342,33 +361,33 @@ func (c *compiler) directive(n Node) {
 		}
 	case dirEndForeach:
 		c.pop(blockForeach)
-		c.emit("endforeach;")
+		c.block("endforeach;")
 	case dirEndForelse:
 		if b, ok := c.pop(blockForelse, blockForelseEmpty); ok && b == blockForelseEmpty {
-			c.emit("endif;")
+			c.block("endif;")
 		} else {
-			c.emit("endforeach;")
+			c.block("endforeach;")
 		}
 	case dirFor:
 		c.emit("for (")
 		c.copy(n.Args)
-		c.emit("):")
+		c.block("):")
 		c.push(blockFor)
 	case dirEndFor:
 		c.pop(blockFor)
-		c.emit("endfor;")
+		c.block("endfor;")
 	case dirWhile:
 		c.emit("while (")
 		c.copy(n.Args)
-		c.emit("):")
+		c.block("):")
 		c.push(blockWhile)
 	case dirEndWhile:
 		c.pop(blockWhile)
-		c.emit("endwhile;")
+		c.block("endwhile;")
 	case dirSwitch:
 		c.emit("switch (")
 		c.copy(n.Args)
-		c.emit("):")
+		c.block("):")
 		c.push(blockSwitch)
 	case dirCase:
 		c.emit("case (")
@@ -378,7 +397,7 @@ func (c *compiler) directive(n Node) {
 		c.emit("default:")
 	case dirEndSwitch:
 		c.pop(blockSwitch)
-		c.emit("endswitch;")
+		c.block("endswitch;")
 	case dirBreak, dirContinue:
 		c.jump(n)
 	case dirUse:

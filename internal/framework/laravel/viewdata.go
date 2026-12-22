@@ -61,6 +61,7 @@ type viewComposer struct {
 // of the one rendering it, plus vars.
 type viewEdge struct {
 	from, to string
+	uri      string // the file of from
 	vars     []ViewVar
 	// isolated is set for `@each`, whose view only gets the item.
 	isolated bool
@@ -437,6 +438,60 @@ func (d *ViewData) RenderedOnlyBy(view, class string) bool {
 	renders := d.byView[view]
 	return len(renders) > 0 && len(d.edgesTo[view]) == 0 && d.mentions[viewHash(view)] <= d.consumed[viewHash(view)] &&
 		!slices.ContainsFunc(renders, func(r viewRender) bool { return r.class != class })
+}
+
+// viewOrigins are where a view is rendered from: the classes that render it, and
+// the files of the views it is part of, itself first.
+type viewOrigins struct {
+	classes, views []string
+	// passed is set when some code gives the variable asked about.
+	passed bool
+}
+
+// origins follows a view, whose file is uri, up through the views that include
+// it. With the name of a variable, a way on which the variable is passed ends
+// there: past it, another of the same name isn't seen.
+func (d *ViewData) origins(uri, name string) viewOrigins {
+	o := viewOrigins{views: []string{uri}}
+	view := d.ViewName(uri)
+	if view == "" {
+		return o
+	}
+	passes := func(vars []ViewVar) bool {
+		return name != "" && slices.ContainsFunc(vars, func(v ViewVar) bool { return v.Name == name })
+	}
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	seen := map[string]bool{}
+	var walk func(view string, depth int)
+	walk = func(view string, depth int) {
+		if seen[view] || depth > maxViewDepth {
+			return
+		}
+		seen[view] = true
+		var composed ViewInputs
+		d.addComposed(&composed, view)
+		o.passed = o.passed || passes(composed.Vars)
+		for _, r := range d.byView[view] {
+			if passes(r.vars) {
+				o.passed = true
+			} else if r.class != "" && !slices.Contains(o.classes, r.class) {
+				o.classes = append(o.classes, r.class)
+			}
+		}
+		for _, e := range d.edgesTo[view] {
+			if passes(e.vars) {
+				o.passed = true
+			} else if !e.isolated {
+				if !slices.Contains(o.views, e.uri) {
+					o.views = append(o.views, e.uri)
+				}
+				walk(e.from, depth+1)
+			}
+		}
+	}
+	walk(view, 0)
+	return o
 }
 
 // addComposed adds the data the composers of a view add.

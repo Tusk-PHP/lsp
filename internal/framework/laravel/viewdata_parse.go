@@ -270,7 +270,7 @@ func parseViewEdges(uri, from, source string) ([]viewEdge, int) {
 	lines := blade.NewLines(source)
 	var edges []viewEdge
 	for _, inc := range blade.Includes(source, nodes) {
-		e := viewEdge{from: from, to: inc.View, isolated: inc.Isolated}
+		e := viewEdge{from: from, uri: uri, to: inc.View, isolated: inc.Isolated}
 		for _, v := range inc.Vars {
 			line, col := lines.Position(v.Key.Start)
 			el, ec := lines.Position(v.Value.Start)
