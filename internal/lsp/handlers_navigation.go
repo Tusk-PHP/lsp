@@ -3,6 +3,7 @@ package lsp
 import (
 	"context"
 
+	"github.com/Tusk-PHP/lsp/internal/analyzer"
 	"github.com/Tusk-PHP/lsp/internal/composer/cardhover"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 )
@@ -207,7 +208,11 @@ func (s *Server) handleWorkspaceSymbol(msg *jsonRPCMessage) {
 		return
 	}
 	progress := s.beginRequestProgress(msg)
-	symbols := s.positions().symbolInformationOut(s.mainFolder().session.Analyzer().GetWorkspaceSymbols(params.Query))
+	var projects []*analyzer.Analyzer
+	for _, f := range s.allFolders() {
+		projects = append(projects, f.session.Analyzer())
+	}
+	symbols := s.positions().symbolInformationOut(analyzer.WorkspaceSymbols(params.Query, projects...))
 	progress.end("")
 	s.sendResponse(msg.ID, symbols)
 }

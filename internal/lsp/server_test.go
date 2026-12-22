@@ -161,6 +161,24 @@ func (h *lspHarness) readNotification(method string, timeout time.Duration) map[
 	}
 }
 
+// readServerRequest waits for the server's next request named method, past
+// any other request or response.
+func (h *lspHarness) readServerRequest(method string) map[string]interface{} {
+	h.t.Helper()
+	deadline := time.After(5 * time.Second)
+	for {
+		select {
+		case msg := <-h.responses:
+			if msg["method"] == method {
+				return msg
+			}
+		case <-deadline:
+			h.t.Fatalf("timeout waiting for the server's %s", method)
+			return nil
+		}
+	}
+}
+
 // serverTimeout bounds every wait on the server's own signals: generous, as a
 // loaded machine is slow, but a server that hangs still fails the test.
 const serverTimeout = 2 * time.Minute

@@ -29,9 +29,11 @@ var ServerVersion = "0.5.0"
 const largeDocThreshold = 5000
 
 type Server struct {
-	// folder is the project the server answers for; nil until initialize.
-	folder *folder
-	docs   *document.Store
+	folders       atomic.Pointer[[]*folder] // see allFolders
+	folderIDs     atomic.Int64
+	folderChanges folderChanges
+	folderQueue   folderQueue
+	docs          *document.Store
 	// blade keeps the compiled PHP of open Blade views (see blade.go).
 	blade bladeViews
 	// writeMu keeps frames whole on the output stream (see writeMessage).
@@ -65,6 +67,7 @@ type Server struct {
 
 	clientSupportsShowDocument bool
 	clientWatchesFiles         bool
+	fileWatchers               watcherRegistration
 	// clientResolvesDocumentation and clientResolvesDetail are whether the
 	// client asks for these of a completion item later, so lists go without.
 	clientResolvesDocumentation, clientResolvesDetail bool

@@ -37,7 +37,7 @@ func (s *Server) handleCodeLensResolve(msg *jsonRPCMessage) {
 		f := s.folderFor(lens.Data.URI)
 		done, ok := s.lensTurn(ctx, f)
 		if !ok {
-			return nil, nil
+			return lens, nil
 		}
 		defer done()
 		refs := f.session.Analyzer().CodeLensLocations(ctx, lens.Data, s.openDocumentReader())
@@ -51,11 +51,13 @@ func (s *Server) handleCodeLensResolve(msg *jsonRPCMessage) {
 // lensTurn waits until f is indexed, as a count from part of it
 // would be wrong, and until no other lens is being resolved: an editor asks
 // for every lens on screen at once, and each search already uses every CPU.
-// It reports false, with nothing to call, once ctx is done; otherwise done
-// passes the turn on.
+// It reports false, with nothing to call, once ctx is done or f left the
+// workspace; otherwise done passes the turn on.
 func (s *Server) lensTurn(ctx context.Context, f *folder) (done func(), ok bool) {
 	select {
 	case <-f.indexed:
+	case <-f.closed:
+		return nil, false
 	case <-ctx.Done():
 		return nil, false
 	}

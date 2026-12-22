@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"context"
+	"slices"
 
 	"github.com/Tusk-PHP/lsp/internal/analyzer"
 	"github.com/Tusk-PHP/lsp/internal/composer/cardhover"
@@ -47,6 +48,13 @@ func (s *Server) handleCompletion(msg *jsonRPCMessage) {
 	if req.doc != nil {
 		items = withViewVarCompletions(items, req.vars, req.template, req.offset)
 	}
+	if len(s.allFolders()) > 1 {
+		for _, item := range items {
+			if item.Data != nil {
+				item.Data.Folder = req.folder.id
+			}
+		}
+	}
 	s.sendResponse(msg.ID, p.completionsOut(uri, items))
 }
 
@@ -57,7 +65,18 @@ func (s *Server) handleCompletionResolve(msg *jsonRPCMessage) {
 	if !ok {
 		return
 	}
-	s.sendResponse(msg.ID, s.mainFolder().session.Completion().ResolveCompletionItem(item))
+	f := s.mainFolder()
+	if item.Data != nil && item.Data.Folder != 0 {
+		all := s.allFolders()
+		i := slices.IndexFunc(all, func(f *folder) bool { return f.id == item.Data.Folder })
+		if i < 0 {
+			// The folder it came from was closed meanwhile.
+			s.sendResponse(msg.ID, item)
+			return
+		}
+		f = all[i]
+	}
+	s.sendResponse(msg.ID, f.session.Completion().ResolveCompletionItem(item))
 }
 
 func (s *Server) handleHover(msg *jsonRPCMessage) {

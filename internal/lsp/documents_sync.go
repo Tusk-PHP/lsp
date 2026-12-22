@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -66,8 +67,9 @@ func (s *Server) indexDocumentMaybeAsync(uri, source string) {
 	q.mu.Lock()
 	if !q.running[uri] && strings.Count(source, "\n") <= largeDocThreshold {
 		q.mu.Unlock()
-		f := s.folderFor(uri)
-		s.refreshModelsInBackground(f, s.indexEditorText(f, uri, source))
+		for _, f := range s.foldersIndexing(uri) {
+			s.refreshModelsInBackground(f, s.indexEditorText(f, uri, source))
+		}
 		return
 	}
 	start := q.queueLocked(uri, source)
@@ -77,15 +79,32 @@ func (s *Server) indexDocumentMaybeAsync(uri, source string) {
 	}
 }
 
+// foldersIndexing are the folders whose project has uri as a source file.
+func (s *Server) foldersIndexing(uri string) []*folder {
+	return slices.DeleteFunc(s.foldersWith(uri), func(f *folder) bool { return !f.workspace.Sources.Has(uri) })
+}
+
 func (s *Server) reindexOpenDocument(uri string) {
-	q := &s.docIndex
-	q.mu.Lock()
-	source, open := s.docs.Text(uri)
-	start := open && q.queueLocked(uri, source)
-	q.mu.Unlock()
-	if start {
+	if s.queueOpenDocument(uri) {
 		s.goSafe("indexFileByURI:"+uri, func() { s.drainDocIndex(uri) })
 	}
+}
+
+// reindexOpenDocumentNow is reindexOpenDocument for a caller off the message
+// loop that needs the document indexed. An indexing already running takes the
+// text instead.
+func (s *Server) reindexOpenDocumentNow(uri string) {
+	if s.queueOpenDocument(uri) {
+		s.drainDocIndex(uri)
+	}
+}
+
+func (s *Server) queueOpenDocument(uri string) (start bool) {
+	q := &s.docIndex
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	source, open := s.docs.Text(uri)
+	return open && q.queueLocked(uri, source)
 }
 
 func (q *docIndexQueue) queueLocked(uri, source string) bool {
@@ -121,8 +140,9 @@ func (s *Server) drainDocIndex(uri string) {
 
 func (s *Server) indexDocumentVersion(uri, source string) {
 	defer s.recoverPanic("indexFileByURI:" + uri)
-	f := s.folderFor(uri)
-	f.workspace.RefreshModels(s.indexEditorText(f, uri, source))
+	for _, f := range s.foldersIndexing(uri) {
+		f.workspace.RefreshModels(s.indexEditorText(f, uri, source))
+	}
 }
 
 // refreshModelsInBackground re-analyses the model files uris, whose cast
@@ -219,7 +239,10 @@ func (s *Server) publishDiagnostics(doc document.Snapshot) {
 	if f.config().DiagnosticsEnabled {
 		diagnostics = session.LSPDiagnostics(f.analysis.Analyze(doc.URI, doc.Text))
 	}
-	diagnostics = s.positionsOf(doc.URI, doc.Text).diagnosticsOut(doc.URI, diagnostics)
+	s.sendDiagnostics(doc, pass, s.positionsOf(doc.URI, doc.Text).diagnosticsOut(doc.URI, diagnostics))
+}
+
+func (s *Server) sendDiagnostics(doc document.Snapshot, pass uint64, diagnostics []protocol.Diagnostic) {
 	s.publishes.mu.Lock()
 	defer s.publishes.mu.Unlock()
 	if !s.docs.Current(doc) || !s.publishes.claimLocked(doc.URI, pass) {

@@ -185,7 +185,7 @@ func saveMessage(t *testing.T, uri, text string) *jsonRPCMessage {
 func newServerWithWorkspace(t testing.TB, out io.Writer) *Server {
 	t.Helper()
 	s := NewServer(strings.NewReader(""), io.Discard, log.New(io.Discard, "", 0))
-	s.folder = s.openFolder(t.TempDir())
+	s.openFolders([]string{t.TempDir()})
 	s.writer = out
 	return s
 }

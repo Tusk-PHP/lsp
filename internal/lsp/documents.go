@@ -112,19 +112,18 @@ func (s *Server) handleDidClose(msg *jsonRPCMessage) {
 	s.cancelDiagnostics(uri)
 	s.publishes.forget(uri)
 	s.semanticResults.forget(uri)
-	f := s.folderFor(uri)
-	f.analysis.Closed(uri)
+	s.folderFor(uri).analysis.Closed(uri)
 	if !s.isPHPDocument(uri) {
 		return
 	}
 	s.docIndex.afterClose(uri, func() {
 		path, err := symbols.URIToPath(uri)
-		if err != nil {
-			s.refreshModelsInBackground(f, f.workspace.RemoveFile(uri))
-			return
-		}
-		if unsaved || f.workspace.IsVendorFile(uri) {
-			s.queueRefresh(f, []string{path}, false)
+		for _, f := range s.foldersWith(uri) {
+			if err != nil {
+				s.refreshModelsInBackground(f, f.workspace.RemoveFile(uri))
+			} else if unsaved || f.workspace.IsVendorFile(uri) {
+				s.queueRefresh(f, []string{path}, false)
+			}
 		}
 	})
 }
@@ -135,7 +134,7 @@ func (s *Server) handleDidSave(msg *jsonRPCMessage) {
 		return
 	}
 	uri := params.TextDocument.URI
-	f := s.folderFor(uri)
+	folders := s.foldersWith(uri)
 	if text, ok := s.savedText(uri, params.Text); ok {
 		if !s.docs.Save(uri, text) {
 			s.logger.Printf("didSave: %s is not open, so its saved text is not kept as an open document", uri)
@@ -147,20 +146,24 @@ func (s *Server) handleDidSave(msg *jsonRPCMessage) {
 		s.docs.MarkSaved(uri)
 	}
 	if path, err := symbols.URIToPath(uri); err == nil {
-		s.goSafe("container.Update", func() {
-			if err := f.workspace.Container.Update(path); err != nil {
-				s.logger.Printf("container: %v", err)
-			}
-		})
-		s.goSafe("workspace.NamesChanged", func() { f.workspace.NamesChanged([]string{path}) })
+		for _, f := range folders {
+			s.goSafe("container.Update", func() {
+				if err := f.workspace.Container.Update(path); err != nil {
+					s.logger.Printf("container: %v", err)
+				}
+			})
+			s.goSafe("workspace.NamesChanged", func() { f.workspace.NamesChanged([]string{path}) })
+		}
 	}
 	if !s.isPHPDocument(uri) {
 		return
 	}
-	if affectsComponents(f.root, uri) {
-		f.session.Components().Invalidate()
+	for _, f := range folders {
+		if affectsComponents(f.root, uri) {
+			f.session.Components().Invalidate()
+		}
 	}
-	if f.config().DiagnosticsEnabled {
+	if f := folders[0]; f.config().DiagnosticsEnabled {
 		s.goSafe("diagnostics.RunTools", func() {
 			// PHPStan and Pint run on .php files only: Pint would reformat a
 			// template, and PHPStan doesn't analyse .phtml unless configured to.

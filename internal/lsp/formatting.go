@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"context"
+	"slices"
 	"sync"
 
 	"github.com/Tusk-PHP/lsp/internal/indexing"
@@ -17,31 +18,27 @@ type formattingRegistration struct {
 	registered bool
 }
 
-// change records whether formatting is registered and reports whether that
-// changed. The callers, initialized and the workspace refresh after it, run
-// one after the other, so the requests reach the client in order.
-func (f *formattingRegistration) change(registered bool) bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.registered == registered {
-		return false
-	}
-	f.registered = registered
-	return true
+// canFormat reports whether Pint can run in any of the folders.
+func (s *Server) canFormat() bool {
+	return slices.ContainsFunc(s.allFolders(), func(f *folder) bool { return f.session.CanFormat() })
 }
 
 // syncFormatting registers textDocument/formatting with a client that takes
 // it dynamically once Pint can run, and unregisters it once Pint can't, so
 // installing Pint or turning pintEnabled on needs no restart. Other clients
-// get the capability from initialize, as Pint was then.
-func (s *Server) syncFormatting(f *folder) {
+// get the capability from initialize, as Pint was then. Several folders may
+// call it at once: the lock keeps the requests in order.
+func (s *Server) syncFormatting() {
 	if !s.clientRegistersFormatting {
 		return
 	}
-	can := f.session.CanFormat()
-	if !s.formatting.change(can) {
+	s.formatting.mu.Lock()
+	defer s.formatting.mu.Unlock()
+	can := s.canFormat()
+	if can == s.formatting.registered {
 		return
 	}
+	s.formatting.registered = can
 	if can {
 		s.sendServerRequest("client/registerCapability", protocol.RegistrationParams{
 			Registrations: []protocol.Registration{{

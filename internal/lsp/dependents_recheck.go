@@ -20,6 +20,14 @@ type dependentsRecheck struct {
 	edited string // the document whose edit scheduled the pending re-check
 }
 
+func (r *dependentsRecheck) stop() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.timer != nil {
+		r.timer.Stop()
+	}
+}
+
 // indexEditorText indexes the editor's text of uri, and schedules a re-check
 // of the other open documents when the edit changed what uri declares.
 // castDependents are as for workspace.IndexFile.

@@ -38,15 +38,43 @@ func (s *Server) handleWillRenameFiles(msg *jsonRPCMessage) {
 		return
 	}
 	s.answerCancellable(msg, func(ctx context.Context) (any, *rpcError) {
-		f := s.mainFolder()
-		select {
-		case <-f.indexed:
-		case <-ctx.Done():
+		changes := map[string][]protocol.TextEdit{}
+		for f, files := range s.renamesByFolder(params.Files) {
+			select {
+			case <-f.indexed:
+			case <-f.closed:
+				continue
+			case <-ctx.Done():
+				return nil, nil
+			}
+			edit := f.session.Analyzer().RenameFiles(ctx, files, composer.GetAutoloadPaths(f.root), s.openDocumentReader())
+			if edit == nil {
+				continue
+			}
+			for uri, edits := range edit.Changes {
+				for _, e := range edits {
+					// A folder inside another one indexes the same files.
+					if !slices.Contains(changes[uri], e) {
+						changes[uri] = append(changes[uri], e)
+					}
+				}
+			}
+		}
+		if len(changes) == 0 {
 			return nil, nil
 		}
-		autoload := composer.GetAutoloadPaths(f.root)
-		return s.positions().workspaceEditOut(f.session.Analyzer().RenameFiles(ctx, params.Files, autoload, s.openDocumentReader())), nil
+		return s.positions().workspaceEditOut(&protocol.WorkspaceEdit{Changes: changes}), nil
 	})
+}
+
+// renamesByFolder are files by the folder that answers for their old path.
+func (s *Server) renamesByFolder(files []protocol.FileRename) map[*folder][]protocol.FileRename {
+	byFolder := map[*folder][]protocol.FileRename{}
+	for _, file := range files {
+		f := s.folderFor(file.OldURI)
+		byFolder[f] = append(byFolder[f], file)
+	}
+	return byFolder
 }
 
 func (s *Server) handleDidRenameFiles(msg *jsonRPCMessage) {
@@ -54,15 +82,15 @@ func (s *Server) handleDidRenameFiles(msg *jsonRPCMessage) {
 	if !ok {
 		return
 	}
-	var paths []string
 	for _, file := range params.Files {
 		for _, uri := range []string{file.OldURI, file.NewURI} {
 			if path, err := symbols.URIToPath(uri); err == nil {
-				paths = append(paths, path)
+				for _, f := range s.foldersWith(uri) {
+					s.queueRefresh(f, []string{path}, false)
+				}
 			}
 		}
 	}
-	s.queueRefresh(s.mainFolder(), paths, false)
 }
 
 // handleDidCreateFiles writes a class skeleton into each new, empty class
@@ -74,14 +102,17 @@ func (s *Server) handleDidCreateFiles(msg *jsonRPCMessage) {
 		return
 	}
 	s.goSafe(msg.Method, func() {
-		f := s.mainFolder()
-		<-f.indexed
-		autoload := composer.GetAutoloadPaths(f.root)
 		for _, file := range params.Files {
+			f := s.folderFor(file.URI)
+			select {
+			case <-f.indexed:
+			case <-f.closed:
+				continue
+			}
 			if _, own := s.ownSkeletons.LoadAndDelete(file.URI); own {
 				continue
 			}
-			skeleton := f.newFileSkeleton(file.URI, autoload)
+			skeleton := f.newFileSkeleton(file.URI, composer.GetAutoloadPaths(f.root))
 			if skeleton == "" || !s.isEmptyFile(file.URI) {
 				continue
 			}

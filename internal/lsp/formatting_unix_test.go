@@ -87,24 +87,6 @@ func TestFormatDocumentLeavesBladeViewsAlone(t *testing.T) {
 	}
 }
 
-// readServerRequest waits for the server's next request named method, past
-// any other request or response.
-func (h *lspHarness) readServerRequest(method string) map[string]interface{} {
-	h.t.Helper()
-	deadline := time.After(5 * time.Second)
-	for {
-		select {
-		case msg := <-h.responses:
-			if msg["method"] == method {
-				return msg
-			}
-		case <-deadline:
-			h.t.Fatalf("timeout waiting for the server's %s", method)
-			return nil
-		}
-	}
-}
-
 // formattingRegistrations lists the formatting registrations and
 // unregistrations the server sent, in order, until it has been quiet for
 // quiet.
@@ -220,4 +202,18 @@ func TestFormatDocumentWithMalformedParamsIsRejected(t *testing.T) {
 	t.Parallel()
 	h, _, _ := startFormattingProject(t, map[string]string{}, nil)
 	assertInvalidParams(t, h.readResponse(h.send("textDocument/formatting", "not an object")), "textDocument/formatting")
+}
+
+func TestFormattingIsRegisteredWhileAnyFolderHasPint(t *testing.T) {
+	t.Setenv("PATH", "/usr/bin:/bin")
+	h, dir := startFolders(t, map[string]string{"shop/a.php": "<?php\n", "blog/a.php": "<?php\n", "blog/vendor/bin/pint": "#!/bin/sh\n"}, map[string]interface{}{
+		"textDocument": map[string]interface{}{"formatting": map[string]interface{}{"dynamicRegistration": true}},
+	}, "shop")
+	if err := os.Chmod(filepath.Join(dir, "blog/vendor/bin/pint"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h.changeFolders(workspaceFolders(filepath.Join(dir, "blog")), nil)
+	h.readServerRequest("client/registerCapability")
+	h.changeFolders(nil, workspaceFolders(filepath.Join(dir, "blog")))
+	h.readServerRequest("client/unregisterCapability")
 }

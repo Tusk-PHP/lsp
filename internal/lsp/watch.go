@@ -3,6 +3,7 @@ package lsp
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -30,23 +31,53 @@ type watchedFiles struct {
 	refresh   sync.Mutex
 }
 
-func (s *Server) watchFiles(f *folder) {
-	if !s.clientWatchesFiles || f.root == "" {
+// watcherRegistration is the registration the client watches files by.
+type watcherRegistration struct {
+	mu    sync.Mutex
+	id    string // empty when there is none
+	count int
+}
+
+// watchFiles asks the client to report changed files in every folder. It is
+// asked again whenever the folders change, under a new ID, as a client such
+// as Neovim watches the folders it had when it was asked.
+func (s *Server) watchFiles() {
+	if !s.clientWatchesFiles {
 		return
 	}
-	globs := f.workspace.WatchGlobs()
-	watchers := make([]protocol.FileSystemWatcher, len(globs), len(globs)+1)
-	for i, glob := range globs {
-		watchers[i] = protocol.FileSystemWatcher{GlobPattern: glob}
+	var watchers []protocol.FileSystemWatcher
+	for _, f := range s.allFolders() {
+		if f.root == "" {
+			continue
+		}
+		for _, glob := range f.workspace.WatchGlobs() {
+			if watcher := (protocol.FileSystemWatcher{GlobPattern: glob}); !slices.Contains(watchers, watcher) {
+				watchers = append(watchers, watcher)
+			}
+		}
 	}
-	watchers = append(watchers, protocol.FileSystemWatcher{GlobPattern: "**/*", Kind: protocol.WatchCreate | protocol.WatchDelete})
-	s.sendServerRequest("client/registerCapability", protocol.RegistrationParams{
-		Registrations: []protocol.Registration{{
-			ID:              "tusk-php/watched-files",
-			Method:          "workspace/didChangeWatchedFiles",
-			RegisterOptions: protocol.DidChangeWatchedFilesRegistrationOptions{Watchers: watchers},
-		}},
-	})
+	w := &s.fileWatchers
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	old := w.id
+	w.id = ""
+	if len(watchers) > 0 {
+		watchers = append(watchers, protocol.FileSystemWatcher{GlobPattern: "**/*", Kind: protocol.WatchCreate | protocol.WatchDelete})
+		w.count++
+		w.id = fmt.Sprintf("tusk-php/watched-files/%d", w.count)
+		s.sendServerRequest("client/registerCapability", protocol.RegistrationParams{
+			Registrations: []protocol.Registration{{
+				ID:              w.id,
+				Method:          "workspace/didChangeWatchedFiles",
+				RegisterOptions: protocol.DidChangeWatchedFilesRegistrationOptions{Watchers: watchers},
+			}},
+		})
+	}
+	if old != "" {
+		s.sendServerRequest("client/unregisterCapability", protocol.UnregistrationParams{
+			Unregisterations: []protocol.Unregistration{{ID: old, Method: "workspace/didChangeWatchedFiles"}},
+		})
+	}
 }
 
 func (s *Server) handleDidChangeWatchedFiles(msg *jsonRPCMessage) {
@@ -54,14 +85,22 @@ func (s *Server) handleDidChangeWatchedFiles(msg *jsonRPCMessage) {
 	if !ok {
 		return
 	}
-	f := s.mainFolder()
+	folders := s.allFolders()
+	for _, f := range folders {
+		s.filesChanged(f, params.Changes, len(folders) == 1)
+	}
+}
+
+// filesChanged queues the changed files that are in f, or indexed as one of
+// its dependencies, to be read again; all of them when f is the only folder.
+func (s *Server) filesChanged(f *folder, changes []protocol.FileEvent, all bool) {
 	configPath := f.workspace.ConfigPath()
 	installedPath := f.workspace.InstalledPackagesPath()
-	paths := make([]string, 0, len(params.Changes))
+	paths := make([]string, 0, len(changes))
 	configChanged, vendor, installed := false, false, false
-	for _, change := range params.Changes {
+	for _, change := range changes {
 		path, err := symbols.URIToPath(change.URI)
-		if err != nil {
+		if err != nil || !all && !f.contains(path) && !f.workspace.IsVendorFile(change.URI) {
 			continue
 		}
 		if filepath.Clean(path) == configPath {
@@ -72,7 +111,9 @@ func (s *Server) handleDidChangeWatchedFiles(msg *jsonRPCMessage) {
 		vendor = vendor || f.workspace.IsVendorFile(change.URI)
 		paths = append(paths, path)
 	}
-	s.queueRefreshOf(f, paths, configChanged, vendor, installed)
+	if all || configChanged || len(paths) > 0 {
+		s.queueRefreshOf(f, paths, configChanged, vendor, installed)
+	}
 }
 
 func (s *Server) handleDidChangeConfiguration(msg *jsonRPCMessage) {
@@ -93,7 +134,9 @@ func (s *Server) handleDidChangeConfiguration(msg *jsonRPCMessage) {
 		return
 	}
 	s.clientSettings.Store(settings)
-	s.queueRefresh(s.mainFolder(), nil, true)
+	for _, f := range s.allFolders() {
+		s.queueRefresh(f, nil, true)
+	}
 }
 
 func (s *Server) queueRefresh(f *folder, paths []string, configChanged bool) {
@@ -128,6 +171,14 @@ func (s *Server) queueRefreshOf(f *folder, paths []string, configChanged, vendor
 	})
 }
 
+func (w *watchedFiles) stop() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.timer != nil {
+		w.timer.Stop()
+	}
+}
+
 func (w *watchedFiles) take() ([]string, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -141,19 +192,24 @@ func (w *watchedFiles) take() ([]string, bool) {
 }
 
 func (s *Server) refreshWorkspace(f *folder) {
-	<-f.indexed
+	select {
+	case <-f.indexed:
+	case <-f.closed:
+		return
+	}
 	f.watch.refresh.Lock()
 	defer f.watch.refresh.Unlock()
 	paths, configChanged := f.watch.take()
 	if len(paths) == 0 && !configChanged {
 		return
 	}
+	in := s.inFolder(f)
 	cfg := f.config()
 	if configChanged {
 		cfg = s.loadConfig(f)
 		s.applyConfig(f, cfg)
 	}
-	stopProgress := s.reportIndexing(f, "Re-indexing", false)
+	stopProgress := s.reportIndexing(f, "Re-indexing"+in, false)
 	result, err := f.workspace.Refresh(workspace.Refresh{
 		Paths:      paths,
 		Profile:    configChanged,
@@ -169,10 +225,10 @@ func (s *Server) refreshWorkspace(f *folder) {
 		})
 	}
 	if result.ProfileChange != workspace.ProfileKept {
-		s.logInfo(fmt.Sprintf("PHP LSP: PHP %s (source: %s)", result.Profile.PHPVersion, result.ProfileSource))
+		s.logInfo(fmt.Sprintf("PHP LSP: PHP %s%s (source: %s)", result.Profile.PHPVersion, in, result.ProfileSource))
 	}
 	if result.Vendor {
-		s.logInfo(fmt.Sprintf("PHP LSP: Re-indexed %d vendor files after a Composer change", result.VendorFiles))
+		s.logInfo(fmt.Sprintf("PHP LSP: Re-indexed %d vendor files%s after a Composer change", result.VendorFiles, in))
 	}
 	if result.ProfileChange == workspace.GrammarsChanged {
 		s.goSafe("workspace.ReparseForGrammars", func() { s.reparseForGrammars(f) })
@@ -189,7 +245,7 @@ func (s *Server) refreshWorkspace(f *folder) {
 		f.session.FindTools()
 	}
 	if configChanged || result.Composer {
-		s.syncFormatting(f)
+		s.syncFormatting()
 	}
 	if configChanged {
 		f.session.ReanalyzeSaved()

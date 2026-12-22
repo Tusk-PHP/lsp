@@ -45,6 +45,7 @@ var capabilitiesWithoutRequests = map[string]bool{
 	"positionEncoding": true,
 	"textDocumentSync": true,
 	"experimental":     true,
+	"workspace":        true,
 }
 
 func TestEveryAdvertisedCapabilityHasAHandler(t *testing.T) {

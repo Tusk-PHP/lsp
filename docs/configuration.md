@@ -21,7 +21,7 @@ Back to the [README](../README.md).
 
 ## Project Configuration
 
-Create `.tusk-php.json` in your project root for settings everyone who opens the project shares. Your editor's settings override the same keys in this file; see [Where settings come from](diagnostics.md#where-settings-come-from).
+Create `.tusk-php.json` in your project root (in each folder's, when [several are open](editors.md#several-folders-in-one-window)) for settings everyone who opens the project shares. Your editor's settings override the same keys in this file; see [Where settings come from](diagnostics.md#where-settings-come-from).
 
 ```json
 {

@@ -137,6 +137,8 @@ Client                              Server
   │                                  │   - re-publish diagnostics for open files
 ```
 
+With several workspace folders this happens for each, one after the other (see [Folders](#folders)).
+
 `workspace` owns these steps (`IndexWorkspace`, `IndexComposerDependencies`, `ScanRoutes`, `AnalyzeModels`, `ScanSymfonyCommands`). The two indexing passes take their mechanics from `indexing`: the source walk and `excludePaths`, the `maxIndexFiles` budget, and a pool of up to eight workers that read and parse files in parallel while the commits to the index happen in walk order, so a class declared twice resolves as it would one file at a time. The LSP server runs them in the background so it can answer straight away; `tusk-php check`, `introspect` and the MCP server call `workspace.Build`, which runs them before returning.
 
 Until indexing settles, unknown-symbol findings are held back, since the index isn't complete yet and they would be false. Once it settles, diagnostics for open files are published again with every rule on.
@@ -157,7 +159,11 @@ Progress goes to clients that advertise `window.workDoneProgress` (`lsp/progress
 
 ### Folders
 
-What belongs to a project is on `folder` (`lsp/folder.go`): its `workspace`, `session`, settings, coverage store and the work queued on them. What belongs to the client's connection is on `Server`: open documents, output, requests, capabilities. Handlers ask `folderFor(uri)` for the folder that answers for a file.
+What belongs to a project is on `folder` (`lsp/folder.go`): its `workspace`, `session`, settings, coverage store and the work queued on them. What belongs to the client's connection is on `Server`: open documents, output, requests, capabilities. Handlers ask `folderFor(uri)` for the folder that answers for a file: the deepest one it is in, or for a file outside all of them the first that indexed it.
+
+Each workspace folder is a complete project, sharing nothing with the others, so one can be dropped by letting go of it. References, rename and definitions stay in the folder that answers; `workspace/symbol` and `tusk/coverageReport` merge all of them. A file in two folders, one inside the other, is indexed by both, and edits, saves, closes and watched changes reach both (`foldersWith`).
+
+`workspace/didChangeWorkspaceFolders` only records the folders wanted. `reconcileFolders` then opens and closes folders off the message loop, replaces the list, moves open documents to the folder that now answers for them and registers the file watchers again. Folders are indexed one at a time (`lsp/folder_indexing.go`), one with an open document before the others, which keeps the peak memory down and the first one as fast as if it were alone.
 
 ### Documents
 
@@ -174,6 +180,7 @@ Open documents live in a `document.Store`: each one's text and version, the path
 | `workspace/willRenameFiles` | `analyzer.RenameFiles`: the namespace, class name and reference edits that go with renaming PHP files or folders, by their PSR-4 paths |
 | `workspace/didRenameFiles` | `lsp` → `workspace.Refresh` of the old and new paths |
 | `workspace/didCreateFiles` | `lsp`: fills an empty new class file under a PSR-4 root through `workspace/applyEdit`; asked for only when the client supports it. `willCreateFiles` can't do it: the file doesn't exist yet when its edit is applied |
+| `workspace/didChangeWorkspaceFolders` | `lsp` (see [Folders](#folders)) |
 | `workspace/didChangeWatchedFiles` | `lsp` → `workspace.Refresh`: re-indexes changed project files, and every Composer dependency when `composer.lock` or `vendor/composer/installed.json` changes; registered only with clients that support dynamic registration |
 | `textDocument/completion`, `completionItem/resolve` | `completion` |
 | `textDocument/hover` | `hover` (`composer/cardhover` for `composer.json`) |

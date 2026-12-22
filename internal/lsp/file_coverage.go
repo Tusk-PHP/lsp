@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"slices"
 	"sort"
 	"time"
 
@@ -12,11 +13,41 @@ import (
 // handleCoverageReport answers tusk/coverageReport with the loaded report's files
 // and their totals. It reads from disk, so it doesn't hold up other requests.
 func (s *Server) handleCoverageReport(msg *jsonRPCMessage) {
-	store := s.mainFolder().coverage
+	folders := slices.Clone(s.allFolders())
+	// The deepest folder that has a report on a file tells its coverage.
+	slices.SortStableFunc(folders, func(a, b *folder) int { return len(b.root) - len(a.root) })
 	s.goSafe("tusk/coverageReport", func() {
-		store.Refresh()
-		s.sendResponse(msg.ID, coverageReport(store))
+		var merged *protocol.CoverageReport
+		for _, f := range folders {
+			f.coverage.Refresh()
+			merged = mergeCoverage(merged, coverageReport(f.coverage))
+		}
+		s.sendResponse(msg.ID, merged)
 	})
+}
+
+// mergeCoverage adds the files of b that a doesn't have to a. The report is
+// named after the newest of the two.
+func mergeCoverage(a, b *protocol.CoverageReport) *protocol.CoverageReport {
+	if a == nil {
+		return b
+	}
+	if b == nil {
+		return a
+	}
+	if b.Generated > a.Generated {
+		a.Path, a.Generated = b.Path, b.Generated
+	}
+	known := make(map[string]bool, len(a.Files))
+	for _, file := range a.Files {
+		known[file.URI] = true
+	}
+	for _, file := range b.Files {
+		if !known[file.URI] {
+			a.Files = append(a.Files, file)
+		}
+	}
+	return a
 }
 
 func coverageReport(store *coverage.Store) *protocol.CoverageReport {
@@ -66,19 +97,19 @@ func (s *Server) handleFileCoverage(msg *jsonRPCMessage) {
 	if !ok {
 		return
 	}
-	store := s.folderFor(params.TextDocument.URI).coverage
-	store.RefreshAsync()
 	path, err := symbols.URIToPath(params.TextDocument.URI)
 	if err != nil {
 		s.sendResponse(msg.ID, nil)
 		return
 	}
-	file, stale := store.File(path)
-	if file == nil {
-		s.sendResponse(msg.ID, nil)
-		return
+	for _, f := range s.foldersWith(params.TextDocument.URI) {
+		f.coverage.RefreshAsync()
+		if file, stale := f.coverage.File(path); file != nil {
+			s.sendResponse(msg.ID, fileCoverageResult(params.TextDocument.URI, file, stale))
+			return
+		}
 	}
-	s.sendResponse(msg.ID, fileCoverageResult(params.TextDocument.URI, file, stale))
+	s.sendResponse(msg.ID, nil)
 }
 
 func fileCoverageResult(uri string, file *coverage.File, stale bool) *protocol.FileCoverage {

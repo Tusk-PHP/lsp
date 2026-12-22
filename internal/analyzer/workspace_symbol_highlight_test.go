@@ -154,3 +154,30 @@ class User {
 		t.Fatalf("expected 3 property highlights, got %d", len(highlights))
 	}
 }
+
+func TestWorkspaceSymbolsRanksSeveralProjectsTogether(t *testing.T) {
+	shared := "<?php\nnamespace Pkg;\nclass Invoice {}\n"
+	shop, _ := setupRenameAnalyzer(map[string]string{
+		"file:///shop/InvoiceMail.php":        "<?php\nnamespace App;\nclass InvoiceMail {}\n",
+		"file:///shop/packages/a/Invoice.php": shared,
+	})
+	pkg, _ := setupRenameAnalyzer(map[string]string{
+		"file:///shop/packages/a/Invoice.php": shared,
+	})
+	other, _ := setupRenameAnalyzer(map[string]string{
+		"file:///third/Invoice.php": "<?php\nnamespace App;\nclass Invoice {}\n",
+	})
+
+	var got []string
+	for _, sym := range WorkspaceSymbols(" Invoice ", shop, pkg, other) {
+		got = append(got, sym.ContainerName+" "+sym.Location.URI)
+	}
+	want := []string{
+		"App file:///third/Invoice.php",
+		"Pkg file:///shop/packages/a/Invoice.php",
+		"App file:///shop/InvoiceMail.php",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got:\n%s\nwant every project's exact matches first, and a file two of them index listed once:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}

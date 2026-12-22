@@ -139,6 +139,8 @@ type CompletionItem struct {
 // details can be filled in when the client asks to resolve it.
 type CompletionItemData struct {
 	Symbol string `json:"symbol"`
+	// Folder tells which of several workspace folders the item came from.
+	Folder int `json:"folder,omitempty"`
 }
 
 // Hover represents the result of a hover request.
@@ -258,10 +260,13 @@ type DidSaveTextDocumentParams struct {
 
 // InitializeParams for the initialize request.
 type InitializeParams struct {
-	ProcessID    *int   `json:"processId"`
-	RootURI      string `json:"rootUri"`
-	RootPath     string `json:"rootPath"`
-	Capabilities struct {
+	ProcessID *int   `json:"processId"`
+	RootURI   string `json:"rootUri"`
+	RootPath  string `json:"rootPath"`
+	// WorkspaceFolders are the folders open in the client, which replace
+	// RootURI and RootPath when there are any.
+	WorkspaceFolders []WorkspaceFolder `json:"workspaceFolders"`
+	Capabilities     struct {
 		TextDocument struct {
 			Completion struct {
 				CompletionItem struct {
@@ -299,6 +304,17 @@ type InitializeParams struct {
 			} `json:"codeLens"`
 		} `json:"workspace"`
 	} `json:"capabilities"`
+}
+
+type WorkspaceFolder struct {
+	URI string `json:"uri"`
+}
+
+type DidChangeWorkspaceFoldersParams struct {
+	Event struct {
+		Added   []WorkspaceFolder `json:"added"`
+		Removed []WorkspaceFolder `json:"removed"`
+	} `json:"event"`
 }
 
 type RegistrationParams struct {
@@ -556,9 +572,14 @@ type ServerCapabilities struct {
 	DocumentFormattingProvider bool `json:"documentFormattingProvider,omitempty"`
 }
 
-// WorkspaceCapabilities are the server's workspace-wide capabilities.
 type WorkspaceCapabilities struct {
-	FileOperations *FileOperationOptions `json:"fileOperations,omitempty"`
+	WorkspaceFolders *WorkspaceFoldersOptions `json:"workspaceFolders,omitempty"`
+	FileOperations   *FileOperationOptions    `json:"fileOperations,omitempty"`
+}
+
+type WorkspaceFoldersOptions struct {
+	Supported           bool `json:"supported"`
+	ChangeNotifications bool `json:"changeNotifications"`
 }
 
 // FileOperationOptions are the file operations the client tells the server

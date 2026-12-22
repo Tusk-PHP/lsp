@@ -109,7 +109,7 @@ func TestWillRenameFilesIsCancelledWhileIndexing(t *testing.T) {
 	defer h.close()
 	// No `initialized`: the index is never ready.
 	h.readResponse(h.send("initialize", initParams()))
-	id := h.send("workspace/willRenameFiles", map[string]interface{}{"files": []map[string]string{}})
+	id := h.send("workspace/willRenameFiles", map[string]interface{}{"files": []map[string]string{{"oldUri": "file:///a.php", "newUri": "file:///b.php"}}})
 	h.notify("$/cancelRequest", map[string]interface{}{"id": id})
 	if resp := h.readResponse(id); resp["error"] == nil {
 		t.Errorf("response = %v, want a cancellation", resp)

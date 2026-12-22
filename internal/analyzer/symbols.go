@@ -122,8 +122,69 @@ func emptyQueryScore(sym *symbols.Symbol) int {
 }
 
 func (a *Analyzer) GetWorkspaceSymbols(query string) []protocol.SymbolInformation {
-	query = strings.TrimSpace(query)
+	return WorkspaceSymbols(query, a)
+}
 
+type scoredSymbol struct {
+	sym   *symbols.Symbol
+	score int
+}
+
+// WorkspaceSymbols answers workspace/symbol from several projects at once,
+// ranked together. A declaration more than one of them indexes is listed once.
+func WorkspaceSymbols(query string, projects ...*Analyzer) []protocol.SymbolInformation {
+	query = strings.TrimSpace(query)
+	scored := matchingIn(query, projects)
+
+	sort.Slice(scored, func(i, j int) bool {
+		if scored[i].score != scored[j].score {
+			return scored[i].score < scored[j].score
+		}
+		if scored[i].sym.Name != scored[j].sym.Name {
+			return scored[i].sym.Name < scored[j].sym.Name
+		}
+		if scored[i].sym.FQN != scored[j].sym.FQN {
+			return scored[i].sym.FQN < scored[j].sym.FQN
+		}
+		return scored[i].sym.URI < scored[j].sym.URI
+	})
+
+	scored = scored[:min(len(scored), maxWorkspaceSymbols)]
+	results := make([]protocol.SymbolInformation, 0, len(scored))
+	for _, item := range scored {
+		sym := item.sym
+		results = append(results, protocol.SymbolInformation{
+			Name:          sym.Name,
+			Kind:          protocolSymbolKind(sym.Kind),
+			Location:      protocol.Location{URI: sym.URI, Range: sym.Range},
+			ContainerName: symbolContainerName(sym),
+		})
+	}
+	return results
+}
+
+func matchingIn(query string, projects []*Analyzer) []scoredSymbol {
+	if len(projects) == 1 {
+		return projects[0].matchingSymbols(query)
+	}
+	type declared struct{ uri, fqn string }
+	listed := make(map[declared]bool)
+	var scored []scoredSymbol
+	for _, a := range projects {
+		for _, found := range a.matchingSymbols(query) {
+			at := declared{uri: found.sym.URI, fqn: found.sym.FQN}
+			if !listed[at] {
+				listed[at] = true
+				scored = append(scored, found)
+			}
+		}
+	}
+	return scored
+}
+
+// matchingSymbols returns the project's symbols that match query, each name
+// once, with how well they match (lower is better).
+func (a *Analyzer) matchingSymbols(query string) []scoredSymbol {
 	var candidates []*symbols.Symbol
 	switch {
 	case query == "":
@@ -136,11 +197,6 @@ func (a *Analyzer) GetWorkspaceSymbols(query string) []protocol.SymbolInformatio
 		}
 	default:
 		candidates = a.index.SearchByPrefix(query)
-	}
-
-	type scoredSymbol struct {
-		sym   *symbols.Symbol
-		score int
 	}
 
 	seen := make(map[string]bool, len(candidates))
@@ -169,32 +225,7 @@ func (a *Analyzer) GetWorkspaceSymbols(query string) []protocol.SymbolInformatio
 		}
 		scored = append(scored, scoredSymbol{sym: sym, score: score})
 	}
-
-	sort.Slice(scored, func(i, j int) bool {
-		if scored[i].score != scored[j].score {
-			return scored[i].score < scored[j].score
-		}
-		if scored[i].sym.Name != scored[j].sym.Name {
-			return scored[i].sym.Name < scored[j].sym.Name
-		}
-		if scored[i].sym.FQN != scored[j].sym.FQN {
-			return scored[i].sym.FQN < scored[j].sym.FQN
-		}
-		return scored[i].sym.URI < scored[j].sym.URI
-	})
-
-	scored = scored[:min(len(scored), maxWorkspaceSymbols)]
-	results := make([]protocol.SymbolInformation, 0, len(scored))
-	for _, item := range scored {
-		sym := item.sym
-		results = append(results, protocol.SymbolInformation{
-			Name:          sym.Name,
-			Kind:          protocolSymbolKind(sym.Kind),
-			Location:      protocol.Location{URI: sym.URI, Range: sym.Range},
-			ContainerName: symbolContainerName(sym),
-		})
-	}
-	return results
+	return scored
 }
 
 func mkRange(line int) protocol.Range {

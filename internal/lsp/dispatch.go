@@ -20,7 +20,7 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 		s.exitFunc(0)
 		return
 	}
-	if s.folder == nil {
+	if s.mainFolder() == nil {
 		s.rejectBeforeInitialize(msg)
 		return
 	}
@@ -38,8 +38,9 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 	case "shutdown":
 		s.shutdown = true
 		s.cancelAllDiagnostics()
-		s.mainFolder().session.StopTools()
-		s.mainFolder().coverage.Stop()
+		for _, f := range s.allFolders() {
+			f.close()
+		}
 		s.sendResponse(msg.ID, nil)
 	case "textDocument/didOpen":
 		s.handleDidOpen(msg)
@@ -49,6 +50,8 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 		s.handleDidClose(msg)
 	case "textDocument/didSave":
 		s.handleDidSave(msg)
+	case "workspace/didChangeWorkspaceFolders":
+		s.handleDidChangeWorkspaceFolders(msg)
 	case "workspace/didChangeWatchedFiles":
 		s.handleDidChangeWatchedFiles(msg)
 	case "workspace/didCreateFiles":
