@@ -151,7 +151,7 @@ func TestTwigDataIsRead(t *testing.T) {
 		{"an unknown object's render()", `$unknown->render('a.html.twig', ['p' => $product]);`, ""},
 		{"several renders", `$this->render('a.html.twig', ['v' => $product]); $this->render('a.html.twig', ['v' => new User(), 'w' => 1]);`, "v: Product|User, w: int"},
 		{"a variable of unknown type", `$this->render('a.html.twig', ["x" => $this->mixed()]);`, "x: ?"},
-		{"data nested too deep", `$this->render('a.html.twig', [...[...[...[...[...[...[...[...[...[...['a' => 1]]]]]]]]]]]);`, ""},
+		{"nested spreads", `$this->render('a.html.twig', [...[...[...['a' => 1]]]]);`, "a: int"},
 		{"itself", `$data = ['a' => 1]; $data = array_merge($data, ['b' => 1]); $this->render('a.html.twig', $data);`, "a: int, b: int"},
 	}
 	for _, tt := range tests {
@@ -306,6 +306,28 @@ func TestTemplateNamesOf(t *testing.T) {
 		slices.Sort(names)
 		if got := strings.Join(names, " "); got != want {
 			t.Errorf("NamesOf(%s) = %s, want %s", rel, got, want)
+		}
+	}
+}
+
+// Data that merges itself over and over is read up to a bound: each step
+// here would double the work.
+func TestTwigDataIsBounded(t *testing.T) {
+	body := "$d0 = ['a' => 1];\n"
+	for i := range 40 {
+		body += fmt.Sprintf("$d%d = array_merge($d%d, $d%d);\n", i+1, i, i)
+	}
+	root, types, r := twigProject(t, map[string]string{
+		"templates/a.html.twig": "",
+		"src/C.php":             "<?php\nclass C extends \\Symfony\\Bundle\\FrameworkBundle\\Controller\\AbstractController { function f() {\n" + body + "$this->render('a.html.twig', ['b' => 2, ...$d40]);\n} }\n",
+	})
+	vars := types.passed(r, twigFile(root, "templates/a.html.twig"))
+	if len(vars) == 0 || vars[0].Name != "b" {
+		t.Fatalf("got %s", describeTwigVars(vars))
+	}
+	for _, v := range vars {
+		if len(v.Sites) > maxTwigDataReads {
+			t.Errorf("%s has %d sites", v.Name, len(v.Sites))
 		}
 	}
 }

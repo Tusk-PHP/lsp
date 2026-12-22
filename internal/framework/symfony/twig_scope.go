@@ -366,11 +366,23 @@ func (s *twigScope) primary(tag twigTag, i, end int) (resolve.ResolvedType, int)
 	return typ, closing + 1
 }
 
+// maxTwigTypeSize bounds, in bytes as written, the types put in one that a
+// template builds. One built out of itself, `{% set a = { x: a, y: a } %}`,
+// would double each time.
+const maxTwigTypeSize = 4096
+
+// tooBig counts typ in size, and reports whether they pass the bound.
+func tooBig(size *int, typ resolve.ResolvedType) bool {
+	*size += len(typ.FullString())
+	return *size > maxTwigTypeSize
+}
+
 func (s *twigScope) list(tag twigTag, from, end int) resolve.ResolvedType {
 	var values []resolve.ResolvedType
+	size := 0
 	for _, item := range tag.split(from, end) {
 		v := s.expr(tag, item[0], item[1])
-		if v.IsEmpty() {
+		if v.IsEmpty() || tooBig(&size, v) {
 			return resolve.ResolvedType{FQN: "array"}
 		}
 		values = append(values, v)
@@ -383,6 +395,7 @@ func (s *twigScope) list(tag twigTag, from, end int) resolve.ResolvedType {
 
 func (s *twigScope) hash(tag twigTag, from, end int) resolve.ResolvedType {
 	var fields []resolve.ShapeEntry
+	size := 0
 	for _, item := range tag.split(from, end) {
 		if !tag.isKey(item[0]) {
 			continue // computed or spread
@@ -391,7 +404,11 @@ func (s *twigScope) hash(tag twigTag, from, end int) resolve.ResolvedType {
 		if item[1] > item[0]+1 {
 			value += 2
 		}
-		fields = append(fields, resolve.ShapeEntry{Key: strings.Trim(tag.text(item[0]), `'"`), Type: s.expr(tag, value, item[1])})
+		typ := s.expr(tag, value, item[1])
+		if tooBig(&size, typ) {
+			typ = resolve.ResolvedType{}
+		}
+		fields = append(fields, resolve.ShapeEntry{Key: strings.Trim(tag.text(item[0]), `'"`), Type: typ})
 	}
 	if len(fields) == 0 {
 		return resolve.ResolvedType{FQN: "array"}

@@ -99,9 +99,10 @@ func (t *TwigTypes) typeRenders(r *resolve.Resolver, renders []twigRender) []Twi
 		back := r.InFile(d.uri, d.file.Source)
 		if t.isRender(d, render) {
 			d.formViews = render.attribute != "" || d.receiverIs(render, abstractControllerFQN)
+			d.reads = 0
 			for _, span := range render.data {
 				if e := ast.ExprSpanning(d.file.Tree, span); e != nil {
-					d.read(e, 0)
+					d.read(e)
 				}
 			}
 		}
@@ -170,6 +171,8 @@ type twigDataReader struct {
 	// formViews is set where Symfony passes a form's view in place of the
 	// form: a controller's own methods and #[Template].
 	formViews bool
+	// reads counts the expressions read for the render.
+	reads int
 }
 
 func (d *twigDataReader) receiverClasses(render twigRender) []string {
@@ -191,17 +194,18 @@ func (d *twigDataReader) receiverIs(render twigRender, class string) bool {
 	return false
 }
 
-// maxTwigDataDepth bounds how far data is followed through variables,
-// spreads and merges.
-const maxTwigDataDepth = 8
+// maxTwigDataReads bounds the expressions read for one render, through
+// variables, spreads and merges: data merged with itself again and again
+// would double them each time.
+const maxTwigDataReads = 100
 
 // read adds the variables an expression passed as a template's data holds:
 // the items of an array literal or compact(), those of a variable assigned
 // one and the items set on it since, both sides of `+`, what
 // array_merge() joins, and the fields of anything typed as an array shape.
 // Anything else passes nothing that can be told.
-func (d *twigDataReader) read(e ast.Expr, depth int) {
-	if depth > maxTwigDataDepth {
+func (d *twigDataReader) read(e ast.Expr) {
+	if d.reads++; d.reads > maxTwigDataReads {
 		return
 	}
 	switch e := e.(type) {
@@ -210,7 +214,7 @@ func (d *twigDataReader) read(e ast.Expr, depth int) {
 			switch {
 			case item == nil || item.Value == nil:
 			case item.Unpack:
-				d.read(item.Value, depth+1)
+				d.read(item.Value)
 			case item.Key != nil:
 				if key, ok := ast.StringValue(item.Key, d.file.Source); ok {
 					d.add(key, d.typeOf(item.Value), item.Key.Bounds())
@@ -220,8 +224,8 @@ func (d *twigDataReader) read(e ast.Expr, depth int) {
 		return
 	case *ast.Binary:
 		if e.Op == token.Plus {
-			d.read(e.Left, depth+1)
-			d.read(e.Right, depth+1)
+			d.read(e.Left)
+			d.read(e.Right)
 			return
 		}
 	case *ast.Call:
@@ -232,13 +236,13 @@ func (d *twigDataReader) read(e ast.Expr, depth int) {
 		case "array_merge", "array_replace":
 			for _, arg := range e.Args.Args {
 				if arg.Value != nil {
-					d.read(arg.Value, depth+1)
+					d.read(arg.Value)
 				}
 			}
 			return
 		}
 	case *ast.Variable:
-		if d.variable(e, depth) {
+		if d.variable(e) {
 			return
 		}
 	}
@@ -249,12 +253,12 @@ func (d *twigDataReader) read(e ast.Expr, depth int) {
 
 // variable reads the array a variable was assigned, and the items set on
 // it from there to the read: `$data['key'] = …`.
-func (d *twigDataReader) variable(v *ast.Variable, depth int) bool {
+func (d *twigDataReader) variable(v *ast.Variable) bool {
 	assigned, ok := d.r.AssignedValue(d.file, v)
 	if !ok {
 		return false
 	}
-	d.read(assigned, depth+1)
+	d.read(assigned)
 	name := v.Text(d.file.Source)
 	ast.Walk(d.file.Tree, func(n ast.Node) bool {
 		span := n.Bounds()

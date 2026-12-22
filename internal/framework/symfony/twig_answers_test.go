@@ -328,3 +328,16 @@ func FuzzTwigAnswers(f *testing.F) {
 		types.TargetAt(r, uri, src, pos)
 	})
 }
+
+// A type a template builds out of itself stops growing: each tag here would
+// double it.
+func TestTwigTypesAreBounded(t *testing.T) {
+	uri, types, r := twigShop(t)
+	for _, tag := range []string{"{% set a = { x: a, y: a } %}", "{% set a = [[a], [[a]]] %}", "{% if b %}{% set a = { x: a } %}{% endif %}"} {
+		src, pos := cursor("{% set a = product %}" + strings.Repeat(tag, 40) + "{{ a^ }}")
+		target, ok := types.TargetAt(r, uri, src, pos)
+		if size := len(target.Type.FullString()); !ok || size > 50*maxTwigTypeSize {
+			t.Errorf("%s: found = %v, a type of %d bytes", tag, ok, size)
+		}
+	}
+}
