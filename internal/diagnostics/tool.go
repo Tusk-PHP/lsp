@@ -7,10 +7,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
 const toolWaitDelay = 2 * time.Second
+
+// loggedOutput is how many characters of an output that can't be read are logged.
+const loggedOutput = 300
 
 type externalTool struct {
 	label    string
@@ -58,6 +62,7 @@ func (t externalTool) run(ctx context.Context, filePath string, args ...string) 
 	defer cancel()
 	cmd := exec.CommandContext(ctx, t.binPath, append(args, filePath)...)
 	cmd.Dir = t.rootPath
+	cmd.Env = toolEnviron(os.Environ())
 	cmd.WaitDelay = toolWaitDelay
 	stopProcessTreeOnCancel(cmd)
 	output, err := cmd.Output()
@@ -81,4 +86,17 @@ func (t externalTool) run(ctx context.Context, filePath string, args ...string) 
 		return nil, false
 	}
 	return output, true
+}
+
+// logUnreadable says that output isn't in the format the tool was asked for,
+// so an empty result is never mistaken for a clean file.
+func (t externalTool) logUnreadable(output []byte) {
+	shown := strings.TrimSpace(string(output))
+	if runes := []rune(shown); len(runes) > loggedOutput {
+		shown = string(runes[:loggedOutput]) + "…"
+	}
+	if shown == "" {
+		shown = "nothing"
+	}
+	t.logger.Printf("%s answered with output Tusk can't read, so its findings are missing: %s", t.label, shown)
 }

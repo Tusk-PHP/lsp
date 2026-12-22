@@ -19,11 +19,19 @@ type phpstanRunner struct {
 }
 
 type phpstanOutput struct {
-	Totals struct {
-		Errors     int `json:"errors"`
-		FileErrors int `json:"file_errors"`
-	} `json:"totals"`
-	Files map[string]phpstanFileResult `json:"files"`
+	Files phpstanFiles `json:"files"`
+}
+
+type phpstanFiles map[string]phpstanFileResult
+
+// UnmarshalJSON also reads the empty list PHP encodes an empty map as, which
+// is what PHPStan prints for a clean file.
+func (f *phpstanFiles) UnmarshalJSON(data []byte) error {
+	if string(data) == "[]" {
+		*f = phpstanFiles{}
+		return nil
+	}
+	return json.Unmarshal(data, (*map[string]phpstanFileResult)(f))
 }
 
 type phpstanFileResult struct {
@@ -80,14 +88,9 @@ func (r *phpstanRunner) analyze(ctx context.Context, filePath string) []Diagnost
 }
 
 func (r *phpstanRunner) parseOutput(data []byte, sourceLines []string) []Diagnostic {
-	jsonData := extractJSON(data)
-	if jsonData == nil {
-		return nil
-	}
-
 	var result phpstanOutput
-	if err := json.Unmarshal(jsonData, &result); err != nil {
-		r.logger.Printf("PHPStan JSON parse error: %v", err)
+	if err := json.Unmarshal(extractJSON(data), &result); err != nil || result.Files == nil {
+		r.logUnreadable(data)
 		return nil
 	}
 

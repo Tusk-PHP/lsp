@@ -67,6 +67,16 @@ It uses `vendor/bin/pint`, otherwise `pint` on your `PATH`, and Pint's own
 `pint.json`. `pintPath` and `pintConfig` point it elsewhere. A run is stopped
 after 30 seconds (`pintTimeoutMs`), or when you save the file again before it ends.
 
+## When PHPStan or Pint shows nothing
+
+The server log says why: the tool wasn't found, failed, ran out of time or
+answered with output Tusk can't read.
+
+Some tools answer in another format when an AI agent runs them: Pint does, and
+so does PHPStan in a project with `laravel/pao`. Tusk runs both without the
+environment variables that announce an agent, and with `PAO_DISABLE=1`, so their
+findings are the same when an agent such as Claude Code starts the server.
+
 ## Turning diagnostics off
 
 | To turn off | VS Code setting | `.tusk-php.json` or Zed key |

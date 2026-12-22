@@ -301,3 +301,34 @@ func TestAPHPStanFindingInAFileWithLoneCRsIsPlacedOnItsLine(t *testing.T) {
 		t.Fatalf("the finding covers strlen on the file's second line: %+v", stan)
 	}
 }
+
+func TestToolsDoNotSeeTheAgentThatStartedTheServer(t *testing.T) {
+	for _, name := range []string{"CLAUDECODE", "AI_AGENT", "CURSOR_AGENT", "TERM_PROGRAM"} {
+		t.Setenv(name, "agent")
+	}
+	t.Setenv("PAO_DISABLE", "0")
+	t.Setenv("TUSK_TEST_KEPT", "kept")
+	dir := t.TempDir()
+	file := filepath.Join(dir, "Order.php")
+	if err := os.WriteFile(file, []byte("<?php\nstrlen(1);\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dump := "env > \"$(dirname \"$0\")/$(basename \"$0\").env\"\n"
+	p, _ := toolsProvider(t, writeScript(t, dir, "phpstan", dump), writeScript(t, dir, "pint", dump))
+	p.RunTools(symbols.PathToURI(file), file)
+	for _, tool := range []string{"phpstan", "pint"} {
+		out, err := os.ReadFile(filepath.Join(dir, tool+".env"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		env := "\n" + string(out)
+		for _, name := range []string{"CLAUDECODE", "AI_AGENT", "CURSOR_AGENT", "TERM_PROGRAM"} {
+			if strings.Contains(env, "\n"+name+"=") {
+				t.Errorf("%s still sees %s, which makes it answer an agent instead of Tusk", tool, name)
+			}
+		}
+		if !strings.Contains(env, "\nPAO_DISABLE=1\n") || !strings.Contains(env, "\nTUSK_TEST_KEPT=kept\n") {
+			t.Errorf("%s runs with PAO off and the rest of the environment kept, got %s", tool, env)
+		}
+	}
+}
