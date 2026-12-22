@@ -89,6 +89,7 @@ func (ws *Bootstrapped) WatchGlobs() []string {
 	globs = append(globs, containerGlobs...)
 	if ws.SymfonyBundles != nil {
 		globs = append(globs, frameworksymfony.RouteWatchGlobs()...)
+		globs = append(globs, frameworksymfony.TemplateWatchGlob)
 	}
 	return append(globs, laravelGlobs...)
 }

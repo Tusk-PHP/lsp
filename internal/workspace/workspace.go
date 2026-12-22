@@ -76,6 +76,9 @@ type Bootstrapped struct {
 	// SymfonyTemplates are the project's Twig templates; nil unless the
 	// framework is Symfony.
 	SymfonyTemplates *frameworksymfony.Templates
+	// TwigData indexes the data a Symfony project's PHP passes to its Twig
+	// templates; nil unless the framework is Symfony.
+	TwigData *frameworksymfony.TwigData
 	// SymfonyMessageHandlers are the Messenger handlers the indexed code
 	// declares; nil unless the framework is Symfony. Filled by
 	// ScanSymfonyMessageHandlers, then kept current file by file: an edit
@@ -163,6 +166,7 @@ func New(opts Options) *Bootstrapped {
 	var validationHelpers *frameworklaravel.ValidationHelpers
 	var commands *frameworksymfony.CommandIndex
 	var templates *frameworksymfony.Templates
+	var twigData *frameworksymfony.TwigData
 	var handlers *frameworksymfony.MessageHandlers
 	var forms *frameworksymfony.FormTypes
 	var bundles *frameworksymfony.BundleCatalog
@@ -173,6 +177,7 @@ func New(opts Options) *Bootstrapped {
 	if config.FeatureFramework(opts.Framework) == "symfony" {
 		commands = frameworksymfony.NewCommandIndex(index.GrammarOf)
 		templates = frameworksymfony.NewTemplates(opts.RootPath, index)
+		twigData = frameworksymfony.NewTwigData()
 		handlers = frameworksymfony.NewMessageHandlers()
 		bundles = frameworksymfony.NewBundleCatalog()
 		// The index holds an open file's unsaved text.
@@ -213,6 +218,7 @@ func New(opts Options) *Bootstrapped {
 		Aliases:                aliases,
 		SymfonyCommands:        commands,
 		SymfonyTemplates:       templates,
+		TwigData:               twigData,
 		SymfonyMessageHandlers: handlers,
 		SymfonyForms:           forms,
 		SymfonyBundles:         bundles,
@@ -354,6 +360,7 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 				prepared := ws.Index.PrepareFile(uri, content, symbols.SourceProject)
 				ws.ViewData.IndexFile(uri, content)
 				ws.WordPressTemplates.IndexFile(uri, content)
+				ws.TwigData.IndexFile(uri, content)
 				ws.ValidationExtensions.IndexFile(uri, content)
 				ws.ValidationHelpers.IndexFile(uri, content)
 				return func() {

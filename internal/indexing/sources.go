@@ -57,9 +57,8 @@ func IsPHPSource(path string) bool {
 }
 
 func hasExtension(path string, exts []string) bool {
-	lower := strings.ToLower(path)
 	for _, ext := range exts {
-		if strings.HasSuffix(lower, ext) {
+		if len(path) >= len(ext) && strings.EqualFold(path[len(path)-len(ext):], ext) {
 			return true
 		}
 	}
@@ -93,5 +92,14 @@ func IsIDEHelperFile(path string) bool {
 func IsYAML(path string) bool {
 	return hasExtension(path, yamlExtensions)
 }
+
+// IsTwig reports whether a path or URI is a Twig template (.twig). It is
+// never indexed or checked as PHP; Symfony's providers answer some requests
+// on it.
+func IsTwig(path string) bool {
+	return hasExtension(path, twigExtensions)
+}
+
+var twigExtensions = []string{".twig"}
 
 var yamlExtensions = []string{".yaml", ".yml"}

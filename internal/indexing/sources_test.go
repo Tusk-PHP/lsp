@@ -45,3 +45,16 @@ func TestIsYAML(t *testing.T) {
 		}
 	}
 }
+
+func TestIsTwig(t *testing.T) {
+	for path, want := range map[string]bool{
+		"file:///app/templates/base.html.twig": true,
+		"/app/templates/MAIL.TXT.TWIG":         true,
+		"file:///app/twig.php":                 false,
+		"file:///app/config/twig.yaml":         false,
+	} {
+		if got := IsTwig(path); got != want {
+			t.Errorf("IsTwig(%q) = %v, want %v", path, got, want)
+		}
+	}
+}

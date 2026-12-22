@@ -55,6 +55,7 @@ func (ws *Bootstrapped) updateFromTree(uri, source string) {
 		ws.ValidationExtensions.IndexFile(uri, source)
 		ws.ValidationHelpers.IndexFile(uri, source)
 		ws.WordPressTemplates.IndexFile(uri, source)
+		ws.TwigData.IndexFile(uri, source)
 	}
 	if ws.RouteIndex != nil {
 		ws.RouteIndex.IndexFile(uri, source)
@@ -77,6 +78,7 @@ func (ws *Bootstrapped) forgetProjectFile(uri string) {
 	ws.castDependents.set(uri, nil)
 	ws.ViewData.IndexFile(uri, "")
 	ws.WordPressTemplates.IndexFile(uri, "")
+	ws.TwigData.IndexFile(uri, "")
 	ws.ValidationHelpers.IndexFile(uri, "")
 	ws.SymfonyCommands.UpdateFile(uri, "")
 	ws.SymfonyMessageHandlers.UpdateFile(ws.Index, uri)
