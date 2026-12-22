@@ -82,10 +82,12 @@ func TestHostileViews(t *testing.T) {
 // much at once. Only a sample of the small pieces is run, and scaled up. CPU
 // time leaves out waiting for a busy machine. The least of each counts, and a
 // costly answer is asked for again, for long enough that a slow core or a
-// collection doesn't last through it.
+// collection doesn't last through it. An answer too quick to measure passes:
+// going over the large input once for each of its bytes takes longer.
 func growsWithLength(t *testing.T, name string, work func(n int) func()) {
 	t.Helper()
 	const size, times, sample, limit, attempts = 1000, 8, 2, 3, 20
+	const tooQuick = 100 * time.Microsecond
 	small, large := work(size), work(size*times)
 	least := func(d time.Duration, run func()) time.Duration {
 		before := cpuTime(t)
@@ -100,7 +102,7 @@ func growsWithLength(t *testing.T, name string, work func(n int) func()) {
 			}
 		})
 		whole = least(whole, large)
-		if whole <= limit*apart*times/sample {
+		if whole < tooQuick || whole <= limit*apart*times/sample {
 			return
 		}
 	}
