@@ -389,8 +389,10 @@ func (r *Resolver) linkType(t *syntaxTree, link memberLink, cur ResolvedType, ct
 		cur = owner
 	}
 	if member == nil {
-		if call && r.ScopeMethod(cur, name) != nil {
-			return cur
+		if call {
+			if scope := r.ScopeMethod(cur, name); scope != nil {
+				return r.scopeCallType(cur, scope, ctx.File, r.callSite(args, ctx))
+			}
 		}
 		if !call && cur.FQN == "object" {
 			for _, f := range cur.Fields {

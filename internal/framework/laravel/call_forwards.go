@@ -18,13 +18,15 @@ func CallForwards() map[string][]string {
 // scopes, for symbols.Index.SetScopeConventions: scopeActive($query) or a
 // method with Laravel 12's #[Scope] is called as ->active() on a
 // Builder<Model>, and as Model::active() through the call forward above.
+// SoftDeletes registers withTrashed() and its siblings as macros of the
+// builder. A relation hands both on to its query and gives itself back.
 func ScopeConventions() map[string]symbols.ScopeConvention {
-	return map[string]symbols.ScopeConvention{
-		EloquentBuilder: {
-			Prefix:    "scope",
-			Attribute: "Illuminate\\Database\\Eloquent\\Attributes\\Scope",
-		},
+	conv := symbols.ScopeConvention{
+		Prefix:      "scope",
+		Attribute:   `Illuminate\Database\Eloquent\Attributes\Scope`,
+		MacroTraits: []string{`Illuminate\Database\Eloquent\SoftDeletes`},
 	}
+	return map[string]symbols.ScopeConvention{EloquentBuilder: conv, EloquentRelation: conv}
 }
 
 // CollectionFactories is how Eloquent builds a model's collections, for

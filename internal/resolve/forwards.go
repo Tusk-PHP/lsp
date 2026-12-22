@@ -4,6 +4,7 @@ import (
 	"github.com/Tusk-PHP/parser/token"
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -109,11 +110,12 @@ func (r *Resolver) AccessedMemberOn(owner ResolvedType, name string, access Memb
 
 // Local scopes: a query builder with a scope convention (see
 // symbols.ScopeConvention) runs ->active() as its model's scopeActive() or
-// #[Scope] active() method, and gives back the builder.
+// #[Scope] active() method, and gives back the builder. A macro a trait of
+// the model adds to the builder is reached the same way.
 
-// ScopeMethod returns the model method a call of name on the builder type rt
-// runs as a scope, or nil when rt has no scope convention, no model type
-// argument, or no such scope.
+// ScopeMethod returns the method a call of name on the builder type rt runs
+// as a scope of its model, or the @method tag that declares it as a macro. It
+// is nil when rt has no scope convention, no model type argument, or neither.
 func (r *Resolver) ScopeMethod(rt ResolvedType, name string) *symbols.Symbol {
 	conv, model, ok := r.scopeConvention(rt)
 	if !ok || name == "" {
@@ -129,11 +131,43 @@ func (r *Resolver) ScopeMethod(rt ResolvedType, name string) *symbols.Symbol {
 			return m
 		}
 	}
+	for _, trait := range r.macroTraits(conv, model) {
+		if m := r.Index.Lookup(trait + "::" + name); isMacro(m) {
+			return m
+		}
+	}
 	return nil
 }
 
-// Scope is a local scope a builder type can call: its name and the model
-// method that implements it.
+// scopeCallType is what calling the scope or macro m on the builder type rt
+// gives: rt itself, unless a macro declares something else, such as the model
+// restoreOrCreate() returns.
+func (r *Resolver) scopeCallType(rt ResolvedType, m *symbols.Symbol, currentFile *parser.FileNode, site *CallSite) ResolvedType {
+	if !isMacro(m) {
+		return rt
+	}
+	declared := r.MemberTypeForCall(m, currentFile, rt.Params[0].BaseFQN(), nil, site)
+	for _, part := range declared.Parts() {
+		if _, ok := r.scopeConventionOf(part.FQN); ok {
+			return rt
+		}
+	}
+	return declared
+}
+
+// macroTraits are the traits of the convention that model uses.
+func (r *Resolver) macroTraits(conv symbols.ScopeConvention, model string) []string {
+	var used []string
+	for _, trait := range conv.MacroTraits {
+		if r.Index.IsSubtypeOf(model, trait) {
+			used = append(used, trait)
+		}
+	}
+	return used
+}
+
+// Scope is a local scope or macro a builder type can call: its name and the
+// method that implements or declares it.
 type Scope struct {
 	Name   string
 	Method *symbols.Symbol
@@ -148,6 +182,14 @@ func (r *Resolver) Scopes(rt ResolvedType) []Scope {
 	}
 	var out []Scope
 	seen := map[string]bool{}
+	for _, trait := range r.macroTraits(conv, model) {
+		for _, m := range r.Index.GetClassMembers(trait) {
+			if isMacro(m) && !seen[m.Name] {
+				seen[m.Name] = true
+				out = append(out, Scope{Name: m.Name, Method: m})
+			}
+		}
+	}
 	for _, m := range r.Index.GetClassMembers(model) {
 		name := ""
 		switch {
@@ -175,12 +217,23 @@ func (r *Resolver) scopeConvention(rt ResolvedType) (symbols.ScopeConvention, st
 	if model == "" || IsBuiltinTypeName(model) {
 		return symbols.ScopeConvention{}, "", false
 	}
-	for _, cls := range append([]string{rt.FQN}, r.Index.GetInheritanceChain(rt.FQN)...) {
+	conv, ok := r.scopeConventionOf(rt.FQN)
+	return conv, model, ok
+}
+
+func (r *Resolver) scopeConventionOf(class string) (symbols.ScopeConvention, bool) {
+	for _, cls := range append([]string{class}, r.Index.GetInheritanceChain(class)...) {
 		if conv, ok := r.Index.ScopeConventionOf(cls); ok {
-			return conv, model, true
+			return conv, true
 		}
 	}
-	return symbols.ScopeConvention{}, "", false
+	return symbols.ScopeConvention{}, false
+}
+
+// isMacro reports whether m is a builder macro of a trait, declared by an
+// @method static tag; the trait's real methods are the model's own.
+func isMacro(m *symbols.Symbol) bool {
+	return m != nil && m.Kind == symbols.KindMethod && m.IsStatic() && m.IsVirtual()
 }
 
 // isScope reports whether m is a scope method by the convention: an instance

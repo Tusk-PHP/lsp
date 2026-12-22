@@ -24,10 +24,13 @@ func (idx *Index) CallForwards(fqn string) []string {
 // it's for, as Laravel's Eloquent builder does: a model method named Prefix
 // plus the scope's name with its first letter in upper case
 // (scopeActive() for ->active()), or a method carrying Attribute (Laravel
-// 12's #[Scope]). The model is the builder's first type argument.
+// 12's #[Scope]). A trait the model uses can also add methods to the builder,
+// as Laravel's SoftDeletes adds withTrashed(): the @method static tags of
+// MacroTraits name them. The model is the builder's first type argument.
 type ScopeConvention struct {
-	Prefix    string
-	Attribute string // attribute class FQN, or ""
+	Prefix      string
+	Attribute   string   // attribute class FQN, or ""
+	MacroTraits []string // trait FQNs
 }
 
 // SetScopeConventions records the scope conventions of builder classes, by
