@@ -46,3 +46,20 @@ function fooToRename(ZebraToRename $x) { return new ZebraToRename(); }
 		t.Errorf("a valid name still renames, got %v", resp)
 	}
 }
+
+func TestRenameThatWouldMergeVariablesIsRefused(t *testing.T) {
+	t.Parallel()
+	rename := openForRename(t, `<?php
+function priceToRename(int $base, int $fee): int {
+    $total = $base * 2;
+    return $total + $fee;
+}
+`)
+	wantRenameRefused(t, rename("$total", 1, "fee"), "$fee is already used in the scope of $total: renaming would mix up the two variables")
+
+	resp := rename("$total", 1, "other")
+	result, _ := resp["result"].(map[string]interface{})
+	if changes, _ := result["changes"].(map[string]interface{}); resp["error"] != nil || len(changes) != 1 {
+		t.Errorf("a free name still renames, got %v", resp)
+	}
+}

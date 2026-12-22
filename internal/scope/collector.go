@@ -116,8 +116,11 @@ type Document struct {
 	// Properties lists `$name` tokens that are class properties rather than
 	// variables: declarations, and static accesses such as `self::$name`.
 	Properties []textpos.Range
-	root       *Scope
-	braced     map[textpos.Range]bool
+	// Unbound lists the variables used where nothing before them in the file
+	// binds them, `$this` left out.
+	Unbound []UnboundVariable
+	root    *Scope
+	braced  map[textpos.Range]bool
 	// The control flow ReachingWrites reads, in the order it appears.
 	blocks []block
 	jumps  []flowMark
@@ -354,6 +357,8 @@ func (c *Collector) collect(t *tokens) *Document {
 				binding.References = append(binding.References, t.rng(i))
 			} else if isSubscriptWrite(t, i) || isOutArgument(t, i, c.OutArg) {
 				doc.addBinding(active[len(active)-1].scope, t.text(i), BindingImplicit, t.rng(i), nil)
+			} else if t.text(i) != "$this" {
+				doc.Unbound = append(doc.Unbound, UnboundVariable{Name: t.text(i), At: t.rng(i)})
 			}
 			popFinishedExpressions(i)
 			continue
@@ -509,6 +514,9 @@ func (d *Document) addStringVariable(active []scopeFrame, v stringVariable) {
 	}
 	binding := resolveVariable(active, v.name)
 	if binding == nil {
+		if v.name != "$this" {
+			d.Unbound = append(d.Unbound, UnboundVariable{Name: v.name, At: v.at})
+		}
 		return
 	}
 	binding.References = append(binding.References, v.at)

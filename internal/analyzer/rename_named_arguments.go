@@ -49,18 +49,27 @@ func (a *Analyzer) parameterOwner(uri string, binding *scope.Binding) *symbols.S
 // promotedParameterOwner is the constructor that declares the promoted
 // property prop, or nil when prop isn't promoted. source is uri's text.
 func (a *Analyzer) promotedParameterOwner(prop *symbols.Symbol, uri, source string) *symbols.Symbol {
+	_, param := a.promotedParameter(prop, uri, source)
+	return a.parameterOwner(prop.URI, param)
+}
+
+// promotedParameter is the constructor parameter that declares the promoted
+// property prop, with the document it's in, or nil when prop isn't promoted.
+// source is uri's text.
+func (a *Analyzer) promotedParameter(prop *symbols.Symbol, uri, source string) (*scope.Document, *scope.Binding) {
 	if prop.Kind != symbols.KindProperty {
-		return nil
+		return nil, nil
 	}
 	src := source
 	if prop.URI != uri {
 		src = a.index.GetFileSource(prop.URI)
 	}
-	binding := scope.Collect(src).BindingAt(prop.Range.Start)
+	doc := scope.Collect(src)
+	binding := doc.BindingAt(prop.Range.Start)
 	if binding == nil || binding.Name != prop.Name || binding.Scope == nil || !token.EqualFold(binding.Scope.Name, "__construct") {
-		return nil
+		return nil, nil
 	}
-	return a.parameterOwner(prop.URI, binding)
+	return doc, binding
 }
 
 func containsRange(outer, inner protocol.Range) bool {

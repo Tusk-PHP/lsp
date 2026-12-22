@@ -38,19 +38,44 @@ func checkVariableName(newName string) error {
 func (a *Analyzer) checkSymbolName(sym *symbols.Symbol, newName, uri, source string) error {
 	kind := renamedKind(sym)
 	if sym.Kind == symbols.KindProperty {
-		if a.promotedParameterOwner(sym, uri, source) != nil {
-			return checkVariableName(newName)
-		}
 		if !isLabel(strings.TrimPrefix(newName, "$")) {
 			return invalidName(newName, kind)
 		}
-		return nil
+		return a.checkPromotedParameters(sym, newName, uri, source)
 	}
 	if !isLabel(newName) {
 		return invalidName(newName, kind)
 	}
 	if nameIsReserved(sym, newName, a.index.GrammarOf(sym.URI).Newest()) {
 		return reservedName(newName, kind)
+	}
+	return nil
+}
+
+// checkPromotedParameters returns why a constructor parameter that declares
+// prop, or a property of its family, can't be named newName, or nil.
+func (a *Analyzer) checkPromotedParameters(prop *symbols.Symbol, newName, uri, source string) error {
+	for _, member := range a.referenceTargetOf(prop).family {
+		doc, param := a.promotedParameter(member, uri, source)
+		if param == nil {
+			continue
+		}
+		if err := checkVariableName(newName); err != nil {
+			return err
+		}
+		if err := checkVariableIsFree(doc, param, newName); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkVariableIsFree returns why binding can't be renamed to newName, a valid
+// variable name with or without its `$`, in the scopes that use it, or nil.
+func checkVariableIsFree(doc *scope.Document, binding *scope.Binding, newName string) error {
+	newName = "$" + strings.TrimPrefix(newName, "$")
+	if doc.WouldMerge(binding, newName) {
+		return fmt.Errorf("%s is already used in the scope of %s: renaming would mix up the two variables", newName, binding.Name)
 	}
 	return nil
 }

@@ -193,6 +193,9 @@ func (a *Analyzer) renameVariable(ctx context.Context, uri, source string, doc *
 	if err := checkVariableName(newName); err != nil {
 		return nil, err
 	}
+	if err := checkVariableIsFree(doc, binding, newName); err != nil {
+		return nil, err
+	}
 	if !strings.HasPrefix(newName, "$") {
 		newName = "$" + newName
 	}
