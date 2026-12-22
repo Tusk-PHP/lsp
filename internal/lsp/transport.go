@@ -35,6 +35,7 @@ const (
 	codeInvalidParams        = -32602
 	codeServerNotInitialized = -32002
 	codeContentModified      = -32801
+	codeRequestFailed        = -32803
 )
 
 func (s *Server) decodeParams[P any](msg *jsonRPCMessage) (P, bool) {

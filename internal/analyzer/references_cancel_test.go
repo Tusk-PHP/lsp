@@ -63,7 +63,7 @@ func TestCancelledContextStopsTheReferencesScan(t *testing.T) {
 	if refs := a.References(ctx, "file:///User.php", sources["file:///User.php"], positionOf(t, sources["file:///User.php"], "User {}"), read); len(refs.Locations) != 0 || len(refs.Sources) != 0 {
 		t.Errorf("cancelled references return nothing, not a partial result: %d locations", len(refs.Locations))
 	}
-	if edit := a.Rename(ctx, "file:///User.php", sources["file:///User.php"], positionOf(t, sources["file:///User.php"], "User {}"), "Member", read); edit != nil {
+	if edit, _ := a.Rename(ctx, "file:///User.php", sources["file:///User.php"], positionOf(t, sources["file:///User.php"], "User {}"), "Member", read); edit != nil {
 		t.Errorf("a cancelled rename returns no edit, not a partial one: %d files", len(edit.Changes))
 	}
 	if refs := a.References(t.Context(), "file:///User.php", sources["file:///User.php"], positionOf(t, sources["file:///User.php"], "User {}"), read); len(refs.Locations) != files+1 {

@@ -198,7 +198,11 @@ func TestReferencesResolveEachOccurrenceThroughItsNamespaceBlock(t *testing.T) {
 			}
 
 			var renamed []string
-			for uri, edits := range a.Rename(t.Context(), blocksURI, tc.source, pos, "Dependency", read).Changes {
+			edit, err := a.Rename(t.Context(), blocksURI, tc.source, pos, "Dependency", read)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for uri, edits := range edit.Changes {
 				for _, e := range edits {
 					renamed = append(renamed, fmt.Sprintf("%s %d:%d", uri, e.Range.Start.Line, e.Range.Start.Character))
 				}

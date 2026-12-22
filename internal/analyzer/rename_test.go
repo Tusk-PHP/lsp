@@ -120,7 +120,7 @@ class Foo {
 `
 	a, reader := setupRenameAnalyzer(map[string]string{"file:///test.php": source})
 
-	edit := a.Rename(t.Context(), "file:///test.php", source, protocol.Position{Line: 4, Character: 9}, "$total", reader)
+	edit, _ := a.Rename(t.Context(), "file:///test.php", source, protocol.Position{Line: 4, Character: 9}, "$total", reader)
 	if edit == nil {
 		t.Fatal("expected WorkspaceEdit for variable rename")
 	}
@@ -151,7 +151,7 @@ function run(array $rows) {
 `
 	a, reader := setupRenameAnalyzer(map[string]string{"file:///test.php": source})
 
-	edit := a.Rename(t.Context(), "file:///test.php", source, protocol.Position{Line: 2, Character: 23}, "$index", reader)
+	edit, _ := a.Rename(t.Context(), "file:///test.php", source, protocol.Position{Line: 2, Character: 23}, "$index", reader)
 	if edit == nil {
 		t.Fatal("expected WorkspaceEdit for foreach key rename")
 	}
@@ -188,7 +188,7 @@ class Controller {
 	a, reader := setupRenameAnalyzer(sources)
 
 	// Rename UserService on its declaration
-	edit := a.Rename(t.Context(), "file:///service.php", sources["file:///service.php"], protocol.Position{Line: 2, Character: 8}, "AccountService", reader)
+	edit, _ := a.Rename(t.Context(), "file:///service.php", sources["file:///service.php"], protocol.Position{Line: 2, Character: 8}, "AccountService", reader)
 	if edit == nil {
 		t.Fatal("expected WorkspaceEdit for class rename")
 	}
@@ -233,7 +233,7 @@ class Caller {
 	a, reader := setupRenameAnalyzer(sources)
 
 	// Rename process method from its declaration
-	edit := a.Rename(t.Context(), "file:///service.php", sources["file:///service.php"], protocol.Position{Line: 3, Character: 23}, "execute", reader)
+	edit, _ := a.Rename(t.Context(), "file:///service.php", sources["file:///service.php"], protocol.Position{Line: 3, Character: 23}, "execute", reader)
 	if edit == nil {
 		t.Fatal("expected WorkspaceEdit for method rename")
 	}
@@ -302,7 +302,7 @@ class Test {
 	a, reader := setupRenameAnalyzer(sources)
 
 	// Rename $name property from its declaration (cursor on $name)
-	edit := a.Rename(t.Context(), "file:///model.php", sources["file:///model.php"],
+	edit, _ := a.Rename(t.Context(), "file:///model.php", sources["file:///model.php"],
 		protocol.Position{Line: 3, Character: 20}, "fullName", reader)
 	if edit == nil {
 		t.Fatal("expected WorkspaceEdit for property rename from declaration")
@@ -362,7 +362,7 @@ class Test {
 	a, reader := setupRenameAnalyzer(sources)
 
 	// Rename from ->email access site
-	edit := a.Rename(t.Context(), "file:///use.php", sources["file:///use.php"],
+	edit, _ := a.Rename(t.Context(), "file:///use.php", sources["file:///use.php"],
 		protocol.Position{Line: 5, Character: 18}, "address", reader)
 	if edit == nil {
 		t.Fatal("expected WorkspaceEdit for property rename from access site")
@@ -400,7 +400,7 @@ class Product implements Cacheable {
 	}
 	a, reader := setupRenameAnalyzer(sources)
 
-	edit := a.Rename(t.Context(), "file:///iface.php", sources["file:///iface.php"],
+	edit, _ := a.Rename(t.Context(), "file:///iface.php", sources["file:///iface.php"],
 		protocol.Position{Line: 2, Character: 12}, "Storable", reader)
 	if edit == nil {
 		t.Fatal("expected WorkspaceEdit for interface rename")
@@ -432,7 +432,7 @@ function test() {
 	a, reader := setupRenameAnalyzer(map[string]string{"file:///test.php": source})
 
 	// Rename $items — user provides "entries" without $
-	edit := a.Rename(t.Context(), "file:///test.php", source, protocol.Position{Line: 2, Character: 5}, "entries", reader)
+	edit, _ := a.Rename(t.Context(), "file:///test.php", source, protocol.Position{Line: 2, Character: 5}, "entries", reader)
 	if edit == nil {
 		t.Fatal("expected WorkspaceEdit for variable rename")
 	}
@@ -468,7 +468,7 @@ class Order {
 	}
 	a, reader := setupRenameAnalyzer(sources)
 
-	edit := a.Rename(t.Context(), "file:///status.php", sources["file:///status.php"],
+	edit, _ := a.Rename(t.Context(), "file:///status.php", sources["file:///status.php"],
 		protocol.Position{Line: 2, Character: 6}, "OrderStatus", reader)
 	if edit == nil {
 		t.Fatal("expected WorkspaceEdit for enum rename")
@@ -638,7 +638,7 @@ function run() {
 		"unknown function":         positionOf(t, source, "undefined_function"),
 	}
 	for name, pos := range cases {
-		if edit := a.Rename(t.Context(), "file:///run.php", source, pos, "renamed", reader); edit != nil {
+		if edit, _ := a.Rename(t.Context(), "file:///run.php", source, pos, "renamed", reader); edit != nil {
 			t.Errorf("%s: expected no edit, got %+v", name, edit.Changes)
 		}
 	}

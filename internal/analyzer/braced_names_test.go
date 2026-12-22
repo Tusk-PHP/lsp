@@ -28,7 +28,7 @@ func TestRenameVariableRenamesBracedNamesInStrings(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			source := bracedNameSource(tc.statement)
 			a, reader := setupRenameAnalyzer(map[string]string{"file:///test.php": source})
-			edit := a.Rename(t.Context(), "file:///test.php", source, bracedNameLabelUse(source), "$title", reader)
+			edit, _ := a.Rename(t.Context(), "file:///test.php", source, bracedNameLabelUse(source), "$title", reader)
 			if edit == nil {
 				t.Fatal("expected a rename of $label")
 			}
@@ -88,7 +88,7 @@ func TestGetCodeActionsInlineVariableIgnoresComputedNamesInAClosure(t *testing.T
 func TestRenameOfAPromotedPropertyRenamesItsBracedNameInTheConstructor(t *testing.T) {
 	source := "<?php\nclass Plot {\n    public function __construct(private float $area) {\n        echo \"${area}\";\n    }\n}\n"
 	a, reader := setupRenameAnalyzer(map[string]string{"file:///Plot.php": source})
-	edit := a.Rename(t.Context(), "file:///Plot.php", source, positionOf(t, source, "$area)"), "$size", reader)
+	edit, _ := a.Rename(t.Context(), "file:///Plot.php", source, positionOf(t, source, "$area)"), "$size", reader)
 	if edit == nil {
 		t.Fatal("the promoted property can be renamed")
 	}

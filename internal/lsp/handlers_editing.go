@@ -133,7 +133,11 @@ func (s *Server) handleRename(msg *jsonRPCMessage) {
 		return
 	}
 	s.answerInBackground(msg, req, func(ctx context.Context) any {
-		return p.workspaceEditOut(req.workspaceEdit(s.analyzer.Rename(ctx, req.uri, req.source, req.pos, params.NewName, s.openDocumentReader())))
+		edit, err := s.analyzer.Rename(ctx, req.uri, req.source, req.pos, params.NewName, s.openDocumentReader())
+		if err != nil {
+			return &rpcError{Code: codeRequestFailed, Message: err.Error()}
+		}
+		return p.workspaceEditOut(req.workspaceEdit(edit))
 	})
 }
 

@@ -166,7 +166,7 @@ func TestMagentoDIMentionsAreReferences(t *testing.T) {
 		t.Errorf("di.xml references = %v, want %v", got, want)
 	}
 
-	edit := s.Analyzer().Rename(t.Context(), pluginURI, plugin, pos, "Synchronizer", nil)
+	edit, _ := s.Analyzer().Rename(t.Context(), pluginURI, plugin, pos, "Synchronizer", nil)
 	if edit == nil || len(edit.Changes[pluginURI]) == 0 {
 		t.Fatalf("rename = %v, want the class renamed", edit)
 	}

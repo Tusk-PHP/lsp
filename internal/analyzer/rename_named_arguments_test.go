@@ -14,7 +14,7 @@ import (
 func renamed(t *testing.T, sources map[string]string, uri, marker, newName string) map[string]string {
 	t.Helper()
 	a, read := setupRenameAnalyzer(sources)
-	edit := a.Rename(t.Context(), uri, sources[uri], positionOf(t, sources[uri], marker), newName, read)
+	edit, _ := a.Rename(t.Context(), uri, sources[uri], positionOf(t, sources[uri], marker), newName, read)
 	if edit == nil {
 		t.Fatalf("no rename at %q", marker)
 	}

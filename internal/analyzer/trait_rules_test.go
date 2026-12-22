@@ -64,7 +64,7 @@ func TestTraitAliasIsNotRenamedAndItsReferencesAreItsOwn(t *testing.T) {
 	if got := a.PrepareRename("file:///use.php", use, pos); got != nil {
 		t.Errorf("prepare rename on an alias: got %+v, want refused", got)
 	}
-	if got := a.Rename(t.Context(), "file:///use.php", use, pos, "shout", read); got != nil {
+	if got, _ := a.Rename(t.Context(), "file:///use.php", use, pos, "shout", read); got != nil {
 		t.Errorf("rename on an alias: got %+v, want refused", got.Changes)
 	}
 

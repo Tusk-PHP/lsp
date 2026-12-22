@@ -129,7 +129,8 @@ func (s *Server) handleReferences(msg *jsonRPCMessage) {
 
 // answerInBackground answers a request whose cost grows with the workspace
 // off the message loop, reporting its progress on the workDoneToken the
-// client sent with it. The answer is sent only if the document it was asked
+// client sent with it. An answer that is an *rpcError refuses the request. The
+// answer is sent only if the document it was asked
 // on is still the same text, open or, once closed, on disk; otherwise its
 // positions may be stale, and the client is told the content changed.
 // $/cancelRequest cancels answer's context (see answerCancellable).
@@ -142,6 +143,9 @@ func (s *Server) answerInBackground(msg *jsonRPCMessage, req bladeRequest, answe
 		}()
 		if s.getDocumentReader()(req.uri) != req.text() {
 			return nil, &rpcError{Code: codeContentModified, Message: msg.Method + ": " + req.uri + " changed while the request ran"}
+		}
+		if refusal, refused := result.(*rpcError); refused {
+			return nil, refusal
 		}
 		return result, nil
 	})
