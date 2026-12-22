@@ -1,10 +1,8 @@
 package laravel
 
 import (
-	"strings"
 	"testing"
 
-	"github.com/Tusk-PHP/lsp/internal/scope"
 	"github.com/Tusk-PHP/parser/lexer"
 	"github.com/Tusk-PHP/parser/token"
 )
@@ -13,22 +11,10 @@ const joinCallMarker = "/*call*/"
 
 func joinedAtMarker(t *testing.T, body string, withScope bool) bool {
 	t.Helper()
-	source := "<?php\nfunction run($flag, $items) {\n" + body + "\n}\n"
-	at := strings.Index(source, joinCallMarker)
-	if at < 0 {
-		t.Fatalf("no %s in %q", joinCallMarker, body)
-	}
-	source = source[:at] + source[at+len(joinCallMarker):]
-	line := strings.Count(source[:at], "\n")
-	col := at - strings.LastIndex(source[:at], "\n") - 1
-	var doc *scope.Document
-	if withScope {
-		doc = scope.Collect(source)
-	}
-	return BuilderMayBeJoined(joinTokens(source), doc, line, col)
+	return builderMayHaveColumnAtMarker(t, body, "email", withScope)
 }
 
-func TestBuilderMayBeJoined(t *testing.T) {
+func TestBuilderMayHaveColumn(t *testing.T) {
 	cases := []struct {
 		name string
 		body string
@@ -86,12 +72,12 @@ func TestBuilderMayBeJoined(t *testing.T) {
 	}
 	for _, c := range cases {
 		if got := joinedAtMarker(t, c.body, true); got != c.want {
-			t.Errorf("%s: BuilderMayBeJoined = %v, want %v", c.name, got, c.want)
+			t.Errorf("%s: BuilderMayHaveColumn = %v, want %v", c.name, got, c.want)
 		}
 	}
 }
 
-func TestBuilderMayBeJoinedOnAReceiverItCannotFollow(t *testing.T) {
+func TestBuilderMayHaveColumnOfAJoinOnAReceiverItCannotFollow(t *testing.T) {
 	cases := []struct {
 		name string
 		body string
@@ -118,12 +104,12 @@ func TestBuilderMayBeJoinedOnAReceiverItCannotFollow(t *testing.T) {
 	}
 	for _, c := range cases {
 		if got := joinedAtMarker(t, c.body, true); got != c.want {
-			t.Errorf("%s: BuilderMayBeJoined = %v, want %v", c.name, got, c.want)
+			t.Errorf("%s: BuilderMayHaveColumn = %v, want %v", c.name, got, c.want)
 		}
 	}
 }
 
-func TestBuilderMayBeJoinedWithoutScopesReadsOnlyTheChain(t *testing.T) {
+func TestBuilderMayHaveColumnOfAJoinWithoutScopesReadsOnlyTheChain(t *testing.T) {
 	body := "$q = Post::query()->join('users', 'a', '=', 'b');\n$q/*call*/->where('email', 1);"
 	if joinedAtMarker(t, body, false) {
 		t.Error("without scopes, a join on the variable elsewhere is not found")
@@ -133,21 +119,21 @@ func TestBuilderMayBeJoinedWithoutScopesReadsOnlyTheChain(t *testing.T) {
 	}
 }
 
-func joinTokens(source string) JoinTokens {
-	return NewJoinTokens(source, lexer.Lex(source, token.Latest))
+func builderTokens(source string) BuilderTokens {
+	return NewBuilderTokens(source, lexer.Lex(source, token.Latest))
 }
 
-func TestBuilderMayBeJoinedOutsideTheTokens(t *testing.T) {
-	if BuilderMayBeJoined(joinTokens("<?php\n$q->where('email', 1);\n"), nil, 99, 0) {
+func TestBuilderMayHaveColumnOfAJoinOutsideTheTokens(t *testing.T) {
+	if BuilderMayHaveColumn(builderTokens("<?php\n$q->where('email', 1);\n"), nil, 99, 0, "email") {
 		t.Error("a position after the last token is no call")
 	}
 }
 
-func TestBuilderMayBeJoinedOnTokensCutShort(t *testing.T) {
-	if !BuilderMayBeJoined(joinTokens("<?php ->"), nil, 0, 6) {
+func TestBuilderMayHaveColumnOfAJoinOnTokensCutShort(t *testing.T) {
+	if !BuilderMayHaveColumn(builderTokens("<?php ->"), nil, 0, 6, "email") {
 		t.Error("an operator with nothing before it has a receiver that can't be followed")
 	}
-	if BuilderMayBeJoined(joinTokens("<?php $q->"), nil, 0, 8) {
+	if BuilderMayHaveColumn(builderTokens("<?php $q->"), nil, 0, 8, "email") {
 		t.Error("a chain that ends at an operator is no joined builder")
 	}
 }

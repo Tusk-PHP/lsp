@@ -53,36 +53,36 @@ func (r *InvalidBuilderArgRule) Check(file *parser.FileNode, source string, _ *s
 	}
 	syntax := r.Shared.tree(source, file.Grammar)
 	var findings []Finding
-	joins := &builderJoins{source: source, shared: r.Shared}
+	selected := &builderColumns{source: source, shared: r.Shared}
 	for _, m := range syntax.references().members {
 		if !m.call() || len(m.args.Args) == 0 {
 			continue
 		}
 		if method, ok := frameworklaravel.BuilderMethodNamed(syntax.text(m.name)); ok && !method.MayNameAlias {
-			findings = append(findings, r.checkCall(syntax, m, method, file, joins)...)
+			findings = append(findings, r.checkCall(syntax, m, method, file, selected)...)
 		}
 	}
 	return findings
 }
 
-type builderJoins struct {
+type builderColumns struct {
 	source string
 	shared *Shared
 	read   bool
-	tokens frameworklaravel.JoinTokens
+	tokens frameworklaravel.BuilderTokens
 	doc    *scope.Document
 }
 
-func (j *builderJoins) mayBeJoined(line, col int) bool {
-	if !j.read {
-		j.read = true
-		j.tokens = frameworklaravel.NewJoinTokens(j.source, j.shared.lex(j.source))
-		j.doc = scope.Collect(j.source)
+func (c *builderColumns) mayHave(line, col int, column string) bool {
+	if !c.read {
+		c.read = true
+		c.tokens = frameworklaravel.NewBuilderTokens(c.source, c.shared.lex(c.source))
+		c.doc = scope.Collect(c.source)
 	}
-	return frameworklaravel.BuilderMayBeJoined(j.tokens, j.doc, line, col)
+	return frameworklaravel.BuilderMayHaveColumn(c.tokens, c.doc, line, col, column)
 }
 
-func (r *InvalidBuilderArgRule) checkCall(syntax *fileSyntax, call memberReference, method frameworklaravel.BuilderMethod, file *parser.FileNode, joins *builderJoins) []Finding {
+func (r *InvalidBuilderArgRule) checkCall(syntax *fileSyntax, call memberReference, method frameworklaravel.BuilderMethod, file *parser.FileNode, selected *builderColumns) []Finding {
 	lineNum := syntax.line(call.name)
 	owner := call.owner
 	at := builderCall{line: lineNum, owner: owner}
@@ -111,7 +111,7 @@ func (r *InvalidBuilderArgRule) checkCall(syntax *fileSyntax, call memberReferen
 				startCol, endCol := syntax.stringContent(second)
 				switch {
 				case method.Second != frameworklaravel.RelatedModelColumn:
-					add(r.validateArg(method, column, at, startCol, endCol, file, joins))
+					add(r.validateArg(method, column, at, startCol, endCol, file, selected))
 				case named:
 					add(r.validateAggregateSecondArg(name, column, lineNum, startCol, endCol, owner, file))
 				}
@@ -120,7 +120,7 @@ func (r *InvalidBuilderArgRule) checkCall(syntax *fileSyntax, call memberReferen
 	}
 	if named {
 		startCol, endCol := syntax.stringContent(first)
-		add(r.validateArg(method, name, at, startCol, endCol, file, joins))
+		add(r.validateArg(method, name, at, startCol, endCol, file, selected))
 	}
 	if array, ok := first.(*ast.Array); ok && onNameLine(array) {
 		for _, item := range array.Items {
@@ -130,7 +130,7 @@ func (r *InvalidBuilderArgRule) checkCall(syntax *fileSyntax, call memberReferen
 			}
 			if value, ok := syntax.stringLiteral(name); ok {
 				startCol, endCol := syntax.stringContent(name)
-				add(r.validateArg(method, frameworklaravel.WithoutAlias(value), at, startCol, endCol, file, joins))
+				add(r.validateArg(method, frameworklaravel.WithoutAlias(value), at, startCol, endCol, file, selected))
 			}
 		}
 	}
@@ -204,7 +204,7 @@ type builderCall struct {
 	owner        ast.Expr
 }
 
-func (r *InvalidBuilderArgRule) validateArg(method frameworklaravel.BuilderMethod, argValue string, call builderCall, startCol, endCol int, file *parser.FileNode, joins *builderJoins) *Finding {
+func (r *InvalidBuilderArgRule) validateArg(method frameworklaravel.BuilderMethod, argValue string, call builderCall, startCol, endCol int, file *parser.FileNode, selected *builderColumns) *Finding {
 	if argValue == "" {
 		return nil
 	}
@@ -260,7 +260,7 @@ func (r *InvalidBuilderArgRule) validateArg(method frameworklaravel.BuilderMetho
 	if msg == "" {
 		return nil
 	}
-	if !isRelMethod && (model.OtherTables || joins.mayBeJoined(call.operatorLine, call.operatorCol)) {
+	if !isRelMethod && (model.OtherTables || selected.mayHave(call.operatorLine, call.operatorCol, checkName)) {
 		return nil
 	}
 

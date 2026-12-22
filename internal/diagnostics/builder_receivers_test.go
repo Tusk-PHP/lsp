@@ -26,6 +26,8 @@ class Builder {
     public function leftJoin($table, $first, $operator = null, $second = null): static { return $this; }
     public function crossJoin($table): static { return $this; }
     public function joinSub($query, $as, $first): static { return $this; }
+    public function select($columns): static { return $this; }
+    public function selectRaw($expression, array $bindings = []): static { return $this; }
     public function when($value, $callback): static { return $this; }
     public function tap($callback): static { return $this; }
 }
@@ -254,5 +256,18 @@ func TestBuilderArgsThroughStaticPropertiesArrayElementsAndUseFunctionCheckRelat
 		"Unknown relation 'missingShared' on model 'Post'",
 		"Unknown relation 'missingElement' on model 'Post'",
 		"Unknown relation 'missingFunction' on model 'Post'",
+	)
+}
+
+func TestBuilderArgsMayNameWhatTheQuerySelects(t *testing.T) {
+	assertBuilderArgs(t, `    Post::query()->selectRaw('posts.user_id, count(*) as total')->groupBy('user_id')->pluck('total', 'user_id');
+    Post::query()->selectRaw('user_id, MAX(posts.created_at) as latest')->pluck('latest', 'user_id');
+    Post::query()->selectRaw('user_id, count(*) as total')->pluck('totl', 'user_id');
+    Post::query()->selectRaw('user_id, count(*) as total')->pluck('total', 'usr_id');
+    Post::query()->select('titel')->pluck('title');
+`,
+		"Unknown column 'totl' on model 'Post'",
+		"Unknown column 'usr_id' on model 'Post'",
+		"Unknown column 'titel' on model 'Post'",
 	)
 }

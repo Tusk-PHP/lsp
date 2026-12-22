@@ -371,7 +371,9 @@ can't read, such as a package's service provider or a name built at run time.
 
 ### `unknown-column`
 
-An Eloquent query naming a column the model doesn't have. *Warning.*
+An Eloquent query naming a column the model doesn't have. Aliases of the query's own
+select list, such as `count(*) as total`, are columns too; a query that joins another
+table or whose select list can't be read isn't checked. *Warning.*
 
 ```php
 // Reported

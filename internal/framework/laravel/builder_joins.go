@@ -18,15 +18,15 @@ var joinMethods = map[string]bool{
 	"straightjoin": true, "straightjoinwhere": true, "straightjoinsub": true,
 }
 
-// JoinTokens are a file's tokens as BuilderMayBeJoined reads them.
-type JoinTokens struct {
+// BuilderTokens are a file's tokens as BuilderMayHaveColumn reads them.
+type BuilderTokens struct {
 	toks []phpToken
 }
 
-// NewJoinTokens reads the tokens lexer.Lex made of src, so a file lexed
+// NewBuilderTokens reads the tokens lexer.Lex made of src, so a file lexed
 // once for other readers isn't lexed again: the code alone, a string as one
 // token and `?>` as the `;` it stands for, each with its position.
-func NewJoinTokens(src string, lexed []lexer.Token) JoinTokens {
+func NewBuilderTokens(src string, lexed []lexer.Token) BuilderTokens {
 	all := lexer.WholeLiterals(lexer.Significant(lexed))
 	lines := ast.NewLines(src)
 	toks := make([]phpToken, 0, len(all))
@@ -41,22 +41,24 @@ func NewJoinTokens(src string, lexed []lexer.Token) JoinTokens {
 		line, col := lines.Position(t.Start)
 		toks = append(toks, phpToken{Kind: kind, Value: t.Text(src), Line: line, Column: col, Offset: int(t.Start)})
 	}
-	return JoinTokens{toks}
+	return BuilderTokens{toks}
 }
 
-// BuilderMayBeJoined reports whether the query builder a call is made on, at
-// the member operator (`->`, `?->` or `::`) at line and col, may have joined
-// other tables: a join in its own chain or, through doc's scopes, on the
-// variable it is called on before the call. A receiver it can't follow may
-// be joined.
-func BuilderMayBeJoined(code JoinTokens, doc *scope.Document, line, col int) bool {
+// BuilderMayHaveColumn reports whether the query builder a call is made on, at
+// the member operator (`->`, `?->` or `::`) at line and col, may have a column
+// its model doesn't: one of another table it may have joined, or one its
+// select list names, such as `count(*) as total`. Both are looked for in the
+// call's own chain and, through doc's scopes, on the variable it is called on
+// before the call. A receiver or a select list it can't follow may have any
+// column.
+func BuilderMayHaveColumn(code BuilderTokens, doc *scope.Document, line, col int, column string) bool {
 	tokens := code.toks
 	op := tokenAt(tokens, textpos.Position{Line: line, Character: col})
 	if op < 0 || !isMemberOperator(tokens[op].Kind) {
 		return false
 	}
 	head := chainHead(tokens, op)
-	if chainJoins(tokens, head) || !callChainFrom(tokens, head, op) {
+	if chainGives(tokens, head, column) || !callChainFrom(tokens, head, op) {
 		return true
 	}
 	if tokens[head].Kind != token.Variable || doc == nil {
@@ -67,7 +69,7 @@ func BuilderMayBeJoined(code JoinTokens, doc *scope.Document, line, col int) boo
 	if binding == nil {
 		return false
 	}
-	return valueJoined(tokens, doc, valueSpan{binding, lastValueWritten(binding, at), at})
+	return valueGives(tokens, doc, valueSpan{binding, lastValueWritten(binding, at), at}, column)
 }
 
 type valueSpan struct {
@@ -75,7 +77,7 @@ type valueSpan struct {
 	from, to textpos.Position
 }
 
-func valueJoined(tokens []phpToken, doc *scope.Document, start valueSpan) bool {
+func valueGives(tokens []phpToken, doc *scope.Document, start valueSpan, column string) bool {
 	pending := []valueSpan{start}
 	seen := map[valueSpan]bool{}
 	for len(pending) > 0 {
@@ -91,7 +93,7 @@ func valueJoined(tokens []phpToken, doc *scope.Document, start valueSpan) bool {
 				continue
 			}
 			i := tokenAt(tokens, pos)
-			if i >= 0 && (chainJoins(tokens, i) || assignedJoined(tokens, i)) {
+			if i >= 0 && (chainGives(tokens, i, column) || assignedGives(tokens, i, column)) {
 				return true
 			}
 			if alias, ok := aliasSpan(tokens, doc, i, start.to); ok {
@@ -215,8 +217,8 @@ func lastValueWritten(binding *scope.Binding, at textpos.Position) textpos.Posit
 	return textpos.Position{}
 }
 
-func assignedJoined(tokens []phpToken, variable int) bool {
-	return kindAt(tokens, variable+1) == token.Equals && chainJoins(tokens, variable+2)
+func assignedGives(tokens []phpToken, variable int, column string) bool {
+	return kindAt(tokens, variable+1) == token.Equals && chainGives(tokens, variable+2, column)
 }
 
 func tokenAt(tokens []phpToken, pos textpos.Position) int {
@@ -296,7 +298,7 @@ func isCallee(kind token.Kind) bool {
 	return isName(kind) || kind == token.NameRelative || kind == token.Variable
 }
 
-func chainJoins(tokens []phpToken, head int) bool {
+func chainGives(tokens []phpToken, head int, column string) bool {
 	wantOperand, afterOperator := true, false
 	for i := head; i >= 0 && i < len(tokens); i++ {
 		t := tokens[i]
@@ -305,7 +307,7 @@ func chainJoins(tokens []phpToken, head int) bool {
 			if !wantOperand {
 				return false
 			}
-			if afterOperator && t.Kind == token.Identifier && joinMethods[token.FoldName(t.Value)] && opensCall(tokens, i) {
+			if afterOperator && callGives(tokens, i, column) {
 				return true
 			}
 			wantOperand, afterOperator = false, false
@@ -316,7 +318,7 @@ func chainJoins(tokens []phpToken, head int) bool {
 			if closing < 0 {
 				return false
 			}
-			if groupJoins(tokens, i, closing) {
+			if groupGives(tokens, i, closing, column) {
 				return true
 			}
 			i, wantOperand, afterOperator = closing, false, false
@@ -332,16 +334,23 @@ func chainJoins(tokens []phpToken, head int) bool {
 	return false
 }
 
-func groupJoins(tokens []phpToken, open, closing int) bool {
+func groupGives(tokens []phpToken, open, closing int, column string) bool {
 	for i := open + 1; i < closing; i++ {
-		if tokens[i].Kind != token.Identifier || !joinMethods[token.FoldName(tokens[i].Value)] || !opensCall(tokens, i) {
-			continue
-		}
-		if isMemberOperator(tokens[i-1].Kind) {
+		if isMemberOperator(tokens[i-1].Kind) && callGives(tokens, i, column) {
 			return true
 		}
 	}
 	return false
+}
+
+// callGives reports whether the call of the method named at name may give the
+// query column: it joins another table or selects column under that name.
+func callGives(tokens []phpToken, name int, column string) bool {
+	if tokens[name].Kind != token.Identifier || !opensCall(tokens, name) {
+		return false
+	}
+	method := token.FoldName(tokens[name].Value)
+	return joinMethods[method] || selectGives(tokens, method, name+1, column)
 }
 
 func opensCall(tokens []phpToken, name int) bool {

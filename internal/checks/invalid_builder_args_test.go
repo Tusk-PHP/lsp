@@ -622,3 +622,17 @@ func TestInvalidBuilderArgReadsArraysAsLaravelDoes(t *testing.T) {
 		})
 	}
 }
+
+func TestInvalidBuilderArgRuleReadsSelectAliases(t *testing.T) {
+	source := `<?php
+use App\Models\Product;
+Product::query()->selectRaw('products.category_id, count(*) as total')->pluck('total', 'category_id');
+Product::query()->selectRaw('category_id, MAX(products.price) as latest')->value('latest');
+Product::query()->selectRaw('category_id, count(*) as total')->pluck('totl', 'category_id');
+`
+	findings := setupBuilderArgRule().Check(parser.ParseFile(source, token.Latest), source, nil)
+	assertFindingCodes(t, findings, []string{"unknown-column"})
+	if len(findings) == 1 && !strings.Contains(findings[0].Message, "'totl'") {
+		t.Errorf("only the name the query doesn't select is reported, got %s", findings[0].Message)
+	}
+}
