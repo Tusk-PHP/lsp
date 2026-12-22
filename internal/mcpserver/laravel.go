@@ -7,6 +7,7 @@ import (
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/models"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
+	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
 type LaravelRouteRecord struct {
@@ -31,16 +32,21 @@ type LaravelRouteInput struct {
 }
 
 type LaravelModelInput struct {
-	FQN string `json:"fqn" jsonschema:"fully qualified Laravel model class"`
+	FQN              string `json:"fqn" jsonschema:"fully qualified Laravel model class"`
+	IncludeInherited bool   `json:"includeInherited,omitempty" jsonschema:"also list the members the model inherits from the framework and other packages (hundreds); default false"`
 }
 
+// LaravelModelSchemaOutput describes a model. Members, which MemberCount
+// counts, leaves out the InheritedMemberCount members declared in Composer
+// packages unless the call asks for them.
 type LaravelModelSchemaOutput struct {
-	Model       *SymbolMatch          `json:"model,omitempty"`
-	TableName   string                `json:"tableName,omitempty"`
-	Table       *models.SchemaTable   `json:"table,omitempty"`
-	Members     []SymbolMember        `json:"members,omitempty"`
-	MemberCount int                   `json:"memberCount,omitempty"`
-	Relations   []ModelRelationRecord `json:"relations,omitempty"`
+	Model                *SymbolMatch          `json:"model,omitempty"`
+	TableName            string                `json:"tableName,omitempty"`
+	Table                *models.SchemaTable   `json:"table,omitempty"`
+	Members              []SymbolMember        `json:"members,omitempty"`
+	MemberCount          int                   `json:"memberCount,omitempty"`
+	InheritedMemberCount int                   `json:"inheritedMemberCount,omitempty"`
+	Relations            []ModelRelationRecord `json:"relations,omitempty"`
 }
 
 // ModelRelationRecord is a single resolved Eloquent/Doctrine relation declared
@@ -99,18 +105,31 @@ func (s *Service) findLaravelRoute(name string) *LaravelRouteRecord {
 	}
 }
 
-func (s *Service) laravelModelSchema(fqn string) (LaravelModelSchemaOutput, error) {
+func (s *Service) laravelModelSchema(fqn string, includeInherited bool) (LaravelModelSchemaOutput, error) {
 	ws := s.runtime().Workspace
 	sym := ws.Index.Lookup(fqn)
 	if sym == nil {
 		return LaravelModelSchemaOutput{}, fmt.Errorf("model %q not found", fqn)
 	}
 	tableName := models.ResolveModelTableName(ws.Index, sym)
+	all := ws.Index.GetClassMembers(sym.FQN)
+	listed := make([]*symbols.Symbol, 0, len(all))
+	inherited := 0
+	for _, m := range all {
+		fromPackage := m.ParentFQN != sym.FQN && m.Source == symbols.SourceVendor
+		if fromPackage {
+			inherited++
+		}
+		if !fromPackage || includeInherited {
+			listed = append(listed, m)
+		}
+	}
 	out := LaravelModelSchemaOutput{
-		Model:       ptrSymbolMatch(toSymbolMatch(sym)),
-		TableName:   tableName,
-		Members:     memberList(ws.Index.GetClassMembers(sym.FQN)),
-		MemberCount: len(ws.Index.GetClassMembers(sym.FQN)),
+		Model:                ptrSymbolMatch(toSymbolMatch(sym)),
+		TableName:            tableName,
+		Members:              memberList(listed),
+		MemberCount:          len(listed),
+		InheritedMemberCount: inherited,
 	}
 	if ws.Schema != nil {
 		out.Table = ws.Schema.Table(tableName)

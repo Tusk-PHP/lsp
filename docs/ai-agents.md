@@ -83,6 +83,8 @@ Framework-specific tools appear only when that framework is detected:
 | `symfony_routes`, `symfony_route_to_controller` | Symfony route intelligence |
 | `tusk_reindex` | Rebuild the workspace snapshot on demand |
 
+`laravel_model_schema` lists the members your project declares for a model, its base classes and traits included: columns, casts, accessors, relations, scopes and methods. Those inherited from Laravel and other packages, several hundred for most models, are only counted in `inheritedMemberCount`; pass `includeInherited: true` to list them too.
+
 Every `range` in a tool result (references, diagnostics, routes, symbols) is zero-based, and its `character` counts bytes (UTF-8) from the start of the line, not characters, so a column after `é` or an emoji is larger than the number of characters before it.
 
 Answers follow the files on disk without a restart or `tusk_reindex`. Before each tool call and resource read, the server compares the size and modification time of the project's PHP files (outside `excludePaths`), `composer.json`, `composer.lock`, `vendor/composer/installed.json` and `.tusk-php.json` with what it last indexed. Changed, new and deleted PHP files are re-indexed, a changed PHP version or extension list in `composer.json` or `.tusk-php.json` swaps the builtins, and after `composer install`, `update`, `require` or `remove` the whole snapshot is rebuilt. A `.tusk-php.json` that can't be read fails the call with the reason. A PHP file that can't be read (for example one without read permission) doesn't: the call answers from everything else, the server logs the file, and tries it again on the next call.

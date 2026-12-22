@@ -140,9 +140,9 @@ func (s *Service) registerTools() {
 
 		mcp.AddTool(s.Server, &mcp.Tool{
 			Name:        "laravel_model_schema",
-			Description: "Describe a Laravel Eloquent model, its resolved table, and known members.",
+			Description: "Describe a Laravel Eloquent model: its resolved table, relations, and the members the project declares (columns, casts, accessors, relations, scopes, methods). Members inherited from the framework and other packages are only counted, unless `includeInherited` is true.",
 		}, func(_ context.Context, _ *mcp.CallToolRequest, in LaravelModelInput) (*mcp.CallToolResult, LaravelModelSchemaOutput, error) {
-			out, err := s.laravelModelSchema(in.FQN)
+			out, err := s.laravelModelSchema(in.FQN, in.IncludeInherited)
 			if err != nil {
 				return nil, LaravelModelSchemaOutput{}, err
 			}
