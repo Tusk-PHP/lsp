@@ -3,6 +3,7 @@
 package livewire
 
 import (
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"syscall"
@@ -15,6 +16,7 @@ import (
 // Nothing in a view may cost more than its length does: one eight times
 // longer takes about eight times as long to answer, not sixty-four.
 func TestHostileViews(t *testing.T) {
+	collectRarely(t)
 	_, v := app(t)
 	for name, view := range map[string]func(n int) string{
 		"nested brackets": func(n int) string { return `<a wire:click="` + strings.Repeat("save(", n) + `">` },
@@ -75,14 +77,15 @@ func TestHostileViews(t *testing.T) {
 }
 
 // growsWithLength fails when what work returns for one large size takes much
-// more CPU time than for a small one as many times over. Linear work takes
-// as much either way, on a slow machine too; quadratic work takes eight
-// times as much at once. CPU time leaves out waiting for a busy machine. The
-// least of each counts, and a costly answer is asked for again, for long
-// enough that a slow core or a collection doesn't last through it.
+// more CPU time than for as much input in small pieces. Linear work takes as
+// much either way, on a slow machine too; quadratic work takes eight times as
+// much at once. Only a sample of the small pieces is run, and scaled up. CPU
+// time leaves out waiting for a busy machine. The least of each counts, and a
+// costly answer is asked for again, for long enough that a slow core or a
+// collection doesn't last through it.
 func growsWithLength(t *testing.T, name string, work func(n int) func()) {
 	t.Helper()
-	const size, times, limit, attempts = 1000, 8, 3, 20
+	const size, times, sample, limit, attempts = 1000, 8, 2, 3, 20
 	small, large := work(size), work(size*times)
 	least := func(d time.Duration, run func()) time.Duration {
 		before := cpuTime(t)
@@ -92,16 +95,28 @@ func growsWithLength(t *testing.T, name string, work func(n int) func()) {
 	apart, whole := time.Hour, time.Hour
 	for start, n := time.Now(), 0; n < attempts || time.Since(start) < time.Second; n++ {
 		apart = least(apart, func() {
-			for range times {
+			for range sample {
 				small()
 			}
 		})
 		whole = least(whole, large)
-		if whole <= limit*apart {
+		if whole <= limit*apart*times/sample {
 			return
 		}
 	}
-	t.Fatalf("%s: %v for one view, %v for %d of an eighth of its length", name, whole, apart, times)
+	t.Fatalf("%s: %v for one view, %v for %d of an eighth of its length", name, whole, apart*times/sample, times)
+}
+
+// collectRarely has garbage collected only once there is a lot of it. Each
+// collection reads the whole stack, which deeply nested input makes long, and
+// shrinks it for the next answer to grow again: that would count as work that
+// grows faster than the length, though none of it is the code's.
+func collectRarely(t *testing.T) {
+	percent, limit := debug.SetGCPercent(-1), debug.SetMemoryLimit(256<<20)
+	t.Cleanup(func() {
+		debug.SetGCPercent(percent)
+		debug.SetMemoryLimit(limit)
+	})
 }
 
 // cpuTime is how long this process has run on any core.
@@ -116,6 +131,7 @@ func cpuTime(t *testing.T) time.Duration {
 
 // Nor may reading the events, the class and the data of a file.
 func TestHostileFiles(t *testing.T) {
+	collectRarely(t)
 	const imports = "<?php\nuse function Livewire\\Volt\\{state, on, with, computed};\nuse Livewire\\Attributes\\On;\n"
 	for name, file := range map[string]func(n int) string{
 		"dispatches":        func(n int) string { return "<?php\n" + strings.Repeat("$this->dispatch('a');", n) },
