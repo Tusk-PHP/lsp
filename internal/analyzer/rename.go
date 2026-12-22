@@ -26,8 +26,14 @@ func (a *Analyzer) PrepareRename(uri, source string, pos protocol.Position) *pro
 
 	file := ctx.File
 
-	if a.mayBeLocalVariable(ctx.Name()) && isPrepareRenameVariableBindingSupported(scope.Collect(source).BindingAt(pos), word) {
-		return &protocol.PrepareRenameResult{Range: wordRange, Placeholder: word}
+	if a.mayBeLocalVariable(ctx.Name()) {
+		binding := scope.Collect(source).BindingAt(pos)
+		if isPrepareRenameVariableBindingSupported(binding, word) {
+			return &protocol.PrepareRenameResult{Range: wordRange, Placeholder: word}
+		}
+		if binding != nil && binding.Implicit {
+			return nil // nor is it a property of the same name
+		}
 	}
 	if ctx.SymbolKind == sourcectx.ContextSymbolIdentifier {
 		if binding, occurrence, ok := bracedVariableAt(scope.Collect(source), pos); ok {
@@ -99,7 +105,7 @@ func (a *Analyzer) PrepareRename(uri, source string, pos protocol.Position) *pro
 }
 
 func isPrepareRenameVariableBindingSupported(binding *scope.Binding, word string) bool {
-	if binding == nil || binding.Name != word {
+	if binding == nil || binding.Name != word || binding.Implicit {
 		return false
 	}
 	switch binding.Kind {
@@ -158,8 +164,12 @@ func (a *Analyzer) rename(ctx context.Context, uri, source string, pos protocol.
 	}
 
 	if a.mayBeLocalVariable(at.Name()) {
-		if edit, err := a.renameVariable(ctx, uri, source, scope.Collect(source), pos, word, newName, readDocument); edit != nil || err != nil {
+		doc := scope.Collect(source)
+		if edit, err := a.renameVariable(ctx, uri, source, doc, pos, word, newName, readDocument); edit != nil || err != nil {
 			return edit, err
+		}
+		if binding := doc.BindingAt(pos); binding != nil && binding.Implicit {
+			return nil, nil // nor is it a property of the same name
 		}
 	}
 	if at.SymbolKind == sourcectx.ContextSymbolIdentifier {
@@ -187,7 +197,7 @@ func (a *Analyzer) rename(ctx context.Context, uri, source string, pos protocol.
 // a function's or method's parameter in the named arguments that pass it.
 func (a *Analyzer) renameVariable(ctx context.Context, uri, source string, doc *scope.Document, pos protocol.Position, oldName, newName string, readDocument func(string) string) (*protocol.WorkspaceEdit, error) {
 	binding := doc.BindingAt(pos)
-	if binding == nil || binding.Name != oldName {
+	if binding == nil || binding.Name != oldName || binding.Implicit {
 		return nil, nil
 	}
 	if err := checkVariableName(newName); err != nil {

@@ -60,6 +60,12 @@ func TestWouldMerge(t *testing.T) {
 		{"properties", `class A { public $new; static $n; function f($old) { return $this->new + self::$new + $old; } }`, false},
 		{"text and comments", "function f($old) { /* $new */ return '$new' . $old; }", false},
 		{"an import", `use App\new_; function f($old) {}`, false},
+		{"a function under a file that has one of the two", `$old = 1; function f() { $new = 2; return $new; } echo $old;`, false},
+		{"a read a function doesn't get from the file", `$new = 1; function f($old) { return $old + $new; }`, true},
+		{"a function's read of a name only the file sets", `$old = 1; function f() { return $new; }`, false},
+		{"a nested arrow function's parameter", `function f($old) { return [fn($a) => fn($new) => $new, $old]; }`, false},
+		{"a nested arrow function that reads both", `function f($old) { return fn($a) => fn($new) => $new + $old; }`, true},
+		{"a set hook's own $new and its $value", `class A { public int $p { set { $old = 1; $new = $value; } } }`, true},
 	} {
 		source := "<?php\n" + c.code
 		doc := Collect(source)
@@ -85,5 +91,27 @@ func TestUnboundVariables(t *testing.T) {
 	}
 	if got := strings.Join(names, " "); got != "$b $c" {
 		t.Errorf("unbound = %q, want the variables nothing in the file sets, without $this", got)
+	}
+}
+
+func TestRenamingOntoAnImplicitHookValueMerges(t *testing.T) {
+	for _, c := range []struct {
+		code   string
+		merges bool
+	}{
+		{`class A { public int $p { set { $old = 1; $this->p = $value; } } }`, true},
+		{`class A { public int $p { set { $old = 1; $f = fn() => $value; } } }`, true},
+		{`class A { public int $p { set => (fn($old) => $old + $value)(1); } }`, true},
+		{`class A { public int $p { set(int $v) { $old = $v; } } }`, false},
+		{`$old = 1; class A { public int $p { set => $value * 2; } }`, false},
+	} {
+		doc := Collect("<?php\n" + c.code)
+		binding := doc.BindingAt(textpos.Position{Line: 1, Character: strings.Index(c.code, "$old") + 1})
+		if binding == nil {
+			t.Fatalf("$old has no binding in %s", c.code)
+		}
+		if got := doc.WouldMerge(binding, "$value"); got != c.merges {
+			t.Errorf("WouldMerge = %v in %s", got, c.code)
+		}
 	}
 }

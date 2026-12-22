@@ -314,6 +314,7 @@ wp-content/plugins/woocommerce/src/Blocks/BlockTypes/AddToCartForm.php	unused-va
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/AddToCartWithOptions/QuantitySelector.php	unused-variable	Variable $product_quantity_constraints is assigned but never read
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/AddToCartWithOptions/Utils.php	unknown-member	Unknown member 'has_purchasable_variations' on 'WC_Product'
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/CheckoutExpressPaymentBlock.php	argument-count-mismatch	Too many arguments to remove_action(): 4 passed, at most 3 expected
+wp-content/plugins/woocommerce/src/Blocks/BlockTypes/MiniCart.php	undefined-variable	Undefined variable $attributes
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/MiniCart.php	unused-import	Unused import 'Automattic\WooCommerce\Admin\Features\Features'
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/MiniCart.php	unused-import	Unused import 'Automattic\WooCommerce\Blocks\Utils\Utils'
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/MiniCartProductsTableBlock.php	unused-variable	Variable $remove_item_label is assigned but never read

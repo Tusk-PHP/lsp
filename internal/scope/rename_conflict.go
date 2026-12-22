@@ -86,12 +86,6 @@ func (d *Document) reachOf(uses []variableUse) [][]*Scope {
 	return paths
 }
 
-// sharesParent reports whether s is an arrow function, which reads the
-// variables around it.
-func (s *Scope) sharesParent() bool {
-	return s.Kind == ScopeClosure && s.ExprBody
-}
-
 // scopeHolding returns the innermost scope that at is wholly inside: unlike
 // ScopeAt, never one that ends where at starts.
 func (d *Document) scopeHolding(at textpos.Range) *Scope {

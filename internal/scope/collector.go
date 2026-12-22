@@ -49,10 +49,14 @@ type Scope struct {
 }
 
 type Binding struct {
-	Name        string
-	Kind        BindingKind
-	Decl        textpos.Range
-	Scope       *Scope
+	Name  string
+	Kind  BindingKind
+	Decl  textpos.Range
+	Scope *Scope
+	// Implicit is set for the $value of a `set` hook that names no parameter.
+	// The source doesn't write its declaration, so it can't be renamed; Decl
+	// is the hook's `set`.
+	Implicit    bool
 	Origin      *Binding
 	Assignments []*Assignment
 	References  []textpos.Range
@@ -116,8 +120,8 @@ type Document struct {
 	// Properties lists `$name` tokens that are class properties rather than
 	// variables: declarations, and static accesses such as `self::$name`.
 	Properties []textpos.Range
-	// Unbound lists the variables used where nothing before them in the file
-	// binds them, `$this` left out.
+	// Unbound lists the variables used where no binding made before them is
+	// visible, `$this` left out.
 	Unbound []UnboundVariable
 	root    *Scope
 	braced  map[textpos.Range]bool
@@ -353,7 +357,7 @@ func (c *Collector) collect(t *tokens) *Document {
 						}
 					}
 				}
-			} else if binding := resolveVariable(active, t.text(i)); binding != nil {
+			} else if binding := resolveVariable(active[len(active)-1].scope, t.text(i)); binding != nil {
 				binding.References = append(binding.References, t.rng(i))
 			} else if isSubscriptWrite(t, i) || isOutArgument(t, i, c.OutArg) {
 				doc.addBinding(active[len(active)-1].scope, t.text(i), BindingImplicit, t.rng(i), nil)
@@ -416,7 +420,7 @@ func (c *Collector) collect(t *tokens) *Document {
 
 func (d *Document) BindingAt(pos textpos.Position) *Binding {
 	for _, binding := range d.Bindings {
-		if containsPos(binding.Decl, pos) {
+		if !binding.Implicit && containsPos(binding.Decl, pos) {
 			return binding
 		}
 		for _, ref := range binding.References {
@@ -468,7 +472,9 @@ func (d *Document) Occurrences(binding *Binding) []Occurrence {
 		if candidate.root() != root {
 			continue
 		}
-		ranges = append(ranges, candidate.Decl)
+		if !candidate.Implicit {
+			ranges = append(ranges, candidate.Decl)
+		}
 		ranges = append(ranges, candidate.References...)
 		ranges = append(ranges, candidate.Writes...)
 	}
@@ -512,7 +518,7 @@ func (d *Document) addStringVariable(active []scopeFrame, v stringVariable) {
 		markReadsByName(active)
 		return
 	}
-	binding := resolveVariable(active, v.name)
+	binding := resolveVariable(active[len(active)-1].scope, v.name)
 	if binding == nil {
 		if v.name != "$this" {
 			d.Unbound = append(d.Unbound, UnboundVariable{Name: v.name, At: v.at})
@@ -529,77 +535,41 @@ func (d *Document) addStringVariable(active []scopeFrame, v stringVariable) {
 	d.braced[v.at] = true
 }
 
-func resolveVariable(active []scopeFrame, name string) *Binding {
-	for i := len(active) - 1; i >= 0; i-- {
-		scope := active[i].scope
-		for j := len(scope.Bindings) - 1; j >= 0; j-- {
-			binding := scope.Bindings[j]
-			if binding.Name == name && binding.Kind != BindingImport {
-				return binding
-			}
-		}
-	}
-	return nil
-}
-
 func parseFunctionLike(t *tokens, start int, parent *Scope, doc *Document, named ScopeKind) (*pendingScope, map[int]*Binding) {
-	name := ""
-	kind := ScopeClosure
-	nameIdx := t.next(start + 1)
-	// `function &name(…)`, `function &(…)` and `fn &(…)` return by reference.
-	if nameIdx >= 0 && isAmpersand(t.kind(nameIdx)) {
-		nameIdx = t.next(nameIdx + 1)
-	}
-	// A method may be named with a reserved word (`function use(…)`,
-	// `function list(…)`), which the tokenizer reads as a keyword.
-	if nameIdx >= 0 && t.kind(nameIdx).IsSemiReserved() {
-		name = t.text(nameIdx)
-		kind = named
-		nameIdx = t.next(nameIdx + 1)
-	}
-	if nameIdx < 0 || t.kind(nameIdx) != token.LeftParen {
+	h, ok := readFunctionHeader(t, start)
+	if !ok {
 		return nil, nil
 	}
+	kind := ScopeClosure
+	if h.name != "" {
+		kind = named
+	}
 
-	scope := &Scope{Kind: kind, Name: name, Parent: parent, Range: textpos.Range{Start: t.rng(start).Start}}
+	scope := &Scope{Kind: kind, Name: h.name, Parent: parent, Range: textpos.Range{Start: t.rng(start).Start}}
 	doc.Scopes = append(doc.Scopes, scope)
 	decls := map[int]*Binding{}
 
-	closeParen := t.matchingClose(nameIdx)
-	if closeParen < 0 {
+	if h.close < 0 {
 		return nil, decls
 	}
-	bindParameters(t, nameIdx, closeParen, scope, doc, decls)
+	bindParameters(t, h.open, h.close, scope, doc, decls)
 
-	j := t.next(closeParen + 1)
-	if kind == ScopeClosure && j >= 0 && t.kind(j) == token.Use {
-		j = t.next(j + 1)
-		if j >= 0 && t.kind(j) == token.LeftParen {
-			useClose := t.matchingClose(j)
-			for i := j + 1; i < useClose; i++ {
-				if t.kind(i) != token.Variable {
-					continue
-				}
-				origin := resolveVariable([]scopeFrame{{scope: parent}}, t.text(i))
-				if prev := t.prev(i - 1); origin == nil && prev > j && isAmpersand(t.kind(prev)) {
-					origin = doc.addBinding(parent, t.text(i), BindingImplicit, t.rng(i), nil)
-				}
-				binding := doc.addBinding(scope, t.text(i), BindingClosureUse, t.rng(i), origin)
-				decls[i] = binding
-			}
-			j = t.next(useClose + 1)
+	for i := h.uses + 1; i < h.useEnd; i++ {
+		if t.kind(i) != token.Variable {
+			continue
 		}
+		origin := resolveVariable(parent, t.text(i))
+		if prev := t.prev(i - 1); origin == nil && prev > h.uses && isAmpersand(t.kind(prev)) {
+			origin = doc.addBinding(parent, t.text(i), BindingImplicit, t.rng(i), nil)
+		}
+		decls[i] = doc.addBinding(scope, t.text(i), BindingClosureUse, t.rng(i), origin)
 	}
 
-	for j >= 0 && j < len(t.list) && t.kind(j) != token.LeftBrace && t.kind(j) != token.DoubleArrow && !isStatementEnd(t.kind(j)) {
-		j++
-		j = t.next(j)
+	if h.body >= 0 && t.kind(h.body) == token.LeftBrace {
+		return &pendingScope{scope: scope, bodyOpenIndex: h.body}, decls
 	}
-	if j >= 0 && j < len(t.list) && t.kind(j) == token.LeftBrace {
-		return &pendingScope{scope: scope, bodyOpenIndex: j}, decls
-	}
-	if j >= 0 && j < len(t.list) && t.kind(j) == token.DoubleArrow {
-		bodyStart := t.next(j + 1)
+	if h.body >= 0 {
+		bodyStart := t.next(h.body + 1)
 		bodyEnd := t.arrowExpressionEnd(bodyStart)
 		if bodyEnd < 0 {
 			scope.Range.End = scope.Range.Start
@@ -607,7 +577,7 @@ func parseFunctionLike(t *tokens, start int, parent *Scope, doc *Document, named
 		}
 		scope.ExprBody = true
 		scope.Range.End = t.rng(bodyEnd).End
-		bindArrowCaptures(t, bodyStart, bodyEnd, parent, scope, doc, decls)
+		bindArrowCaptures(t, bodyStart, bodyEnd, scope, doc, decls)
 		return &pendingScope{
 			scope:          scope,
 			bodyOpenIndex:  bodyStart,
@@ -620,25 +590,9 @@ func parseFunctionLike(t *tokens, start int, parent *Scope, doc *Document, named
 }
 
 func bindParameters(t *tokens, open, close int, scope *Scope, doc *Document, decls map[int]*Binding) {
-	depth := 0
-	named := false
-	for i := open + 1; i < close; i++ {
-		switch k := t.kind(i); {
-		case opensBracket(k):
-			depth++
-		case closesBracket(k):
-			depth--
-		case k == token.Comma:
-			if depth == 0 {
-				named = false
-			}
-		case k == token.Variable:
-			if depth == 0 && !named {
-				named = true
-				decls[i] = doc.addBinding(scope, t.text(i), BindingParameter, t.rng(i), nil)
-			}
-		}
-	}
+	eachParameter(t, open, close, func(i int) {
+		decls[i] = doc.addBinding(scope, t.text(i), BindingParameter, t.rng(i), nil)
+	})
 }
 
 func parseForeachBindings(t *tokens, start int, scope *Scope, doc *Document) map[int]*Binding {
@@ -1032,7 +986,7 @@ func parsePropertyHook(t *tokens, start int, parent *Scope, doc *Document) (*pen
 		bindParameters(t, j, closeParen, scope, doc, decls)
 		j = t.next(closeParen + 1)
 	} else if token.EqualFold(t.text(start), "set") {
-		doc.addBinding(scope, "$value", BindingParameter, t.rng(start), nil)
+		doc.addBinding(scope, "$value", BindingParameter, t.rng(start), nil).Implicit = true
 	}
 	if j < 0 {
 		return nil, nil
@@ -1231,28 +1185,14 @@ func statementEnd(t *tokens, start int) int {
 	return -1
 }
 
-func bindArrowCaptures(t *tokens, bodyStart, bodyEnd int, parent, scope *Scope, doc *Document, decls map[int]*Binding) {
-	active := []scopeFrame{
-		{scope: parent, exprEnd: -1},
-		{scope: scope, exprEnd: bodyEnd},
-	}
-	for i := bodyStart; i <= bodyEnd; i++ {
-		if t.kind(i) != token.Variable {
-			continue
+// bindArrowCaptures binds the variables the arrow function scope takes from
+// the scopes around it, for itself or for a function nested in it.
+func bindArrowCaptures(t *tokens, bodyStart, bodyEnd int, scope *Scope, doc *Document, decls map[int]*Binding) {
+	eachFreeVariable(t, bodyStart, bodyEnd, nil, func(i int) {
+		if binding := resolveVariable(scope, t.text(i)); binding != nil && binding.Scope != scope {
+			decls[i] = ensureArrowCapture(doc, scope, binding, t.rng(i))
 		}
-		if _, ok := decls[i]; ok {
-			continue
-		}
-		binding := resolveVariable(active, t.text(i))
-		if binding == nil {
-			continue
-		}
-		if binding.Scope != scope {
-			binding = ensureArrowCapture(doc, scope, binding, t.rng(i))
-			decls[i] = binding
-			continue
-		}
-	}
+	})
 }
 
 func ensureArrowCapture(doc *Document, scope *Scope, origin *Binding, ref textpos.Range) *Binding {

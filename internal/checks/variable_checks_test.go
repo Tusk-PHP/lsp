@@ -623,3 +623,26 @@ func TestSharedParseGivesTheSameFindings(t *testing.T) {
 		t.Error("the same source should be read once")
 	}
 }
+
+func TestFunctionsDontSeeTheVariablesAroundThem(t *testing.T) {
+	source := `<?php
+class A {}
+$x = 1;
+function f() { return $x; }
+function g($y) { return function () { return $y; }; }
+function h($z) { return fn() => fn($w) => $z + $w; }
+class P { public int $p { set => $value * 2; } }
+`
+	file := parser.ParseFile(source, token.Latest)
+	var got []string
+	for _, f := range (&UndefinedVariableRule{}).Check(file, source, nil) {
+		got = append(got, f.Message)
+	}
+	for _, f := range (&UnusedVariableRule{}).Check(file, source, nil) {
+		got = append(got, f.Message)
+	}
+	want := []string{"Undefined variable $x", "Undefined variable $y", "Variable $x is assigned but never read"}
+	if !slices.Equal(got, want) {
+		t.Errorf("findings %q, want %q", got, want)
+	}
+}
