@@ -7,6 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-23
+
+### Added
+
+- **Multi-root workspaces:** every folder open in the editor is indexed, each with its own Composer autoloading, PHP version, framework and `.tusk-php.json`, and folders added or removed later are picked up without a restart. Go to definition, find references and rename stay inside the folder a file belongs to: with a monorepo and one of its packages both open, renaming from a file of the package misses uses elsewhere in the monorepo.
+- **Renaming files and folders:** renaming or moving a PHP file or folder in the editor updates its namespace and class name, and every import and reference to it, in Blade templates too. Class names in plain strings and config files aren't changed.
+- **New PHP files start with their class:** a new file in one of the project's PSR-4 folders gets its namespace and class, and `declare(strict_types=1);` when the files around it use it. Your editor has to support `workspace/applyEdit`.
+- **Code lens:** reference counts appear above classes, interfaces, traits, enums, methods and functions, and implementation counts above interfaces, abstract classes and abstract methods. Click one to see the locations. In VS Code clicking needs the extension's next release; Zed and Neovim show them once you turn code lens on in the editor. Set `codeLens.enabled` to `false` to turn them off everywhere.
+- **Pull diagnostics:** editors that support them (`textDocument/diagnostic`), such as VS Code, Zed and Neovim, ask for the diagnostics of the files they show, and are told when a save or an edit to another file changes them. Other editors get diagnostics as before.
+- **Livewire `wire:` attributes and `$wire`:** in a component's view, `wire:click`, `wire:model`, `$wire.…` in Alpine and the like complete the component's public methods and properties, form objects included, with hover, go to definition and signature help. Two new checks, `invalid-wire-action` and `invalid-wire-model`, warn about a method or property the component doesn't have or doesn't let the page use.
+- **Livewire components in other views:** `<livewire:…>`, `@livewire('…')` and `Route::livewire()` complete component names, with hover and go to definition, for class, single-file and multi-file components, namespaces such as `pages::` and components registered with `Livewire::component()`. A component's tag completes its attributes from `mount()` and its public properties, and `#[Layout('…')]` completes and opens its view. `unknown-component` also reports `<livewire:…>` components that don't exist.
+- **Livewire events, uploads and Volt:** event names complete in `$this->dispatch()`, `#[On]` and `$dispatch`, with hover, find references and go to definition between a dispatch and its listeners. Uploaded files, pagination and the data from `with()` are typed. Volt components, class and functional, work like single-file components, and `Volt::route()` leads to them. `@island` and `@placeholder` are known.
+- **Inside a Livewire single-file component's own class,** `$this->` has completion, hover, go to definition, signature help, find references, rename and call hierarchy.
+- **Renaming in Livewire components:** renaming a component's property or method also changes its view (`wire:click`, `wire:model`, `$wire`, `{{ $count }}`, `@error`), the tags that pass it, the strings its class names it by (`$rules`, `reset('count')`) and hooks such as `updatedCount()`. When a place can't be followed for sure, such as a view two components share, the rename is refused and says where.
+- **Drupal plugin ids:** the ids passed to a plugin manager's `createInstance()`, `getDefinition()` and `hasDefinition()`, and a render array's `'#type'`, complete and lead to the plugin's class, with hover. Plugins are found from their attributes, or from annotations in modules written for Drupal 10.
+- **Drupal routes:** route names complete and lead to their declaration in `Url::fromRoute()`, `Link::createFromRoute()`, `redirect()`, `setRedirect()`, `getRouteName()` comparisons and `*.links.*.yml` files. In `*.routing.yml`, controllers, forms, title callbacks and access checks lead to their class and method.
+- **Drupal entities:** `getStorage('node')` is typed as the entity type's storage, and `load()`, `loadMultiple()`, `loadByProperties()`, `create()` and the like give its entity class, so `->load($nid)->getTitle()` completes and navigates. Entity type ids complete and lead to their class.
+- **Twig template variables** (Symfony): inside a `.twig` template, completion, hover and go to definition know the variables your controllers, `TemplatedEmail`s and `#[Template]` actions pass it, `app` and `twig.globals`, and their members the way Twig reads them (`product.name` for `getName()`). The editor has to start the server for `.twig` files.
+- **Shopware DAL fields:** field and association names complete in a `Criteria`'s associations, filters, sortings and aggregations, including dotted paths such as `manufacturer.media`, and go to where the field is declared, for plugins' own entities and entity extensions too.
+- **Your own container helpers are typed:** a method or function that only passes its argument to the container, such as `resolve($class)` returning `$this->container->make($class)`, gives the class the container resolves. A return type the method declares itself is kept.
+- **Go to definition on `config()` keys:** `config('services.mailgun.domain')` opens the line that declares the key, in your config file or the package's.
+- `withTrashed()`, `onlyTrashed()`, `withoutTrashed()`, `restoreOrCreate()` and `createOrRestore()` keep the model's type on query builders and relations, and are completed there. Local scopes called on a relation are typed too.
+- `phpBinary` can be set in the editor's settings (`initializationOptions`).
+
+### Changed
+
+- `phpBinary`, `phpstanPath` and `pintPath` are read from your editor's settings only. In `.tusk-php.json` they are ignored, with a warning: move them to your editor's settings.
+- Laravel Pint's findings, which never showed before, mark the lines Pint would change when you save. Set `pintEnabled` to `false` to turn them off.
+- `undefined-variable` also reports a closure that reads an outer variable missing from its `use` list, and a function that reads a variable set only outside it. `unused-variable` reports a variable that only such a function reads.
+- The MCP tool `laravel_model_schema` lists the members your project declares for a model, and only counts those inherited from Laravel and other packages. Pass `includeInherited: true` for all of them.
+- Accessors with several words have Laravel's name: `fullText(): Attribute` is `$post->full_text` in completion and hover.
+- Indexing a project's Composer dependencies on first open is about a quarter faster on large projects.
+
+### Fixed
+
+- Rename refuses a new name PHP wouldn't accept, such as `bad-name` or `123`, and a variable name already used in its scope, and says why, instead of breaking the code.
+- Renaming, highlighting or finding references to a variable no longer touches one of the same name in a function, closure or nested arrow function that doesn't share it.
+- Renaming an imported class from a Livewire single-file component no longer edits unrelated text.
+- Find references leaves out the declaration when the editor asks for uses only.
+- PHPStan and Pint findings show when an AI agent such as Claude Code starts the server, in projects with `laravel/pao` too. When a tool's output can't be read, the log says so.
+- `unknown-column` no longer reports the aliases a query selects, such as `total` in `->selectRaw('count(*) as total')->pluck('total')`, or a column that also has an accessor.
+- Nullable variables in Blade views complete their members.
+- Files edited, closed or deleted while a project is still loading no longer leave outdated results behind, and a Laravel model or Doctrine entity edited meanwhile keeps its relations, casts and columns.
+- Editing a Doctrine repository class no longer makes its `find…`, `findBy…`, `findOneBy…` and `countBy…` methods disappear until its entity is edited.
+
+### Security
+
+- Opening a project no longer runs a program that its `.tusk-php.json` names in `phpBinary`. Saving a file no longer runs one named in `phpstanPath` or `pintPath` there.
+- Opening a project no longer runs SQL that its `.env` adds to the path of its SQLite database.
+- On Windows, a project can no longer make the server look for a file on another machine (`\\host\share`), which could send that machine the user's credentials.
+
 ## [0.23.0] - 2026-12-21
 
 ### Added
