@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/token"
 )
 
@@ -245,6 +246,9 @@ func (s *Store) Relative(f *File) string {
 // here, such as a file from a container path outside the workspace.
 func (s *Store) LocalPath(f *File) string {
 	p := filepath.FromSlash(s.Relative(f))
+	if symbols.OnOtherMachine(p, s.rootPath) {
+		return ""
+	}
 	if !filepath.IsAbs(p) {
 		p = filepath.Join(s.rootPath, p)
 	}
@@ -327,6 +331,9 @@ func (s *Store) candidates() []string {
 			continue
 		}
 		for _, output := range cloverOutputs(data) {
+			if symbols.OnOtherMachine(output, s.rootPath) {
+				continue
+			}
 			candidates = append(candidates, s.absolute(output))
 		}
 	}

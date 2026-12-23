@@ -182,7 +182,7 @@ func (l *routeLoader) expand(path string, entries []routeConfigEntry) []Route {
 
 // resource reads what an import names, relative to baseDir.
 func (l *routeLoader) resource(baseDir, resource, resourceType string) []Route {
-	if resource == "" {
+	if resource == "" || symbols.OnOtherMachine(resource, filepath.Dir(l.vendorDir)) {
 		return nil
 	}
 	var path string

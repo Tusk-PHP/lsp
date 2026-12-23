@@ -338,7 +338,7 @@ func resolveConfigPath(pathExpr, providerDir string) string {
 
 	// Simple quoted string path
 	clean := stripQuotes(pathExpr)
-	if clean != "" && filepath.IsAbs(clean) {
+	if clean != "" && filepath.IsAbs(clean) && !symbols.OnOtherMachine(clean, providerDir) {
 		return clean
 	}
 	return ""

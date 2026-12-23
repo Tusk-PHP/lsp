@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -356,5 +357,30 @@ func TestBadReportIsOnlyReadOnce(t *testing.T) {
 	store.Refresh()
 	if _, _, ok := store.ReportInfo(); !ok {
 		t.Fatal("expected the rewritten report to load")
+	}
+}
+
+func TestNoFileOfAnotherMachineIsLookedFor(t *testing.T) {
+	root := t.TempDir()
+	const report = `\\host\share\clover.xml`
+	writeFile(t, filepath.Join(root, "phpunit.xml"), `<phpunit><coverage><report><clover outputFile="`+report+`"/><clover outputFile="own.xml"/></report></coverage></phpunit>`)
+	candidates := NewStore(root, "", nil).candidates()
+	if !slices.Contains(candidates, filepath.Join(root, "own.xml")) {
+		t.Errorf("the project's own report is looked for: %q", candidates)
+	}
+	for _, c := range candidates {
+		if strings.Contains(c, "host") {
+			t.Errorf("a report is looked for on another machine: %q", c)
+		}
+	}
+	// Elsewhere than on Windows `//tmp/x` is /tmp/x, so the file is there to
+	// be found if it is looked for.
+	source := filepath.Join(root, "phpunit.xml")
+	store := NewStore(t.TempDir(), "", nil)
+	if got := store.LocalPath(&File{Path: "/" + source}); got != "" {
+		t.Errorf("a source file named in a report is looked for on another machine: %q", got)
+	}
+	if got := store.LocalPath(&File{Path: source}); got != source {
+		t.Errorf("a source file of this machine is found, got %q", got)
 	}
 }

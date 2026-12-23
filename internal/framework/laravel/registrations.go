@@ -528,5 +528,8 @@ func (ps *providerScan) path_(toks []phpToken, args []tokenSpan, i int) (string,
 	if b.Len() == 0 {
 		return "", false
 	}
+	if symbols.OnOtherMachine(b.String(), ps.root) {
+		return "", false
+	}
 	return filepath.Clean(b.String()), true
 }

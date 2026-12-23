@@ -107,7 +107,7 @@ func (f *routeFile) groupArgs(name ast.Expr, args *ast.ArgList) []ast.Expr {
 
 func (f *routeFile) includePath(e ast.Expr, rootPath string) (string, bool) {
 	path, ok := f.pathValue(e, rootPath)
-	if !ok || !filepath.IsAbs(path) || filepath.Ext(path) != ".php" {
+	if !ok || !filepath.IsAbs(path) || filepath.Ext(path) != ".php" || symbols.OnOtherMachine(path, rootPath) {
 		return "", false
 	}
 	return filepath.Clean(path), true

@@ -46,7 +46,7 @@ func (a *Analyzer) DocumentLinks(uri, source, root string, exists func(path stri
 	for i := range toks.all {
 		switch {
 		case includeKeywords[toks.kind(i)]:
-			if link, ok := includeLink(toks, i+1, file, exists); ok {
+			if link, ok := includeLink(toks, i+1, file, root, exists); ok {
 				links = append(links, link)
 			}
 		case laravel:
@@ -89,9 +89,12 @@ func trimURL(url string) string {
 	}
 }
 
-func includeLink(toks codeTokens, from int, file string, exists func(string) bool) (protocol.DocumentLink, bool) {
+func includeLink(toks codeTokens, from int, file, root string, exists func(string) bool) (protocol.DocumentLink, bool) {
 	e := pathExpr{toks: toks, i: from, file: file}
 	path, ok := e.concat()
+	if symbols.OnOtherMachine(path, root) {
+		return protocol.DocumentLink{}, false
+	}
 	path = filepath.Clean(path)
 	if end := toks.kind(e.i); !ok || (end != token.Semicolon && end != token.CloseTag) || !filepath.IsAbs(path) || !exists(path) {
 		return protocol.DocumentLink{}, false

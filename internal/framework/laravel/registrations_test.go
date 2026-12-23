@@ -163,3 +163,25 @@ func TestProviderComponentLists(t *testing.T) {
 		}
 	}
 }
+
+// A project can't have the server look for files on another machine.
+func TestProvidersCantNameANetworkPath(t *testing.T) {
+	for _, path := range []string{`'\\\\host\share'`, `'\\host\share'`, `'\\?\UNC\host\share'`, `'\??\UNC\host\share'`, `'/??/UNC/host/share'`} {
+		root := t.TempDir()
+		writeFiles(t, root, map[string]string{
+			"app/Providers/AppServiceProvider.php": "<?php\nclass AppServiceProvider { function boot() {\nBlade::anonymousComponentPath(" + path + ");\n$this->loadViewsFrom(" + path + ", 'x');\n} }\n",
+		})
+		r := NewProviders(root, nil).read()
+		if len(r.AnonymousPaths) != 0 || len(r.ViewNamespaces) != 0 || !r.UnknownComponents || !r.UnknownNamespaces["x"] {
+			t.Errorf("%s: %+v", path, r)
+		}
+	}
+	// A project that is itself on a share keeps its own directories.
+	const root = `//host/share/app`
+	ps := &providerScan{root: root, path: root + "/app/Providers/A.php"}
+	toks := phpTokens("<?php f(resource_path('views/x'));")
+	args, _ := splitTokenArgs(toks, 2)
+	if _, ok := ps.path_(toks, args, 0); !ok {
+		t.Error("a directory of the project's own is refused")
+	}
+}
