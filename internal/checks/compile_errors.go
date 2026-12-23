@@ -279,6 +279,11 @@ func (c *compileChecker) visit(n ast.Node) {
 		c.args(n.Args)
 	case *ast.Attribute:
 		c.args(n.Args)
+		c.attributeArgs(n)
+	case *ast.Const:
+		for _, item := range n.Items {
+			c.constant(item.Value, inValue)
+		}
 	}
 	ast.Children(n, c.visitChild)
 }
@@ -496,6 +501,7 @@ func (c *compileChecker) params(params []*ast.Param) {
 		if p.Variadic && i != len(params)-1 {
 			c.report(p, "Only the last parameter can be variadic")
 		}
+		c.constant(p.Default, inValue)
 		if p.Variadic && p.Default != nil {
 			c.report(p, "Variadic parameter cannot have a default value")
 		}

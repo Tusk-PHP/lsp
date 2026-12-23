@@ -168,6 +168,9 @@ func (c *compileChecker) property(n *ast.Property) {
 		return
 	}
 	c.relativeTypes(n.Type, inClassScope)
+	for _, item := range n.Items {
+		c.constant(item.Default, inMember)
+	}
 	first := n.Items[0]
 	hooked := len(n.Hooks) > 0 || c.emptyHookList(n, n.Hooks, first.Default)
 	if message := c.propertyModifiers(n.Modifiers, first.Var, hooked); message != "" {
@@ -238,6 +241,9 @@ func (c *compileChecker) propertyModifiers(mods []*ast.Modifier, v *ast.Variable
 
 func (c *compileChecker) classConst(n *ast.ClassConst) {
 	c.relativeTypes(n.Type, inClassScope)
+	for _, item := range n.Items {
+		c.constant(item.Value, inMember)
+	}
 	name := func() string { return c.class.display() + "::" + c.text(n.Items[0].Name) }
 	final := hasModifier(n.Modifiers, token.Final)
 	typ := c.notForMembers(n.Type)
@@ -309,6 +315,13 @@ func (c *compileChecker) enumCase(n *ast.EnumCase) {
 		if c.since(token.PHP81) {
 			c.report(n, "Case can only be used in enums")
 		}
+		return
+	}
+	if at, message := c.constantError(n.Value, inMember); message != "" && (c.class.backed || !c.since(token.PHP82)) {
+		if !c.since(token.PHP82) {
+			message = "Enum case value must be compile-time evaluatable"
+		}
+		c.report(at, message)
 		return
 	}
 	display := c.text(n.Name) + " of "

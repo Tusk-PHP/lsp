@@ -48,6 +48,9 @@ func (c *compileChecker) matchDefaults(n *ast.Match) {
 
 func (c *compileChecker) statics(n *ast.Static) {
 	for _, v := range n.Vars {
+		if !c.since(token.PHP83) {
+			c.constant(v.Default, inValue)
+		}
 		name := c.text(v.Var)
 		switch {
 		case name == "$this":
