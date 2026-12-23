@@ -78,7 +78,7 @@ func (b *Binding) ReadsItself(write int) bool {
 	e := b.writeEffectOf(write)
 	refs := b.References
 	k := sort.Search(len(refs), func(i int) bool { return !positionBefore(refs[i].Start, e.rhs) })
-	return k < len(refs) && positionBefore(refs[k].Start, e.end)
+	return k < len(refs) && positionBefore(refs[k].Start, e.end) || write != DeclWrite && b.Rebinds[write].Compound
 }
 
 // AssignmentAround returns the write to the binding whose right-hand side
@@ -96,22 +96,22 @@ func (b *Binding) AssignmentAround(pos textpos.Position) (WriteSite, bool) {
 }
 
 // onWrite returns the write whose variable pos is on, or NoWrite.
-func (b *Binding) onWrite(pos textpos.Position) int {
+func (b *Binding) onWrite(pos textpos.Position, compound bool) int {
 	if containsPos(b.Decl, pos) {
 		return DeclWrite
 	}
 	k := sort.Search(len(b.Rebinds), func(i int) bool { return positionBefore(pos, b.Rebinds[i].At) }) - 1
 	if k >= 0 {
 		at := b.Rebinds[k].At
-		if at.Line == pos.Line && pos.Character <= at.Character+len(b.Name) {
+		if at.Line == pos.Line && pos.Character <= at.Character+len(b.Name) && (compound || !b.Rebinds[k].Compound) {
 			return k
 		}
 	}
 	return NoWrite
 }
 
-// killer is a write, or an if/elseif/else chain that writes in every branch,
-// after which earlier writes no longer reach: those inside block before at,
+// killer is a write, or an if/elseif/else chain or a switch that writes in every
+// branch, after which earlier writes no longer reach: those inside block before at,
 // with no jump out between them and end.
 type killer struct {
 	at, end textpos.Position
@@ -123,14 +123,25 @@ type killer struct {
 // have run, in a branch or loop that has closed or under a condition. In a loop,
 // a write later in its body reaches a read earlier in it through the next
 // iteration. A write holds from the end of its assignment, so the right-hand
-// side of `$x = $x->next()` reads the previous value. A shape it can't follow
-// makes a write reach rather than not.
+// side of `$x = $x->next()` reads the previous value. One in a branch that
+// leaves, as by a `return`, doesn't reach what comes after the branch. A shape
+// it can't follow makes a write reach rather than not.
 func (d *Document) ReachingWrites(b *Binding, pos textpos.Position) Reach {
+	return d.reachingWrites(b, pos, true)
+}
+
+// ReachingAssignments is ReachingWrites for a reader that follows where a value
+// came from: `$x += 1` counts as a use of the value $x has, not as a new one.
+func (d *Document) ReachingAssignments(b *Binding, pos textpos.Position) Reach {
+	return d.reachingWrites(b, pos, false)
+}
+
+func (d *Document) reachingWrites(b *Binding, pos textpos.Position, compound bool) Reach {
 	reach := Reach{Latest: NoWrite}
 	if b == nil {
 		return reach
 	}
-	if w := b.onWrite(pos); w != NoWrite {
+	if w := b.onWrite(pos, compound); w != NoWrite {
 		reach.Writes, reach.OnWrite, reach.Latest = []int{w}, true, w
 		return reach
 	}
@@ -138,7 +149,7 @@ func (d *Document) ReachingWrites(b *Binding, pos textpos.Position) Reach {
 	// that has taken effect: only an assignment nested in another's right-hand
 	// side ends after a later one starts.
 	latest := sort.Search(len(b.Rebinds), func(i int) bool { return !positionBefore(b.Rebinds[i].At, pos) }) - 1
-	for steps := 0; latest >= 0 && !b.Rebinds[latest].takesEffectBy(pos); latest-- {
+	for steps := 0; latest >= 0 && (!b.Rebinds[latest].takesEffectBy(pos) || !compound && b.Rebinds[latest].Compound); latest-- {
 		if steps++; steps > MaxReachingWrites {
 			return Reach{Latest: NoWrite, TooMany: true}
 		}
@@ -154,10 +165,15 @@ func (d *Document) ReachingWrites(b *Binding, pos textpos.Position) Reach {
 	// Each write examined adds at most two killers and one covered block, so
 	// these stay on the stack.
 	var killerBuf [2 * MaxReachingWrites]killer
-	var coveredBuf, writeBuf [MaxReachingWrites]int
+	var coveredBuf, writeBuf, loopBuf [MaxReachingWrites]int
+	var armBuf [MaxReachingWrites]switchArm
 	killers := killerBuf[:0]
 	covered := coveredBuf[:0] // blocks of an if/elseif/else chain written in throughout
+	arms := armBuf[:0]        // arms of a switch that write
 	writes := writeBuf[:0]
+	// For each of writes, the loop by whose next turn alone it can reach, or
+	// reachesOn when it needs none.
+	loops := loopBuf[:0]
 	stopAt, stopped := textpos.Position{}, false
 	stopForeach := false // the write stopped at is a foreach variable
 	for i, steps := latest, 0; i >= 0 && !stopped; i-- {
@@ -165,39 +181,65 @@ func (d *Document) ReachingWrites(b *Binding, pos textpos.Position) Reach {
 			return Reach{Latest: reach.Latest, TooMany: true}
 		}
 		rb := &b.Rebinds[i]
-		if !rb.takesEffectBy(pos) || d.killed(rb.At, killers, pos) {
+		if !rb.takesEffectBy(pos) || !compound && rb.Compound || d.killed(rb.At, killers, pos) {
 			continue
 		}
-		writes = append(writes, i)
-		if rb.HoldsAt(pos) && !d.entersBetween(rb.block, rb.At, pos) {
+		if loop := d.leavesBefore(rb.block, rb.At, pos); loop != reachesNo {
+			writes, loops = append(writes, i), append(loops, loop)
+		}
+		conditional := rb.Conditional && !rb.afterLabel
+		if !conditional && !positionBefore(rb.Until, pos) && !d.entersBetween(rb.block, rb.At, pos) {
 			stopAt, stopped, stopForeach = rb.At, true, rb.effect.foreach
 			break
 		}
-		if rb.Conditional {
+		if conditional {
 			continue
 		}
 		killers = append(killers, killer{at: rb.At, end: rb.At, block: rb.block})
 		if rb.block < 0 {
 			continue
 		}
-		if k := d.blocks[rb.block].kind; k == blockIf || k == blockElseIf || k == blockElse {
+		var k killer
+		ok := false
+		switch d.blocks[rb.block].kind {
+		case blockIf, blockElseIf, blockElse:
 			covered = append(covered, rb.block)
-			if head, last, ok := d.chainCovered(rb.block, covered); ok {
-				k := killer{at: d.blocks[head].open, end: d.blocks[last].close, block: d.blocks[head].parent}
-				killers = append(killers, k)
-				// Every way to pos goes through the chain: nothing before it reaches.
-				if d.containsAt(k.block, pos) && !d.leavesBetween(k.at, k.end) && !d.entersBetween(k.block, k.at, pos) {
-					stopAt, stopped = k.at, true
-				}
+			var head, last int
+			if head, last, ok = d.chainCovered(rb.block, covered, pos); ok {
+				k = killer{at: d.blocks[head].open, end: d.blocks[last].close, block: d.blocks[head].parent}
+			}
+		case blockSwitch:
+			if arm, in := d.armOf(rb); in {
+				arms = append(arms, arm)
+				sw := &d.blocks[rb.block]
+				k = killer{at: sw.head, end: sw.close, block: sw.parent}
+				// Past the `}`, so a `break` out of the switch stays before it.
+				k.end.Character++
+				ok = d.switchCovered(rb.block, arms, pos)
+			}
+		}
+		if ok {
+			killers = append(killers, k)
+			// Every way to pos goes through it: nothing before it reaches.
+			if d.containsAt(k.block, pos) && !d.leavesBetween(k.at, k.end) && !d.entersBetween(k.block, k.at, pos) {
+				stopAt, stopped = k.at, true
 			}
 		}
 	}
 	if !stopped && declBefore && !d.killed(b.Decl.Start, killers, pos) {
-		writes = append(writes, DeclWrite)
+		if loop := d.leavesBefore(d.innermostBlockAt(b.Decl.Start), b.Decl.Start, pos); loop != reachesNo {
+			writes, loops = append(writes, DeclWrite), append(loops, loop)
+		}
 		stopAt, stopped, stopForeach = b.Decl.Start, true, b.declEffectOrToken().foreach
 	}
-	reach.Writes = append(make([]int, 0, len(writes)+1), writes...)
-	reach = d.addLoopWrites(b, pos, reach, stopAt, stopped, stopForeach)
+	stop := walkStop{at: stopAt, stopped: stopped, foreach: stopForeach}
+	reach.Writes = make([]int, 0, len(writes)+1)
+	for i, w := range writes {
+		if loops[i] == reachesOn || !d.stopsIn(loops[i], stop) {
+			reach.Writes = append(reach.Writes, w)
+		}
+	}
+	reach = d.addLoopWrites(b, pos, reach, stop, compound)
 	// DeclWrite is -1 and comes first, and rebinds are in order.
 	slices.Sort(reach.Writes)
 	return reach
@@ -215,9 +257,9 @@ func (d *Document) killed(u textpos.Position, killers []killer, pos textpos.Posi
 }
 
 // chainCovered reports whether the if/elseif/else chain that block idx is in
-// ends in an else and has a write in each of its blocks, and returns its first
-// and last block.
-func (d *Document) chainCovered(idx int, covered []int) (head, last int, ok bool) {
+// ends in an else and each of its blocks has a write or returns before pos, and
+// returns its first and last block.
+func (d *Document) chainCovered(idx int, covered []int, pos textpos.Position) (head, last int, ok bool) {
 	head = idx
 	for d.blocks[head].prev >= 0 {
 		head = d.blocks[head].prev
@@ -226,7 +268,7 @@ func (d *Document) chainCovered(idx int, covered []int) (head, last int, ok bool
 		return 0, 0, false
 	}
 	for last = head; ; last = d.blocks[last].next {
-		if !slices.Contains(covered, last) {
+		if !slices.Contains(covered, last) && !d.returnsFrom(last, d.blocks[last].open, pos) {
 			return 0, 0, false
 		}
 		if d.blocks[last].next < 0 {
@@ -236,26 +278,78 @@ func (d *Document) chainCovered(idx int, covered []int) (head, last int, ok bool
 	return head, last, d.blocks[last].kind == blockElse
 }
 
+// switchArm is the code after one `case` or `default` label of a switch, up to
+// the next.
+type switchArm struct{ block, label int }
+
+// armOf returns the arm of a switch that write rb is directly in, when every
+// way through the arm comes to it and the switch may write in all of them.
+func (d *Document) armOf(rb *Rebind) (switchArm, bool) {
+	sw, labels := &d.blocks[rb.block], d.labels[rb.block]
+	if !sw.hasDefault || sw.mixed || len(labels) > maxArmsChecked {
+		return switchArm{}, false
+	}
+	k := sort.Search(len(labels), func(i int) bool { return !positionBefore(labels[i], rb.At) }) - 1
+	if k < 0 || rb.alternative || d.leavesBetween(labels[k], rb.At) {
+		return switchArm{}, false
+	}
+	return switchArm{block: rb.block, label: k}, true
+}
+
+// maxArmsChecked bounds the arms looked at for one switch: past it, the switch
+// is taken not to write in one of them.
+const maxArmsChecked = 2 * MaxReachingWrites
+
+// switchCovered reports whether each arm of switch idx, one with a default,
+// writes, being among arms, returns before pos, or falls into one that does.
+func (d *Document) switchCovered(idx int, arms []switchArm, pos textpos.Position) bool {
+	labels, end := d.labels[idx], d.blocks[idx].close
+	for k := len(labels) - 1; k >= 0; k-- {
+		falls := k < len(labels)-1 && !d.leavesBetween(labels[k], end)
+		if !falls && !slices.Contains(arms, switchArm{block: idx, label: k}) && !d.returnsFrom(idx, labels[k], pos) {
+			return false
+		}
+		end = labels[k]
+	}
+	return true
+}
+
+// walkStop is the write the walk back from a read stopped at, or the start of
+// an if chain or switch that writes in every branch.
+type walkStop struct {
+	at      textpos.Position
+	stopped bool
+	foreach bool // it's a foreach variable
+}
+
+// stopsIn reports whether every turn of loop comes to the stop, so nothing
+// from an earlier turn gets past it.
+func (d *Document) stopsIn(loop int, s walkStop) bool {
+	bl := &d.blocks[loop]
+	return s.stopped && (!positionBefore(s.at, bl.open) || s.foreach && !positionBefore(s.at, bl.head))
+}
+
 // addLoopWrites adds the writes that reach pos from a later point of a loop
 // around it, through the next iteration: those that take effect after pos in
 // a loop that started after the write the walk stopped at. A foreach variable
 // stopped at in the loop's own header is written again at the start of each
 // turn, so nothing later in the body reaches back past it.
-func (d *Document) addLoopWrites(b *Binding, pos textpos.Position, reach Reach, stopAt textpos.Position, stopped, stopForeach bool) Reach {
+func (d *Document) addLoopWrites(b *Binding, pos textpos.Position, reach Reach, stop walkStop, compound bool) Reach {
 	end, inLoop := textpos.Position{}, false
 	for idx := d.innermostBlockAt(pos); idx >= 0; idx = d.blocks[idx].parent {
 		bl := &d.blocks[idx]
-		if stopped && stopForeach && !positionBefore(stopAt, bl.head) && positionBefore(stopAt, bl.open) {
-			continue
-		}
-		if bl.kind == blockLoop && (!stopped || positionBefore(stopAt, bl.open)) {
+		if bl.kind == blockLoop && !d.stopsIn(idx, stop) {
 			end, inLoop = bl.close, true
 		}
 	}
 	if !inLoop {
 		return reach
 	}
-	if positionBefore(pos, b.declEffectOrToken().end) && !positionBefore(end, b.Decl.Start) {
+	reaches := func(block int, at textpos.Position) bool {
+		loop := d.leavesBefore(block, at, pos)
+		return loop == reachesOn || loop != reachesNo && !d.stopsIn(loop, stop)
+	}
+	if positionBefore(pos, b.declEffectOrToken().end) && !positionBefore(end, b.Decl.Start) && reaches(d.innermostBlockAt(b.Decl.Start), b.Decl.Start) {
 		reach.Writes = append(reach.Writes, DeclWrite)
 	}
 	// From the first rebind that hasn't taken effect at pos.
@@ -263,14 +357,17 @@ func (d *Document) addLoopWrites(b *Binding, pos textpos.Position, reach Reach, 
 	for i > 0 && !b.Rebinds[i-1].takesEffectBy(pos) {
 		i--
 	}
-	for ; i < len(b.Rebinds) && !positionBefore(end, b.Rebinds[i].At); i++ {
-		if b.Rebinds[i].takesEffectBy(pos) {
+	for steps := len(reach.Writes); i < len(b.Rebinds) && !positionBefore(end, b.Rebinds[i].At); i++ {
+		rb := &b.Rebinds[i]
+		if rb.takesEffectBy(pos) || !compound && rb.Compound {
 			continue
 		}
-		if len(reach.Writes) >= MaxReachingWrites {
+		if steps++; steps > MaxReachingWrites {
 			return Reach{Latest: reach.Latest, TooMany: true}
 		}
-		reach.Writes = append(reach.Writes, i)
+		if reaches(rb.block, rb.At) {
+			reach.Writes = append(reach.Writes, i)
+		}
 	}
 	return reach
 }

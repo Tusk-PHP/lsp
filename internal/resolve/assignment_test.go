@@ -422,7 +422,7 @@ func TestLongArraySyntaxIsTypedLikeTheShortOne(t *testing.T) {
 }
 
 func TestAssignedValueIsTheValueOfTheWriteThatReaches(t *testing.T) {
-	src := "<?php\nfunction run($c): void {\n    $one = new \\stdClass();\n    echo $one;\n    if ($c) {\n        $two = 1;\n    } else {\n        $two = 2;\n    }\n    echo $two;\n    echo $none;\n}\n"
+	src := "<?php\nfunction run($c): void {\n    $one = new \\stdClass();\n    echo $one;\n    if ($c) {\n        $two = 1;\n    } else {\n        $two = 2;\n    }\n    echo $two;\n    echo $none;\n    $more = ['a' => 1];\n    $more += ['b' => 2];\n    echo $more;\n}\n"
 	r := NewResolver(symbols.NewIndex())
 	file := parser.ParseFile(src, token.Latest)
 	read := func(name string) *ast.Variable {
@@ -437,6 +437,9 @@ func TestAssignedValueIsTheValueOfTheWriteThatReaches(t *testing.T) {
 	}
 	if value, ok := r.AssignedValue(file, read("$one")); !ok || value.Bounds().Text(src) != `new \stdClass()` {
 		t.Errorf("AssignedValue($one) = %v, %v", value, ok)
+	}
+	if value, ok := r.AssignedValue(file, read("$more")); !ok || value.Bounds().Text(src) != `['a' => 1]` {
+		t.Errorf("AssignedValue($more) = %v, %v, want the array the += adds to", value, ok)
 	}
 	for _, name := range []string{"$two", "$none"} {
 		if value, ok := r.AssignedValue(file, read(name)); ok {

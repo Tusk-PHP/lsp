@@ -91,12 +91,12 @@ function run(bool $b, $raw): void {
 	}
 }
 
-// More writes than are followed leave the value unknown, but a test after
+// More writes than are followed, of values nothing types, leave it unknown, but a test after
 // them still says what it is, unless a loop writes it again.
 func TestNarrowingAVariableWithTooManyWrites(t *testing.T) {
 	var src strings.Builder
 	src.WriteString("<?php\nnamespace App;\nclass User {}\nfunction run(int $n): void {\n    $x = 1;\n")
-	many := strings.Repeat("    if ($n) { $x = 'a'; }\n", 40)
+	many := strings.Repeat("    if ($n) { $x = unknown_fn(); }\n", 40)
 	src.WriteString(many)
 	src.WriteString(`    echo $x; // before
     if ($x instanceof User) {

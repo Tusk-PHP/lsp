@@ -311,6 +311,7 @@ wp-content/plugins/woocommerce/src/Blocks/BlockTemplatesController.php	argument-
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/AbstractInnerBlock.php	unknown-member	Unknown member 'api_version' on 'AbstractInnerBlock'
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/AddToCartForm.php	unknown-member	Unknown member 'get_variation_attributes' on 'WC_Product'
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/AddToCartForm.php	unused-variable	Variable $is_external_product_with_url is assigned but never read
+wp-content/plugins/woocommerce/src/Blocks/BlockTypes/AddToCartWithOptions/AddToCartWithOptions.php	unknown-member	Unknown member 'get_variation_attributes' on 'WC_Product'
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/AddToCartWithOptions/QuantitySelector.php	unused-variable	Variable $product_quantity_constraints is assigned but never read
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/AddToCartWithOptions/Utils.php	unknown-member	Unknown member 'has_purchasable_variations' on 'WC_Product'
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/CheckoutExpressPaymentBlock.php	argument-count-mismatch	Too many arguments to remove_action(): 4 passed, at most 3 expected

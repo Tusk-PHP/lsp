@@ -21,14 +21,20 @@ func (vs variableScope) assignedValue(t *syntaxTree, line int, varName string) (
 	return t.assignmentAt(t.offset(w.At), varName)
 }
 
+// AssignedValue is the value last assigned to v, when only one assignment
+// reaches it. A `$v += …` since then adds to that value.
 func (r *Resolver) AssignedValue(file *parser.FileNode, v *ast.Variable) (ast.Expr, bool) {
 	lines := r.Lines(file.Source)
 	t := r.syntaxTree(lines, file)
 	name := t.text(v)
 	line, col := t.lines.Position(v.Start)
 	vs := r.variableScopeAt(name, lines, textpos.Position{Line: line, Character: col})
-	b, reach := vs.binding, vs.reach
-	if b == nil || reach.OnWrite || !reach.Single() || reach.Latest == scope.NoWrite {
+	b := vs.binding
+	if b == nil {
+		return nil, false
+	}
+	reach := vs.doc.ReachingAssignments(b, vs.readPos)
+	if reach.OnWrite || !reach.Single() || reach.Latest == scope.NoWrite {
 		return nil, false
 	}
 	site := b.Site(reach.Latest)

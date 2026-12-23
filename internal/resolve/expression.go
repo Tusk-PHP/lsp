@@ -112,6 +112,7 @@ func (r *Resolver) typeOf(t *syntaxTree, e ast.Expr, expected *ResolvedType, ctx
 		case token.ConcatEqual:
 			return ResolvedType{FQN: "string"}
 		}
+		return compoundType(t, n, r.typeOf(t, n.Target, nil, ctx), r.typeOf(t, n.Value, nil, ctx))
 	case *ast.Ternary:
 		return r.ternaryType(t, n, ctx)
 	case *ast.Match:

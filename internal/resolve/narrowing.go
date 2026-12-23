@@ -125,8 +125,8 @@ func (r *Resolver) lastWrite(varName string, lines []string, t *syntaxTree, pos 
 				last = t.offset(s.Range.Start)
 			}
 			later := false
-			for _, w := range b.Writes {
-				at := t.offset(w.Start)
+			for i := range b.Rebinds {
+				at := t.offset(b.Rebinds[i].At)
 				if at >= off {
 					later = true
 				}

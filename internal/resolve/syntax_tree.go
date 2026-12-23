@@ -18,6 +18,7 @@ type syntaxTree struct {
 	assigns   map[uint32]assignment
 	foreaches []*ast.Foreach
 	stmtDoc   ast.Span
+	statics   map[uint32]ast.Span // `static` variable → its statement's doc comment
 
 	firstVarDocEnd func() map[string]uint32
 	propertyTests  func() map[propertyRef][]propertyTest
@@ -88,6 +89,8 @@ func (t *syntaxTree) collect(n ast.Node) bool {
 		case *ast.Variable:
 			if n.Op == token.Equals || n.Op == token.CoalesceEqual {
 				t.assigns[v.Start] = assignment{name: t.text(v), value: n.Value, doc: t.stmtDoc}
+			} else {
+				t.assigns[v.Start] = assignment{name: t.text(v), value: n}
 			}
 		case *ast.List:
 			t.eachDestructured(n.Target, nil, func(target *ast.Variable, path []string) {
@@ -99,6 +102,12 @@ func (t *syntaxTree) collect(n ast.Node) bool {
 			t.assigns[n.Start] = assignment{name: t.text(n.Vars[0].Var), value: n.Vars[0].Default, doc: t.stmtDoc}
 		}
 		for _, v := range n.Vars {
+			if t.stmtDoc != (ast.Span{}) {
+				if t.statics == nil {
+					t.statics = make(map[uint32]ast.Span)
+				}
+				t.statics[v.Var.Start] = t.stmtDoc
+			}
 			if v.Default != nil {
 				t.assigns[v.Var.Start] = assignment{name: t.text(v.Var), value: v.Default, doc: t.stmtDoc}
 			}

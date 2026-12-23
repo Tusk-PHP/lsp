@@ -160,6 +160,7 @@ func TestUsesInAView(t *testing.T) {
 		{"Counter::$count", `{{ «$count» }}@foreach ($a as $count) {{ $count }} {{ fn () => $count }} @endforeach`},
 		{"Counter::$count", `{{ collect()->map(fn ($x) => $x + «$count») }}{{ collect()->map(function ($x) use («$count») { return «$count»; }) }}{{ collect()->map(fn ($count) => $count) }}`},
 		{"Counter::$count", `{{ «$count» }}@php($count = 1){{ $count }} {{ $counts }} $count`},
+		{"Counter::$count", `{{ «$count» }}@php(«$count» += 1){{ «$count» }}`},
 		{"Counter::$message", `{{ «$message» }}@error('x') {{ $message }} @error('y') {{ $message }} @enderror {{ $message }} @enderror {{ «$message» }} @enderror`},
 		{"Counter::$message", "@php\n$f = fn () => «$message»;\n@endphp\n@error('x') {{ $message }} @enderror {{ «$message» }}"},
 		// What a tag gives.

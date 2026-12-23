@@ -127,7 +127,7 @@ func (f *finder) variable(doc *blade.Document, toks []lexer.Token, placed func(s
 			continue
 		}
 		u := received
-		switch reach := variables.ReachingWrites(binding, o.Range.Start); {
+		switch reach := variables.ReachingAssignments(binding, o.Range.Start); {
 		case reach.OnWrite && !binding.Rebinds[reach.Writes[0]].Conditional:
 			continue
 		case reach.OnWrite || reach.TooMany || len(reach.Writes) > 1 && reach.Writes[0] == scope.DeclWrite:

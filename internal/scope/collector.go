@@ -56,7 +56,10 @@ type Binding struct {
 	// Implicit is set for the $value of a `set` hook that names no parameter.
 	// The source doesn't write its declaration, so it can't be renamed; Decl
 	// is the hook's `set`.
-	Implicit    bool
+	Implicit bool
+	// Static is set for a variable a `static` statement declares: it starts
+	// with what the function's last call left in it.
+	Static      bool
 	Origin      *Binding
 	Assignments []*Assignment
 	References  []textpos.Range
@@ -78,10 +81,18 @@ type Rebind struct {
 	// Conditional is set when the write may not run at all, as the braceless
 	// body of `if (…) $x = …;`.
 	Conditional bool
+	// Compound is set for `$x += …` and the like, whose value is made of the
+	// previous one. The variable there is among the binding's References, not
+	// its Writes.
+	Compound bool
 	// Caught lists the classes a `catch (A|B $e)` write catches, as written.
 	Caught []string
 	block  int // the block Until ends, or -1 outside any
 	effect effect
+	// afterLabel is set when only the `case` label right before the write makes
+	// it Conditional, and alternative when it's in an `if (…): … endif;` or the
+	// like, which has no block of its own.
+	afterLabel, alternative bool
 }
 
 // HoldsAt reports whether the value written here is the binding's value at
@@ -128,6 +139,7 @@ type Document struct {
 	// The control flow ReachingWrites reads, in the order it appears.
 	blocks []block
 	jumps  []flowMark
+	exits  []exitMark
 	labels map[int][]textpos.Position // block → the case labels directly in it, in order
 }
 
@@ -188,12 +200,21 @@ func (c *Collector) collect(t *tokens) *Document {
 	var rootRebinds []rebindRef
 	foreachVars := map[int]int{}   // foreach variable token → its loop body's `{`, or -1
 	caught := map[int][]string{}   // catch variable token → the classes it catches, as written
+	statics := map[int]bool{}      // variable tokens a `static` statement declares
 	destructured := map[int]bool{} // variable tokens written by `[…] = …` or `list(…) = …`
 	catchBodies := map[int]int{}   // catch variable token → its catch body's `{`
 	// loop or catch body `{` → the rebinds of its foreach or catch variables,
 	// which hold only to the end of that body.
 	foreachBodies := map[int][]rebindRef{}
 	flow := newFlowState(doc, t)
+	// inBlock has a rebind hold to the end of the innermost open block.
+	inBlock := func(r rebindRef) {
+		if len(blocks) == 0 {
+			rootRebinds = append(rootRebinds, r)
+			return
+		}
+		blocks[len(blocks)-1] = append(blocks[len(blocks)-1], r)
+	}
 
 	popFinishedExpressions := func(i int) {
 		for len(active) > 1 && active[len(active)-1].exprEnd == i {
@@ -223,7 +244,7 @@ func (c *Collector) collect(t *tokens) *Document {
 		inClassBody := len(classBodies) > 0 && classBodies[len(classBodies)-1].braceDepth == braceDepth && classBodies[len(classBodies)-1].activeLen == len(active)
 
 		if !inClassBody && (kind == token.Static || kind == token.Global) {
-			for idx, binding := range parseGlobalOrStaticBindings(t, i, active[len(active)-1].scope, doc) {
+			for idx, binding := range parseGlobalOrStaticBindings(t, i, active[len(active)-1].scope, doc, statics) {
 				declByToken[idx] = binding
 			}
 		}
@@ -337,6 +358,7 @@ func (c *Collector) collect(t *tokens) *Document {
 					binding.declEffect = writeEffect(t, i, isForeach)
 					binding.declEffect.destructure = destructured[i]
 					binding.declCaught = caught[i]
+					binding.Static = statics[i]
 				} else {
 					binding.Writes = append(binding.Writes, t.rng(i))
 					if r, ok := newRebind(t, i, foreachVars); ok {
@@ -344,21 +366,30 @@ func (c *Collector) collect(t *tokens) *Document {
 						r.effect = writeEffect(t, i, isForeach)
 						r.effect.destructure = destructured[i]
 						r.Caught = caught[i]
-						binding.Rebinds = append(binding.Rebinds, r)
-						r := rebindRef{binding, len(binding.Rebinds) - 1}
+						r.alternative = flow.alternative > 0
+						r := binding.addRebind(r)
 						if body, ok := foreachVars[i]; ok && body >= 0 {
 							foreachBodies[body] = append(foreachBodies[body], r)
 						} else if body, ok := catchBodies[i]; ok {
 							foreachBodies[body] = append(foreachBodies[body], r)
-						} else if len(blocks) > 0 {
-							blocks[len(blocks)-1] = append(blocks[len(blocks)-1], r)
 						} else {
-							rootRebinds = append(rootRebinds, r)
+							inBlock(r)
 						}
 					}
 				}
 			} else if binding := resolveVariable(active[len(active)-1].scope, t.text(i)); binding != nil {
 				binding.References = append(binding.References, t.rng(i))
+				if isCompoundAssignment(t, i) && !isDynamicMemberName(t, i) {
+					inBlock(binding.addRebind(Rebind{
+						At:          t.rng(i).Start,
+						Compound:    true,
+						Conditional: isBracelessBody(t, i) || isShortCircuitOperand(t, i),
+						afterLabel:  followsLabel(t, i),
+						block:       flow.current(),
+						effect:      writeEffect(t, i, false),
+						alternative: flow.alternative > 0,
+					}))
+				}
 			} else if isSubscriptWrite(t, i) || isOutArgument(t, i, c.OutArg) {
 				doc.addBinding(active[len(active)-1].scope, t.text(i), BindingImplicit, t.rng(i), nil)
 			} else if t.text(i) != "$this" {
@@ -845,10 +876,13 @@ func isNewClassReference(t *tokens, i int) bool {
 
 // parseGlobalOrStaticBindings declares the variables of `global $a, $b;` and
 // `static $a, $b = 1;`. Those with an initializer are left to the assignment path.
-func parseGlobalOrStaticBindings(t *tokens, start int, scope *Scope, doc *Document) map[int]*Binding {
+func parseGlobalOrStaticBindings(t *tokens, start int, scope *Scope, doc *Document, statics map[int]bool) map[int]*Binding {
 	decls := map[int]*Binding{}
 	i := t.next(start + 1)
 	for i >= 0 && t.kind(i) == token.Variable {
+		if t.kind(start) == token.Static {
+			statics[i] = true
+		}
 		next := t.next(i + 1)
 		if next < 0 {
 			break
@@ -881,6 +915,11 @@ type rebindRef struct {
 	index   int
 }
 
+func (b *Binding) addRebind(r Rebind) rebindRef {
+	b.Rebinds = append(b.Rebinds, r)
+	return rebindRef{b, len(b.Rebinds) - 1}
+}
+
 func (r rebindRef) get() *Rebind { return &r.binding.Rebinds[r.index] }
 
 // newRebind returns the rebind of the write at token i. `$x ??= …` may keep
@@ -898,6 +937,7 @@ func newRebind(t *tokens, i int, foreachVars map[int]int) (r Rebind, ok bool) {
 		return r, true
 	}
 	r.Conditional = isBracelessBody(t, i) || isShortCircuitOperand(t, i)
+	r.afterLabel = followsLabel(t, i)
 	return r, true
 }
 
@@ -932,6 +972,20 @@ func foreachBodyOpen(t *tokens, start int) int {
 		return -1
 	}
 	return body
+}
+
+// followsLabel reports whether the statement at token i comes right after a
+// `case …:` or `default:`.
+func followsLabel(t *tokens, i int) bool {
+	colon := t.prev(i - 1)
+	return colon >= 0 && t.kind(colon) == token.Colon && endsLabel(t, colon)
+}
+
+// isCompoundAssignment reports whether the variable at token i is assigned
+// by `+=`, `.=` or the like, which reads it first.
+func isCompoundAssignment(t *tokens, i int) bool {
+	op := t.next(i + 1)
+	return op >= 0 && t.kind(op) != token.Equals && t.kind(op) != token.CoalesceEqual && t.kind(op).IsAssignment()
 }
 
 func assignmentOperator(t *tokens, i int) int {

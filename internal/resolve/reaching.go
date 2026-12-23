@@ -30,8 +30,6 @@ func (r *Resolver) reachingType(varName string, lines []string, pos textpos.Posi
 	switch {
 	case reach.OnWrite:
 		return r.writeValueType(varName, lines, file, b, reach.Writes[0]), true
-	case reach.TooMany:
-		return r.narrowVariable(varName, ResolvedType{}, lines, pos, file), true
 	case !reach.Single():
 		rt := r.reachingValuesType(varName, lines, vs.readPos, file, vs)
 		return r.narrowVariable(varName, rt, lines, pos, file), true
@@ -69,10 +67,10 @@ func (r *Resolver) assertedAfterWrite(varName string, lines []string, pos textpo
 // each of them gives. When any of them can't be typed, neither can the
 // variable: its type is left unknown rather than guessed from the others.
 func (r *Resolver) reachingValuesType(varName string, lines []string, pos textpos.Position, file *parser.FileNode, vs variableScope) ResolvedType {
-	if vs.reach.TooMany {
-		return ResolvedType{}
-	}
 	b := vs.binding
+	if vs.reach.TooMany {
+		return r.everyWriteType(varName, lines, file, b)
+	}
 	parts := make([]ResolvedType, 0, len(vs.reach.Writes))
 	for _, w := range vs.reach.Writes {
 		// A read in the right-hand side of a write in a loop, which reaches it
@@ -155,6 +153,15 @@ func (r *Resolver) writeValue(varName string, lines []string, file *parser.FileN
 		rt := r.caughtType(caught, file)
 		r.varMemoPut(lines, key, rt)
 		return rt, false
+	}
+	tree := r.syntaxTree(lines, file)
+	if w == scope.DeclWrite && b.Static {
+		if declared := r.staticDocType(tree, b); declared != "" {
+			return r.declaredVarType(declared, b.Decl.Start, file), false
+		}
+	}
+	if _, derived := r.derivedWrite(tree, b, w); derived {
+		return r.derivedValue(lines, file, b, w), false
 	}
 	site := b.Site(w)
 	pos := site.RHS
