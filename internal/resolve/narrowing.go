@@ -12,8 +12,9 @@ import (
 	"github.com/Tusk-PHP/parser/token"
 )
 
-// Narrowing: what calls between a variable's last assignment and the cursor
-// say about it, following PHPStan (https://phpstan.org/writing-php-code/narrowing-types):
+// Narrowing: what the calls and tests between a variable's last assignment and
+// the cursor say about it, following PHPStan
+// (https://phpstan.org/writing-php-code/narrowing-types):
 //
 //   - @phpstan-assert Type $param after a call that passes the variable:
 //     PHPUnit's assertInstanceOf() and webmozart/assert work this way;
@@ -22,7 +23,10 @@ import (
 //   - @param-out Type $param after a call that passes the variable by
 //     reference;
 //   - @phpstan-self-out and @phpstan-this-out on the object a method is
-//     called on.
+//     called on;
+//   - instanceof, strict comparisons, truthiness, isset(), empty() and PHP's
+//     type-checking functions (type_checks.go), wherever a condition holds or
+//     is known not to.
 //
 // `!Type` removes a type, `=Type` sets it exactly.
 
@@ -244,9 +248,14 @@ func (n narrowing) mayNarrow(path []ast.Node) bool {
 			found = n.isVar(node.Cond)
 		case *ast.Case:
 			found = node.Cond != nil && n.isVar(node.Cond)
+		case *ast.Isset:
+			found = slices.ContainsFunc(node.Vars, n.isVar)
+		case *ast.Empty:
+			found = n.isVar(node.Operand)
 		case *ast.Call:
-			if name, ok := node.Callee.(*ast.ConstFetch); ok && n.narrowsByName(n.t.text(name)) {
-				found = true
+			if name, ok := node.Callee.(*ast.ConstFetch); ok {
+				_, checked := n.typeCheckOf(node)
+				found = checked || n.narrowsByName(n.t.text(name))
 			}
 		case *ast.MethodCall:
 			found = n.narrowsByName(n.t.text(node.Name))
@@ -497,7 +506,19 @@ func (n narrowing) applyCondition(t ResolvedType, cond ast.Expr, value, instance
 		if ok && n.isVar(c.Operand) {
 			return n.r.narrowInstanceof(t, n.t.text(class), value, n.file)
 		}
+	case *ast.Isset:
+		return n.applyIsset(t, c, value)
+	case *ast.Empty:
+		// Where it's empty, it can still be '', 0 or [].
+		if !value && n.isVar(c.Operand) {
+			return n.r.truthy(t)
+		}
 	case *ast.Call, *ast.MethodCall, *ast.StaticCall:
+		if call, ok := c.(*ast.Call); ok {
+			if check, ok := n.typeCheckOf(call); ok {
+				return n.r.narrowTypeCheck(t, check, value)
+			}
+		}
 		if !instanceofOnly {
 			return n.applyAssertingCall(t, c, value)
 		}
@@ -645,6 +666,11 @@ func (n narrowing) testsVar(cond ast.Expr) bool {
 		return true
 	}
 	switch c := cond.(type) {
+	case *ast.Isset:
+		return slices.ContainsFunc(c.Vars, n.isVar)
+	case *ast.Call:
+		_, ok := n.typeCheckOf(c)
+		return ok
 	case *ast.InstanceOf:
 		_, named := c.Class.(*ast.ConstFetch)
 		return named && n.isVar(c.Operand)
