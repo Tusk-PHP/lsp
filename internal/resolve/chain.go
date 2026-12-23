@@ -55,21 +55,6 @@ func (r *Resolver) CallTypeAt(source string, pos textpos.Position, file *parser.
 	return ResolvedType{}
 }
 
-// PropertyTypeAt is the type of the property read at pos, `->name` or
-// `?->name`, as the chain types it: with the type arguments its PHPDoc or
-// the container (InjectedProperty) gives it.
-func (r *Resolver) PropertyTypeAt(source string, pos textpos.Position, file *parser.FileNode) ResolvedType {
-	if file == nil {
-		return ResolvedType{}
-	}
-	lines := r.Lines(source)
-	t := r.syntaxTree(lines, file)
-	if access, ok := ast.MemberAccessAt(t.root, t.offset(pos)).(*ast.PropertyFetch); ok {
-		return r.typeOf(t, access, nil, ExprContext{Lines: lines, Pos: pos, File: file})
-	}
-	return ResolvedType{}
-}
-
 // ReceiverTypeAt is the type of ReceiverAt's receiver.
 func (r *Resolver) ReceiverTypeAt(source string, pos textpos.Position, file *parser.FileNode) ResolvedType {
 	recv, _ := r.ReceiverAt(source, pos, file)

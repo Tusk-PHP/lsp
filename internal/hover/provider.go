@@ -1,6 +1,7 @@
 package hover
 
 import (
+	"cmp"
 	"fmt"
 	"github.com/Tusk-PHP/parser/token"
 	"slices"
@@ -218,11 +219,15 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 			content := p.formatHover(sym)
 
 			// A property read shows the type arguments the chain gives it:
-			// its PHPDoc's, or those of the service the container injects.
-			if sym.Kind == symbols.KindProperty && ctx.AccessKind != sourcectx.AccessStatic {
-				if rt := r.PropertyTypeAt(source, pos, file); rt.IsGeneric() {
+			// its PHPDoc's, or those of the service the container injects;
+			// and what a test before it leaves of its type.
+			if sym.Kind == symbols.KindProperty {
+				if rt, narrowed := r.PropertyTypeAt(source, pos, file); narrowed && (!rt.IsEmpty() || rt.Nullable) || rt.IsGeneric() && ctx.AccessKind != sourcectx.AccessStatic {
 					typed := *sym
 					typed.Type = rt.String()
+					if narrowed {
+						typed.Type = cmp.Or(rt.FullString(), "null")
+					}
 					content = p.formatHover(&typed)
 				}
 			}

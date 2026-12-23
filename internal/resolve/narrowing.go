@@ -60,6 +60,10 @@ func (r *Resolver) narrowVariable(varName string, t ResolvedType, lines []string
 	}
 	defer exit()
 
+	return n.apply(t, path)
+}
+
+func (n narrowing) apply(t ResolvedType, path []ast.Node) ResolvedType {
 	for _, stmt := range n.statementsBefore(path) {
 		t = n.applyStatement(t, stmt)
 	}
@@ -88,10 +92,13 @@ func (r *Resolver) narrowingAt(varName string, lines []string, pos textpos.Posit
 	return n, path, n.mayNarrow(path)
 }
 
+// narrowing is what's read about one variable, or about one property when
+// prop is set (property_narrowing.go).
 type narrowing struct {
 	r       *Resolver
 	t       *syntaxTree
 	varName string
+	prop    propertyRef
 	file    *parser.FileNode
 	lines   []string
 	after   uint32
@@ -149,9 +156,7 @@ func (r *Resolver) lastWrite(varName string, lines []string, t *syntaxTree, pos 
 func (t *syntaxTree) loopWrittenAfter(path []ast.Node, off uint32, b *scope.Binding, doc *scope.Document, pos textpos.Position) uint32 {
 	var writes []int
 	for i := len(path) - 1; i >= 0; i-- {
-		switch path[i].(type) {
-		case *ast.While, *ast.DoWhile, *ast.For, *ast.Foreach:
-		default:
+		if !isLoop(path[i]) {
 			continue
 		}
 		if writes == nil {
@@ -361,7 +366,16 @@ func alwaysLeaves(body ast.Stmt) bool {
 	return false
 }
 
+// isVar reports whether e is the variable or property being narrowed, or an
+// assignment to it.
 func (n narrowing) isVar(e ast.Expr) bool {
+	if n.prop.name != "" {
+		if a, ok := e.(*ast.Assign); ok && a.Op == token.Equals {
+			e = a.Target
+		}
+		ref, ok := n.t.propertyRefOf(e)
+		return ok && ref == n.prop
+	}
 	switch e := e.(type) {
 	case *ast.Variable:
 		return n.t.text(e) == n.varName

@@ -57,11 +57,12 @@ func TestInjectedPropertyAndPropertyTypeAt(t *testing.T) {
 		"$this->run":          "", // a call, not a property read
 		"Repository::$shared": "",
 	} {
-		if got := r.PropertyTypeAt(injectedSource, at(injectedSource, anchor), file).FullString(); got != want {
+		rt, _ := r.PropertyTypeAt(injectedSource, at(injectedSource, anchor), file)
+		if got := rt.FullString(); got != want {
 			t.Errorf("%s: %q, want %q", anchor, got, want)
 		}
 	}
-	if got := r.PropertyTypeAt(injectedSource, at(injectedSource, "$this->plain"), nil); !got.IsEmpty() {
+	if got, _ := r.PropertyTypeAt(injectedSource, at(injectedSource, "$this->plain"), nil); !got.IsEmpty() {
 		t.Errorf("without a file: %q", got.FullString())
 	}
 	for _, name := range asked {

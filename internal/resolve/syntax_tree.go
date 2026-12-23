@@ -20,6 +20,7 @@ type syntaxTree struct {
 	stmtDoc   ast.Span
 
 	firstVarDocEnd func() map[string]uint32
+	propertyTests  func() map[propertyRef][]propertyTest
 }
 
 type assignment struct {
@@ -32,6 +33,7 @@ type assignment struct {
 func newSyntaxTree(src string, tree *ast.File) *syntaxTree {
 	t := &syntaxTree{root: tree, src: src, grammar: tree.Version, lines: ast.NewLines(src), assigns: make(map[uint32]assignment)}
 	t.firstVarDocEnd = sync.OnceValue(t.namedVarDocs)
+	t.propertyTests = sync.OnceValue(t.testedProperties)
 	ast.Walk(tree, t.collect)
 	return t
 }

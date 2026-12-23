@@ -23,7 +23,7 @@ func expressionTree(expr string, grammar token.Version) (*syntaxTree, ast.Expr) 
 	if !ok || stmt.Expr == nil {
 		return nil, nil
 	}
-	return &syntaxTree{src: src + ";", grammar: grammar, lines: ast.NewLines(src)}, stmt.Expr
+	return newSyntaxTree(src+";", file), stmt.Expr
 }
 
 func (r *Resolver) exprType(expr string, ctx ExprContext) ResolvedType {

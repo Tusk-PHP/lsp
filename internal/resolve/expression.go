@@ -345,7 +345,7 @@ func (r *Resolver) memberChainType(t *syntaxTree, e ast.Expr, ctx ExprContext) R
 		e = link.receiver
 	}
 	for i := len(links) - 1; i >= 0; i-- {
-		cur = r.linkType(t, links[i], cur, ctx)
+		cur = r.narrowProperty(t, links[i].node, r.linkType(t, links[i], cur, ctx), ctx)
 	}
 	return cur
 }
