@@ -6,6 +6,7 @@ package config
 // mean "not set", so a setting the client leaves out keeps the file's value.
 type ClientOptions struct {
 	PHPVersion                string                      `json:"phpVersion,omitempty"`
+	PHPBinary                 string                      `json:"phpBinary,omitempty"`
 	Extensions                []string                    `json:"extensions,omitempty"`
 	Framework                 string                      `json:"framework,omitempty"`
 	DiagnosticsEnabled        *bool                       `json:"diagnosticsEnabled,omitempty"`

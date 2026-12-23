@@ -46,7 +46,7 @@ It runs from the project root, so PHPStan uses its own result cache and your
 configuration. It never runs while you type.
 
 - **Which PHPStan:** `vendor/bin/phpstan` in the project, otherwise `phpstan`
-  on your `PATH`. Set `phpstanPath` to use another one.
+  on your `PATH`. Set `phpstanPath` in your editor's settings to use another one.
 - **Which configuration:** the first of `phpstan.neon`, `phpstan.neon.dist` and
   `phpstan.dist.neon` in the project root. Set `phpstanConfig` to use another file.
 - **Level:** your configuration decides. `phpstanLevel` overrides it.
@@ -64,7 +64,7 @@ turn on format on save) to apply Pint's changes, as described in
 templates are skipped.
 
 It uses `vendor/bin/pint`, otherwise `pint` on your `PATH`, and Pint's own
-`pint.json`. `pintPath` and `pintConfig` point it elsewhere. A run is stopped
+`pint.json`. `pintPath`, in your editor's settings, and `pintConfig` point it elsewhere. A run is stopped
 after 30 seconds (`pintTimeoutMs`), or when you save the file again before it ends.
 
 ## When PHPStan or Pint shows nothing
@@ -201,6 +201,9 @@ step overrides the one before it:
    `lsp.tusk-php.initialization_options`.
 
 So a setting in your editor wins over the same setting in `.tusk-php.json`.
+`phpBinary`, `phpstanPath` and `pintPath` name programs the server runs, so they
+are read from your editor's settings only: in `.tusk-php.json` they are ignored,
+with a warning, and opening a project never runs a program that file chose.
 Use `.tusk-php.json` for what the whole team should share, and your editor for
 your own preferences.
 

@@ -158,6 +158,7 @@ type Config struct {
 	// "8.6" so the resolution chain can skip the default correctly.
 	phpVersionExplicitlySet bool
 	unknownKeys             []error
+	refusedPaths            []error
 	Framework               string          `json:"framework"`
 	ExcludePaths            []string        `json:"excludePaths"`
 	DiagnosticsEnabled      bool            `json:"diagnosticsEnabled"`
@@ -204,6 +205,7 @@ func (c *Config) SetDiagnosticRulesJSON(raw string) error {
 
 func (c *Config) Problems() []error {
 	problems := append(slices.Clone(c.DiagnosticIgnore.Invalid), c.unknownKeys...)
+	problems = append(problems, c.refusedPaths...)
 	if c.PHPStanTimeoutMs < 0 {
 		problems = append(problems, negativeTimeout("phpstanTimeoutMs", c.PHPStanTimeoutMs))
 	}
@@ -324,6 +326,7 @@ func LoadFromFile(path string) (*Config, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	cfg.unknownKeys = unknownKeys(data, reflect.TypeFor[Config](), "")
+	cfg.refuseProjectPaths(filepath.Dir(path))
 	// Detect which keys were explicitly present in the file so the profile
 	// resolution chain can distinguish "file-set" from "default" values.
 	var keys map[string]json.RawMessage
@@ -350,6 +353,9 @@ func (c *Config) mergeClientOptions(opts *ClientOptions) {
 	if opts.PHPVersion != "" {
 		c.PHPVersion = opts.PHPVersion
 		c.phpVersionExplicitlySet = true
+	}
+	if opts.PHPBinary != "" {
+		c.PHPBinary = opts.PHPBinary
 	}
 	if len(opts.Extensions) > 0 {
 		c.Extensions = opts.Extensions
