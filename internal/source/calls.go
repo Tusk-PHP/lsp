@@ -52,6 +52,62 @@ func (d *Document) Callables() []Callable {
 	return found
 }
 
+// ClassLike is a class, interface, trait or enum the document declares.
+type ClassLike struct {
+	FQN string
+	// Name is where its name is written; for an anonymous class, its `class`
+	// keyword.
+	Name textpos.Range
+	// Range is the whole declaration, attributes, modifiers and body included.
+	Range textpos.Range
+}
+
+// ClassLikes are the class-likes the document declares, in source order, so an
+// anonymous class comes after the class whose method creates it.
+func (d *Document) ClassLikes() []ClassLike {
+	var found []ClassLike
+	ast.Walk(d.tree, func(n ast.Node) bool {
+		var name *ast.Identifier
+		switch n := n.(type) {
+		case *ast.ClassDecl:
+			if name = n.Name; name == nil {
+				if anon, ok := d.anonymousClass(n); ok {
+					found = append(found, anon)
+				}
+				return true
+			}
+		case *ast.InterfaceDecl:
+			name = n.Name
+		case *ast.TraitDecl:
+			name = n.Name
+		case *ast.EnumDecl:
+			name = n.Name
+		}
+		if name != nil && name.End > name.Start {
+			at := d.rangeOf(name.Span)
+			ns := d.file.NamespaceAt(at.Start.Line, at.Start.Character)
+			found = append(found, ClassLike{FQN: d.classFQN(ns, name), Name: at, Range: d.rangeOf(n.Bounds())})
+		}
+		return true
+	})
+	return found
+}
+
+// anonymousClass is decl as the index knows it: of the anonymous classes that
+// start inside it, the first, as others are in its arguments or its body.
+func (d *Document) anonymousClass(decl *ast.ClassDecl) (ClassLike, bool) {
+	var fqn string
+	keyword := decl.End
+	for i := range d.file.AnonymousClasses {
+		c := &d.file.AnonymousClasses[i]
+		if at := d.offset(textpos.Position{Line: c.StartLine, Character: c.StartCol}); at >= decl.Start && at < keyword {
+			fqn, keyword = c.FullName, at
+		}
+	}
+	name := ast.Span{Start: keyword, End: keyword + uint32(len("class"))}
+	return ClassLike{FQN: fqn, Name: d.rangeOf(name), Range: d.rangeOf(decl.Span)}, fqn != ""
+}
+
 // CallSites are the calls in the document whose callee is written as a name,
 // and the callable arrays, in source order. Calls of a variable or an
 // expression (`$f()`, `$this->$name()`) aren't among them.

@@ -18,15 +18,32 @@ func (s *Server) handlePrepareTypeHierarchy(msg *jsonRPCMessage) {
 		s.sendResponse(msg.ID, nil)
 		return
 	}
-	s.sendResponse(msg.ID, p.typeHierarchyOut(req.folder.session.Analyzer().PrepareTypeHierarchy(req.uri, req.source, req.pos)))
+	items, sources := req.folder.session.Analyzer().PrepareTypeHierarchy(req.uri, req.source, req.pos, s.openDocumentReader())
+	out := s.positions()
+	out.known = sources
+	s.sendResponse(msg.ID, out.typeHierarchyOut(items))
 }
 
-func (s *Server) handleTypeHierarchyRelations(msg *jsonRPCMessage, related func(*analyzer.Analyzer, protocol.TypeHierarchyItem) []protocol.TypeHierarchyItem) {
+// typeRelations is analyzer.Analyzer's Supertypes or Subtypes.
+type typeRelations func(*analyzer.Analyzer, context.Context, protocol.TypeHierarchyItem, func(string) string) ([]protocol.TypeHierarchyItem, map[string]string)
+
+// handleTypeHierarchyRelations reads the file of every class it returns, and a
+// class can have any number below it, so it answers off the message loop.
+func (s *Server) handleTypeHierarchyRelations(msg *jsonRPCMessage, related typeRelations) {
 	params, ok := s.decodeParams[protocol.TypeHierarchyItemParams](msg)
 	if !ok {
 		return
 	}
-	s.sendResponse(msg.ID, s.positions().typeHierarchyOut(related(s.folderFor(params.Item.URI).session.Analyzer(), params.Item)))
+	s.answerCancellable(msg, func(ctx context.Context) (any, *rpcError) {
+		item := params.Item
+		if item.Data.FQN == "" {
+			item.SelectionRange = s.positions().rangeIn(item.URI, item.SelectionRange)
+		}
+		items, sources := related(s.folderFor(item.URI).session.Analyzer(), ctx, item, s.openDocumentReader())
+		p := s.positions()
+		p.known = sources
+		return p.typeHierarchyOut(items), nil
+	})
 }
 
 func (s *Server) handlePrepareCallHierarchy(msg *jsonRPCMessage) {
