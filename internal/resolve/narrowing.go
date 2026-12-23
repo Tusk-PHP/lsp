@@ -154,19 +154,23 @@ func (r *Resolver) lastWrite(varName string, lines []string, t *syntaxTree, pos 
 // of b after off that reaches it through the next turn, or 0: a test before
 // that loop said nothing about the value written in it.
 func (t *syntaxTree) loopWrittenAfter(path []ast.Node, off uint32, b *scope.Binding, doc *scope.Document, pos textpos.Position) uint32 {
-	var writes []int
+	var reach scope.Reach
+	looked := false
 	for i := len(path) - 1; i >= 0; i-- {
 		if !isLoop(path[i]) {
 			continue
 		}
-		if writes == nil {
-			writes = doc.ReachingWrites(b, pos).Writes
+		if !looked {
+			reach, looked = doc.ReachingWrites(b, pos), true
 		}
 		loop := path[i].Bounds()
-		if slices.ContainsFunc(writes, func(w int) bool {
-			at := t.offset(b.Site(w).At)
-			return at >= off && at < loop.End
-		}) {
+		inLoop := func(at textpos.Position) bool {
+			o := t.offset(at)
+			return o >= off && o < loop.End
+		}
+		// With too many writes to follow, any of them may reach.
+		if reach.TooMany && slices.ContainsFunc(b.Rebinds, func(w scope.Rebind) bool { return inLoop(w.At) }) ||
+			slices.ContainsFunc(reach.Writes, func(w int) bool { return inLoop(b.Site(w).At) }) {
 			return loop.Start
 		}
 	}

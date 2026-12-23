@@ -31,7 +31,7 @@ func (r *Resolver) reachingType(varName string, lines []string, pos textpos.Posi
 	case reach.OnWrite:
 		return r.writeValueType(varName, lines, file, b, reach.Writes[0]), true
 	case reach.TooMany:
-		return ResolvedType{}, true
+		return r.narrowVariable(varName, ResolvedType{}, lines, pos, file), true
 	case !reach.Single():
 		rt := r.reachingValuesType(varName, lines, vs.readPos, file, vs)
 		return r.narrowVariable(varName, rt, lines, pos, file), true
@@ -50,8 +50,11 @@ func (r *Resolver) reachingType(varName string, lines []string, pos textpos.Posi
 		// The line scan would read the same assignment, only with the wrong
 		// values for the variables on its right; and for a destructuring it
 		// would find an earlier write instead, as a foreach over the same
-		// variable before `[$a, $route] = $route;`.
-		return ResolvedType{}, inRHS || readableWrite(r.syntaxTree(lines, file), b, reach.Latest) || b.Site(reach.Latest).Destructure
+		// variable before `[$a, $route] = $route;`. What the code since says
+		// about the variable holds all the same.
+		if !inRHS && !readableWrite(r.syntaxTree(lines, file), b, reach.Latest) && !b.Site(reach.Latest).Destructure {
+			return ResolvedType{}, false
+		}
 	}
 	return r.narrowVariable(varName, rt, lines, pos, file), true
 }
