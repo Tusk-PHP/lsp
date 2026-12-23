@@ -341,6 +341,16 @@ func TestFileNodeKeepsTheMethodsAfterAnUnclosedBlock(t *testing.T) {
 	}
 }
 
+func TestFileNodeReportsAMisplacedImportAndKeepsWhatFollows(t *testing.T) {
+	file := ParseFile("<?php\nfunction f() {\n    use App\\User;\n}\nfunction g(?static $x) {}\nclass A {}\n", token.Latest)
+	if len(file.Errors) != 2 || file.Errors[0].Line != 2 || file.Errors[0].Column != 4 || file.Errors[1].Line != 4 {
+		t.Errorf("errors %+v, want one at the import and one at static", file.Errors)
+	}
+	if len(file.Functions) != 2 || len(file.Classes) != 1 {
+		t.Errorf("got %d functions and %d classes, want 2 and 1", len(file.Functions), len(file.Classes))
+	}
+}
+
 func TestParseFileReadsTheGrammarItIsGiven(t *testing.T) {
 	src := "<?php\n#[ a comment before PHP 8\nfunction match() {}\n"
 	old, current := ParseFile(src, token.PHP74), ParseFile(src, token.PHP80)

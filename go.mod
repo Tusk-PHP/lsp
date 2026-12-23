@@ -3,7 +3,7 @@ module github.com/Tusk-PHP/lsp
 go 1.27.0
 
 require (
-	github.com/Tusk-PHP/parser v0.2.0
+	github.com/Tusk-PHP/parser v0.2.1
 	github.com/go-sql-driver/mysql v1.9.3
 	github.com/lib/pq v1.12.0
 	github.com/modelcontextprotocol/go-sdk v1.6.1

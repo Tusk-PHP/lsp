@@ -37,7 +37,7 @@
             );
           };
 
-          vendorHash = "sha256-C9EJVNIl0K99gevH3oH5NsWqLTGZECre8v5eD9UXx8s=";
+          vendorHash = "sha256-RHOG24LyQdoKOLWONthILPfr/8jFDh9xQMCU3PNMJ3M=";
 
           subPackages = [ "cmd/tusk-php" ];
 
