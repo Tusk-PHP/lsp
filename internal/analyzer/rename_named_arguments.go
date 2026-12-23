@@ -77,15 +77,16 @@ func containsRange(outer, inner protocol.Range) bool {
 }
 
 // namedArgumentEdits renames, to newName, the named arguments that pass the
-// parameter param (written with its `$`) of callable: each `param: …` in a
-// call that resolves to callable, in any file. A constructor's are found in
+// parameter param (written with its `$`) of callables, a function or methods
+// that share it: each `param: …` in a call that resolves to one of them, in any
+// file. A constructor's are found in
 // `new` (with the class's name, `self`, `static` or a subclass that inherits
 // the constructor) and in `parent::__construct(…)`. A call that can't be
 // resolved is left as it is. source is uri's text, which may be newer than
 // the index's.
-func (a *Analyzer) namedArgumentEdits(ctx context.Context, callable *symbols.Symbol, param, newName string, readDocument func(string) string, uri, source string) map[string][]protocol.TextEdit {
+func (a *Analyzer) namedArgumentEdits(ctx context.Context, callables []*symbols.Symbol, param, newName string, readDocument func(string) string, uri, source string) map[string][]protocol.TextEdit {
 	label, newLabel := strings.TrimPrefix(param, "$"), strings.TrimPrefix(newName, "$")
-	if callable == nil || label == "" || label == newLabel || !passesByName(callable, param) {
+	if label == "" || label == newLabel || !passesByName(callables[0], param) {
 		return nil
 	}
 	read := func(u string) string {
@@ -119,7 +120,11 @@ func (a *Analyzer) namedArgumentEdits(ctx context.Context, callable *symbols.Sym
 			// The call's named argument is the one just after its colon.
 			off := at.label
 			call, ok := doc.CallAt(doc.Position(at.colon))
-			if !ok || call.Named != label || !sameSymbol(a.calledCallable(r, u, src, call), callable) {
+			if !ok || call.Named != label {
+				continue
+			}
+			called := a.calledCallable(r, u, src, call)
+			if !slices.ContainsFunc(callables, func(c *symbols.Symbol) bool { return sameSymbol(called, c) }) {
 				continue
 			}
 			changes[u] = append(changes[u], protocol.TextEdit{

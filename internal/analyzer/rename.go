@@ -191,7 +191,8 @@ func (a *Analyzer) rename(ctx context.Context, uri, source string, pos protocol.
 }
 
 // renameVariable renames a variable within its enclosing function scope, and
-// a function's or method's parameter in the named arguments that pass it.
+// a function's or method's parameter in the named arguments that pass it and in
+// the methods that share it (parameterSharers).
 func (a *Analyzer) renameVariable(ctx context.Context, uri, source string, doc *scope.Document, pos protocol.Position, oldName, newName string, readDocument func(string) string) (*protocol.WorkspaceEdit, error) {
 	binding := doc.BindingAt(pos)
 	if binding == nil || binding.Name != oldName || binding.Implicit {
@@ -217,8 +218,21 @@ func (a *Analyzer) renameVariable(ctx context.Context, uri, source string, doc *
 	}
 	changes := map[string][]protocol.TextEdit{uri: edits}
 	if owner := a.parameterOwner(uri, binding); owner != nil {
-		mergeEdits(changes, a.namedArgumentEdits(ctx, owner, oldName, newName, readDocument, uri, source))
-		mergeEdits(changes, a.mountedParameterEdits(ctx, owner, oldName, newName, readDocument))
+		sharers := a.parameterSharers(owner, oldName)
+		shared, err := a.sharedParameterEdits(sharers[1:], oldName, newName, func(u string) string {
+			if u == uri {
+				return source
+			}
+			return indexedText(u, a.projectSource(u, readDocument))
+		})
+		if err != nil {
+			return nil, err
+		}
+		mergeEdits(changes, shared)
+		mergeEdits(changes, a.namedArgumentEdits(ctx, sharers, oldName, newName, readDocument, uri, source))
+		for _, method := range sharers {
+			mergeEdits(changes, a.mountedParameterEdits(ctx, method, oldName, newName, readDocument))
+		}
 	}
 	return &protocol.WorkspaceEdit{Changes: changes}, nil
 }
@@ -278,7 +292,7 @@ func (a *Analyzer) renameSymbol(ctx context.Context, r *resolve.Resolver, sym *s
 		})
 	}
 	if ctor := a.promotedParameterOwner(sym, uri, source); ctor != nil {
-		mergeEdits(changes, a.namedArgumentEdits(ctx, ctor, sym.Name, newName, readDocument, uri, source))
+		mergeEdits(changes, a.namedArgumentEdits(ctx, []*symbols.Symbol{ctor}, sym.Name, newName, readDocument, uri, source))
 	}
 
 	return &protocol.WorkspaceEdit{Changes: changes}, nil

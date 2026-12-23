@@ -616,7 +616,8 @@ func parseFunctionLike(t *tokens, start int, parent *Scope, doc *Document, named
 			expressionBody: true,
 		}, decls
 	}
-	scope.Range.End = scope.Range.Start
+	// An interface's or abstract method is its header alone.
+	scope.Range.End = t.rng(h.close).End
 	return nil, decls
 }
 

@@ -61,3 +61,59 @@ func (idx *Index) MemberFamily(member *Symbol) []*Symbol {
 	}
 	return family
 }
+
+// LinkedMembers returns member and those of among that are linked to it: that
+// it overrides or implements, that override or implement it, however many
+// classes are between, and the same of each of those in turn. Two overrides of
+// a method that isn't among them aren't linked by it.
+func (idx *Index) LinkedMembers(member *Symbol, among []*Symbol) []*Symbol {
+	members := []*Symbol{member}
+	at := map[string]int{token.FoldName(member.ParentFQN): 0} // class → its place in members
+	for _, m := range among {
+		if key := token.FoldName(m.ParentFQN); m != member {
+			if _, known := at[key]; !known {
+				at[key] = len(members)
+				members = append(members, m)
+			}
+		}
+	}
+	links := make([][]int, len(members))
+	idx.mu.RLock()
+	for i, m := range members {
+		seen := map[string]bool{token.FoldName(m.ParentFQN): true}
+		ancestors := []string{m.ParentFQN}
+		for k := 0; k < len(ancestors); k++ {
+			idx.walkAncestors(ancestors[k], func(next string, _ bool) {
+				key := token.FoldName(next)
+				if seen[key] {
+					return
+				}
+				seen[key] = true
+				ancestors = append(ancestors, next)
+				if j, ok := at[key]; ok {
+					links[i], links[j] = append(links[i], j), append(links[j], i)
+				}
+			})
+		}
+	}
+	idx.mu.RUnlock()
+
+	found := []int{0}
+	linked := make([]bool, len(members))
+	linked[0] = true
+	for k := 0; k < len(found); k++ {
+		for _, j := range links[found[k]] {
+			if !linked[j] {
+				linked[j] = true
+				found = append(found, j)
+			}
+		}
+	}
+	out := make([]*Symbol, 0, len(found))
+	for i, m := range members {
+		if linked[i] {
+			out = append(out, m)
+		}
+	}
+	return out
+}

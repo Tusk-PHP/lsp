@@ -157,3 +157,41 @@ class Both { use Talks, Waves { Waves::talk insteadof Talks; wave as hello; } }
 		t.Errorf("Talks has no wave, got %s", got.FQN)
 	}
 }
+
+// Members are linked by overriding one another, through any class between,
+// or by both being linked to a third.
+func TestLinkedMembers(t *testing.T) {
+	idx := NewIndex()
+	idx.IndexFile("file:///linked.php", `<?php
+namespace App;
+interface Shape { public function scale(); }
+abstract class Base implements Shape { public function scale() {} }
+class Mid extends Base {}
+class Square extends Mid { public function scale() {} }
+class Circle implements Shape { public function scale() {} }
+trait Scales { public function scale() {} }
+class Dot { use Scales; }
+class Speck extends Dot implements Shape { public function scale() {} }
+interface Loop extends Loop { public function scale(); }
+`)
+	members := func(classes ...string) []*Symbol {
+		var out []*Symbol
+		for _, class := range classes {
+			out = append(out, idx.Lookup(`App\`+class+`::scale`))
+		}
+		return out
+	}
+	for _, c := range []struct{ from, among, want []*Symbol }{
+		{members("Square"), members("Square", "Shape", "Circle"), members("Square", "Shape", "Circle")},
+		{members("Shape"), members("Circle", "Shape", "Square"), members("Shape", "Circle", "Square")},
+		{members("Square"), members("Square", "Circle"), members("Square")},
+		{members("Square"), members("Base", "Circle"), members("Square", "Base")},
+		{members("Speck"), members("Scales", "Speck", "Shape"), members("Speck", "Scales", "Shape")},
+		{members("Loop"), members("Loop", "Shape"), members("Loop")},
+	} {
+		got := idx.LinkedMembers(c.from[0], c.among)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("linked to %s = %v, want %v", c.from[0].FQN, got, c.want)
+		}
+	}
+}
