@@ -209,7 +209,7 @@ Other labels: `performance` (speed or memory), `security` (leaks data or weakens
 
 ### Where an issue goes
 
-Every issue goes here, diagnostics included. One whose result is a diagnostic (a new rule, a wrong or missing warning, rule configuration and suppression, PHPStan and Pint runs, `tusk-php check` and its output) gets the `area: diagnostics` label and usually belongs to one of the diagnostics goals, such as [Fewer false warnings](https://github.com/Tusk-PHP/lsp/issues/530) or [New rules](https://github.com/Tusk-PHP/lsp/issues/555).
+Every issue goes here, diagnostics included, and so do issues about the parser, the editor extensions, the Homebrew tap and the Claude plugin: their repositories take pull requests only. One whose result is a diagnostic (a new rule, a wrong or missing warning, rule configuration and suppression, PHPStan and Pint runs, `tusk-php check` and its output) gets the `area: diagnostics` label and usually belongs to one of the diagnostics goals, such as [Fewer false warnings](https://github.com/Tusk-PHP/lsp/issues/530) or [New rules](https://github.com/Tusk-PHP/lsp/issues/555).
 
 ## Reporting Bugs
 

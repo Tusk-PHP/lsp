@@ -299,7 +299,9 @@ description instead, and the maintainers write the changelog from it when they r
 ## Opening an issue
 
 Follow [CONTRIBUTING.md › Issues, goals and milestones](CONTRIBUTING.md#issues-goals-and-milestones).
-Every issue goes in this repository; one whose result is a diagnostic gets the
+Every issue goes in this repository, including those about the parser, the editor
+extensions, the Homebrew tap and the Claude plugin, whose repositories take pull requests
+only; one whose result is a diagnostic gets the
 `area: diagnostics` label
 ([Where an issue goes](CONTRIBUTING.md#where-an-issue-goes)).
 An issue you open is a sub-issue of one goal (the open issues with the
