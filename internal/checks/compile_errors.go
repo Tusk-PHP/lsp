@@ -179,6 +179,9 @@ func (c *compileChecker) visit(n ast.Node) {
 	case *ast.Method:
 		c.method(n)
 		return
+	case *ast.PropertyHook:
+		c.inFunction(n, &functionScope{inClass: true})
+		return
 	case *ast.Property:
 		c.property(n)
 	case *ast.ClassConst:

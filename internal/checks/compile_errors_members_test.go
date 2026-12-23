@@ -220,6 +220,16 @@ func TestCompileErrorsInMembersAndHooks(t *testing.T) {
 	}
 }
 
+func TestEachPropertyHookIsItsOwnFunction(t *testing.T) {
+	for _, src := range []string{
+		`class A { public $x { get { static $a; return $a; } set { static $a; } } public $y { get { static $a; return $a; } } }`,
+		`class A { public $x { get { a: return 1; } set { a: ; goto a; } } }`,
+	} {
+		expectCompileErrors(t, src, nil)
+	}
+	expectCompileErrors(t, `class A { public $x { get { goto a; } set { a: ; } } }`, since(token.PHP84, "'goto' to undefined label 'a'"))
+}
+
 func TestMemberErrorsArePlacedOnTheMember(t *testing.T) {
 	src := "<?php\nclass A {\n    public $a { get; }\n    public $b { }\n    public $c { set($v, $w) {} }\n    function f($x, public $y) {}\n}\nenum E: float {}\n"
 	got := (&CompileErrorRule{}).Check(parser.ParseFile(src, token.PHP84), src, nil)
