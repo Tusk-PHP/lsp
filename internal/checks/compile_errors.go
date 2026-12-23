@@ -60,6 +60,18 @@ type classContext struct {
 	kind     classKind
 	abstract bool
 	backed   bool
+	readonly bool
+	// parentless is set when parent can't mean anything: a trait's parent is
+	// that of the class using it.
+	parentless bool
+}
+
+// display is the class's name in messages.
+func (c *classContext) display() string {
+	if c.name == "" {
+		return "class@anonymous"
+	}
+	return c.name
 }
 
 func (c *classContext) named() bool {
@@ -137,16 +149,17 @@ func (c *compileChecker) visit(n ast.Node) {
 		c.classDecl(n)
 		return
 	case *ast.InterfaceDecl:
-		c.classLike(n, n.Name, &classContext{kind: kindInterface}, n.Members)
+		c.classLike(n, n.Name, &classContext{kind: kindInterface, parentless: true}, n.Members)
 		return
 	case *ast.TraitDecl:
 		c.classLike(n, n.Name, &classContext{kind: kindTrait}, n.Members)
 		return
 	case *ast.EnumDecl:
-		c.classLike(n, n.Name, &classContext{kind: kindEnum, backed: n.BackingType != nil}, n.Members)
+		c.classLike(n, n.Name, &classContext{kind: kindEnum, backed: n.BackingType != nil, parentless: true}, n.Members)
 		return
 	case *ast.FunctionDecl:
 		c.params(n.Params)
+		c.signatureTypes(n.Params, n.ReturnType, noClassScope)
 		c.inFunction(n, &functionScope{returnType: n.ReturnType})
 		return
 	case *ast.Closure:
@@ -156,13 +169,19 @@ func (c *compileChecker) visit(n ast.Node) {
 		return
 	case *ast.ArrowFunction:
 		c.params(n.Params)
-		c.inFunction(n, &functionScope{inClass: c.fn.inClass})
+		c.inFunction(n, &functionScope{inClass: c.fn.inClass, returnType: n.ReturnType})
 		return
 	case *ast.Method:
 		c.method(n)
 		return
 	case *ast.Property:
 		c.property(n)
+	case *ast.ClassConst:
+		c.classConst(n)
+	case *ast.NullableType:
+		c.typeAnywhere(n)
+	case *ast.UnionType:
+		c.typeAnywhere(n)
 	case *ast.EnumCase:
 		c.enumCase(n)
 	case *ast.While, *ast.DoWhile, *ast.For, *ast.Switch:
@@ -440,6 +459,9 @@ func (c *compileChecker) params(params []*ast.Param) {
 		case slices.ContainsFunc(params[:i], func(q *ast.Param) bool { return c.text(q.Var) == name }):
 			c.report(p.Var, "Redefinition of parameter "+name)
 		}
+		if typ := c.valueless(p.Type); typ != "" {
+			c.report(p.Type, typ+" cannot be used as a parameter type")
+		}
 		if p.Variadic && i != len(params)-1 {
 			c.report(p, "Only the last parameter can be variadic")
 		}
@@ -471,7 +493,11 @@ const (
 )
 
 func (c *compileChecker) returnsOf(fn *functionScope) {
-	if fn.returnType == nil || fn.generator || len(fn.returns) == 0 {
+	if nullable, ok := fn.returnType.(*ast.NullableType); ok && !c.since(token.PHP80) && c.namedType(nullable.Inner) == "void" {
+		c.report(fn.returnType, "Void type cannot be nullable")
+		return
+	}
+	if fn.returnType == nil || fn.generator || len(fn.returns) == 0 || c.refusedType(fn.returnType) != "" {
 		return
 	}
 	noun := "function"

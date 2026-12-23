@@ -8,11 +8,11 @@ import (
 )
 
 func (c *compileChecker) classDecl(n *ast.ClassDecl) {
-	class := &classContext{kind: kindClass}
-	for _, m := range n.Modifiers {
-		if m.Kind == token.Abstract {
-			class.abstract = true
-		}
+	class := &classContext{
+		kind:       kindClass,
+		abstract:   hasModifier(n.Modifiers, token.Abstract),
+		readonly:   hasModifier(n.Modifiers, token.Readonly),
+		parentless: n.Extends == nil,
 	}
 	c.args(n.Args)
 	c.classLike(n, n.Name, class, n.Members)
@@ -95,6 +95,8 @@ func (c *compileChecker) method(n *ast.Method) {
 	if c.class.named() {
 		c.methodDecl(n)
 	}
+	c.signatureTypes(n.Params, n.ReturnType, inClassScope)
+	c.promotedProperties(n)
 	for _, p := range n.Params {
 		if promoted(p) {
 			c.hooks(p.Hooks, p.Var)
@@ -165,7 +167,22 @@ func (c *compileChecker) property(n *ast.Property) {
 		}
 		return
 	}
-	if len(n.Hooks) == 0 || len(n.Items) != 1 {
+	c.relativeTypes(n.Type, inClassScope)
+	hooked := len(n.Hooks) > 0
+	if len(n.Items) == 0 || c.class.kind == kindInterface && !hooked {
+		return
+	}
+	if c.propertyDecl(n.Modifiers, n.Type, n.Items[0].Var, hooked) {
+		return
+	}
+	if c.readonly(n.Modifiers) && !c.since(token.PHP86) {
+		for _, item := range n.Items {
+			if item.Default != nil {
+				c.report(item.Var, "Readonly property "+c.class.display()+"::"+c.text(item.Var)+" cannot have default value")
+			}
+		}
+	}
+	if !hooked || len(n.Items) != 1 {
 		return
 	}
 	if hasModifier(n.Modifiers, token.Static) {
@@ -177,6 +194,8 @@ func (c *compileChecker) property(n *ast.Property) {
 
 func (c *compileChecker) hooks(hooks []*ast.PropertyHook, property *ast.Variable) {
 	for i, h := range hooks {
+		c.params(h.Params)
+		c.signatureTypes(h.Params, nil, inClassScope)
 		name := c.text(h.Name)
 		kind := token.FoldName(name)
 		switch {

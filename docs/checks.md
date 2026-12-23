@@ -46,7 +46,8 @@ function total(array $items) {
 Code that parses but that PHP refuses to compile on your project's PHP version, with
 PHP's own message: nested ternaries without parentheses, `$a{0}`, `(unset)`, `break`
 outside a loop, assigning to `$this`, duplicate parameters or members, `return;` in a
-typed function and the like. In Blade, `@break(2)` and `@continue` are checked as Laravel
+typed function, a `readonly` property without a type, `?void`, `int|mixed`, `self`
+outside a class and the like. In Blade, `@break(2)` and `@continue` are checked as Laravel
 compiles them. *Error.*
 
 ```php
@@ -322,13 +323,13 @@ function find(array $rows, int $id): ?array {
 A union type with a duplicate member, or one another member already covers. *Info.*
 
 ```php
-// Reported: mixed already covers int
-function parse(int|mixed $value): string { /* ... */ }
+// Reported: iterable already covers array
+function parse(iterable|array $value): string { /* ... */ }
 ```
 
 ```php
 // Fine
-function parse(mixed $value): string { /* ... */ }
+function parse(iterable $value): string { /* ... */ }
 ```
 
 ### `redundant-nullsafe`

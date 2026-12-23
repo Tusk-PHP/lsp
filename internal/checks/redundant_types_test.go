@@ -147,7 +147,7 @@ class Foo {
 		hasFinding(t, findings, "redundant-union-member", "covered by 'object'")
 	})
 
-	t.Run("mixed with string flagged", func(t *testing.T) {
+	t.Run("mixed with string left to compile-error", func(t *testing.T) {
 		source := `<?php
 class Foo {
     public function bar(mixed|string $x): void {}
@@ -155,7 +155,7 @@ class Foo {
 `
 		file := parser.ParseFile(source, token.Latest)
 		findings := checker.Check(file, source, nil)
-		hasFinding(t, findings, "redundant-union-member", "covered by 'mixed'")
+		assertNoFindings(t, findings)
 	})
 
 	t.Run("parent child in union flagged with index", func(t *testing.T) {

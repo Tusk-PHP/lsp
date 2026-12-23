@@ -173,7 +173,11 @@ var compileErrorCases = []struct {
 	}},
 	{"float value of a pure enum case", `enum E { case A = 1.5; }`, since(token.PHP81, "Case A of non-backed enum E must not have a value")},
 	{"standalone null, false and true return types", `function f(): null { return; } function g(): false { return; } function h(): true { return; }`, nil},
-	{"class return types outside a class", `function f(): static { return; } function g(): self { return; } function h(): parent { return; }`, nil},
+	{"class return types outside a class", `function f(): static { return; } function g(): self { return; } function h(): parent { return; }`, []compileErrorFrom{
+		{token.PHP80, token.Latest, `Cannot use "static" when no class scope is active`},
+		{token.PHP80, token.Latest, `Cannot use "self" when no class scope is active`},
+		{token.PHP80, token.Latest, `Cannot use "parent" when no class scope is active`},
+	}},
 	{"case in a class", `class A { case X; }`, since(token.PHP81, "Case can only be used in enums")},
 	{"case in an interface", `interface I { case X; }`, since(token.PHP81, "Case can only be used in enums")},
 	{"case in a trait", `trait T { case X = 1; }`, since(token.PHP81, "Case can only be used in enums")},
@@ -263,36 +267,39 @@ var compileErrorCases = []struct {
 
 func TestCompileErrors(t *testing.T) {
 	for _, tc := range compileErrorCases {
-		t.Run(tc.name, func(t *testing.T) {
-			src := "<?php\n" + tc.src + "\n"
-			parsed := false
-			for v := token.PHP74; v <= token.Latest; v++ {
-				file := parser.ParseFile(src, v)
-				if len(file.Errors) > 0 {
-					continue
-				}
-				parsed = true
-				var want []string
-				for _, w := range tc.want {
-					if w.from <= v && v <= w.to {
-						want = append(want, w.message)
-					}
-				}
-				var got []string
-				for _, f := range (&CompileErrorRule{}).Check(file, src, nil) {
-					if f.Code != rule.CompileError || f.Severity != rule.SeverityError {
-						t.Errorf("PHP %s: finding %+v has the wrong code or severity", v, f)
-					}
-					got = append(got, f.Message)
-				}
-				if !slices.Equal(got, want) {
-					t.Errorf("PHP %s: got %q, want %q", v, got, want)
-				}
+		t.Run(tc.name, func(t *testing.T) { expectCompileErrors(t, tc.src, tc.want) })
+	}
+}
+
+func expectCompileErrors(t *testing.T, code string, wantFrom []compileErrorFrom) {
+	t.Helper()
+	src := "<?php\n" + code + "\n"
+	parsed := false
+	for v := token.PHP74; v <= token.Latest; v++ {
+		file := parser.ParseFile(src, v)
+		if len(file.Errors) > 0 {
+			continue
+		}
+		parsed = true
+		var want []string
+		for _, w := range wantFrom {
+			if w.from <= v && v <= w.to {
+				want = append(want, w.message)
 			}
-			if !parsed {
-				t.Fatal("the source parses on no PHP version")
+		}
+		var got []string
+		for _, f := range (&CompileErrorRule{}).Check(file, src, nil) {
+			if f.Code != rule.CompileError || f.Severity != rule.SeverityError {
+				t.Errorf("PHP %s: finding %+v has the wrong code or severity", v, f)
 			}
-		})
+			got = append(got, f.Message)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("PHP %s: got %q, want %q", v, got, want)
+		}
+	}
+	if !parsed {
+		t.Fatal("the source parses on no PHP version")
 	}
 }
 

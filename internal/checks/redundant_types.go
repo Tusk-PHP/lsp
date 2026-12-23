@@ -2,6 +2,7 @@ package checks
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -200,7 +201,6 @@ func (r *RedundantUnionRule) Check(file *parser.FileNode, source string, index *
 
 // supertypes maps types that subsume other types.
 var supertypes = map[string][]string{
-	"mixed":    {"string", "int", "float", "bool", "array", "object", "null", "callable", "iterable", "void", "never"},
 	"object":   {}, // any class name is subsumed
 	"iterable": {"array"},
 }
@@ -226,7 +226,8 @@ func checkUnionType(typeStr string, line int, index *symbols.Index) []Finding {
 	if expr.Nullable {
 		parts = append(parts, "null")
 	}
-	if len(parts) < 2 {
+	if len(parts) < 2 || slices.ContainsFunc(parts, func(p string) bool { return token.EqualFold(p, "mixed") }) {
+		// PHP refuses mixed with anything else, which CompileErrorRule reports.
 		return nil
 	}
 
@@ -263,19 +264,6 @@ func checkUnionType(typeStr string, line int, index *symbols.Index) []Finding {
 		for super, subsumed := range supertypes {
 			if !partSet[super] || super == lower {
 				continue
-			}
-			// "mixed" subsumes everything
-			if super == "mixed" {
-				findings = append(findings, Finding{
-					StartLine: line,
-					StartCol:  0,
-					EndLine:   line,
-					EndCol:    0,
-					Severity:  rule.SeverityInfo,
-					Code:      rule.RedundantUnionMember,
-					Message:   fmt.Sprintf("Redundant type '%s' in union: already covered by 'mixed'", p),
-				})
-				break
 			}
 			// Check if p is in the known subsumed list
 			for _, s := range subsumed {
