@@ -368,3 +368,29 @@ function matches(string $s): void {
 		t.Error("$found is null after preg_match() filled it")
 	}
 }
+
+// Cases that fall through give the union of what each says, null included.
+func TestNarrowingCasesWithNull(t *testing.T) {
+	src := `<?php
+namespace App;
+class User {}
+function run(User|string|null $x, User|string|null $y): void {
+    switch (true) {
+        case is_null($x):
+        case $x instanceof User:
+            echo $x; // is_null first
+    }
+    switch (true) {
+        case $y instanceof User:
+        case $y === null:
+            echo $y; // null last
+    }
+}
+`
+	at := narrowedAt(t, src)
+	for _, c := range []struct{ v, marker string }{{"$x", "is_null first"}, {"$y", "null last"}} {
+		if got := at(c.v, c.marker); got != `App\User|null` {
+			t.Errorf("%s at %q: got %q, want App\\User|null", c.v, c.marker, got)
+		}
+	}
+}

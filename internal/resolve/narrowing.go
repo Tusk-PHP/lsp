@@ -665,7 +665,7 @@ func (n narrowing) switchCase(t ResolvedType, path []ast.Node) ResolvedType {
 				return t
 			}
 			narrowed := n.applyCondition(t, cond, true, true)
-			if narrowed.IsEmpty() {
+			if narrowed.IsEmpty() && !narrowed.Nullable {
 				return narrowed
 			}
 			parts = append(parts, narrowed)
