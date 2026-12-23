@@ -20,11 +20,13 @@ import (
 // closureCallSite is the call a closure is an argument of.
 type closureCallSite struct {
 	tree       *syntaxTree
-	receiver   ast.Expr // what's before -> or ::
-	op         string   // "->", "::", "new" or "" for a function call
-	name       string   // the method, function or class called
-	argIndex   int      // which positional argument the closure is
-	argName    string   // the parameter a named argument is for
+	receiver   ast.Expr   // what's before -> or ::
+	op         string     // "->", "::", "new" or "" for a function call
+	name       string     // the method, function or class called
+	argIndex   int        // which positional argument the closure is
+	argName    string     // the parameter a named argument is for
+	args       []*ast.Arg // all the call's arguments
+	arg        *ast.Arg   // the one that is the closure
 	argsBefore []CallArg
 	at         textpos.Position
 }
@@ -48,7 +50,7 @@ func (r *Resolver) closureCall(lines []string, file *parser.FileNode, start text
 	}
 	k := slices.Index(list.Args, arg)
 	line, col := t.lines.Position(list.Start)
-	site := closureCallSite{tree: t, argIndex: k, argsBefore: t.callArgList(&ast.ArgList{Args: list.Args[:k]}), at: textpos.Position{Line: line, Character: col}}
+	site := closureCallSite{tree: t, argIndex: k, args: list.Args, arg: arg, argsBefore: t.callArgList(&ast.ArgList{Args: list.Args[:k]}), at: textpos.Position{Line: line, Character: col}}
 	if arg.Name != nil {
 		site.argName = t.text(arg.Name)
 	}
@@ -143,6 +145,12 @@ type closureMemo struct {
 	ok             bool
 	callee         *symbols.Symbol
 	receiver       ResolvedType
+	// called is set when the closure is passed to a call whose callee was
+	// found, or to a function, whose name is function.
+	called   bool
+	function string
+	args     []*ast.Arg
+	arg      *ast.Arg
 }
 
 func (r *Resolver) closureMemoGet(lines []string, closure *scope.Scope) (closureMemo, bool) {
@@ -171,11 +179,15 @@ func (r *Resolver) computeClosureExpectations(closure *scope.Scope, lines []stri
 	if !found {
 		return closureMemo{}
 	}
+	call := closureMemo{args: site.args, arg: site.arg}
+	if site.op == "" {
+		call.called, call.function = true, site.name
+	}
 	member, receiver, found := r.calleeForClosure(site, lines, file)
 	if !found {
-		return closureMemo{}
+		return call
 	}
-	call := closureMemo{callee: member, receiver: receiver}
+	call.callee, call.receiver, call.called = member, receiver, true
 	doc := r.parseDoc(member.DocComment)
 	params := r.paramPatterns(member, doc)
 	idx := -1

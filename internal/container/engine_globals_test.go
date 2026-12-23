@@ -3,6 +3,7 @@ package container
 import (
 	"testing"
 
+	"github.com/Tusk-PHP/lsp/internal/framework/wordpress"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
@@ -44,4 +45,20 @@ func TestNewEngineSetsTemplateVarForWordPress(t *testing.T) {
 		t.Error("a Laravel engine gets the template hook")
 	}
 	(*ContainerAnalyzer)(nil).SetTemplateVar(hook)
+}
+
+// The hook types a WordPress workspace sets reach the engines made after
+// them, and only WordPress's.
+func TestNewEngineSetsHookTypesForWordPress(t *testing.T) {
+	idx := symbols.NewIndex()
+	for framework, want := range map[string]bool{"wordpress": true, "symfony": false} {
+		ca := NewContainerAnalyzer(idx, t.TempDir(), framework)
+		if e := NewEngine(idx, ca); e.CallbackParam != nil || e.ClosureParam != nil {
+			t.Errorf("%s: an engine types hooks before they're set", framework)
+		}
+		ca.SetHookTypes(&wordpress.HookTypes{Hooks: wordpress.NewHooks(), Index: idx})
+		if e := NewEngine(idx, ca); (e.CallbackParam != nil) != want || (e.ClosureParam != nil) != want {
+			t.Errorf("%s: an engine types hooks: %v, want %v", framework, e.CallbackParam != nil, want)
+		}
+	}
 }

@@ -69,6 +69,11 @@ type Engine struct {
 	// and $get, knows them. It returns the empty type when it doesn't.
 	ClosureParam func(r *Resolver, site ClosureParamSite) ResolvedType
 
+	// CallbackParam, when set, types a parameter declared without a type of
+	// a function or method that a framework calls, such as one added to a
+	// WordPress hook. It returns the empty type when it doesn't know.
+	CallbackParam func(r *Resolver, site CallbackParamSite) ResolvedType
+
 	// InjectedProperty, when set, types a property the project's container
 	// fills with a service it knows more about than the property's declared
 	// type says, such as a Shopware repository that #[Autowire] or the
@@ -652,6 +657,9 @@ func (r *Resolver) resolveVariableTypeTypedBase(varName string, lines []string, 
 					return rt
 				}
 			}
+		}
+		if rt := r.callbackParamType(varName, pos, file, vs); !rt.IsEmpty() {
+			return rt
 		}
 	}
 

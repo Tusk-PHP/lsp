@@ -60,6 +60,10 @@ func NewEngine(index *symbols.Index, ca *ContainerAnalyzer) *resolve.Engine {
 			if fn := ca.templateVar.Load(); fn != nil {
 				e.TemplateVar = *fn
 			}
+			if types := ca.hookTypes.Load(); types != nil {
+				e.ClosureParam = types.ClosureParam
+				e.CallbackParam = types.CallbackParam
+			}
 		}
 	}
 	return e
@@ -242,6 +246,13 @@ func AbstractOf(r *resolve.Resolver, src string, file *parser.FileNode, e ast.Ex
 		return Abstract{}, false
 	}
 	return Abstract{Name: r.ResolveClassNameLoose(class.Bounds().Text(src), file), Class: true}, true
+}
+
+// SetHookTypes sets what types the parameters of WordPress hooks' callbacks
+// (resolve.Engine's ClosureParam and CallbackParam), for the engines made
+// after.
+func (ca *ContainerAnalyzer) SetHookTypes(types *wordpress.HookTypes) {
+	ca.hookTypes.Store(types)
 }
 
 // SetTemplateVar sets what types the variables a template gets from what

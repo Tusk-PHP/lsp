@@ -278,6 +278,7 @@ func New(opts Options) *Bootstrapped {
 	if wpTemplates != nil {
 		types := &frameworkwordpress.TemplateTypes{Data: wpTemplates, Index: index}
 		ws.Container.SetTemplateVar(types.VarType)
+		ws.Container.SetHookTypes(&frameworkwordpress.HookTypes{Hooks: wpHooks, Index: index})
 	}
 	ws.current.Store(newSettings(cfg))
 	profile := opts.BuiltinProfile

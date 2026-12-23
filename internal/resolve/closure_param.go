@@ -1,9 +1,13 @@
 package resolve
 
 import (
+	"slices"
+
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/scope"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/parser/ast"
 )
 
 // ClosureParamSite is a closure parameter declared without a type, and the
@@ -17,6 +21,25 @@ type ClosureParamSite struct {
 	Receiver ResolvedType
 	// Class is the class the closure is written in, "" outside one.
 	Class string
+	// Index is the parameter's position.
+	Index int
+	// Function is the function the closure is passed to, as written, when
+	// it isn't passed to a method. The project may not declare it: Callee is
+	// nil then.
+	Function string
+	// Args are the call's arguments, in Source, and Closure the one that is
+	// the closure.
+	Args    []*ast.Arg
+	Closure *ast.Arg
+	Source  string
+}
+
+// CallbackParamSite is a parameter declared without a type of a function
+// (Class is empty) or a method, for Engine.CallbackParam. Both are fully
+// qualified.
+type CallbackParamSite struct {
+	Class, Function string
+	Index           int
 }
 
 // injectedParam asks Engine.ClosureParam about param, a parameter of a
@@ -27,7 +50,7 @@ func (r *Resolver) injectedParam(param *scope.Binding, lines []string, file *par
 		return ResolvedType{}
 	}
 	m := r.closureContext(param.Scope, lines, file)
-	if m.callee == nil {
+	if !m.called {
 		return ResolvedType{}
 	}
 	at := param.Decl.Start
@@ -36,5 +59,41 @@ func (r *Resolver) injectedParam(param *scope.Binding, lines []string, file *par
 		Callee:   m.callee,
 		Receiver: m.receiver,
 		Class:    FindEnclosingClass(file, at),
+		Index:    closureParamIndex(param),
+		Function: m.function,
+		Args:     m.args,
+		Closure:  m.arg,
+		Source:   r.JoinLines(lines),
 	})
+}
+
+// callbackParamType asks Engine.CallbackParam about a parameter of the
+// function or method around pos that declares no type.
+func (r *Resolver) callbackParamType(varName string, pos textpos.Position, file *parser.FileNode, vs variableScope) ResolvedType {
+	if r.CallbackParam == nil || vs.binding == nil || vs.binding.Kind != scope.BindingParameter {
+		return ResolvedType{}
+	}
+	site := CallbackParamSite{}
+	var params []parser.ParamNode
+	switch vs.binding.Scope.Kind {
+	case scope.ScopeMethod:
+		if method := FindEnclosingMethod(file, pos); method != nil {
+			site.Class, site.Function, params = FindEnclosingClass(file, pos), method.Name, method.Params
+		}
+	case scope.ScopeFunction:
+		for _, fn := range file.Functions {
+			if pos.Line >= fn.StartLine && (fn.EndLine == 0 || pos.Line <= fn.EndLine) {
+				site.Function, params = fn.FullName, fn.Params
+			}
+		}
+	}
+	if site.Index = slices.IndexFunc(params, func(p parser.ParamNode) bool { return p.Name == varName }); site.Index >= 0 {
+		return r.CallbackParam(r, site)
+	}
+	return ResolvedType{}
+}
+
+// DocType resolves a PHPDoc type written in file.
+func (r *Resolver) DocType(raw string, file *parser.FileNode) ResolvedType {
+	return r.resolveDocType(raw, file)
 }

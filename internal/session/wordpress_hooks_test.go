@@ -37,3 +37,35 @@ func TestWordPressHookNames(t *testing.T) {
 		}
 	}
 }
+
+// A callback's untyped parameter takes what the hook passes, so its members
+// complete, and follows an edit to the call that fires the hook.
+func TestWordPressHookCallbackParameters(t *testing.T) {
+	const core, plugin = "file:///wp/wp-includes/post.php", "file:///plugin/plugin.php"
+	s := wordpressSession(t, "wordpress")
+	fires := func(class string) {
+		s.ws.IndexFile(core, "<?php\nclass Post { public function publish() {} }\nclass Page { public function nest() {} }\n/**\n * Fires.\n *\n * @param "+class+" $post It.\n */\ndo_action( 'save_post', $post );\n")
+	}
+	complete := func(src string) []string {
+		s.ws.IndexFile(plugin, src)
+		var labels []string
+		for _, it := range s.Completion().GetCompletions(plugin, src, position(t, src, "$p->", true)) {
+			labels = append(labels, it.Label)
+		}
+		return labels
+	}
+	for _, src := range []string{
+		"<?php\nadd_action( 'save_post', function ( $p ) {\n    $p->\n} );\n",
+		"<?php\nadd_action( 'save_post', 'acme_save' );\nfunction acme_save( $p ) {\n    $p->\n}\n",
+		"<?php\nclass Acme {\n    function hooks() { add_action( 'save_post', [ $this, 'save' ] ); }\n    function save( $p ) {\n        $p->\n    }\n}\n",
+	} {
+		fires("Post")
+		if got := complete(src); !slices.Contains(got, "publish") {
+			t.Errorf("%s\noffered %v, want publish", src, got)
+		}
+		fires("Page")
+		if got := complete(src); !slices.Contains(got, "nest") || slices.Contains(got, "publish") {
+			t.Errorf("%s\nafter the edit offered %v, want nest", src, got)
+		}
+	}
+}
