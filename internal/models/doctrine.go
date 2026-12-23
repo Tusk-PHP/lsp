@@ -200,13 +200,15 @@ var doctrinePluralRelations = map[string]bool{
 // Files are read and parsed on the indexing worker pool; the members are
 // injected on the caller, one file at a time, in URI order. As in
 // AnalyzeEloquentModels, the text read is the one the index has, and a file
-// edited after it was read is left to AnalyzeModelFile.
-func AnalyzeDoctrineEntities(index *symbols.Index, rootPath string) {
+// edited after it was read is left to AnalyzeModelFile. repositories is
+// filled afresh with the repository classes the entities name.
+func AnalyzeDoctrineEntities(index *symbols.Index, rootPath string, repositories *DoctrineRepositories) {
+	repositories.reset()
 	uris := index.GetAllFileURIs()
 	slices.Sort(uris)
 	indexing.InOrder(indexing.Workers(), func(submit func(func() func())) {
 		for _, uri := range uris {
-			submit(func() func() { return readDoctrineEntities(index, rootPath, uri) })
+			submit(func() func() { return readDoctrineEntities(index, rootPath, uri, repositories) })
 		}
 	})
 }
@@ -214,7 +216,7 @@ func AnalyzeDoctrineEntities(index *symbols.Index, rootPath string) {
 // readDoctrineEntities reads the Doctrine entities declared in the indexed
 // text of uri, and returns what injects their members, or nil when it
 // declares none.
-func readDoctrineEntities(index *symbols.Index, rootPath, uri string) (commit func()) {
+func readDoctrineEntities(index *symbols.Index, rootPath, uri string, repositories *DoctrineRepositories) (commit func()) {
 	content := index.GetFileSource(uri)
 	entities := doctrineEntitiesIn(content, index.GrammarOf(uri))
 	if len(entities) == 0 {
@@ -222,19 +224,22 @@ func readDoctrineEntities(index *symbols.Index, rootPath, uri string) (commit fu
 	}
 	return func() {
 		if isIndexedText(index, uri, content) {
-			injectDoctrineEntities(index, rootPath, entities)
+			injectDoctrineEntities(index, rootPath, uri, entities, repositories)
 		}
 	}
 }
 
 // analyzeDoctrineSource injects the members of the Doctrine entities declared
-// in source, one file's text.
-func analyzeDoctrineSource(index *symbols.Index, rootPath, uri, source string) {
-	injectDoctrineEntities(index, rootPath, doctrineEntitiesIn(source, index.GrammarOf(uri)))
+// in source, one file's text, and the finders of the repositories it declares.
+func analyzeDoctrineSource(index *symbols.Index, rootPath, uri, source string, repositories *DoctrineRepositories) {
+	injectDoctrineEntities(index, rootPath, uri, doctrineEntitiesIn(source, index.GrammarOf(uri)), repositories)
+	repositories.injectFinders(index, uri)
 }
 
-// injectDoctrineEntities injects the members of entities, read from one file.
-func injectDoctrineEntities(index *symbols.Index, rootPath string, entities []doctrineEntity) {
+// injectDoctrineEntities injects the members of entities, all those uri
+// declares, and those of their repositories.
+func injectDoctrineEntities(index *symbols.Index, rootPath, uri string, entities []doctrineEntity, repositories *DoctrineRepositories) {
+	repositories.set(uri, entities)
 	for _, entity := range entities {
 		sym := index.Lookup(entity.fqn)
 		if sym == nil {
@@ -244,7 +249,7 @@ func injectDoctrineEntities(index *symbols.Index, rootPath string, entities []do
 			analyzeDoctrineXML(index, sym, rootPath, entity.fqn, entity.class)
 		}
 		if repoFQN := entity.repository; repoFQN != "" {
-			injectRepositoryMagicMethods(index, repoFQN, entity.fqn, sym)
+			injectRepositoryMagicMethods(index, repoFQN, entity.fqn)
 		}
 	}
 }
@@ -303,8 +308,9 @@ func doctrineToManyType(target string) string {
 }
 
 // injectRepositoryMagicMethods injects findBy*, findOneBy*, countBy* methods
-// into a repository class based on the entity's mapped columns.
-func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN string, entitySym *symbols.Symbol) {
+// into a repository class based on the entity's mapped columns. A column only
+// the database has isn't mapped, so Doctrine has no finder for it.
+func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN string) {
 	repoSym := index.Lookup(repoFQN)
 	if repoSym == nil {
 		return
@@ -323,8 +329,9 @@ func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN strin
 		{"count", "int", []symbols.ParamInfo{{Name: "$criteria", Type: "array"}}},
 	}
 
+	var finders []*symbols.Symbol
 	for _, bm := range baseMethods {
-		index.AddVirtualMember(repoFQN, &symbols.Symbol{
+		finders = append(finders, &symbols.Symbol{
 			Name:       bm.name,
 			FQN:        repoFQN + "::" + bm.name,
 			Kind:       symbols.KindMethod,
@@ -340,14 +347,14 @@ func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN strin
 	// Collect column names from entity's children
 	members := index.GetClassMembers(entityFQN)
 	for _, m := range members {
-		if m.Kind != symbols.KindProperty {
+		if m.Kind != symbols.KindProperty || isColumnProperty(m) {
 			continue
 		}
 		colName := strings.TrimPrefix(m.Name, "$")
 		ucName := ucFirst(colName)
 
 		// findByColumnName
-		index.AddVirtualMember(repoFQN, &symbols.Symbol{
+		finders = append(finders, &symbols.Symbol{
 			Name:       "findBy" + ucName,
 			FQN:        repoFQN + "::findBy" + ucName,
 			Kind:       symbols.KindMethod,
@@ -360,7 +367,7 @@ func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN strin
 		})
 
 		// findOneByColumnName
-		index.AddVirtualMember(repoFQN, &symbols.Symbol{
+		finders = append(finders, &symbols.Symbol{
 			Name:       "findOneBy" + ucName,
 			FQN:        repoFQN + "::findOneBy" + ucName,
 			Kind:       symbols.KindMethod,
@@ -373,7 +380,7 @@ func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN strin
 		})
 
 		// countByColumnName
-		index.AddVirtualMember(repoFQN, &symbols.Symbol{
+		finders = append(finders, &symbols.Symbol{
 			Name:       "countBy" + ucName,
 			FQN:        repoFQN + "::countBy" + ucName,
 			Kind:       symbols.KindMethod,
@@ -385,6 +392,7 @@ func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN strin
 			DocComment: "Magic counter for " + colName,
 		})
 	}
+	index.AddVirtualMembers(repoFQN, finders)
 }
 
 // --- XML Mapping Fallback ---

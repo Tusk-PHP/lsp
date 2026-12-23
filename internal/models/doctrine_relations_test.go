@@ -158,7 +158,7 @@ class User
     private $team;
 }
 `)
-	AnalyzeDoctrineEntities(idx, root)
+	AnalyzeDoctrineEntities(idx, root, &DoctrineRepositories{})
 	if id := idx.Lookup("App\\Entity\\User::$id"); id == nil || !id.IsReadonly() {
 		t.Errorf("$id should be read-only: %+v", id)
 	}
@@ -212,7 +212,7 @@ class User
 
 class UserRepository {}
 `)
-	AnalyzeDoctrineEntities(idx, root)
+	AnalyzeDoctrineEntities(idx, root, &DoctrineRepositories{})
 	for prop, want := range map[string]string{"$createdAt": "\\DateTimeImmutable", "$updatedAt": "\\DateTimeInterface", "$birthday": "\\DateTimeInterface", "$opensAt": "\\DateTimeInterface", "$seenAt": "\\DateTimeInterface", "$unknown": "mixed", "$rank": "int", "$active": "bool", "$team": "?App\\Entity\\Team"} {
 		if sym := idx.Lookup("App\\Entity\\User::" + prop); sym == nil || sym.Type != want {
 			t.Errorf("%s: %+v, want type %s", prop, sym, want)
@@ -269,8 +269,8 @@ class Tag {}
 
 func TestDoctrineSkipsWhatIsNotIndexedOrMapped(t *testing.T) {
 	idx := symbols.NewIndex()
-	analyzeDoctrineSource(idx, t.TempDir(), "file:///Plain.php", "<?php\nclass Plain {}\n")
-	analyzeDoctrineSource(idx, t.TempDir(), "file:///NotIndexed.php", "<?php\nuse Doctrine\\ORM\\Mapping as ORM;\n#[ORM\\Entity]\nclass NotIndexed {}\n")
+	analyzeDoctrineSource(idx, t.TempDir(), "file:///Plain.php", "<?php\nclass Plain {}\n", &DoctrineRepositories{})
+	analyzeDoctrineSource(idx, t.TempDir(), "file:///NotIndexed.php", "<?php\nuse Doctrine\\ORM\\Mapping as ORM;\n#[ORM\\Entity]\nclass NotIndexed {}\n", &DoctrineRepositories{})
 	dir := t.TempDir()
 	entity := "<?php\nnamespace App;\nuse Doctrine\\ORM\\Mapping as ORM;\n#[ORM\\Entity]\nclass Twice { #[ORM\\ManyToOne(targetEntity: Other::class)] private $other; }\n"
 	for _, name := range []string{"a.php", "b.php"} {
@@ -287,7 +287,7 @@ func TestDoctrineSkipsWhatIsNotIndexedOrMapped(t *testing.T) {
 
 func TestDoctrineEntityWithoutPropertyAttributesReadsXML(t *testing.T) {
 	idx, root := setupDoctrineIndex(t, "<?php\nnamespace App\\Entity;\nuse Doctrine\\ORM\\Mapping as ORM;\n#[ORM\\Entity]\nclass User { private $name; }\n")
-	analyzeDoctrineSource(idx, root, symbols.PathToURI(filepath.Join(root, "User.php")), "<?php\nnamespace App\\Entity;\nuse Doctrine\\ORM\\Mapping as ORM;\n#[ORM\\Entity]\nclass User { private $name; }\n")
+	analyzeDoctrineSource(idx, root, symbols.PathToURI(filepath.Join(root, "User.php")), "<?php\nnamespace App\\Entity;\nuse Doctrine\\ORM\\Mapping as ORM;\n#[ORM\\Entity]\nclass User { private $name; }\n", &DoctrineRepositories{})
 	injectDoctrineSchemaSource(idx, &Schema{}, "file:///Plain.php", "<?php\nclass Plain {}\n")
 	if sym := idx.Lookup("App\\Entity\\User::$name"); sym == nil || sym.Type != "" {
 		t.Errorf("no mapping leaves $name as declared: %+v", sym)

@@ -26,7 +26,7 @@ class Order extends Model {
 			{Name: "paid_at", DataType: "timestamp", ColumnType: "timestamp", IsNullable: true},
 		},
 	}}}
-	models.AnalyzeModelFile(idx, "/", "laravel", uri, source, schema, nil)
+	models.AnalyzeModelFile(idx, "/", "laravel", uri, source, schema, nil, &models.DoctrineRepositories{})
 	checker := NewIndexMemberChecker(idx, func() bool { return true })
 	const order = `App\Models\Order`
 	if !checker.KnowsColumns(order) {

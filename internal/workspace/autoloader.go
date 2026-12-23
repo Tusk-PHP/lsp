@@ -65,7 +65,7 @@ func (l autoloader) Loaded(class symbols.LoadedClass) {
 	if class.From != symbols.SourceProject {
 		return
 	}
-	l.ws.castDependents.set(class.URI, models.AnalyzeModelFile(l.ws.Index, l.ws.RootPath, l.ws.Framework, class.URI, class.Source, nil, nil))
+	l.ws.castDependents.set(class.URI, models.AnalyzeModelFile(l.ws.Index, l.ws.RootPath, l.ws.Framework, class.URI, class.Source, nil, nil, &l.ws.repositories))
 }
 
 // Covers reports whether the file at uri is the project's: one its walk

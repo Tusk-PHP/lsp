@@ -168,7 +168,7 @@ func analyzeOrder(t *testing.T, source string, schema *Schema, migrations map[st
 		idx.IndexFile("file:///vendor/casts"+strconv.Itoa(i)+".php", stub)
 	}
 	idx.IndexFile(orderURI, source)
-	AnalyzeModelFile(idx, "/", "laravel", orderURI, source, schema, migrations)
+	AnalyzeModelFile(idx, "/", "laravel", orderURI, source, schema, migrations, &DoctrineRepositories{})
 	return idx
 }
 
@@ -439,7 +439,7 @@ func TestEloquentCastsFollowTheirClassAcrossAnalyses(t *testing.T) {
 		t.Fatalf("$total before the cast class changes: %q", got)
 	}
 	idx.IndexFile("file:///vendor/casts4.php", strings.Replace(castStubs[4], "CastsAttributes<Money, Money>", `CastsAttributes<\App\Address, \App\Address>`, 1))
-	dependsOn := AnalyzeModelFile(idx, "/", "laravel", orderURI, source, nil, nil)
+	dependsOn := AnalyzeModelFile(idx, "/", "laravel", orderURI, source, nil, nil, &DoctrineRepositories{})
 	if got := propertyType(t, idx, "total"); got != `?App\Address` {
 		t.Errorf("$total after the cast class changed: %q, want ?App\\Address", got)
 	}

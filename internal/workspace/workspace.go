@@ -140,6 +140,7 @@ type Bootstrapped struct {
 	modelsBegun    bool
 	modelColumns   *modelColumns
 	castDependents castDependents
+	repositories   models.DoctrineRepositories
 }
 
 // modelColumns are the database columns models get, from the schema and,
@@ -681,7 +682,7 @@ func (ws *Bootstrapped) AnalyzeModelClasses() {
 		livewire.AddAllMembers(ws.Index)
 		ws.LivewireEvents.AddVendorListeners(ws.Index)
 	case "symfony":
-		models.AnalyzeDoctrineEntities(ws.Index, ws.RootPath)
+		models.AnalyzeDoctrineEntities(ws.Index, ws.RootPath, &ws.repositories)
 	}
 }
 
@@ -810,7 +811,7 @@ func (ws *Bootstrapped) AnalyzeModelFile(uri, source string) {
 		return
 	}
 	for {
-		ws.castDependents.set(uri, models.AnalyzeModelFile(ws.Index, ws.RootPath, ws.Framework, uri, source, columns.schema, columns.migrations))
+		ws.castDependents.set(uri, models.AnalyzeModelFile(ws.Index, ws.RootPath, ws.Framework, uri, source, columns.schema, columns.migrations, &ws.repositories))
 		// Columns found meanwhile may have been added to the file's models
 		// before their casts, which make a nullable column's type nullable.
 		_, latest := ws.modelAnalysis()

@@ -206,7 +206,7 @@ class Post
 `)
 	index("Comment.php", "<?php\nnamespace App\\Entity;\nclass Comment { public function commentBody(): string { return ''; } }\n")
 	index("Tag.php", "<?php\nnamespace App\\Entity;\nclass Tag { public function tagColor(): string { return ''; } }\n")
-	models.AnalyzeDoctrineEntities(idx, dir)
+	models.AnalyzeDoctrineEntities(idx, dir, &models.DoctrineRepositories{})
 	p := NewProvider(idx, nil, "symfony")
 
 	for prop, method := range map[string]string{"comments": "commentBody", "tags": "tagColor", "untypedTags": "tagColor"} {

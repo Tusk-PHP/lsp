@@ -56,7 +56,7 @@ class User
 }
 `
 	idx, rootPath := setupDoctrineIndex(t, source)
-	AnalyzeDoctrineEntities(idx, rootPath)
+	AnalyzeDoctrineEntities(idx, rootPath, &DoctrineRepositories{})
 
 	t.Run("column type inferred from PHP type hint", func(t *testing.T) {
 		sym := idx.Lookup("App\\Entity\\User::$name")
@@ -137,7 +137,7 @@ namespace App\Entity;
 class PostMeta {}
 `)
 
-	AnalyzeDoctrineEntities(idx, rootPath)
+	AnalyzeDoctrineEntities(idx, rootPath, &DoctrineRepositories{})
 
 	t.Run("ManyToOne creates nullable property", func(t *testing.T) {
 		sym := idx.Lookup("App\\Entity\\Post::$author")
@@ -205,7 +205,7 @@ class UserRepository extends EntityRepository
 }
 `)
 
-	AnalyzeDoctrineEntities(idx, rootPath)
+	AnalyzeDoctrineEntities(idx, rootPath, &DoctrineRepositories{})
 
 	t.Run("base find method injected", func(t *testing.T) {
 		sym := idx.Lookup("App\\Entity\\UserRepository::find")
@@ -432,7 +432,7 @@ class Tag
 			_ = id.IsReadonly()
 		}
 	}()
-	AnalyzeDoctrineEntities(idx, rootPath)
+	AnalyzeDoctrineEntities(idx, rootPath, &DoctrineRepositories{})
 	<-done
 
 	if got := idx.Lookup(`App\Entity\Tag::$id`); got == nil || got.Type != "int" || !got.IsReadonly() {
@@ -469,7 +469,7 @@ class User
 }
 `
 	idx, rootPath := setupDoctrineIndex(t, source)
-	AnalyzeDoctrineEntities(idx, rootPath)
+	AnalyzeDoctrineEntities(idx, rootPath, &DoctrineRepositories{})
 	if sym := idx.Lookup(`App\Entity\User::$rank`); sym == nil || sym.Type != "int" {
 		t.Errorf("User::$rank = %+v, want it typed int from its column", sym)
 	}
@@ -500,7 +500,7 @@ namespace App\Repository;
 class UserRepository {}
 `)
 
-	AnalyzeDoctrineEntities(idx, rootPath)
+	AnalyzeDoctrineEntities(idx, rootPath, &DoctrineRepositories{})
 
 	if got := idx.Lookup(`App\Repository\UserRepository::find`); got == nil || got.ReturnType != `?App\Entity\User` {
 		t.Errorf("the repository named by a string gets the entity's finders: %+v", got)
@@ -530,7 +530,7 @@ class Post
     private Collection $untargeted;
 }
 `)
-	AnalyzeDoctrineEntities(idx, root)
+	AnalyzeDoctrineEntities(idx, root, &DoctrineRepositories{})
 	for prop, want := range map[string]string{
 		"$comments":     `Doctrine\Common\Collections\Collection<int, App\Entity\Comment>`,
 		"$tags":         `Doctrine\Common\Collections\Collection<int, App\Entity\Tag>`,

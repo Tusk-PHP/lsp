@@ -100,6 +100,7 @@ func (ws *Bootstrapped) RemoveFile(uri string) (castDependents []string) {
 
 func (ws *Bootstrapped) forgetProjectFile(uri string) {
 	ws.castDependents.set(uri, nil)
+	ws.repositories.Forget(uri)
 	ws.ViewData.IndexFile(uri, "")
 	ws.LivewireEvents.IndexFile(uri, "")
 	ws.WordPressTemplates.IndexFile(uri, "")

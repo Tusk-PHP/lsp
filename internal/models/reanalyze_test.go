@@ -61,7 +61,7 @@ func TestAnalyzeModelFileRestoresWhatReindexingDrops(t *testing.T) {
 	}
 	want := []string{"$comments", "$slug", "$id", "$title", "$published_at", "withTrashed"}
 
-	AnalyzeModelFile(idx, "/", "laravel", uri, reanalyzePost, schema, migrations)
+	AnalyzeModelFile(idx, "/", "laravel", uri, reanalyzePost, schema, migrations, &DoctrineRepositories{})
 	for _, name := range want {
 		if !hasMember(idx, `App\Models\Post`, name) {
 			t.Errorf("first analysis: Post has no %s", name)
@@ -73,7 +73,7 @@ func TestAnalyzeModelFileRestoresWhatReindexingDrops(t *testing.T) {
 	if hasMember(idx, `App\Models\Post`, "$title") {
 		t.Fatal("re-indexing an edit kept an injected column; this test no longer covers the bug")
 	}
-	AnalyzeModelFile(idx, "/", "laravel", uri, edited, schema, migrations)
+	AnalyzeModelFile(idx, "/", "laravel", uri, edited, schema, migrations, &DoctrineRepositories{})
 	for _, name := range want {
 		if !hasMember(idx, `App\Models\Post`, name) {
 			t.Errorf("after re-indexing: Post has no %s", name)
@@ -98,7 +98,7 @@ class Legacy extends Model
 	idx.IndexFile("file:///vendor/Model.php", reanalyzeBaseModel)
 	idx.IndexFile(uri, src)
 	schema := &Schema{Source: SchemaSourceLive, Tables: []SchemaTable{{Name: "tbl_legacy", Columns: []SchemaColumn{{Name: "code", DataType: "varchar"}}}}}
-	AnalyzeModelFile(idx, "/", "laravel", uri, src, schema, nil)
+	AnalyzeModelFile(idx, "/", "laravel", uri, src, schema, nil, &DoctrineRepositories{})
 	if !hasMember(idx, `App\Models\Legacy`, "$code") {
 		t.Error("Legacy has no $code from its tbl_legacy table")
 	}
@@ -113,7 +113,7 @@ class Helper {}
 	idx := symbols.NewIndex()
 	idx.IndexFile(uri, src)
 	schema := &Schema{Source: SchemaSourceLive, Tables: []SchemaTable{{Name: "helpers", Columns: []SchemaColumn{{Name: "id"}}}}}
-	AnalyzeModelFile(idx, "/", "laravel", uri, src, schema, nil)
+	AnalyzeModelFile(idx, "/", "laravel", uri, src, schema, nil, &DoctrineRepositories{})
 	if len(idx.GetClassMembers(`App\Support\Helper`)) != 0 {
 		t.Error("a class that isn't a model got members")
 	}
@@ -137,7 +137,7 @@ class User
 	idx := symbols.NewIndex()
 	idx.IndexFile(uri, src)
 	schema := &Schema{Source: SchemaSourceLive, Tables: []SchemaTable{{Name: "users", Columns: []SchemaColumn{{Name: "legacy_flag", DataType: "tinyint"}}}}}
-	AnalyzeModelFile(idx, "/", "symfony", uri, src, schema, nil)
+	AnalyzeModelFile(idx, "/", "symfony", uri, src, schema, nil, &DoctrineRepositories{})
 	if !hasMember(idx, `App\Entity\User`, "$legacy_flag") {
 		t.Error("User has no $legacy_flag from the users table")
 	}
@@ -155,7 +155,7 @@ if (! class_exists(User::class)) {
 	idx := symbols.NewIndex()
 	idx.IndexFile("file:///vendor/Model.php", reanalyzeBaseModel)
 	idx.IndexFile(uri, source)
-	AnalyzeModelFile(idx, "/", "laravel", uri, source, nil, nil)
+	AnalyzeModelFile(idx, "/", "laravel", uri, source, nil, nil, &DoctrineRepositories{})
 	if !hasMember(idx, `App\Models\User`, "$posts") {
 		t.Error("the relation of a model declared inside an if block is missing")
 	}
@@ -178,7 +178,7 @@ func TestAnalyzeModelFileReadsADoctrineEntityWithTheIndexsGrammar(t *testing.T) 
 	const uri = "file:///src/Entity/User.php"
 	idx := symbols.NewIndex()
 	symboltest.PinToPHP74(t, idx, uri, pinnedDoctrineUser)
-	AnalyzeModelFile(idx, "/", "symfony", uri, pinnedDoctrineUser, legacyUsersSchema(), nil)
+	AnalyzeModelFile(idx, "/", "symfony", uri, pinnedDoctrineUser, legacyUsersSchema(), nil, &DoctrineRepositories{})
 
 	if !hasMember(idx, `App\Entity\User`, "$legacy_flag") {
 		t.Error("User has no $legacy_flag from the user table, though PHP 7.4 reads its @ORM\\Entity docblock as code and not inside a comment")

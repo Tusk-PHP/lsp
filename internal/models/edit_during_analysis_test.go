@@ -41,7 +41,7 @@ func TestModelAnalysisLeavesAFileEditedSinceItWasRead(t *testing.T) {
 	source := readModelSource(idx, post)
 	edited := postWith(editorRelation)
 	idx.IndexFile(editedModelURI, edited)
-	AnalyzeModelFile(idx, "", "laravel", editedModelURI, edited, nil, nil)
+	AnalyzeModelFile(idx, "", "laravel", editedModelURI, edited, nil, nil, &DoctrineRepositories{})
 
 	if _, current := analyzeReadModel(idx, post, source); current {
 		t.Error("the text read before the edit counts as current")
@@ -96,10 +96,10 @@ func TestAnalyzeModelFileOverColumnsAddedFirst(t *testing.T) {
 		return out
 	}
 	fresh := indexPost(postWith(source))
-	AnalyzeModelFile(fresh, "", "laravel", editedModelURI, postWith(source), schema, nil)
+	AnalyzeModelFile(fresh, "", "laravel", editedModelURI, postWith(source), schema, nil, &DoctrineRepositories{})
 	columnsFirst := indexPost(postWith(source))
 	InjectDatabaseSchema(columnsFirst, "", "laravel", schema)
-	AnalyzeModelFile(columnsFirst, "", "laravel", editedModelURI, postWith(source), schema, nil)
+	AnalyzeModelFile(columnsFirst, "", "laravel", editedModelURI, postWith(source), schema, nil, &DoctrineRepositories{})
 
 	want, got := members(fresh), members(columnsFirst)
 	if len(want) != 3 {
@@ -126,7 +126,7 @@ const (
 func TestDoctrineAnalysisReadsTheIndexedText(t *testing.T) {
 	idx := symbols.NewIndex()
 	idx.IndexFile(editedEntityURI, postEntity(targetsUser))
-	AnalyzeDoctrineEntities(idx, "")
+	AnalyzeDoctrineEntities(idx, "", &DoctrineRepositories{})
 	if author := idx.Lookup(`App\Entity\Post::$author`); author == nil || author.Type != `?App\Entity\User` {
 		t.Errorf("$author = %+v, want ?App\\Entity\\User", author)
 	}
@@ -141,10 +141,10 @@ func TestDoctrineAnalysisReadsTheIndexedText(t *testing.T) {
 func TestDoctrineAnalysisLeavesAFileEditedSinceItWasRead(t *testing.T) {
 	idx := symbols.NewIndex()
 	idx.IndexFile(editedEntityURI, postEntity(targetsUser))
-	commit := readDoctrineEntities(idx, "", editedEntityURI)
+	commit := readDoctrineEntities(idx, "", editedEntityURI, &DoctrineRepositories{})
 	idx.IndexFile(editedEntityURI, postEntity(targetsTeam))
 	commit()
-	AnalyzeModelFile(idx, "", "symfony", editedEntityURI, postEntity(targetsTeam), nil, nil)
+	AnalyzeModelFile(idx, "", "symfony", editedEntityURI, postEntity(targetsTeam), nil, nil, &DoctrineRepositories{})
 	if author := idx.Lookup(`App\Entity\Post::$author`); author == nil || author.Type != `?App\Entity\Team` {
 		t.Errorf("$author = %+v, want the edit's ?App\\Entity\\Team", author)
 	}
