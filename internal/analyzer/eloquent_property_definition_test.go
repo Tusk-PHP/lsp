@@ -90,7 +90,7 @@ class Shop
 		idx.IndexFileWithSource(uriOf(name), src, symbols.SourceProject)
 	}
 	idx.IndexFileWithSource(uriOf("Shop.php"), use, symbols.SourceProject)
-	models.AnalyzeEloquentModels(idx, "")
+	models.AnalyzeEloquentModels(idx, "", nil)
 	if idx.Lookup(`App\Category::$products`) == nil {
 		t.Fatal("expected model analysis to add $products")
 	}

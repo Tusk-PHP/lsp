@@ -239,7 +239,7 @@ class Category extends Model {
 
 	idx.SetCallForwards(laravel.CallForwards()) // as workspace.New does for Laravel
 	idx.SetTemplateMappings(laravel.TemplateMappings())
-	models.AnalyzeEloquentModels(idx, "/tmp")
+	models.AnalyzeEloquentModels(idx, "/tmp", nil)
 
 	return NewProvider(idx, nil, "laravel")
 }

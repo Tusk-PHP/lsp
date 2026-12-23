@@ -32,7 +32,7 @@ class Category extends Model
 	}
 	idx.IndexFile(symbols.PathToURI(path), category)
 	idx.IndexFile("file:///Product.php", "<?php\nnamespace App\\Models;\nclass Product extends \\Illuminate\\Database\\Eloquent\\Model {}\n")
-	models.AnalyzeEloquentModels(idx, dir)
+	models.AnalyzeEloquentModels(idx, dir, nil)
 
 	source := `<?php
 use App\Models\Category;

@@ -29,35 +29,55 @@ var eloquentStaticForwards = []struct {
 	{"onlyTrashed", frameworklaravel.EloquentBuilder + "<{MODEL}>", nil},
 }
 
-// CastDependencies maps the URI of a file declaring models to the classes
-// its models' attribute cast types were read from.
-type CastDependencies map[string][]string
-
 // AnalyzeEloquentModels scans all classes extending Eloquent Model and injects
 // virtual properties for relations, accessors and attribute casts. Model
 // files are read and parsed on the indexing worker pool; the members are
 // injected on the caller, one model at a time, in class name order.
-func AnalyzeEloquentModels(index *symbols.Index, rootPath string) CastDependencies {
-	dependencies := CastDependencies{}
+//
+// The text read is the one the index has, the editor's for an open file. A
+// file edited or removed after it was read is left alone: whoever indexes a
+// file while this runs analyses it with AnalyzeModelFile.
+//
+// dependsOn, when not nil, is called with the classes the attribute cast
+// types of each file's models were read from, once per model with those of
+// the file's models so far.
+func AnalyzeEloquentModels(index *symbols.Index, rootPath string, dependsOn func(uri string, classes []string)) {
+	dependencies := map[string][]string{}
 	descendants := index.GetDescendants(frameworklaravel.EloquentModel)
 	slices.SortFunc(descendants, func(a, b *symbols.Symbol) int { return strings.Compare(a.FQN, b.FQN) })
 	indexing.InOrder(indexing.Workers(), func(submit func(func() func())) {
 		for _, model := range descendants {
 			submit(func() func() {
-				source, ok := readModelSource(index, model)
+				source := readModelSource(index, model)
 				return func() {
-					injectEloquentStaticMethods(index, model)
-					if !ok {
+					classes, current := analyzeReadModel(index, model, source)
+					if !current || dependsOn == nil {
 						return
 					}
-					if classes := analyzeModelSource(index, model, source); len(classes) > 0 {
-						dependencies[model.URI] = append(dependencies[model.URI], classes...)
-					}
+					dependencies[model.URI] = append(dependencies[model.URI], classes...)
+					dependsOn(model.URI, dependencies[model.URI])
 				}
 			})
 		}
 	})
-	return dependencies
+}
+
+// analyzeReadModel injects the members of model from source, read before. It
+// does nothing, and current is false, when the file was indexed with other
+// text since.
+func analyzeReadModel(index *symbols.Index, model *symbols.Symbol, source modelSource) (dependsOn []string, current bool) {
+	if !isIndexedText(index, model.URI, source.src) {
+		return nil, false
+	}
+	injectEloquentStaticMethods(index, model)
+	return analyzeModelSource(index, model, source), true
+}
+
+// isIndexedText reports whether text, which the index gave for uri, is still
+// the text it has. A vendor file, which only an update of the dependencies
+// changes, isn't read from disk again to tell.
+func isIndexedText(index *symbols.Index, uri, text string) bool {
+	return index.IsVendorFile(uri) || index.GetFileSource(uri) == text
 }
 
 // injectEloquentStaticMethods adds common Builder methods as virtual static
@@ -90,14 +110,10 @@ func injectEloquentStaticMethods(index *symbols.Index, model *symbols.Symbol) {
 	}
 }
 
-// readModelSource reads and parses the file that declares model. It touches
-// no index state, so it runs on an indexing worker.
-func readModelSource(index *symbols.Index, model *symbols.Symbol) (modelSource, bool) {
-	content, err := symbols.ReadURIText(model.URI)
-	if err != nil {
-		return modelSource{}, false
-	}
-	return newModelSource(content, index.GrammarOf(model.URI)), true
+// readModelSource parses the indexed text of the file that declares model. It
+// changes no index state, so it runs on an indexing worker.
+func readModelSource(index *symbols.Index, model *symbols.Symbol) modelSource {
+	return newModelSource(index.GetFileSource(model.URI), index.GrammarOf(model.URI))
 }
 
 type modelSource struct {
@@ -275,7 +291,7 @@ func analyzeModelSource(index *symbols.Index, model *symbols.Symbol, source mode
 					retType = doc.Return.Type
 				}
 			}
-			index.AddVirtualMember(model.FQN, &symbols.Symbol{
+			addModelProperty(index, model, &symbols.Symbol{
 				Name:       propName,
 				FQN:        model.FQN + "::" + propName,
 				Kind:       symbols.KindProperty,
@@ -290,7 +306,7 @@ func analyzeModelSource(index *symbols.Index, model *symbols.Symbol, source mode
 		}
 		if source.resolve(method.ReturnType.Name) == frameworklaravel.EloquentAttribute {
 			propName := "$" + frameworklaravel.Snake(method.Name)
-			index.AddVirtualMember(model.FQN, &symbols.Symbol{
+			addModelProperty(index, model, &symbols.Symbol{
 				Name:       propName,
 				FQN:        model.FQN + "::" + propName,
 				Kind:       symbols.KindProperty,
@@ -304,6 +320,16 @@ func analyzeModelSource(index *symbols.Index, model *symbols.Symbol, source mode
 		}
 	}
 	return injectCasts(index, model, source, decl, decls)
+}
+
+// addModelProperty adds a property made from one of model's methods. It takes
+// the place of one a database column gave the model, which comes first when
+// the columns are added while an edit to the model is analysed.
+func addModelProperty(index *symbols.Index, model, property *symbols.Symbol) {
+	if existing := index.Lookup(property.FQN); existing != nil && isColumnProperty(existing) {
+		index.RemoveVirtualMember(property.FQN)
+	}
+	index.AddVirtualMember(model.FQN, property)
 }
 
 const modelCollectionFactory = "newCollection"
@@ -413,7 +439,7 @@ func injectRelation(index *symbols.Index, model *symbols.Symbol, methodName stri
 		}
 	}
 	propName := "$" + methodName
-	index.AddVirtualMember(model.FQN, &symbols.Symbol{
+	addModelProperty(index, model, &symbols.Symbol{
 		Name:       propName,
 		FQN:        model.FQN + "::" + propName,
 		Kind:       symbols.KindProperty,

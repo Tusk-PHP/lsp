@@ -86,7 +86,7 @@ class Label extends Model
 	idx.SetCallForwards(laravel.CallForwards())
 	idx.SetScopeConventions(laravel.ScopeConventions())
 	idx.SetCollectionFactories(laravel.CollectionFactories())
-	models.AnalyzeEloquentModels(idx, dir)
+	models.AnalyzeEloquentModels(idx, dir, nil)
 	p := NewProvider(idx, nil, "laravel")
 
 	in := func(body string) string {

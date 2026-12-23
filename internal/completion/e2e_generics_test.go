@@ -43,7 +43,7 @@ func setupLaravelE2E(t *testing.T) *Provider {
 	idx.SetCallForwards(laravel.CallForwards()) // as workspace.New does for Laravel
 	idx.SetTemplateMappings(laravel.TemplateMappings())
 	idx.SetScopeConventions(laravel.ScopeConventions())
-	models.AnalyzeEloquentModels(idx, root)
+	models.AnalyzeEloquentModels(idx, root, nil)
 
 	ca := container.NewContainerAnalyzer(idx, root, "laravel")
 	return NewProvider(idx, ca, "laravel")

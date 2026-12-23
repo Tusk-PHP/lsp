@@ -161,7 +161,7 @@ class Category extends Model {
 
 	idx.SetCallForwards(laravel.CallForwards()) // as workspace.New does for Laravel
 	idx.SetTemplateMappings(laravel.TemplateMappings())
-	models.AnalyzeEloquentModels(idx, "/tmp")
+	models.AnalyzeEloquentModels(idx, "/tmp", nil)
 	p := NewProvider(idx, nil, "laravel")
 
 	resolveTyped := func(expr, source string, line int) string {
@@ -290,7 +290,7 @@ class Category extends Model {
 
 	idx.SetCallForwards(laravel.CallForwards()) // as workspace.New does for Laravel
 	idx.SetTemplateMappings(laravel.TemplateMappings())
-	models.AnalyzeEloquentModels(idx, "/tmp")
+	models.AnalyzeEloquentModels(idx, "/tmp", nil)
 	p := NewProvider(idx, nil, "laravel")
 
 	resolveTyped := func(expr, source string, line int) string {

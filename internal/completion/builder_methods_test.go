@@ -26,7 +26,7 @@ class Author extends Model {
 `
 	writeProjectFile(t, root, "app/Models/Author.php", src)
 	p.index.IndexFile(symbols.PathToURI(filepath.Join(root, "app/Models/Author.php")), src)
-	models.AnalyzeEloquentModels(p.index, root)
+	models.AnalyzeEloquentModels(p.index, root, nil)
 
 	if labels := completeMarked(p, "<?php\nuse App\\Models\\Author;\n$a = new Author();\n$a->‸"); !labels["display_name"] {
 		t.Fatalf("the accessor is a property of the model: got %v", mapKeys(labels, 20))

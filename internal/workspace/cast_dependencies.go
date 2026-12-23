@@ -4,7 +4,6 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/Tusk-PHP/lsp/internal/models"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/token"
 )
@@ -20,22 +19,9 @@ type castDependents struct {
 	byClass map[string]map[string]struct{}
 }
 
-func (d *castDependents) replaceAll(dependencies models.CastDependencies) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.byModel, d.byClass = nil, nil
-	for uri, classes := range dependencies {
-		d.setLocked(uri, classes)
-	}
-}
-
 func (d *castDependents) set(uri string, classes []string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.setLocked(uri, classes)
-}
-
-func (d *castDependents) setLocked(uri string, classes []string) {
 	for _, class := range d.byModel[uri] {
 		delete(d.byClass[class], uri)
 		if len(d.byClass[class]) == 0 {

@@ -117,7 +117,7 @@ use Illuminate\Database\Eloquent\Model;
 class Profile extends Model {}
 `)
 
-	AnalyzeEloquentModels(idx, "")
+	AnalyzeEloquentModels(idx, "", nil)
 
 	t.Run("HasMany creates Collection virtual property", func(t *testing.T) {
 		sym := idx.Lookup("App\\Models\\User::$posts")
@@ -185,7 +185,7 @@ class User extends Model {
 }
 `
 	idx := setupEloquentIndex(t, source)
-	AnalyzeEloquentModels(idx, "")
+	AnalyzeEloquentModels(idx, "", nil)
 
 	t.Run("legacy accessor creates virtual property", func(t *testing.T) {
 		sym := idx.Lookup("App\\Models\\User::$full_name")
@@ -231,7 +231,7 @@ class User extends Model {
 }
 `
 	idx := setupEloquentIndex(t, source)
-	AnalyzeEloquentModels(idx, "")
+	AnalyzeEloquentModels(idx, "", nil)
 
 	t.Run("modern accessor creates virtual property", func(t *testing.T) {
 		sym := idx.Lookup("App\\Models\\User::$full_name")
@@ -263,7 +263,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 class Comment extends Model {}
 `)
-	AnalyzeEloquentModels(idx, "")
+	AnalyzeEloquentModels(idx, "", nil)
 
 	t.Run("relation detected from body without return type", func(t *testing.T) {
 		sym := idx.Lookup("App\\Models\\User::$comments")
@@ -298,7 +298,7 @@ class User extends Model {
 }
 `
 	idx := setupEloquentIndex(t, source)
-	AnalyzeEloquentModels(idx, "")
+	AnalyzeEloquentModels(idx, "", nil)
 	for prop, want := range map[string]string{"$nickname": "string", "$rank": ""} {
 		sym := idx.Lookup(`App\Models\User::` + prop)
 		if sym == nil || sym.Type != want {
@@ -380,7 +380,8 @@ class Author extends Model
 	if got := extractEloquentRelations(&symbols.Symbol{FQN: `App\Models\Author`, URI: symbols.PathToURI(filepath.Join(dir, "gone.php"))}, phpparser.OnlyGrammar(token.Latest)); got != nil {
 		t.Errorf("a missing file: %v", got)
 	}
-	if _, ok := readModelSource(idx, &symbols.Symbol{FQN: `App\Models\Author`, URI: symbols.PathToURI(filepath.Join(dir, "gone.php"))}); ok {
+	gone := &symbols.Symbol{FQN: `App\Models\Author`, URI: symbols.PathToURI(filepath.Join(dir, "gone.php"))}
+	if class, _, _ := readModelSource(idx, gone).class(gone.FQN); class != nil {
 		t.Error("read a model from a missing file")
 	}
 }

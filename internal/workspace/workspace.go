@@ -133,12 +133,20 @@ type Bootstrapped struct {
 	// put in the index since the workspace was made; see FilesIndexed.
 	filesIndexed atomic.Int64
 
-	// modelMu guards what model analysis read, for re-analysing one file
-	// later: Schema once AnalyzeModels has set it, and the following.
-	modelMu          sync.RWMutex
-	modelsAnalyzed   bool
-	migrationColumns map[string]map[string]*models.MigrationColumn
-	castDependents   castDependents
+	// modelMu guards what re-analysing one file needs from the analysis of
+	// all of them: whether it began, and the columns it read, none until
+	// they are known. It guards Schema too, which is set once every model has them.
+	modelMu        sync.RWMutex
+	modelsBegun    bool
+	modelColumns   *modelColumns
+	castDependents castDependents
+}
+
+// modelColumns are the database columns models get, from the schema and,
+// where it isn't read from them, from migrations.
+type modelColumns struct {
+	schema     *models.Schema
+	migrations map[string]map[string]*models.MigrationColumn
 }
 
 func New(opts Options) *Bootstrapped {
@@ -227,6 +235,7 @@ func New(opts Options) *Bootstrapped {
 		vendorCacheDir:         opts.VendorCacheDir,
 		Logger:                 opts.Logger,
 		Index:                  index,
+		modelColumns:           &modelColumns{},
 		Container:              container.NewContainerAnalyzer(index, opts.RootPath, opts.Framework),
 		RouteIndex:             routeIndex,
 		Authorization:          authorization,
@@ -647,6 +656,12 @@ func (ws *Bootstrapped) ScanRoutes() error {
 	return nil
 }
 
+// AnalyzeModels gives the models of the whole project the members their
+// relations, accessors, casts and database columns make. It can take as long
+// as the database takes to answer, and an edit never waits for it, so either
+// can add a file's members last. None is lost: the analysis is marked as begun
+// before it reads a file, and its columns are kept before it adds them to a
+// model, so an edit it doesn't see finds both, in AnalyzeModelFile.
 func (ws *Bootstrapped) AnalyzeModels() {
 	ws.AnalyzeModelClasses()
 	ws.AnalyzeModelSchema()
@@ -656,9 +671,12 @@ func (ws *Bootstrapped) AnalyzeModelClasses() {
 	if ws == nil {
 		return
 	}
+	ws.modelMu.Lock()
+	ws.modelsBegun = true
+	ws.modelMu.Unlock()
 	switch config.FeatureFramework(ws.Framework) {
 	case "laravel":
-		ws.castDependents.replaceAll(models.AnalyzeEloquentModels(ws.Index, ws.RootPath))
+		models.AnalyzeEloquentModels(ws.Index, ws.RootPath, ws.castDependents.set)
 		// Livewire computed properties are members made from methods too.
 		livewire.AddAllMembers(ws.Index)
 		ws.LivewireEvents.AddVendorListeners(ws.Index)
@@ -672,17 +690,22 @@ func (ws *Bootstrapped) AnalyzeModelSchema() {
 		return
 	}
 	schema, _ := models.ScanSchema(ws.RootPath, ws.Framework, ws.Config(), ws.Logger, ws.SchemaCache)
-	models.InjectDatabaseSchema(ws.Index, ws.RootPath, ws.Framework, schema)
-	var migrationColumns map[string]map[string]*models.MigrationColumn
+	columns := &modelColumns{schema: schema}
 	if ws.Framework == "laravel" && (schema == nil || schema.Source != models.SchemaSourceMigrations) {
-		migrationColumns = models.ScanMigrationColumns(ws.RootPath)
-		models.InjectMigrationColumns(ws.Index, migrationColumns)
+		columns.migrations = models.ScanMigrationColumns(ws.RootPath)
 	}
+	ws.setModelColumns(columns)
+	models.InjectDatabaseSchema(ws.Index, ws.RootPath, ws.Framework, schema)
+	models.InjectMigrationColumns(ws.Index, columns.migrations)
 	ws.modelMu.Lock()
 	ws.Schema = schema
-	ws.migrationColumns = migrationColumns
-	ws.modelsAnalyzed = true
 	ws.modelMu.Unlock()
+}
+
+func (ws *Bootstrapped) setModelColumns(columns *modelColumns) {
+	ws.modelMu.Lock()
+	defer ws.modelMu.Unlock()
+	ws.modelColumns = columns
 }
 
 // ScanSymfonyBundles reads what the bundles the app enables bring: their
@@ -776,19 +799,32 @@ func (ws *Bootstrapped) UpdateFile(uri, source string) {
 // AnalyzeModelFile re-runs model analysis for the models declared in one file
 // after it was re-indexed, which drops the members model analysis added to
 // them (relations, accessors, database columns). source is the file's
-// current text. It does nothing until AnalyzeModels has run, and its work
-// grows with the file only.
+// current text. It does nothing until AnalyzeModels has begun, which then
+// reads the file itself, and its work grows with the file only.
 func (ws *Bootstrapped) AnalyzeModelFile(uri, source string) {
 	if ws == nil {
 		return
 	}
-	ws.modelMu.RLock()
-	analyzed, schema, migrationColumns := ws.modelsAnalyzed, ws.Schema, ws.migrationColumns
-	ws.modelMu.RUnlock()
-	if !analyzed {
+	begun, columns := ws.modelAnalysis()
+	if !begun {
 		return
 	}
-	ws.castDependents.set(uri, models.AnalyzeModelFile(ws.Index, ws.RootPath, ws.Framework, uri, source, schema, migrationColumns))
+	for {
+		ws.castDependents.set(uri, models.AnalyzeModelFile(ws.Index, ws.RootPath, ws.Framework, uri, source, columns.schema, columns.migrations))
+		// Columns found meanwhile may have been added to the file's models
+		// before their casts, which make a nullable column's type nullable.
+		_, latest := ws.modelAnalysis()
+		if latest == columns {
+			return
+		}
+		columns = latest
+	}
+}
+
+func (ws *Bootstrapped) modelAnalysis() (begun bool, columns *modelColumns) {
+	ws.modelMu.RLock()
+	defer ws.modelMu.RUnlock()
+	return ws.modelsBegun, ws.modelColumns
 }
 
 // SchemaIsLive reports whether the database columns given to models were

@@ -58,7 +58,7 @@ class MoneyCast implements CastsAttributes
 	index("OrderStatus.php", "<?php\nnamespace App;\nenum OrderStatus: string { case Paid = 'paid'; public function label(): string { return ''; } }\n")
 	index("CastsAttributes.php", "<?php\nnamespace Illuminate\\Contracts\\Database\\Eloquent;\n/** @template TGet\n * @template TSet */\ninterface CastsAttributes {\n    /** @return TGet|null */\n    public function get($model, string $key, mixed $value, array $attributes);\n}\ninterface Castable {}\n")
 	idx.SetCallForwards(laravel.CallForwards())
-	models.AnalyzeEloquentModels(idx, dir)
+	models.AnalyzeEloquentModels(idx, dir, nil)
 	p := NewProvider(idx, nil, "laravel")
 
 	for access, want := range map[string]string{

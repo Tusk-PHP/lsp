@@ -198,25 +198,33 @@ var doctrinePluralRelations = map[string]bool{
 // AnalyzeDoctrineEntities scans all classes that have ORM\Entity attributes
 // and injects virtual members for columns, relations, and repository magic methods.
 // Files are read and parsed on the indexing worker pool; the members are
-// injected on the caller, one file at a time, in URI order.
+// injected on the caller, one file at a time, in URI order. As in
+// AnalyzeEloquentModels, the text read is the one the index has, and a file
+// edited after it was read is left to AnalyzeModelFile.
 func AnalyzeDoctrineEntities(index *symbols.Index, rootPath string) {
 	uris := index.GetAllFileURIs()
 	slices.Sort(uris)
 	indexing.InOrder(indexing.Workers(), func(submit func(func() func())) {
 		for _, uri := range uris {
-			submit(func() func() {
-				content, err := symbols.ReadURIText(uri)
-				if err != nil {
-					return nil
-				}
-				entities := doctrineEntitiesIn(content, index.GrammarOf(uri))
-				if len(entities) == 0 {
-					return nil
-				}
-				return func() { injectDoctrineEntities(index, rootPath, entities) }
-			})
+			submit(func() func() { return readDoctrineEntities(index, rootPath, uri) })
 		}
 	})
+}
+
+// readDoctrineEntities reads the Doctrine entities declared in the indexed
+// text of uri, and returns what injects their members, or nil when it
+// declares none.
+func readDoctrineEntities(index *symbols.Index, rootPath, uri string) (commit func()) {
+	content := index.GetFileSource(uri)
+	entities := doctrineEntitiesIn(content, index.GrammarOf(uri))
+	if len(entities) == 0 {
+		return nil
+	}
+	return func() {
+		if isIndexedText(index, uri, content) {
+			injectDoctrineEntities(index, rootPath, entities)
+		}
+	}
 }
 
 // analyzeDoctrineSource injects the members of the Doctrine entities declared

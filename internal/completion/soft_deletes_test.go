@@ -24,7 +24,7 @@ class Post extends Model
 }
 class Tag extends Model {}
 `)
-	models.AnalyzeEloquentModels(p.index, "")
+	models.AnalyzeEloquentModels(p.index, "", nil)
 
 	preamble := "<?php\nuse App\\Models\\Post;\nuse App\\Models\\Tag;\n\n\n"
 	file := parser.ParseFile(preamble, token.Latest)

@@ -462,7 +462,8 @@ func TestAnalyzeEloquentModelsReportsWhatEachModelFilesCastsDependOn(t *testing.
 	}
 	uri := symbols.PathToURI(path)
 	idx.IndexFile(uri, source)
-	dependencies := AnalyzeEloquentModels(idx, dir)
+	dependencies := map[string][]string{}
+	AnalyzeEloquentModels(idx, dir, func(uri string, classes []string) { dependencies[uri] = classes })
 	if !slices.Contains(dependencies[uri], `App\Casts\MoneyCast`) {
 		t.Errorf("Order.php's casts depend on %v, want MoneyCast among them", dependencies[uri])
 	}

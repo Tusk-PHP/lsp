@@ -72,7 +72,7 @@ class Category extends Model
 	}
 	idx.SetCallForwards(laravel.CallForwards())
 	idx.SetScopeConventions(laravel.ScopeConventions())
-	models.AnalyzeEloquentModels(idx, dir)
+	models.AnalyzeEloquentModels(idx, dir, nil)
 	return NewProvider(idx, nil, "laravel")
 }
 
@@ -140,7 +140,7 @@ class Category extends Model
 	index("Product.php", "<?php\nnamespace App\\Models;\nuse Illuminate\\Database\\Eloquent\\Model;\nclass Product extends Model { public function productSku(): string { return ''; } }\n")
 	index("Featured.php", "<?php\nnamespace App\\Models;\nuse Illuminate\\Database\\Eloquent\\Model;\nclass Featured extends Model { public function featuredRank(): int { return 0; } }\n")
 	idx.SetCallForwards(laravel.CallForwards())
-	models.AnalyzeEloquentModels(idx, dir)
+	models.AnalyzeEloquentModels(idx, dir, nil)
 	p := NewProvider(idx, nil, "laravel")
 
 	labels := completeAtMarker(p, "<?php\nuse App\\Models\\Category;\nfunction f(Category $category) {\n    foreach ($category->products as $item) {\n        $item->|\n    }\n}\n")

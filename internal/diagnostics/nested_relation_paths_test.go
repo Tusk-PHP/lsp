@@ -78,7 +78,7 @@ class Builder {
 		Flags: symbols.FlagVirtual, Type: "mixed", DocComment: "(database column) decimal",
 	})
 	idx.SetCallForwards(laravel.CallForwards())
-	models.AnalyzeEloquentModels(idx, dir)
+	models.AnalyzeEloquentModels(idx, dir, nil)
 	src := "<?php\nnamespace App\\Http;\n\nuse App\\Models\\Category;\n\nfunction run(): void\n{\n" + body + "}\n"
 	idx.IndexFile("file:///app/Http/Run.php", src)
 	idx.MarkReady()
