@@ -300,7 +300,10 @@ func (a *Analyzer) occurrencesInFiles(ctx context.Context, r *resolve.Resolver, 
 					continue
 				}
 				doc := sourcectx.NewDocument(uris[i], src, a.index.GrammarOf(uris[i]))
+				// What a framework says about a file goes by where it is.
+				back := r.InFile(uris[i], src)
 				found[i].locs, found[i].source, found[i].doc = locationsIn(uris[i], a.occurrencesInDocument(r, target, doc, src)), src, doc
+				back()
 			}
 		})
 	}

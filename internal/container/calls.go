@@ -2,6 +2,7 @@ package container
 
 import (
 	"github.com/Tusk-PHP/lsp/internal/framework/drupal"
+	"github.com/Tusk-PHP/lsp/internal/framework/pest"
 	"github.com/Tusk-PHP/lsp/internal/framework/wordpress"
 	"github.com/Tusk-PHP/parser/token"
 	"slices"
@@ -45,6 +46,9 @@ func NewEngine(index *symbols.Index, ca *ContainerAnalyzer) *resolve.Engine {
 	if ca != nil {
 		e.ContainerCall = ca.CallType
 		e.ForwardedType = ca.ForwardedType
+		if tests := ca.pest.Load(); tests != nil {
+			e.ClosureThis = tests.ClosureThis
+		}
 		if config.FeatureFramework(ca.framework) == "symfony" {
 			e.InjectedProperty = ca.injectedProperty
 		}
@@ -246,6 +250,12 @@ func AbstractOf(r *resolve.Resolver, src string, file *parser.FileNode, e ast.Ex
 		return Abstract{}, false
 	}
 	return Abstract{Name: r.ResolveClassNameLoose(class.Bounds().Text(src), file), Class: true}, true
+}
+
+// SetPest sets what knows the test case Pest binds a test's closures to
+// (resolve.Engine.ClosureThis), for the engines made after.
+func (ca *ContainerAnalyzer) SetPest(bindings *pest.Bindings) {
+	ca.pest.Store(bindings)
 }
 
 // SetHookTypes sets what types the parameters of WordPress hooks' callbacks

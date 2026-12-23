@@ -69,6 +69,13 @@ type Engine struct {
 	// and $get, knows them. It returns the empty type when it doesn't.
 	ClosureParam func(r *Resolver, site ClosureParamSite) ResolvedType
 
+	// ClosureThis, when set, gives what `$this` is in a closure a framework
+	// binds to an object, as Pest does with its tests' and their test case. It
+	// wins over the callee's @param-closure-this. It is asked only through a
+	// Resolver that knows the file's URI (ResolverFor), and returns the empty
+	// type when it doesn't know.
+	ClosureThis func(r *Resolver, site ClosureThisSite) ResolvedType
+
 	// CallbackParam, when set, types a parameter declared without a type of
 	// a function or method that a framework calls, such as one added to a
 	// WordPress hook. It returns the empty type when it doesn't know.
@@ -105,6 +112,10 @@ type Resolver struct {
 	// uri and uriSource name the file the request is on and its text, when
 	// it was started with ResolverFor.
 	uri, uriSource string
+	// uriFile is the last file uriOf compared with uriSource, and uriIsFile
+	// whether it was that one.
+	uriFile   *fileState
+	uriIsFile bool
 }
 
 // NewEngine returns an Engine over index with no hooks set.

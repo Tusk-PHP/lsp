@@ -154,15 +154,20 @@ func (vs *variableScope) closureParts(s *scope.Scope, binding *scope.Binding) {
 }
 
 // closureThisAt returns what $this is at pos when pos is inside a closure
-// passed for a parameter tagged @param-closure-this.
+// passed for a parameter tagged @param-closure-this, or bound by a framework.
+// A closure inside has the same one, but for a static closure, which has none.
 func (r *Resolver) closureThisAt(lines []string, pos textpos.Position, file *parser.FileNode) ResolvedType {
 	s := r.scopeDocument(lines).ScopeAt(pos)
 	for ; s != nil; s = s.Parent {
 		if s.Kind != scope.ScopeClosure {
 			return ResolvedType{}
 		}
-		if _, this, ok := r.closureExpectations(s, lines, file); ok && !this.IsEmpty() {
-			return this
+		call := r.closureContext(s, lines, file)
+		if call.static {
+			return ResolvedType{}
+		}
+		if !call.this.IsEmpty() {
+			return call.this
 		}
 	}
 	return ResolvedType{}
@@ -201,7 +206,7 @@ func (r *Resolver) closureParamType(param *scope.Binding, lines []string, file *
 	}
 	switch declared.(type) {
 	case nil:
-		if expected, _, ok := r.closureExpectations(param.Scope, lines, file); ok {
+		if expected, ok := r.closureExpectations(param.Scope, lines, file); ok {
 			if sig := callableSignature(expected); sig != nil {
 				if i := closureParamIndex(param); i >= 0 && i < len(sig.Params) {
 					return sig.Params[i]

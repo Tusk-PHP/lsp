@@ -20,6 +20,7 @@ import (
 // closureCallSite is the call a closure is an argument of.
 type closureCallSite struct {
 	tree       *syntaxTree
+	call       ast.Expr
 	receiver   ast.Expr   // what's before -> or ::
 	op         string     // "->", "::", "new" or "" for a function call
 	name       string     // the method, function or class called
@@ -29,6 +30,7 @@ type closureCallSite struct {
 	arg        *ast.Arg   // the one that is the closure
 	argsBefore []CallArg
 	at         textpos.Position
+	static     bool // it's a static closure
 }
 
 func (r *Resolver) closureCall(lines []string, file *parser.FileNode, start textpos.Position) (closureCallSite, bool) {
@@ -38,22 +40,32 @@ func (r *Resolver) closureCall(lines []string, file *parser.FileNode, start text
 	t := r.syntaxTree(lines, file)
 	path := t.path(t.offset(start))
 	i := len(path) - 1
-	_, closure := path[i].(*ast.Closure)
-	_, arrow := path[i].(*ast.ArrowFunction)
-	if !closure && !arrow || i < 3 {
+	static := false
+	switch n := path[i].(type) {
+	case *ast.Closure:
+		static = n.Static
+	case *ast.ArrowFunction:
+		static = n.Static
+	default:
 		return closureCallSite{}, false
+	}
+	// Not an argument: whether it's static is all there is to say.
+	unpassed := closureCallSite{static: static}
+	if i < 3 {
+		return unpassed, false
 	}
 	arg, isArg := path[i-1].(*ast.Arg)
 	list, isList := path[i-2].(*ast.ArgList)
 	if !isArg || !isList {
-		return closureCallSite{}, false
+		return unpassed, false
 	}
 	k := slices.Index(list.Args, arg)
 	line, col := t.lines.Position(list.Start)
-	site := closureCallSite{tree: t, argIndex: k, args: list.Args, arg: arg, argsBefore: t.callArgList(&ast.ArgList{Args: list.Args[:k]}), at: textpos.Position{Line: line, Character: col}}
+	site := closureCallSite{tree: t, static: static, argIndex: k, args: list.Args, arg: arg, argsBefore: t.callArgList(&ast.ArgList{Args: list.Args[:k]}), at: textpos.Position{Line: line, Character: col}}
 	if arg.Name != nil {
 		site.argName = t.text(arg.Name)
 	}
+	site.call, _ = path[i-3].(ast.Expr)
 	switch call := path[i-3].(type) {
 	case *ast.MethodCall:
 		site.receiver, site.op, site.name = call.Object, "->", t.text(call.Name)
@@ -62,17 +74,17 @@ func (r *Resolver) closureCall(lines []string, file *parser.FileNode, start text
 	case *ast.New:
 		name, named := call.Class.(*ast.ConstFetch)
 		if !named {
-			return closureCallSite{}, false
+			return unpassed, false
 		}
 		site.op, site.name = "new", t.text(name)
 	case *ast.Call:
 		name, named := call.Callee.(*ast.ConstFetch)
 		if !named {
-			return closureCallSite{}, false
+			return unpassed, false
 		}
 		site.name = t.text(name)
 	default:
-		return closureCallSite{}, false
+		return unpassed, false
 	}
 	return site, true
 }
@@ -114,16 +126,16 @@ func (r *Resolver) calleeForClosure(site closureCallSite, lines []string, file *
 	}
 }
 
-// closureParamFromCall returns the expected type of a closure's parameter,
-// and what $this is inside the closure, from the call it's passed to.
-func (r *Resolver) closureExpectations(closure *scope.Scope, lines []string, file *parser.FileNode) (expected ResolvedType, closureThis ResolvedType, ok bool) {
+// closureExpectations returns the expected type of a closure, from the call
+// it's passed to.
+func (r *Resolver) closureExpectations(closure *scope.Scope, lines []string, file *parser.FileNode) (expected ResolvedType, ok bool) {
 	if closure == nil || closure.Kind != scope.ScopeClosure {
-		return ResolvedType{}, ResolvedType{}, false
+		return ResolvedType{}, false
 	}
-	// Every $this and parameter in a closure asks the same question: answer
+	// Every parameter in a closure asks the same question: answer
 	// it once per closure while the file doesn't change.
 	m := r.closureContext(closure, lines, file)
-	return m.expected, m.this, m.ok
+	return m.expected, m.ok
 }
 
 // closureContext is what the call closure is passed to tells about it,
@@ -138,33 +150,41 @@ func (r *Resolver) closureContext(closure *scope.Scope, lines []string, file *pa
 }
 
 // closureMemo is what closureExpectations found for one closure: the
-// expected type and $this when ok, and the callee and its receiver whenever
+// expected type when ok, $this when something says it, and the callee and its receiver whenever
 // the call was found.
 type closureMemo struct {
 	expected, this ResolvedType
-	ok             bool
+	ok             bool // the parameter it's passed for was found
 	callee         *symbols.Symbol
 	receiver       ResolvedType
 	// called is set when the closure is passed to a call whose callee was
 	// found, or to a function, whose name is function.
 	called   bool
 	function string
+	static   bool // it's a static closure, which has no $this
 	args     []*ast.Arg
 	arg      *ast.Arg
+}
+
+// closureMemoKey names a closure, and the file it's in for a request whose
+// answers depend on that (uriOf).
+type closureMemoKey struct {
+	closure *scope.Scope
+	uri     string
 }
 
 func (r *Resolver) closureMemoGet(lines []string, closure *scope.Scope) (closureMemo, bool) {
 	f := r.fileOfLines(lines)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.closureMemos.get(r.generation(), closure)
+	return f.closureMemos.get(r.generation(), closureMemoKey{closure, r.uriOf(f)})
 }
 
 func (r *Resolver) closureMemoPut(lines []string, closure *scope.Scope, m closureMemo) {
 	f := r.fileOfLines(lines)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.closureMemos.put(r.generation(), closure, m, maxClosureMemos)
+	f.closureMemos.put(r.generation(), closureMemoKey{closure, r.uriOf(f)}, m, maxClosureMemos)
 }
 
 func (r *Resolver) computeClosureExpectations(closure *scope.Scope, lines []string, file *parser.FileNode) closureMemo {
@@ -177,13 +197,15 @@ func (r *Resolver) computeClosureExpectations(closure *scope.Scope, lines []stri
 
 	site, found := r.closureCall(lines, file, closure.Range.Start)
 	if !found {
-		return closureMemo{}
+		return closureMemo{static: site.static}
 	}
-	call := closureMemo{args: site.args, arg: site.arg}
+	call := closureMemo{args: site.args, arg: site.arg, static: site.static}
 	if site.op == "" {
 		call.called, call.function = true, site.name
 	}
 	member, receiver, found := r.calleeForClosure(site, lines, file)
+	bound := r.frameworkThis(site, member, lines, file)
+	call.this = bound
 	if !found {
 		return call
 	}
@@ -231,12 +253,22 @@ func (r *Resolver) computeClosureExpectations(closure *scope.Scope, lines []stri
 	env := typeEnv{subst: subst, static: receiver, owner: owner, file: file}
 	call.expected = r.applyEnv(params[idx].pattern, env)
 	for _, ct := range doc.ClosureThis {
-		if ct.Name == params[idx].name {
+		if ct.Name == params[idx].name && bound.IsEmpty() {
 			call.this = r.applyEnv(r.parseType(ct.Type), env)
 		}
 	}
 	call.ok = true
 	return call
+}
+
+// frameworkThis asks Engine.ClosureThis what $this is in the closure passed
+// to the call at site.
+func (r *Resolver) frameworkThis(site closureCallSite, callee *symbols.Symbol, lines []string, file *parser.FileNode) ResolvedType {
+	uri := r.uriOf(r.fileOfLines(lines))
+	if r.ClosureThis == nil || uri == "" {
+		return ResolvedType{}
+	}
+	return r.ClosureThis(r, ClosureThisSite{URI: uri, File: file, Call: site.call, Callee: callee, Source: site.tree.src})
 }
 
 // closureParamIndex returns which parameter of its closure a binding is.

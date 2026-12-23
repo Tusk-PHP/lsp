@@ -76,11 +76,19 @@ func (p *Provider) completeVariables(r *resolve.Resolver, typed string, lines []
 		if m := resolve.FindEnclosingMethod(file, pos); m == nil || !m.IsStatic {
 			add("$this", "Current object instance", rankMember, 0)
 		}
+	} else if boundThis(r, lines, pos, file) {
+		add("$this", "Current object instance", rankMember, 0)
 	}
 	for g := range scope.AutoGlobals() {
 		add(g, "superglobal", rankLanguage, 0)
 	}
 	return items
+}
+
+// boundThis reports whether pos, outside any class, is in a closure bound to an
+// object, such as a Pest test's.
+func boundThis(r *resolve.Resolver, lines []string, pos protocol.Position, file *parser.FileNode) bool {
+	return file != nil && !r.ResolveVariableTypeTyped("$this", lines, pos, file).IsEmpty()
 }
 
 // lastUseBefore returns the line of the latest use of b above pos (assigned,

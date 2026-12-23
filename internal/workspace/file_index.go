@@ -86,6 +86,10 @@ func (ws *Bootstrapped) updateFromTree(uri, source string) {
 			// the hooks as they were isn't kept.
 			ws.Index.AnswersChanged()
 		}
+		_, file, _ := ws.Index.IndexedParse(uri, source)
+		if ws.Pest.IndexFile(uri, source, file) {
+			ws.Index.AnswersChanged() // as above
+		}
 		ws.TwigData.IndexFile(uri, source)
 	}
 	if ws.RouteIndex != nil {
@@ -113,6 +117,9 @@ func (ws *Bootstrapped) forgetProjectFile(uri string) {
 	ws.WordPressTemplates.IndexFile(uri, "")
 	if ws.WordPressHooks != nil {
 		ws.WordPressHooks.IndexFile(uri, "", nil)
+		ws.Index.AnswersChanged()
+	}
+	if ws.Pest.IndexFile(uri, "", nil) {
 		ws.Index.AnswersChanged()
 	}
 	ws.TwigData.IndexFile(uri, "")

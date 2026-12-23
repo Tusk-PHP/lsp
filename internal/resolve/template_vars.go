@@ -32,8 +32,8 @@ func (r *Resolver) templateVarType(varName string, file *parser.FileNode, vs var
 // with the same guard against cycles; the returned function moves it back.
 func (r *Resolver) InFile(uri, source string) (back func()) {
 	oldURI, oldSource := r.uri, r.uriSource
-	r.uri, r.uriSource = uri, source
-	return func() { r.uri, r.uriSource = oldURI, oldSource }
+	r.uri, r.uriSource, r.uriFile = uri, source, nil
+	return func() { r.uri, r.uriSource, r.uriFile = oldURI, oldSource, nil }
 }
 
 // Cuts counts the answers this request's guard against cycles cut short, so

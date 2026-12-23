@@ -18,6 +18,7 @@ import (
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	frameworkmagento "github.com/Tusk-PHP/lsp/internal/framework/magento"
+	"github.com/Tusk-PHP/lsp/internal/framework/pest"
 	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	frameworkwordpress "github.com/Tusk-PHP/lsp/internal/framework/wordpress"
@@ -67,6 +68,8 @@ type Bootstrapped struct {
 	// WordPressHooks indexes the calls that name the hooks of a WordPress
 	// project, its Composer dependencies' included; nil in any other.
 	WordPressHooks *frameworkwordpress.Hooks
+	// Pest indexes what the project's Pest tests are bound to.
+	Pest *pest.Bindings
 	// ValidationExtensions are the custom validation rules a Laravel app's
 	// files and packages register.
 	ValidationExtensions *frameworklaravel.ValidationExtensions
@@ -250,6 +253,7 @@ func New(opts Options) *Bootstrapped {
 		LivewireEvents:         livewireEvents,
 		WordPressTemplates:     wpTemplates,
 		WordPressHooks:         wpHooks,
+		Pest:                   pest.NewBindings(),
 		ValidationHelpers:      validationHelpers,
 		Aliases:                aliases,
 		SymfonyCommands:        commands,
@@ -269,6 +273,7 @@ func New(opts Options) *Bootstrapped {
 		EnvKeys:                frameworklaravel.NewEnvKeys(opts.RootPath),
 		projectFiles:           indexing.NewBudget(cfg.MaxIndexFiles),
 	}
+	ws.Container.SetPest(ws.Pest)
 	if drupalPlugins != nil {
 		mappings := frameworklaravel.TemplateMappings()
 		maps.Copy(mappings, frameworkdrupal.StorageMappings())
@@ -417,6 +422,7 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 				ws.LivewireEvents.IndexFile(uri, content)
 				ws.WordPressTemplates.IndexFile(uri, content)
 				ws.WordPressHooks.IndexFile(uri, content, prepared.File())
+				ws.Pest.IndexFile(uri, content, prepared.File())
 				ws.TwigData.IndexFile(uri, content)
 				ws.ValidationExtensions.IndexFile(uri, content)
 				ws.ValidationHelpers.IndexFile(uri, content)
@@ -585,6 +591,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 					ws.ValidationExtensions.IndexFile(uri, content)
 					ws.ValidationHelpers.IndexFile(uri, content)
 					ws.WordPressHooks.IndexFile(uri, content, prepared.File())
+					ws.Pest.IndexFile(uri, content, prepared.File())
 					return func() {
 						commit(prepared)
 						ws.filesIndexed.Add(1)

@@ -9,6 +9,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/textpos"
 	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
@@ -131,6 +132,13 @@ func (r *UnknownMemberRule) Check(file *parser.FileNode, source string, index *s
 		}
 		lineNum, nameCol := syntax.lines.Position(ref.name.Start)
 		ownerExpr := recv.text
+		// Outside any class, `$this` is whatever object the closure is bound
+		// to, of which a docblock names a base class at most: Pest makes a
+		// class for each test file, with the traits its plugins add and any
+		// property a test sets.
+		if ownerExpr == "$this" && syntax.inClosure(ref.owner) && resolve.FindEnclosingClass(file, textpos.Position{Line: recv.line, Character: recv.col}) == "" {
+			continue
+		}
 		// method_exists(), property_exists() and is_callable() are how code
 		// asks whether an object has a member before using it.
 		if guards.covers(ownerExpr, member, ref.call(), ref.static, lineNum, nameCol) {

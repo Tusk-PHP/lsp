@@ -34,6 +34,19 @@ type ClosureParamSite struct {
 	Source  string
 }
 
+// ClosureThisSite is the call a closure is passed to, in File, for
+// Engine.ClosureThis.
+type ClosureThisSite struct {
+	// URI is the file's.
+	URI  string
+	File *parser.FileNode
+	// Call is the call, in Source, and Callee what it calls, or nil when that
+	// isn't known.
+	Call   ast.Expr
+	Callee *symbols.Symbol
+	Source string
+}
+
 // CallbackParamSite is a parameter declared without a type of a function
 // (Class is empty) or a method, for Engine.CallbackParam. Both are fully
 // qualified.

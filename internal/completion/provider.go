@@ -343,7 +343,7 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 	}
 	if lastWord == "" || strings.HasPrefix("$this", strings.ToLower(lastWord)) { // not a PHP name
 		if file != nil {
-			if resolve.FindEnclosingClass(file, pos) != "" {
+			if resolve.FindEnclosingClass(file, pos) != "" || boundThis(r, lines, pos, file) {
 				items = append(items, protocol.CompletionItem{
 					Label:    "$this",
 					Kind:     protocol.CompletionItemKindVariable,
