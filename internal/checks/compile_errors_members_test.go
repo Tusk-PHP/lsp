@@ -166,7 +166,10 @@ var memberCompileErrorCases = []struct {
 	{`class A { function __construct(public $x) { $f = fn(public $y) => 1; } }`, since(token.PHP80, `Cannot declare promoted property outside a constructor`)},
 	{`function __construct(public $x) {}`, since(token.PHP80, `Cannot declare promoted property outside a constructor`)},
 	{`class A { function g() { function __construct(public $x) {} } }`, since(token.PHP80, `Cannot declare promoted property outside a constructor`)},
-	{`class A { function __destruct(private $x) {} }`, since(token.PHP80, `Cannot declare promoted property outside a constructor`)},
+	{`class A { function __destruct(private $x) {} }`, []compileErrorFrom{
+		{token.PHP80, token.Latest, `Method A::__destruct() cannot take arguments`},
+		{token.PHP80, token.Latest, `Cannot declare promoted property outside a constructor`},
+	}},
 	{`trait T { public $x { set($a, $b) {} } }`, since(token.PHP84, `set hook of property T::$x must accept exactly one parameters`)},
 	{`class A { protected(set) int $x { get => 1; set($v) {} } }`, since(token.PHP84, `Type of parameter $v of hook A::$x::set must be compatible with property type`)},
 	{`class A { public static int $x { get($v) => 1; } }`, since(token.PHP84, `Cannot declare hooks for static property`)},

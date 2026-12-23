@@ -2,7 +2,6 @@ package checks
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -165,8 +164,8 @@ func isNullable(typ string) bool {
 	return false
 }
 
-// RedundantUnionRule detects union type declarations with duplicate members
-// or types that are supertypes of other members.
+// RedundantUnionRule finds a class in a union beside one it extends. PHP
+// refuses the other redundant members, which CompileErrorRule reports.
 type RedundantUnionRule struct{}
 
 func (r *RedundantUnionRule) Codes() []rule.Code { return []rule.Code{rule.RedundantUnionMember} }
@@ -199,12 +198,6 @@ func (r *RedundantUnionRule) Check(file *parser.FileNode, source string, index *
 	return findings
 }
 
-// supertypes maps types that subsume other types.
-var supertypes = map[string][]string{
-	"object":   {}, // any class name is subsumed
-	"iterable": {"array"},
-}
-
 func writtenMember(member types.TypeExpr) string {
 	if member.Kind == types.TypeKindNamed {
 		return member.Name
@@ -213,106 +206,32 @@ func writtenMember(member types.TypeExpr) string {
 }
 
 func checkUnionType(typeStr string, line int, index *symbols.Index) []Finding {
-	if typeStr == "" {
+	if index == nil || !strings.Contains(typeStr, "|") {
 		return nil
 	}
-
-	expr := types.ParseTypeExpr(typeStr)
-	members := expr.UnionMembers()
-	parts := make([]string, 0, len(members)+1)
+	members := types.ParseTypeExpr(typeStr).UnionMembers()
+	names := make(map[string]bool, len(members))
 	for _, member := range members {
-		parts = append(parts, writtenMember(member))
+		names[token.FoldName(writtenMember(member))] = true
 	}
-	if expr.Nullable {
-		parts = append(parts, "null")
-	}
-	if len(parts) < 2 || slices.ContainsFunc(parts, func(p string) bool { return token.EqualFold(p, "mixed") }) {
-		// PHP refuses mixed with anything else, which CompileErrorRule reports.
-		return nil
-	}
-
 	var findings []Finding
-
-	// Check for duplicates
-	seen := make(map[string]bool)
-	for _, p := range parts {
-		lower := token.FoldName(p)
-		if seen[lower] {
-			findings = append(findings, Finding{
-				StartLine: line,
-				StartCol:  0,
-				EndLine:   line,
-				EndCol:    0,
-				Severity:  rule.SeverityInfo,
-				Code:      rule.RedundantUnionMember,
-				Message:   fmt.Sprintf("Duplicate type '%s' in union", p),
-			})
+	for _, member := range members {
+		name := writtenMember(member)
+		if symbols.IsPHPBuiltinType(token.FoldName(name)) {
+			continue
 		}
-		seen[lower] = true
-	}
-
-	// Check for supertype subsumption
-	partSet := make(map[string]bool)
-	for _, p := range parts {
-		partSet[token.FoldName(p)] = true
-	}
-
-	for _, p := range parts {
-		lower := token.FoldName(p)
-
-		// Check if any supertype is present
-		for super, subsumed := range supertypes {
-			if !partSet[super] || super == lower {
-				continue
-			}
-			// Check if p is in the known subsumed list
-			for _, s := range subsumed {
-				if lower == s {
-					findings = append(findings, Finding{
-						StartLine: line,
-						StartCol:  0,
-						EndLine:   line,
-						EndCol:    0,
-						Severity:  rule.SeverityInfo,
-						Code:      rule.RedundantUnionMember,
-						Message:   fmt.Sprintf("Redundant type '%s' in union: already covered by '%s'", p, super),
-					})
-					break
-				}
-			}
-			// "object" subsumes any class name
-			if super == "object" && !symbols.IsPHPBuiltinType(lower) && lower != "null" {
+		for _, parent := range index.GetInheritanceChain(name) {
+			if names[token.FoldName(parent)] {
 				findings = append(findings, Finding{
 					StartLine: line,
-					StartCol:  0,
 					EndLine:   line,
-					EndCol:    0,
 					Severity:  rule.SeverityInfo,
 					Code:      rule.RedundantUnionMember,
-					Message:   fmt.Sprintf("Redundant type '%s' in union: already covered by 'object'", p),
+					Message:   fmt.Sprintf("Redundant type '%s' in union: already covered by parent '%s'", name, parent),
 				})
-			}
-		}
-
-		// Check inheritance: if both parent and child class in union
-		if index != nil && !symbols.IsPHPBuiltinType(lower) && lower != "null" {
-			chain := index.GetInheritanceChain(p)
-			for _, parent := range chain {
-				if partSet[token.FoldName(parent)] {
-					findings = append(findings, Finding{
-						StartLine: line,
-						StartCol:  0,
-						EndLine:   line,
-						EndCol:    0,
-						Severity:  rule.SeverityInfo,
-						Code:      rule.RedundantUnionMember,
-						Message:   fmt.Sprintf("Redundant type '%s' in union: already covered by parent '%s'", p, parent),
-					})
-					break
-				}
+				break
 			}
 		}
 	}
-
 	return findings
 }

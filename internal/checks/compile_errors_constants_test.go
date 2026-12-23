@@ -243,7 +243,7 @@ func TestConstantExpressionPlaces(t *testing.T) {
 			{token.PHP74, token.Latest, notConstant},
 			{token.PHP74, token.PHP84, notConstant},
 		}},
-		{`const X = new B(...);`, []compileErrorFrom{{token.PHP81, token.PHP84, notConstant}, {token.PHP85, token.Latest, "Cannot create Closure for new expression"}}},
+		{`const X = new B(...);`, since(token.PHP81, "Cannot create Closure for new expression")},
 		{`class C { public $x = (object) [f()]; }`, []compileErrorFrom{{token.PHP74, token.PHP84, notConstant}, {token.PHP85, token.Latest, "Object casts are not supported in this context"}}},
 		{`const X = $a::class;`, []compileErrorFrom{{token.PHP74, token.PHP74, "Cannot use ::class with dynamic class name"}, {token.PHP80, token.Latest, "(expression)::class cannot be used in constant expressions"}}},
 		{"const X = `ls`;", always(notConstant)},

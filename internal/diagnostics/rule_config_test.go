@@ -23,7 +23,7 @@ func providerWithRules(t *testing.T, rules string) *Provider {
 }
 
 const redundantUnionSource = `<?php
-function f(int|string|int $x): void {}
+function f(Exception|RuntimeException $x): void {}
 `
 
 func TestRedundantUnionMemberDefaultSeverity(t *testing.T) {

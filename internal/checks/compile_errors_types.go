@@ -32,6 +32,13 @@ func (c *compileChecker) refusedType(t ast.Type) string {
 	default:
 		return ""
 	}
+	if u, ok := t.(*ast.UnionType); ok {
+		if message := c.redundantMember(u); message != "" {
+			return message
+		}
+	} else if has("null") && c.since(token.PHP82) {
+		return "null cannot be marked as nullable"
+	}
 	switch {
 	case has("void"):
 		return "Void can only be used as a standalone type"

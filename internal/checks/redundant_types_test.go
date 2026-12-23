@@ -125,7 +125,7 @@ class Foo {
 func TestRedundantUnionRule(t *testing.T) {
 	checker := &RedundantUnionRule{}
 
-	t.Run("duplicate union member flagged", func(t *testing.T) {
+	t.Run("duplicate union member left to compile-error", func(t *testing.T) {
 		source := `<?php
 class Foo {
     public function bar(string|string $x): void {}
@@ -133,10 +133,10 @@ class Foo {
 `
 		file := parser.ParseFile(source, token.Latest)
 		findings := checker.Check(file, source, nil)
-		hasFinding(t, findings, "redundant-union-member", "Duplicate type")
+		assertNoFindings(t, findings)
 	})
 
-	t.Run("object with class name flagged", func(t *testing.T) {
+	t.Run("object with class name left to compile-error", func(t *testing.T) {
 		source := `<?php
 class Foo {
     public function bar(object|DateTime $x): void {}
@@ -144,7 +144,7 @@ class Foo {
 `
 		file := parser.ParseFile(source, token.Latest)
 		findings := checker.Check(file, source, nil)
-		hasFinding(t, findings, "redundant-union-member", "covered by 'object'")
+		assertNoFindings(t, findings)
 	})
 
 	t.Run("mixed with string left to compile-error", func(t *testing.T) {
@@ -168,7 +168,7 @@ class Dog extends Animal {}
 `)
 		source := `<?php
 class Foo {
-    public function bar(Animal|Dog $x): void {}
+    public function bar(Animal|Dog|int $x): void {}
 }
 `
 		file := parser.ParseFile(source, token.Latest)
@@ -187,7 +187,7 @@ class Foo {
 		assertNoFindings(t, findings)
 	})
 
-	t.Run("iterable and array flagged", func(t *testing.T) {
+	t.Run("iterable and array left to compile-error", func(t *testing.T) {
 		source := `<?php
 class Foo {
     public function bar(iterable|array $x): void {}
@@ -195,7 +195,7 @@ class Foo {
 `
 		file := parser.ParseFile(source, token.Latest)
 		findings := checker.Check(file, source, nil)
-		hasFinding(t, findings, "redundant-union-member", "covered by 'iterable'")
+		assertNoFindings(t, findings)
 	})
 
 	t.Run("nullable type not flagged", func(t *testing.T) {
@@ -209,7 +209,7 @@ class Foo {
 		assertNoFindings(t, findings)
 	})
 
-	t.Run("repeated intersection flagged", func(t *testing.T) {
+	t.Run("repeated intersection left to compile-error", func(t *testing.T) {
 		source := `<?php
 class Foo {
     public function bar((A&B)|(A&B) $x): void {}
@@ -217,7 +217,7 @@ class Foo {
 `
 		file := parser.ParseFile(source, token.Latest)
 		findings := checker.Check(file, source, nil)
-		hasFinding(t, findings, "redundant-union-member", "Duplicate type '(A & B)'")
+		assertNoFindings(t, findings)
 	})
 }
 

@@ -74,8 +74,8 @@ func (c *classContext) display() string {
 	return c.name
 }
 
-func (c *classContext) named() bool {
-	return c != nil && c.name != ""
+func (c *classContext) anonymous() bool {
+	return c.name == ""
 }
 
 type functionScope struct {
@@ -83,8 +83,9 @@ type functionScope struct {
 	returnType ast.Type
 	loops      int64
 	generator  bool
+	byRef      bool
 	returns    []*ast.Return
-	labels     map[string]bool
+	labels     map[string]*ast.Label
 	gotos      []*ast.Goto
 	statics    map[string]bool
 	closure    *ast.Closure
@@ -112,7 +113,8 @@ func (c *compileChecker) file(tree *ast.File) {
 		}
 		c.visit(stmt)
 	}
-	c.closeFunction(c.fn)
+	c.namespaces(tree.Stmts)
+	c.closeFunction(tree, c.fn)
 }
 
 func leadingDeclares(stmts []ast.Stmt, nopAllowed bool) []*ast.Declare {
@@ -151,9 +153,12 @@ func (c *compileChecker) visit(n ast.Node) {
 		c.classDecl(n)
 		return
 	case *ast.InterfaceDecl:
+		c.declaredName(n.Name, "interface")
+		c.inherited("interface", n.Extends...)
 		c.classLike(n, n.Name, &classContext{kind: kindInterface, parentless: true}, n.Members)
 		return
 	case *ast.TraitDecl:
+		c.declaredName(n.Name, "trait")
 		c.classLike(n, n.Name, &classContext{kind: kindTrait}, n.Members)
 		return
 	case *ast.EnumDecl:
@@ -163,24 +168,30 @@ func (c *compileChecker) visit(n ast.Node) {
 		c.params(n.Params)
 		c.promotedOutside(n.Params)
 		c.signatureTypes(n.Params, n.ReturnType, noClassScope)
-		c.inFunction(n, &functionScope{returnType: n.ReturnType})
+		c.inFunction(n, &functionScope{returnType: n.ReturnType, byRef: n.ByRef})
 		return
 	case *ast.Closure:
 		c.params(n.Params)
 		c.promotedOutside(n.Params)
 		c.closureUses(n)
-		c.inFunction(n, &functionScope{inClass: c.fn.inClass, returnType: n.ReturnType, closure: n})
+		c.inFunction(n, &functionScope{inClass: c.fn.inClass, returnType: n.ReturnType, byRef: n.ByRef, closure: n})
 		return
 	case *ast.ArrowFunction:
 		c.params(n.Params)
 		c.promotedOutside(n.Params)
+		if n.ByRef {
+			c.returnedReference(n.Body)
+		}
 		c.inFunction(n, &functionScope{inClass: c.fn.inClass, returnType: n.ReturnType})
 		return
 	case *ast.Method:
 		c.method(n)
 		return
 	case *ast.PropertyHook:
-		c.inFunction(n, &functionScope{inClass: true})
+		if body, ok := n.Body.(ast.Expr); ok && n.ByRef {
+			c.returnedReference(body)
+		}
+		c.inFunction(n, &functionScope{inClass: true, byRef: n.ByRef})
 		return
 	case *ast.Property:
 		c.property(n)
@@ -219,7 +230,9 @@ func (c *compileChecker) visit(n ast.Node) {
 		c.fn.gotos = append(c.fn.gotos, n)
 	case *ast.Return:
 		c.fn.returns = append(c.fn.returns, n)
-	case *ast.Yield, *ast.YieldFrom:
+	case *ast.Yield:
+		c.yielded(n.Value)
+	case *ast.YieldFrom:
 		c.fn.generator = true
 	case *ast.Declare:
 		c.declare(n)
@@ -246,6 +259,7 @@ func (c *compileChecker) visit(n ast.Node) {
 	case *ast.Isset:
 		c.isset(n)
 	case *ast.Catch:
+		c.catchTypes(n)
 		if n.Var != nil {
 			c.reassigned(n.Var)
 		}
@@ -274,18 +288,42 @@ func (c *compileChecker) visit(n ast.Node) {
 		}
 	case *ast.Call:
 		c.args(n.Args)
+		c.partialCall(n, n.Args)
 	case *ast.MethodCall:
 		c.args(n.Args)
+		c.partialCall(n, n.Args)
 	case *ast.StaticCall:
 		c.args(n.Args)
+		c.partialCall(n, n.Args)
+		c.classReference(n.Class)
 	case *ast.New:
 		c.args(n.Args)
+		c.partialCall(n, n.Args)
+		c.classReference(n.Class)
 	case *ast.Attribute:
 		c.args(n.Args)
 		c.attributeArgs(n)
 	case *ast.Const:
-		for _, item := range n.Items {
-			c.constant(item.Value, inValue)
+		c.constants(n)
+	case *ast.Use:
+		c.imports(n)
+	case *ast.TraitUse:
+		c.inherited("trait", n.Traits...)
+	case *ast.TraitAdaptation:
+		c.traitAdaptation(n)
+	case *ast.StaticPropertyFetch:
+		c.classReference(n.Class)
+	case *ast.ClassConstFetch:
+		c.classConstReference(n)
+	case *ast.InstanceOf:
+		c.classReference(n.Class)
+	case *ast.NamedType:
+		if message := c.namedTypeError(n); message != "" {
+			c.report(n, message)
+		}
+	case *ast.IntersectionType:
+		if message := c.intersectionError(n); message != "" {
+			c.report(n, message)
 		}
 	}
 	ast.Children(n, c.visitChild)
@@ -309,14 +347,20 @@ func (c *compileChecker) inFunction(n ast.Node, fn *functionScope) {
 	outer := c.fn
 	c.fn = fn
 	ast.Children(n, c.visitChild)
-	c.closeFunction(fn)
+	c.closeFunction(n, fn)
 	c.fn = outer
 }
 
-func (c *compileChecker) closeFunction(fn *functionScope) {
+func (c *compileChecker) closeFunction(n ast.Node, fn *functionScope) {
 	for _, g := range fn.gotos {
-		if name := c.text(g.Label); !fn.labels[name] {
+		if name := c.text(g.Label); fn.labels[name] == nil {
 			c.report(g, "'goto' to undefined label '"+name+"'")
+		}
+	}
+	c.jumps(n, fn)
+	if fn.byRef && !fn.generator {
+		for _, r := range fn.returns {
+			c.returnedReference(r.Value)
 		}
 	}
 	c.returnsOf(fn)
@@ -324,14 +368,14 @@ func (c *compileChecker) closeFunction(fn *functionScope) {
 
 func (c *compileChecker) label(n *ast.Label) {
 	name := c.text(n.Name)
-	if c.fn.labels[name] {
+	if c.fn.labels[name] != nil {
 		c.report(n, "Label '"+name+"' already defined")
 		return
 	}
 	if c.fn.labels == nil {
-		c.fn.labels = map[string]bool{}
+		c.fn.labels = map[string]*ast.Label{}
 	}
-	c.fn.labels[name] = true
+	c.fn.labels[name] = n
 }
 
 func (c *compileChecker) jump(n ast.Stmt, levels ast.Expr, keyword string) {
@@ -501,6 +545,9 @@ func (c *compileChecker) params(params []*ast.Param) {
 		if typ := c.valueless(p.Type); typ != "" {
 			c.report(p.Type, typ+" cannot be used as a parameter type")
 		}
+		if message := c.standalone(p.Type); message != "" {
+			c.report(p.Type, message)
+		}
 		if p.Variadic && i != len(params)-1 {
 			c.report(p, "Only the last parameter can be variadic")
 		}
@@ -535,6 +582,10 @@ const (
 func (c *compileChecker) returnsOf(fn *functionScope) {
 	if nullable, ok := fn.returnType.(*ast.NullableType); ok && !c.since(token.PHP80) && c.namedType(nullable.Inner) == "void" {
 		c.report(fn.returnType, "Void type cannot be nullable")
+		return
+	}
+	if message := c.standalone(fn.returnType); message != "" {
+		c.report(fn.returnType, message)
 		return
 	}
 	if fn.returnType == nil || fn.generator || len(fn.returns) == 0 || c.refusedType(fn.returnType) != "" {

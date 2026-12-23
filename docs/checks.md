@@ -49,7 +49,8 @@ outside a loop, assigning to `$this`, duplicate parameters or members, `return;`
 typed function, a `readonly` property without a type, `?void`, `int|mixed`, `self`
 outside a class, a promoted parameter outside a constructor, a property hook without a
 body, `f() = 1`, `isset(f())`, `try` without `catch` or `finally`, a variable or a call in a
-constant or a default value and the like. In Blade, `@break(2)` and `@continue` are checked as Laravel
+constant or a default value, `int|int`, a class named `self`, `__get()` without its
+parameter and the like. In Blade, `@break(2)` and `@continue` are checked as Laravel
 compiles them. *Error.*
 
 ```php
@@ -322,16 +323,17 @@ function find(array $rows, int $id): ?array {
 
 ### `redundant-union-member`
 
-A union type with a duplicate member, or one another member already covers. *Info.*
+A class in a union type beside one it extends. Members PHP refuses, such as `int|int` or
+`iterable|array`, are reported by `compile-error`. *Info.*
 
 ```php
-// Reported: iterable already covers array
-function parse(iterable|array $value): string { /* ... */ }
+// Reported: Exception already covers RuntimeException
+function describe(Exception|RuntimeException $e): string { /* ... */ }
 ```
 
 ```php
 // Fine
-function parse(iterable $value): string { /* ... */ }
+function describe(Exception $e): string { /* ... */ }
 ```
 
 ### `redundant-nullsafe`

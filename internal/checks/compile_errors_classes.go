@@ -16,6 +16,9 @@ func (c *compileChecker) classDecl(n *ast.ClassDecl) {
 		parentless: n.Extends == nil,
 	}
 	c.args(n.Args)
+	c.declaredName(n.Name, "class")
+	c.inherited("class", n.Extends)
+	c.inherited("interface", n.Implements...)
 	c.classLike(n, n.Name, class, n.Members)
 }
 
@@ -25,8 +28,8 @@ func (c *compileChecker) classLike(n ast.Node, name *ast.Identifier, class *clas
 		if c.namespace != "" {
 			class.name = c.namespace + `\` + class.name
 		}
-		c.redeclaredMembers(class, members)
 	}
+	c.redeclaredMembers(class, members)
 	outer, outerFn := c.class, c.fn
 	c.class, c.fn = class, &functionScope{inClass: true}
 	ast.Children(n, c.visitChild)
@@ -44,14 +47,14 @@ func (c *compileChecker) redeclaredMembers(class *classContext, members []ast.Me
 	property := func(v *ast.Variable) {
 		name := c.text(v)[1:]
 		if properties[name] {
-			c.report(v, "Cannot redeclare "+class.name+"::$"+name)
+			c.report(v, "Cannot redeclare "+class.display()+"::$"+name)
 		}
 		properties[name] = true
 	}
 	constant := func(id *ast.Identifier) {
 		name := c.text(id)
 		if constants[name] {
-			c.report(id, "Cannot redefine class constant "+class.name+"::"+name)
+			c.report(id, "Cannot redefine class constant "+class.display()+"::"+name)
 		}
 		constants[name] = true
 	}
@@ -60,7 +63,7 @@ func (c *compileChecker) redeclaredMembers(class *classContext, members []ast.Me
 		case *ast.Method:
 			name := c.text(m.Name)
 			if key := token.FoldName(name); methods[key] {
-				c.report(m.Name, "Cannot redeclare "+class.name+"::"+name+"()")
+				c.report(m.Name, "Cannot redeclare "+class.display()+"::"+name+"()")
 			} else {
 				methods[key] = true
 			}
@@ -95,16 +98,14 @@ var magicMethodRoles = map[string]string{
 
 func (c *compileChecker) method(n *ast.Method) {
 	c.params(n.Params)
-	if c.class.named() {
-		c.methodDecl(n)
-	}
+	c.methodDecl(n)
 	c.signatureTypes(n.Params, n.ReturnType, inClassScope)
 	c.promotedProperties(n)
-	c.inFunction(n, &functionScope{inClass: true, returnType: n.ReturnType})
+	c.inFunction(n, &functionScope{inClass: true, returnType: n.ReturnType, byRef: n.ByRef})
 }
 
 func (c *compileChecker) methodDisplay(n *ast.Method) string {
-	return c.class.name + "::" + c.text(n.Name) + "()"
+	return c.class.display() + "::" + c.text(n.Name) + "()"
 }
 
 func (c *compileChecker) methodDecl(n *ast.Method) {
@@ -113,19 +114,27 @@ func (c *compileChecker) methodDecl(n *ast.Method) {
 	switch {
 	case c.class.kind == kindEnum && abstract:
 		c.report(n.Name, "Enum method "+c.methodDisplay(n)+" must not be abstract")
+	case c.class.anonymous() && abstract:
+		c.report(n.Name, "Anonymous class method "+c.text(n.Name)+"() must not be abstract")
 	case interfaceMethod:
 		if n.Body != nil {
 			c.report(n.Name, "Interface function "+c.methodDisplay(n)+" cannot contain body")
 		}
 		c.interfaceModifiers(n)
+	case abstract && hasModifier(n.Modifiers, token.Private) && (c.class.kind == kindClass || !c.since(token.PHP80)):
+		c.report(n.Name, "Abstract function "+c.methodDisplay(n)+" cannot be declared private")
 	case abstract && n.Body != nil && (c.class.abstract || c.class.kind == kindTrait):
 		c.report(n.Name, "Abstract function "+c.methodDisplay(n)+" cannot contain body")
 	case !abstract && n.Body == nil:
 		c.report(n.Name, "Non-abstract method "+c.methodDisplay(n)+" must contain body")
 	}
+	if !strings.HasPrefix(c.text(n.Name), "__") {
+		return
+	}
 	lower := token.FoldName(c.text(n.Name))
+	c.magicSignature(n, lower)
 	role, magic := magicMethodRoles[lower]
-	static, typed := hasModifier(n.Modifiers, token.Static), n.ReturnType != nil && lower != "__clone"
+	static, typed := hasModifier(n.Modifiers, token.Static), n.ReturnType != nil && (lower != "__clone" || !c.since(token.PHP80))
 	if !magic || !static && !typed || interfaceMethod && !c.since(token.PHP80) {
 		return
 	}
@@ -243,6 +252,7 @@ func (c *compileChecker) classConst(n *ast.ClassConst) {
 	c.relativeTypes(n.Type, inClassScope)
 	for _, item := range n.Items {
 		c.constant(item.Value, inMember)
+		c.classConstName(item.Name)
 	}
 	name := func() string { return c.class.display() + "::" + c.text(n.Items[0].Name) }
 	final := hasModifier(n.Modifiers, token.Final)
@@ -262,6 +272,8 @@ func (c *compileChecker) classConst(n *ast.ClassConst) {
 }
 
 func (c *compileChecker) enumDecl(n *ast.EnumDecl) {
+	c.declaredName(n.Name, "enum")
+	c.inherited("interface", n.Implements...)
 	if t := n.BackingType; t != nil && !c.isNamed(t, "int") && !c.isNamed(t, "string") {
 		c.report(t, "Enum backing type must be int or string, "+strings.TrimPrefix(c.text(t), `\`)+" given")
 	}
@@ -317,6 +329,7 @@ func (c *compileChecker) enumCase(n *ast.EnumCase) {
 		}
 		return
 	}
+	c.classConstName(n.Name)
 	if at, message := c.constantError(n.Value, inMember); message != "" && (c.class.backed || !c.since(token.PHP82)) {
 		if !c.since(token.PHP82) {
 			message = "Enum case value must be compile-time evaluatable"

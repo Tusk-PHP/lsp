@@ -139,8 +139,14 @@ var typeCompileErrorCases = []struct {
 	{`function f(): self|int {}`, since(token.PHP80, `Cannot use "self" when no class scope is active`)},
 	{`function f(): A|self|null {}`, since(token.PHP80, `Cannot use "self" when no class scope is active`)},
 	{`function f(): int|static {}`, since(token.PHP80, `Cannot use "static" when no class scope is active`)},
-	{`function f(): self&A {}`, since(token.PHP81, `Cannot use "self" when no class scope is active`)},
-	{`function f(): (self&A)|null {}`, since(token.PHP82, `Cannot use "self" when no class scope is active`)},
+	{`function f(): self&A {}`, []compileErrorFrom{
+		{token.PHP81, token.Latest, `Cannot use "self" when no class scope is active`},
+		{token.PHP81, token.PHP84, `Type self cannot be part of an intersection type`},
+	}},
+	{`function f(): (self&A)|null {}`, []compileErrorFrom{
+		{token.PHP82, token.Latest, `Cannot use "self" when no class scope is active`},
+		{token.PHP82, token.PHP84, `Type self cannot be part of an intersection type`},
+	}},
 	{`class A { function g() { function f(): static {} } }`, since(token.PHP80, `Cannot use "static" when no class scope is active`)},
 	{`class A { function g() { function f(self $x) {} } }`, always(`Cannot use "self" when no class scope is active`)},
 	{`class A { function g(parent $x) {} }`, since(token.PHP80, `Cannot use "parent" when current class scope has no parent`)},
@@ -234,10 +240,6 @@ func TestEachRefusedTypeIsReported(t *testing.T) {
 		{token.PHP74, token.Latest, `Cannot use "self" when no class scope is active`},
 		{token.PHP80, token.Latest, "Type mixed cannot be marked as nullable since mixed already includes null"},
 	})
-}
-
-func TestAQualifiedReservedNameIsNotReportedAsTheType(t *testing.T) {
-	expectCompileErrors(t, `function f(\void $x): \self {}`, nil)
 }
 
 func TestTypeErrorsArePlacedOnTheType(t *testing.T) {

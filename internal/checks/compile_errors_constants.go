@@ -146,6 +146,9 @@ func (c *compileChecker) constantOfClass(n *ast.ClassConstFetch, place constantP
 
 func (c *compileChecker) constantNew(n *ast.New, place constantPlace) (ast.Node, string) {
 	switch {
+	case partial(n.Args):
+		// Refused anywhere, so it is reported where calls are.
+		return nil, ""
 	case place == inMember:
 		return n, "New expressions are not supported in this context"
 	case n.Anonymous != nil:
@@ -156,10 +159,6 @@ func (c *compileChecker) constantNew(n *ast.New, place constantPlace) (ast.Node,
 		return n.Class, "Cannot use dynamic class name in constant expression"
 	case n.Args == nil:
 		return nil, ""
-	case partial(n.Args) && c.since(token.PHP85):
-		return n, "Cannot create Closure for new expression"
-	case partial(n.Args):
-		return n, invalidConstant
 	}
 	for _, a := range n.Args.Args {
 		if a.Unpack {

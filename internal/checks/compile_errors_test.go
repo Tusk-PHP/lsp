@@ -161,7 +161,7 @@ var compileErrorCases = []struct {
 	{"redefined constant", `interface I { const C = 1; const C = 2; }`, always("Cannot redefine class constant I::C")},
 	{"enum case redefining a constant", `enum E { case A; const A = 1; }`, since(token.PHP81, "Cannot redefine class constant E::A")},
 	{"members sharing a name", `class A { const C = 1; public $C; function C() {} }`, nil},
-	{"anonymous class", `$x = new class { function f() {} function f() {} };`, nil},
+	{"anonymous class", `$x = new class { function f() {} function f() {} };`, always("Cannot redeclare class@anonymous::f()")},
 
 	{"value of a pure enum case", `enum E { case A = "x"; }`, []compileErrorFrom{
 		{token.PHP81, token.PHP81, `Case A of non-backed enum E must not have a value, try adding ": string" to the enum declaration`},
@@ -172,7 +172,14 @@ var compileErrorCases = []struct {
 		{token.PHP82, token.Latest, "Case A of non-backed enum E must not have a value"},
 	}},
 	{"float value of a pure enum case", `enum E { case A = 1.5; }`, since(token.PHP81, "Case A of non-backed enum E must not have a value")},
-	{"standalone null, false and true return types", `function f(): null { return; } function g(): false { return; } function h(): true { return; }`, nil},
+	{"standalone null, false and true return types", `function f(): null { return; } function g(): false { return; } function h(): true { return; }`, []compileErrorFrom{
+		{token.PHP74, token.PHP74, "Cannot use 'null' as class name as it is reserved"},
+		{token.PHP74, token.PHP74, "Cannot use 'false' as class name as it is reserved"},
+		{token.PHP74, token.PHP74, "Cannot use 'true' as class name as it is reserved"},
+		{token.PHP80, token.PHP81, "Null can not be used as a standalone type"},
+		{token.PHP80, token.PHP81, "False can not be used as a standalone type"},
+		{token.PHP80, token.PHP81, "Cannot use 'true' as class name as it is reserved"},
+	}},
 	{"class return types outside a class", `function f(): static { return; } function g(): self { return; } function h(): parent { return; }`, []compileErrorFrom{
 		{token.PHP80, token.Latest, `Cannot use "static" when no class scope is active`},
 		{token.PHP80, token.Latest, `Cannot use "self" when no class scope is active`},
