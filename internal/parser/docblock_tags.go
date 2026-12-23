@@ -217,9 +217,11 @@ func applyDocTags(doc *DocBlock, tags []DocTag) {
 		if !ok {
 			continue
 		}
-		key := base + "|" + docTagKey(base, t.Value)
-		// Lists such as several @throws or @method tags keep every entry.
-		if !docTagRepeats(base) {
+		same := docTagKey(base, t.Value)
+		key := base + "|" + same
+		// Lists such as several @throws or @method tags keep every entry, and
+		// so do @param tags without a name: each is for the next parameter.
+		if !docTagRepeats(base) && (base != "param" || same != "") {
 			if j, seen := slot[key]; seen {
 				if prio > picked[j].prio {
 					picked[j].value, picked[j].prio = t.Value, prio

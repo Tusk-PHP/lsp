@@ -170,3 +170,16 @@ func TestForEachDocTagTypeForms(t *testing.T) {
 		}
 	}
 }
+
+// A @param without a name describes the parameter at its place, so none of
+// them stands for another.
+func TestDocBlockKeepsEveryNamelessParam(t *testing.T) {
+	doc := ParseDocBlock("/**\n * @param int Order ID.\n * @param \\WC_Order Order object.\n * @param string $note A note.\n * @phpstan-param non-empty-string $note\n */")
+	var got []string
+	for _, p := range doc.Params {
+		got = append(got, p.Type+" "+p.Name)
+	}
+	if want := []string{"int ", "\\WC_Order ", "non-empty-string $note"}; !slices.Equal(got, want) {
+		t.Errorf("params = %q, want %q", got, want)
+	}
+}
