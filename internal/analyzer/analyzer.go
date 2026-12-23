@@ -8,6 +8,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
+	frameworkwordpress "github.com/Tusk-PHP/lsp/internal/framework/wordpress"
 	"github.com/Tusk-PHP/lsp/internal/models"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
@@ -36,6 +37,7 @@ type Analyzer struct {
 	symfonyBundles      *frameworksymfony.BundleCatalog
 	shopwareConfig      *frameworkshopware.ConfigKeys
 	drupalHooks         *frameworkdrupal.Hooks
+	wordpressHooks      *frameworkwordpress.Hooks
 	drupalPlugins       *frameworkdrupal.Plugins
 	drupalRoutes        *frameworkdrupal.Routes
 	// clientCommands lists the commands the client handles itself, from the

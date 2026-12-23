@@ -79,6 +79,13 @@ func (ws *Bootstrapped) updateFromTree(uri, source string) {
 		ws.ValidationExtensions.IndexFile(uri, source)
 		ws.ValidationHelpers.IndexFile(uri, source)
 		ws.WordPressTemplates.IndexFile(uri, source)
+		if ws.WordPressHooks != nil {
+			_, file, _ := ws.Index.IndexedParse(uri, source)
+			ws.WordPressHooks.IndexFile(uri, source, file)
+			// The index changed first: an answer worked out meanwhile from
+			// the hooks as they were isn't kept.
+			ws.Index.AnswersChanged()
+		}
 		ws.TwigData.IndexFile(uri, source)
 	}
 	if ws.RouteIndex != nil {
@@ -104,6 +111,10 @@ func (ws *Bootstrapped) forgetProjectFile(uri string) {
 	ws.ViewData.IndexFile(uri, "")
 	ws.LivewireEvents.IndexFile(uri, "")
 	ws.WordPressTemplates.IndexFile(uri, "")
+	if ws.WordPressHooks != nil {
+		ws.WordPressHooks.IndexFile(uri, "", nil)
+		ws.Index.AnswersChanged()
+	}
 	ws.TwigData.IndexFile(uri, "")
 	ws.ValidationHelpers.IndexFile(uri, "")
 	ws.SymfonyCommands.UpdateFile(uri, "")

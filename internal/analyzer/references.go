@@ -35,7 +35,13 @@ func (a *Analyzer) FindAllReferences(uri, source string, pos protocol.Position, 
 // returns no locations.
 func (a *Analyzer) References(ctx context.Context, uri, source string, pos protocol.Position, readDocument func(string) string) References {
 	r := a.engine.ResolverFor(uri, source)
-	name := sourcectx.IndexedDocument(a.index, uri, source).NameAt(pos)
+	doc := sourcectx.IndexedDocument(a.index, uri, source)
+	if a.wordpressHooks != nil {
+		if refs, ok := a.wordpressHookReferences(doc.At(pos)); ok {
+			return refs
+		}
+	}
+	name := doc.NameAt(pos)
 	if name == nil || name.SymbolText == "" {
 		return References{}
 	}

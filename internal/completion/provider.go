@@ -12,6 +12,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
+	frameworkwordpress "github.com/Tusk-PHP/lsp/internal/framework/wordpress"
 	"github.com/Tusk-PHP/lsp/internal/models"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
@@ -41,6 +42,7 @@ type Provider struct {
 	symfonyBundles      *frameworksymfony.BundleCatalog
 	shopwareConfig      *frameworkshopware.ConfigKeys
 	drupalHooks         *frameworkdrupal.Hooks
+	wordpressHooks      *frameworkwordpress.Hooks
 	drupalPlugins       *frameworkdrupal.Plugins
 	drupalRoutes        *frameworkdrupal.Routes
 	validation          *frameworklaravel.ValidationRules
@@ -207,6 +209,9 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 	}
 	if hook, ok := p.drupalHookArg(r, ctx); ok {
 		return sanitizeCompletions(p.completeDrupalHooks(hook))
+	}
+	if name, ok := p.wordpressHooks.NameArg(arg); ok {
+		return sanitizeCompletions(p.completeWordPressHooks(name, pos))
 	}
 	if name, ok := p.drupalPlugins.NameAt(r, p.index, ctx.File, ctx.Offset, p.container.ServiceArgument); ok {
 		return sanitizeCompletions(p.completeDrupalPlugins(name, uri, pos))

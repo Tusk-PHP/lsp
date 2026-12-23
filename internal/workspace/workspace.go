@@ -64,6 +64,9 @@ type Bootstrapped struct {
 	// WordPressTemplates indexes the data a WordPress site, theme or plugin
 	// passes to its templates.
 	WordPressTemplates *frameworkwordpress.TemplateData
+	// WordPressHooks indexes the calls that name the hooks of a WordPress
+	// project, its Composer dependencies' included; nil in any other.
+	WordPressHooks *frameworkwordpress.Hooks
 	// ValidationExtensions are the custom validation rules a Laravel app's
 	// files and packages register.
 	ValidationExtensions *frameworklaravel.ValidationExtensions
@@ -179,9 +182,11 @@ func New(opts Options) *Bootstrapped {
 		drupalRoutes = frameworkdrupal.NewRoutes(drupalPlugins)
 	}
 	var wpTemplates *frameworkwordpress.TemplateData
+	var wpHooks *frameworkwordpress.Hooks
 	if opts.Framework == "wordpress" {
 		index.IndexFileWithSource(frameworkwordpress.WPCLIStubsURI, frameworkwordpress.WPCLIStubs, symbols.SourceBuiltin)
 		wpTemplates = frameworkwordpress.NewTemplateData()
+		wpHooks = frameworkwordpress.NewHooks()
 	}
 
 	var routeIndex *frameworklaravel.RouteIndex
@@ -244,6 +249,7 @@ func New(opts Options) *Bootstrapped {
 		ViewData:               viewData,
 		LivewireEvents:         livewireEvents,
 		WordPressTemplates:     wpTemplates,
+		WordPressHooks:         wpHooks,
 		ValidationHelpers:      validationHelpers,
 		Aliases:                aliases,
 		SymfonyCommands:        commands,
@@ -409,6 +415,7 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 				ws.ViewData.IndexFile(uri, content)
 				ws.LivewireEvents.IndexFile(uri, content)
 				ws.WordPressTemplates.IndexFile(uri, content)
+				ws.WordPressHooks.IndexFile(uri, content, prepared.File())
 				ws.TwigData.IndexFile(uri, content)
 				ws.ValidationExtensions.IndexFile(uri, content)
 				ws.ValidationHelpers.IndexFile(uri, content)
@@ -483,6 +490,10 @@ func (ws *Bootstrapped) indexComposerDependenciesCached(editorOwns func(path str
 // register Laravel validation rules: it is read again when it is read back.
 const mayRegisterValidation = 1
 
+// namesHooks flags one whose source names WordPress hooks, which is read
+// again too.
+const namesHooks = 2
+
 // vendorCommitBatch is how many vendor files are committed to the index
 // under one lock.
 const vendorCommitBatch = 256
@@ -539,6 +550,9 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 				if ws.ValidationExtensions.IndexFile(uri, content) {
 					flags |= mayRegisterValidation
 				}
+				if ws.WordPressHooks.IndexFile(uri, content, nil) {
+					flags |= namesHooks
+				}
 				var payload []byte
 				if cacheable && int64(len(content)) == stamp.Size {
 					payload, cacheable = symbols.EncodePrepared(prepared)
@@ -569,6 +583,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 					prepared := ws.Index.PrepareFile(uri, content, symbols.SourceProject)
 					ws.ValidationExtensions.IndexFile(uri, content)
 					ws.ValidationHelpers.IndexFile(uri, content)
+					ws.WordPressHooks.IndexFile(uri, content, prepared.File())
 					return func() {
 						commit(prepared)
 						ws.filesIndexed.Add(1)
@@ -588,6 +603,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 	for uri := range ws.vendorFiles.Replace(vendorFiles) {
 		if _, kept := vendorFiles[uri]; !kept {
 			ws.ValidationExtensions.IndexFile(uri, "")
+			ws.WordPressHooks.IndexFile(uri, "", nil)
 		}
 	}
 
@@ -606,12 +622,13 @@ func (ws *Bootstrapped) readCachedVendorFile(cache *indexing.VendorCache, path, 
 	if err != nil {
 		return nil
 	}
-	if cached.Flags&mayRegisterValidation != 0 && ws.ValidationExtensions != nil {
+	if cached.Flags&mayRegisterValidation != 0 && ws.ValidationExtensions != nil || cached.Flags&namesHooks != 0 {
 		content, err := textpos.ReadText(path)
 		if err != nil {
 			return nil
 		}
 		ws.ValidationExtensions.IndexFile(uri, content)
+		ws.WordPressHooks.IndexFile(uri, content, nil)
 	}
 	return func() {
 		commit(prepared)

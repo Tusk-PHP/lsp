@@ -15,6 +15,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	frameworkshopware "github.com/Tusk-PHP/lsp/internal/framework/shopware"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
+	frameworkwordpress "github.com/Tusk-PHP/lsp/internal/framework/wordpress"
 	"github.com/Tusk-PHP/lsp/internal/models"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
@@ -40,6 +41,7 @@ type Provider struct {
 	shopwareConfig *frameworkshopware.ConfigKeys
 	livewireViews  *livewire.Views
 	drupalHooks    *frameworkdrupal.Hooks
+	wordpressHooks *frameworkwordpress.Hooks
 	drupalPlugins  *frameworkdrupal.Plugins
 	twigTypes      *frameworksymfony.TwigTypes
 }
@@ -127,6 +129,9 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 	}
 
 	if h := p.drupalHookNameHover(r, ctx); h != nil {
+		return h
+	}
+	if h := p.wordpressHookHover(ctx); h != nil {
 		return h
 	}
 	if h := p.drupalPluginHover(r, ctx); h != nil {

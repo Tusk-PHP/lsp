@@ -183,6 +183,13 @@ func (idx *Index) Generation() uint64 {
 	return idx.generation.Load()
 }
 
+// AnswersChanged makes caches of answers derived from the index start over,
+// after something else they depend on changed, such as what a framework reads
+// from the project's files.
+func (idx *Index) AnswersChanged() {
+	idx.generation.Add(1)
+}
+
 // narrowsTypes reports whether a method or function's PHPDoc narrows the
 // type of something passed to it or called on it.
 func narrowsTypes(sym *Symbol) bool {
@@ -394,6 +401,15 @@ type PreparedFile struct {
 	// parse is kept for the files whose parse the index keeps (not
 	// vendor files).
 	parse indexedParse
+}
+
+// File is what the file was parsed into, its syntax tree included, or nil for
+// a nil p or a vendor file, whose parse isn't kept.
+func (p *PreparedFile) File() *parser.FileNode {
+	if p == nil {
+		return nil
+	}
+	return p.parse.file
 }
 
 // PrepareFile parses source and builds the declarations it holds without
