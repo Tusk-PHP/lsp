@@ -236,18 +236,8 @@ func TestEachRefusedTypeIsReported(t *testing.T) {
 	})
 }
 
-// PHP refuses these for another reason, which a finding about the type or the
-// property would hide.
-func TestTypeAndPropertyErrorsLeaveOtherErrorsAlone(t *testing.T) {
-	for _, src := range []string{
-		`interface I { public readonly $x; }`,
-		`class A { function f(public readonly $x) {} }`,
-		`abstract class A { abstract function __construct(public readonly $x); }`,
-		`interface I { function __construct(public callable $x); }`,
-		`function f(\void $x): \self {}`,
-	} {
-		t.Run(src, func(t *testing.T) { expectCompileErrors(t, src, nil) })
-	}
+func TestAQualifiedReservedNameIsNotReportedAsTheType(t *testing.T) {
+	expectCompileErrors(t, `function f(\void $x): \self {}`, nil)
 }
 
 func TestTypeErrorsArePlacedOnTheType(t *testing.T) {

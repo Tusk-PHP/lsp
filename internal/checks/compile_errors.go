@@ -155,20 +155,23 @@ func (c *compileChecker) visit(n ast.Node) {
 		c.classLike(n, n.Name, &classContext{kind: kindTrait}, n.Members)
 		return
 	case *ast.EnumDecl:
-		c.classLike(n, n.Name, &classContext{kind: kindEnum, backed: n.BackingType != nil, parentless: true}, n.Members)
+		c.enumDecl(n)
 		return
 	case *ast.FunctionDecl:
 		c.params(n.Params)
+		c.promotedOutside(n.Params)
 		c.signatureTypes(n.Params, n.ReturnType, noClassScope)
 		c.inFunction(n, &functionScope{returnType: n.ReturnType})
 		return
 	case *ast.Closure:
 		c.params(n.Params)
+		c.promotedOutside(n.Params)
 		c.closureUses(n)
 		c.inFunction(n, &functionScope{inClass: c.fn.inClass, returnType: n.ReturnType})
 		return
 	case *ast.ArrowFunction:
 		c.params(n.Params)
+		c.promotedOutside(n.Params)
 		c.inFunction(n, &functionScope{inClass: c.fn.inClass, returnType: n.ReturnType})
 		return
 	case *ast.Method:

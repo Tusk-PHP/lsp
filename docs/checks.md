@@ -47,7 +47,8 @@ Code that parses but that PHP refuses to compile on your project's PHP version, 
 PHP's own message: nested ternaries without parentheses, `$a{0}`, `(unset)`, `break`
 outside a loop, assigning to `$this`, duplicate parameters or members, `return;` in a
 typed function, a `readonly` property without a type, `?void`, `int|mixed`, `self`
-outside a class and the like. In Blade, `@break(2)` and `@continue` are checked as Laravel
+outside a class, a promoted parameter outside a constructor, a property hook without a
+body and the like. In Blade, `@break(2)` and `@continue` are checked as Laravel
 compiles them. *Error.*
 
 ```php

@@ -2,6 +2,7 @@ package checks
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/Tusk-PHP/parser/ast"
 	"github.com/Tusk-PHP/parser/token"
@@ -32,8 +33,10 @@ func (c *compileChecker) classLike(n ast.Node, name *ast.Identifier, class *clas
 	c.class, c.fn = outer, outerFn
 }
 
-func promoted(p *ast.Param) bool {
-	return len(p.Modifiers) > 0
+// promoted reports whether a parameter also declares a property, which a
+// modifier or a hook list makes it do.
+func (c *compileChecker) promoted(p *ast.Param) bool {
+	return len(p.Modifiers) > 0 || len(p.Hooks) > 0 || c.emptyHookList(p, p.Hooks, p.Default)
 }
 
 func (c *compileChecker) redeclaredMembers(class *classContext, members []ast.Member) {
@@ -62,7 +65,7 @@ func (c *compileChecker) redeclaredMembers(class *classContext, members []ast.Me
 				methods[key] = true
 			}
 			for i, p := range m.Params {
-				if promoted(p) && !slices.ContainsFunc(m.Params[:i], func(q *ast.Param) bool { return c.text(q.Var) == c.text(p.Var) }) {
+				if c.promoted(p) && !slices.ContainsFunc(m.Params[:i], func(q *ast.Param) bool { return c.text(q.Var) == c.text(p.Var) }) {
 					property(p.Var)
 				}
 			}
@@ -97,11 +100,6 @@ func (c *compileChecker) method(n *ast.Method) {
 	}
 	c.signatureTypes(n.Params, n.ReturnType, inClassScope)
 	c.promotedProperties(n)
-	for _, p := range n.Params {
-		if promoted(p) {
-			c.hooks(p.Hooks, p.Var)
-		}
-	}
 	c.inFunction(n, &functionScope{inClass: true, returnType: n.ReturnType})
 }
 
@@ -113,6 +111,8 @@ func (c *compileChecker) methodDecl(n *ast.Method) {
 	abstract := hasModifier(n.Modifiers, token.Abstract)
 	interfaceMethod := c.class.kind == kindInterface
 	switch {
+	case c.class.kind == kindEnum && abstract:
+		c.report(n.Name, "Enum method "+c.methodDisplay(n)+" must not be abstract")
 	case interfaceMethod:
 		if n.Body != nil {
 			c.report(n.Name, "Interface function "+c.methodDisplay(n)+" cannot contain body")
@@ -159,7 +159,7 @@ func (c *compileChecker) interfaceModifiers(n *ast.Method) {
 }
 
 func (c *compileChecker) property(n *ast.Property) {
-	if c.class != nil && c.class.kind == kindEnum {
+	if c.class.kind == kindEnum {
 		if c.since(token.PHP82) {
 			c.report(n, "Enum "+c.class.name+" cannot include properties")
 		} else {
@@ -168,45 +168,140 @@ func (c *compileChecker) property(n *ast.Property) {
 		return
 	}
 	c.relativeTypes(n.Type, inClassScope)
-	hooked := len(n.Hooks) > 0
-	if len(n.Items) == 0 || c.class.kind == kindInterface && !hooked {
+	first := n.Items[0]
+	hooked := len(n.Hooks) > 0 || c.emptyHookList(n, n.Hooks, first.Default)
+	if message := c.propertyModifiers(n.Modifiers, first.Var, hooked); message != "" {
+		c.report(first.Var, message)
 		return
 	}
-	if c.propertyDecl(n.Modifiers, n.Type, n.Items[0].Var, hooked) {
+	if c.propertyDecl(n.Modifiers, n.Type, first.Var, hooked) {
 		return
 	}
 	if c.readonly(n.Modifiers) && !c.since(token.PHP86) {
 		for _, item := range n.Items {
 			if item.Default != nil {
-				c.report(item.Var, "Readonly property "+c.class.display()+"::"+c.text(item.Var)+" cannot have default value")
+				c.report(item.Var, "Readonly property "+c.propertyDisplay(item.Var)+" cannot have default value")
 			}
 		}
 	}
-	if !hooked || len(n.Items) != 1 {
-		return
+	switch {
+	case !hooked:
+	case len(n.Hooks) > 0 && hasModifier(n.Modifiers, token.Static):
+		c.report(first.Var, "Cannot declare hooks for static property")
+	default:
+		c.hooks(n.Hooks, hookedProperty{
+			v:        first.Var,
+			typ:      n.Type,
+			abstract: c.class.kind == kindInterface || hasModifier(n.Modifiers, token.Abstract),
+			private:  hasModifier(n.Modifiers, token.Private),
+		})
 	}
-	if hasModifier(n.Modifiers, token.Static) {
-		c.report(n.Items[0].Var, "Cannot declare hooks for static property")
-		return
-	}
-	c.hooks(n.Hooks, n.Items[0].Var)
 }
 
-func (c *compileChecker) hooks(hooks []*ast.PropertyHook, property *ast.Variable) {
-	for i, h := range hooks {
-		c.params(h.Params)
-		c.signatureTypes(h.Params, nil, inClassScope)
-		name := c.text(h.Name)
-		kind := token.FoldName(name)
+// propertyModifiers returns PHP's message for a property that can't be there
+// or be abstract or final. The parser reports abstract and final itself on
+// PHP 8.3, where they are syntax errors.
+func (c *compileChecker) propertyModifiers(mods []*ast.Modifier, v *ast.Variable, hooked bool) string {
+	abstract, final, private := hasModifier(mods, token.Abstract), hasModifier(mods, token.Final), hasModifier(mods, token.Private)
+	inInterface := c.class.kind == kindInterface
+	if !c.since(token.PHP84) {
 		switch {
-		case kind != "get" && kind != "set":
-			if c.class.named() {
-				c.report(h.Name, `Unknown hook "`+name+`" for property `+c.class.name+"::"+c.text(property)+`, expected "get" or "set"`)
-			}
-		case slices.ContainsFunc(hooks[:i], func(earlier *ast.PropertyHook) bool { return token.EqualFold(c.text(earlier.Name), name) }):
-			c.report(h.Name, `Cannot redeclare property hook "`+name+`"`)
+		case inInterface && c.since(token.PHP81):
+			return "Interfaces may not include properties"
+		case inInterface:
+			return "Interfaces may not include member variables"
+		case abstract:
+			return "Properties cannot be declared abstract"
+		case final && c.since(token.PHP81):
+			return "Cannot declare property " + c.propertyDisplay(v) + " final, the final modifier is allowed only for methods, classes, and class constants"
+		case final:
+			return "Cannot declare property " + c.propertyDisplay(v) + " final, the final modifier is allowed only for methods and classes"
+		}
+		return ""
+	}
+	switch {
+	case inInterface && (private || hasModifier(mods, token.Protected)):
+		return "Property in interface cannot be protected or private"
+	case inInterface && final:
+		return "Property in interface cannot be final"
+	case inInterface && abstract:
+		return "Property in interface cannot be explicitly abstract. All interface members are implicitly abstract"
+	case inInterface && !hooked:
+		return "Interfaces may only include hooked properties"
+	case abstract && !hooked:
+		return "Only hooked properties may be declared abstract"
+	case final && private:
+		return "Property cannot be both final and private"
+	}
+	return ""
+}
+
+func (c *compileChecker) classConst(n *ast.ClassConst) {
+	c.relativeTypes(n.Type, inClassScope)
+	name := func() string { return c.class.display() + "::" + c.text(n.Items[0].Name) }
+	final := hasModifier(n.Modifiers, token.Final)
+	typ := c.notForMembers(n.Type)
+	switch {
+	case c.class.kind == kindTrait && !c.since(token.PHP82):
+		c.report(n.Items[0].Name, "Traits cannot have constants")
+	case final && !c.since(token.PHP81):
+		c.report(n.Items[0].Name, "Cannot use 'final' as constant modifier")
+	case final && hasModifier(n.Modifiers, token.Private):
+		c.report(n.Items[0].Name, "Private constant "+name()+" cannot be final as it is not visible to other classes")
+	case typ != "":
+		c.report(n.Type, "Class constant "+name()+" cannot have type "+typ)
+	case c.class.kind == kindInterface && (hasModifier(n.Modifiers, token.Private) || hasModifier(n.Modifiers, token.Protected)):
+		c.report(n.Items[0].Name, "Access type for interface constant "+name()+" must be public")
+	}
+}
+
+func (c *compileChecker) enumDecl(n *ast.EnumDecl) {
+	if t := n.BackingType; t != nil && !c.isNamed(t, "int") && !c.isNamed(t, "string") {
+		c.report(t, "Enum backing type must be int or string, "+strings.TrimPrefix(c.text(t), `\`)+" given")
+	}
+	c.classLike(n, n.Name, &classContext{kind: kindEnum, backed: n.BackingType != nil, parentless: true}, n.Members)
+}
+
+const promotedOutsideConstructor = "Cannot declare promoted property outside a constructor"
+
+// promotedOutside reports the first promoted parameter of a function that
+// isn't a constructor, as PHP does.
+func (c *compileChecker) promotedOutside(params []*ast.Param) {
+	for _, p := range params {
+		if c.promoted(p) {
+			c.report(p, promotedOutsideConstructor)
+			return
 		}
 	}
+}
+
+// promotedProperties checks the properties a method's parameters declare.
+func (c *compileChecker) promotedProperties(n *ast.Method) {
+	if !token.EqualFold(c.text(n.Name), "__construct") {
+		c.promotedOutside(n.Params)
+		return
+	}
+	abstract := c.class.kind == kindInterface || hasModifier(n.Modifiers, token.Abstract)
+	for _, p := range n.Params {
+		switch {
+		case !c.promoted(p):
+		case abstract:
+			c.report(p, "Cannot declare promoted property in an abstract constructor")
+			return
+		case p.Variadic:
+			c.report(p, "Cannot declare variadic promoted property")
+		default:
+			c.promotedProperty(p)
+		}
+	}
+}
+
+func (c *compileChecker) promotedProperty(p *ast.Param) {
+	hooked := len(p.Hooks) > 0 || c.emptyHookList(p, p.Hooks, p.Default)
+	if c.valueless(p.Type) != "" || c.propertyDecl(p.Modifiers, p.Type, p.Var, hooked) || !hooked {
+		return
+	}
+	c.hooks(p.Hooks, hookedProperty{v: p.Var, typ: p.Type, private: hasModifier(p.Modifiers, token.Private)})
 }
 
 func (c *compileChecker) enumCase(n *ast.EnumCase) {

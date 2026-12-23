@@ -141,13 +141,6 @@ func (c *compileChecker) signatureTypes(params []*ast.Param, returnType ast.Type
 	c.relativeTypes(returnType, scope)
 }
 
-func (c *compileChecker) classConst(n *ast.ClassConst) {
-	c.relativeTypes(n.Type, inClassScope)
-	if typ := c.notForMembers(n.Type); typ != "" && len(n.Items) > 0 {
-		c.report(n.Type, "Class constant "+c.class.display()+"::"+c.text(n.Items[0].Name)+" cannot have type "+typ)
-	}
-}
-
 func setVisibility(mods []*ast.Modifier) (token.Kind, bool) {
 	for _, m := range mods {
 		switch m.Kind {
@@ -177,7 +170,7 @@ func weakerThan(mods []*ast.Modifier, set token.Kind) bool {
 // propertyDecl reports the first thing PHP refuses in a property's type and
 // modifiers, declared or promoted, and whether there was one.
 func (c *compileChecker) propertyDecl(mods []*ast.Modifier, typ ast.Type, v *ast.Variable, hooked bool) bool {
-	name := func() string { return c.class.display() + "::" + c.text(v) }
+	name := func() string { return c.propertyDisplay(v) }
 	static, readonly := hasModifier(mods, token.Static), c.readonly(mods)
 	set, asymmetric := setVisibility(mods)
 	refused := c.notForMembers(typ)
@@ -204,17 +197,4 @@ func (c *compileChecker) propertyDecl(mods []*ast.Modifier, typ ast.Type, v *ast
 
 func (c *compileChecker) readonly(mods []*ast.Modifier) bool {
 	return c.class.readonly || hasModifier(mods, token.Readonly)
-}
-
-// promotedProperties checks the properties a constructor declares. PHP
-// refuses promotion anywhere else, whatever the property is.
-func (c *compileChecker) promotedProperties(n *ast.Method) {
-	if n.Body == nil || !token.EqualFold(c.text(n.Name), "__construct") {
-		return
-	}
-	for _, p := range n.Params {
-		if promoted(p) && c.valueless(p.Type) == "" {
-			c.propertyDecl(p.Modifiers, p.Type, p.Var, len(p.Hooks) > 0)
-		}
-	}
 }
