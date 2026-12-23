@@ -75,11 +75,11 @@ func (r *Resolver) narrowingAt(varName string, lines []string, pos textpos.Posit
 	}
 	tree := r.syntaxTree(lines, file)
 	off := tree.offset(pos)
-	after, ok := r.lastWrite(varName, lines, tree, pos, off)
+	path := tree.path(off)
+	after, ok := r.lastWrite(varName, lines, tree, pos, path, off)
 	if !ok {
 		return narrowing{}, nil, false
 	}
-	path := tree.path(off)
 	n := narrowing{r: r, t: tree, varName: varName, file: file, lines: lines, after: after, off: off}
 	return n, path, n.mayNarrow(path)
 }
@@ -99,8 +99,11 @@ func (n narrowing) ctxAt(e ast.Node, known map[string]ResolvedType) ExprContext 
 	return ExprContext{Lines: n.lines, Pos: textpos.Position{Line: line, Character: col}, File: n.file, Locals: known}
 }
 
-func (r *Resolver) lastWrite(varName string, lines []string, t *syntaxTree, pos textpos.Position, off uint32) (uint32, bool) {
-	s := r.scopeDocument(lines).ScopeAt(pos)
+// lastWrite is where the variable last got its value before off: what tests
+// before it say no longer holds. ok is false when it has no value yet.
+func (r *Resolver) lastWrite(varName string, lines []string, t *syntaxTree, pos textpos.Position, path []ast.Node, off uint32) (uint32, bool) {
+	doc := r.scopeDocument(lines)
+	s := doc.ScopeAt(pos)
 	for ; s != nil; s = s.Parent {
 		for _, b := range s.Bindings {
 			if b.Name != varName {
@@ -110,12 +113,19 @@ func (r *Resolver) lastWrite(varName string, lines []string, t *syntaxTree, pos 
 			if b.Kind == scope.BindingParameter {
 				last = t.offset(s.Range.Start)
 			}
+			later := false
 			for _, w := range b.Writes {
 				at := t.offset(w.Start)
+				if at >= off {
+					later = true
+				}
 				if at >= off || at <= last || t.writeHolds(at, off) {
 					continue
 				}
 				last = at
+			}
+			if later {
+				last = max(last, t.loopWrittenAfter(path, off, b, doc, pos))
 			}
 			if last > off {
 				return 0, false
@@ -127,6 +137,31 @@ func (r *Resolver) lastWrite(varName string, lines []string, t *syntaxTree, pos 
 		}
 	}
 	return 0, false
+}
+
+// loopWrittenAfter is the start of the innermost loop around off with a write
+// of b after off that reaches it through the next turn, or 0: a test before
+// that loop said nothing about the value written in it.
+func (t *syntaxTree) loopWrittenAfter(path []ast.Node, off uint32, b *scope.Binding, doc *scope.Document, pos textpos.Position) uint32 {
+	var writes []int
+	for i := len(path) - 1; i >= 0; i-- {
+		switch path[i].(type) {
+		case *ast.While, *ast.DoWhile, *ast.For, *ast.Foreach:
+		default:
+			continue
+		}
+		if writes == nil {
+			writes = doc.ReachingWrites(b, pos).Writes
+		}
+		loop := path[i].Bounds()
+		if slices.ContainsFunc(writes, func(w int) bool {
+			at := t.offset(b.Site(w).At)
+			return at >= off && at < loop.End
+		}) {
+			return loop.Start
+		}
+	}
+	return 0
 }
 
 func (t *syntaxTree) writeHolds(at, off uint32) bool {

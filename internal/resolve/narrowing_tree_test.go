@@ -203,7 +203,57 @@ func TestNoWriteOutsideEveryScope(t *testing.T) {
 	r := NewResolver(symbols.NewIndex())
 	lines := SplitLines(src)
 	tree := r.syntaxTree(lines, parser.ParseFile(src, token.Latest))
-	if _, ok := r.lastWrite("$x", lines, tree, textpos.Position{Line: 5}, uint32(len(src))); ok {
+	if _, ok := r.lastWrite("$x", lines, tree, textpos.Position{Line: 5}, nil, uint32(len(src))); ok {
 		t.Error("lastWrite found a write for a position outside the file")
+	}
+}
+
+// A test before a loop stops holding where the loop gives the variable another
+// value that the next turn reads; one inside the loop holds until that write.
+func TestNarrowingBeforeALoopThatWrites(t *testing.T) {
+	src := `<?php
+namespace App;
+class User {}
+class Admin extends User {}
+function run(User $a, User $b, User $c, User $d, int $n): void {
+    if ($a instanceof Admin) {
+        while ($n) {
+            echo $a; // written later in the loop
+            $a = new User();
+        }
+    }
+    foreach ([1, 2] as $i) {
+        if ($b instanceof Admin) {
+            do {
+                echo $b; // written in the outer loop
+            } while ($n);
+        }
+        $b = new User();
+    }
+    if ($c instanceof Admin) {
+        for (;;) {
+            echo $c; // written after the loop
+        }
+        $c = new User();
+    }
+    if (!$d instanceof Admin) {
+        return;
+    }
+    foreach ([1, 2] as $i) {
+        echo $d; // guard before the loop
+        $d = new User();
+    }
+}
+`
+	at := narrowedAt(t, src)
+	for _, c := range []struct{ v, marker, want string }{
+		{"$a", "written later in the loop", `App\User`},
+		{"$b", "written in the outer loop", `App\Admin`},
+		{"$c", "written after the loop", `App\Admin`},
+		{"$d", "guard before the loop", `App\User`},
+	} {
+		if got := at(c.v, c.marker); got != c.want {
+			t.Errorf("%s (%s) = %q, want %q", c.v, c.marker, got, c.want)
+		}
 	}
 }
