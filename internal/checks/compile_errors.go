@@ -86,6 +86,8 @@ type functionScope struct {
 	returns    []*ast.Return
 	labels     map[string]bool
 	gotos      []*ast.Goto
+	statics    map[string]bool
+	closure    *ast.Closure
 }
 
 func (c *compileChecker) report(n ast.Node, message string) {
@@ -167,7 +169,7 @@ func (c *compileChecker) visit(n ast.Node) {
 		c.params(n.Params)
 		c.promotedOutside(n.Params)
 		c.closureUses(n)
-		c.inFunction(n, &functionScope{inClass: c.fn.inClass, returnType: n.ReturnType})
+		c.inFunction(n, &functionScope{inClass: c.fn.inClass, returnType: n.ReturnType, closure: n})
 		return
 	case *ast.ArrowFunction:
 		c.params(n.Params)
@@ -187,12 +189,21 @@ func (c *compileChecker) visit(n ast.Node) {
 		c.typeAnywhere(n)
 	case *ast.EnumCase:
 		c.enumCase(n)
-	case *ast.While, *ast.DoWhile, *ast.For, *ast.Switch:
+	case *ast.While, *ast.DoWhile, *ast.For:
 		c.inLoop(n)
 		return
+	case *ast.Switch:
+		c.switchDefaults(n)
+		c.inLoop(n)
+		return
+	case *ast.Match:
+		c.matchDefaults(n)
+	case *ast.Try:
+		c.try(n)
 	case *ast.Foreach:
 		c.reassigned(n.Key)
 		c.reassigned(n.Value)
+		c.foreachTargets(n)
 		c.inLoop(n)
 		return
 	case *ast.Break:
@@ -213,20 +224,37 @@ func (c *compileChecker) visit(n ast.Node) {
 		if n.Op == token.Equals || n.Op == token.CoalesceEqual {
 			c.reassigned(n.Target)
 		}
+		c.written(n.Target)
+		if n.ByRef && nullsafeChain(n.Value) {
+			c.report(n.Value, "Cannot take reference of a nullsafe chain")
+		}
+	case *ast.Unary:
+		if n.Op == token.Increment || n.Op == token.Decrement {
+			c.written(n.Operand)
+		}
+	case *ast.Postfix:
+		c.written(n.Operand)
+	case *ast.Binary:
+		if n.Op == token.Pipe {
+			c.pipe(n)
+		}
+	case *ast.Array:
+		c.array(n)
+	case *ast.Isset:
+		c.isset(n)
 	case *ast.Catch:
 		if n.Var != nil {
 			c.reassigned(n.Var)
 		}
 	case *ast.Unset:
 		c.thisIn(n.Vars, "Cannot unset $this")
+		for _, v := range n.Vars {
+			c.written(v)
+		}
 	case *ast.Global:
 		c.thisIn(n.Vars, "Cannot use $this as global variable")
 	case *ast.Static:
-		for _, v := range n.Vars {
-			if c.isThis(v.Var) {
-				c.report(v.Var, "Cannot use $this as static variable")
-			}
-		}
+		c.statics(n)
 	case *ast.Ternary:
 		if c.ternary(n) {
 			ast.Children(n.Cond, c.visitChild)

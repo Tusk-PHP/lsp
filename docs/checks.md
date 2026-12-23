@@ -48,7 +48,7 @@ PHP's own message: nested ternaries without parentheses, `$a{0}`, `(unset)`, `br
 outside a loop, assigning to `$this`, duplicate parameters or members, `return;` in a
 typed function, a `readonly` property without a type, `?void`, `int|mixed`, `self`
 outside a class, a promoted parameter outside a constructor, a property hook without a
-body and the like. In Blade, `@break(2)` and `@continue` are checked as Laravel
+body, `f() = 1`, `isset(f())`, `try` without `catch` or `finally` and the like. In Blade, `@break(2)` and `@continue` are checked as Laravel
 compiles them. *Error.*
 
 ```php
