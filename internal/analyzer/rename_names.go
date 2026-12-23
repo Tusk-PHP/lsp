@@ -41,7 +41,10 @@ func (a *Analyzer) checkSymbolName(sym *symbols.Symbol, newName, uri, source str
 		if !isLabel(strings.TrimPrefix(newName, "$")) {
 			return invalidName(newName, kind)
 		}
-		return a.checkPromotedParameters(sym, newName, uri, source)
+		if err := a.checkPromotedParameters(sym, newName, uri, source); err != nil {
+			return err
+		}
+		return a.checkNameIsFree(sym, newName)
 	}
 	if !isLabel(newName) {
 		return invalidName(newName, kind)
@@ -49,7 +52,26 @@ func (a *Analyzer) checkSymbolName(sym *symbols.Symbol, newName, uri, source str
 	if nameIsReserved(sym, newName, a.index.GrammarOf(sym.URI).Newest()) {
 		return reservedName(newName, kind)
 	}
-	return nil
+	return a.checkNameIsFree(sym, newName)
+}
+
+// checkNameIsFree returns why sym can't be named newName, a valid name for
+// it, or nil: it, or a member of a Livewire component whose name follows it,
+// would have the name of another declaration.
+func (a *Analyzer) checkNameIsFree(sym *symbols.Symbol, newName string) error {
+	taken := a.index.NameTaken(sym, newName)
+	if taken == nil && a.livewireViews.IsMember(sym) {
+		_, links, _ := a.livewireViews.Links(sym)
+		for _, link := range links {
+			if taken = a.index.NameTaken(link.Symbol, link.Renamed(strings.TrimPrefix(newName, "$"))); taken != nil {
+				break
+			}
+		}
+	}
+	if taken == nil {
+		return nil
+	}
+	return cantRename(sym, withCall(taken.FQN, taken.Kind)+" is already declared")
 }
 
 // checkPromotedParameters returns why a constructor parameter that declares
@@ -131,6 +153,15 @@ func renamedKind(sym *symbols.Symbol) string {
 		return "enum case"
 	}
 	return "class"
+}
+
+// withCall is the name of a symbol as messages write it: with `()` for a
+// method or a function.
+func withCall(name string, kind symbols.SymbolKind) string {
+	if kind == symbols.KindMethod || kind == symbols.KindFunction {
+		return name + "()"
+	}
+	return name
 }
 
 func invalidName(name, kind string) error {

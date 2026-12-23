@@ -148,6 +148,12 @@ func (l Linked) Write(name string) string {
 	return studlyPath(name)
 }
 
+// Renamed is the symbol's name, without `$`, once the other has a new one.
+func (l Linked) Renamed(name string) string {
+	old := strings.TrimPrefix(l.Symbol.Name, "$")
+	return old[:l.before] + l.Write(name) + old[len(old)-l.after:]
+}
+
 // propertyHooks are what the methods Livewire calls for one property start
 // with, before its name.
 var propertyHooks = []string{"updating", "updated", "hydrate", "dehydrate"}

@@ -93,3 +93,62 @@ func TestRenameChecksPromotedParametersOfTheWholeFamily(t *testing.T) {
 		t.Errorf("the child's parameter is renamed too, got %s", got)
 	}
 }
+
+func TestRenameToADeclaredNameIsRefused(t *testing.T) {
+	const orderURI, saleURI, strayURI = "file:///Order.php", "file:///Sale.php", "file:///Stray.php"
+	sources := map[string]string{
+		orderURI: `<?php
+namespace App;
+trait Logs { private function write() {} }
+class Order {
+    use Logs;
+    const TAX = 1;
+    const FEE = 2;
+    private int $net = 0;
+    private int $gross = 0;
+    public function total() { return $this->net + self::TAX; }
+    public function subtotal() { return $this->total(); }
+}
+enum Status { case Open; case Closed; }
+function price() {}
+function cost() {}
+const LOW = 1;
+const HIGH = 2;
+`,
+		saleURI:  "<?php\nnamespace App;\nclass Sale extends Order { public function discount() {} }\nclass Plain { public function other() {} }\n",
+		strayURI: "<?php\nnamespace App;\n(new Order)->total();\n",
+	}
+	a, read := setupRenameAnalyzer(sources)
+	for _, c := range []struct{ uri, at, newName, why string }{
+		{orderURI, "total() {", "subtotal", `total() can't be renamed: App\Order::subtotal() is already declared`},
+		{orderURI, "total() {", "SubTotal", `total() can't be renamed: App\Order::subtotal() is already declared`},
+		{orderURI, "total() {", "discount", `total() can't be renamed: App\Sale::discount() is already declared`},
+		{orderURI, "total() {", "write", `total() can't be renamed: App\Logs::write() is already declared`},
+		{strayURI, "total()", "subtotal", `total() can't be renamed: App\Order::subtotal() is already declared`},
+		{orderURI, "$net =", "$gross", `$net can't be renamed: App\Order::$gross is already declared`},
+		{orderURI, "net + ", "gross", `$net can't be renamed: App\Order::$gross is already declared`},
+		{orderURI, "TAX =", "FEE", `TAX can't be renamed: App\Order::FEE is already declared`},
+		{orderURI, "Open;", "Closed", `Open can't be renamed: App\Status::Closed is already declared`},
+		{orderURI, "Order {", "sale", `Order can't be renamed: App\Sale is already declared`},
+		{strayURI, "Order)", "Status", `Order can't be renamed: App\Status is already declared`},
+		{orderURI, "price()", "Cost", `price() can't be renamed: App\cost() is already declared`},
+		{orderURI, "LOW =", "HIGH", `LOW can't be renamed: App\HIGH is already declared`},
+
+		{orderURI, "total() {", "Total", ""},
+		{orderURI, "total() {", "other", ""},
+		{orderURI, "total() {", "gross", ""},
+		{orderURI, "$net =", "Gross", ""},
+		{orderURI, "$net =", "total", ""},
+		{orderURI, "TAX =", "Tax", ""},
+		{orderURI, "Order {", "ORDER", ""},
+		{orderURI, "Order {", "cost", ""},
+		{orderURI, "price()", "Price", ""},
+		{orderURI, "price()", "Sale", ""},
+		{orderURI, "LOW =", "High", ""},
+	} {
+		edit, err := a.Rename(t.Context(), c.uri, sources[c.uri], positionOf(t, sources[c.uri], c.at), c.newName, read)
+		if c.why == "" && (err != nil || edit == nil) || c.why != "" && (edit != nil || err == nil || err.Error() != c.why) {
+			t.Errorf("%q to %s: got %v, %v, want %q", c.at, c.newName, edit, err, c.why)
+		}
+	}
+}

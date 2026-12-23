@@ -386,13 +386,22 @@ func TestLinks(t *testing.T) {
 	if part := links[0].Part(at); part.Start.Character != 17 || part.End.Character != 22 || links[0].Write("total_sum") != "TotalSum" {
 		t.Errorf("updatedCount: %+v, %s", part, links[0].Write("total_sum"))
 	}
+	if got := links[0].Renamed("total_sum"); got != "updatedTotalSum" {
+		t.Errorf("updatedCount follows $total_sum as %s", got)
+	}
 	_, links, _ = v.Links(v.Index.Lookup(`App\Livewire\Counter::$heading`))
 	if part := links[0].Part(textpos.Range{End: textpos.Position{Character: len("getHeadingProperty")}}); part.Start.Character != 3 || part.End.Character != 10 {
 		t.Errorf("getHeadingProperty: %+v", part)
 	}
+	if got := links[0].Renamed("title"); got != "getTitleProperty" {
+		t.Errorf("getHeadingProperty follows $title as %s", got)
+	}
 	_, links, _ = v.Links(v.Index.Lookup(`App\Livewire\Counter::total`))
 	if links[0].Write("total_sum") != "total_sum" {
 		t.Errorf("$this->total: %s", links[0].Write("total_sum"))
+	}
+	if got := links[0].Renamed("total_sum"); got != "total_sum" {
+		t.Errorf("$this->total follows total_sum() as %s", got)
 	}
 	orphan := &symbols.Symbol{Name: "$x", Kind: symbols.KindProperty, ParentFQN: `App\Livewire\Counter`, Flags: symbols.FlagVirtual}
 	if member, links, blocked := v.Links(orphan); member != orphan || links != nil || blocked != "" {

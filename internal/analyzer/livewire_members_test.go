@@ -247,6 +247,34 @@ func TestRenamesOfAMemberThatAreRefused(t *testing.T) {
 	}
 }
 
+// What is named after a member is renamed with it, so its new name must be
+// free too.
+func TestRenameOfAMemberChecksTheNamesThatFollowIt(t *testing.T) {
+	a, files, read := memberAnalyzer(t)
+	class := strings.Replace(memberClass, "    public function save()", `    public string $title = '';
+    public function updatedTaken() {}
+    public function getUsedProperty() {}
+    public function save()`, 1)
+	files[memberClassURI] = class
+	a.index.IndexFile(memberClassURI, class)
+	livewire.AddAllMembers(a.index)
+	for _, c := range []struct{ needle, name, why string }{
+		{"$count = 0", "$title", `$count can't be renamed: App\Livewire\Counter::$title is already declared`},
+		{"$count = 0", "$taken", `$count can't be renamed: App\Livewire\Counter::updatedTaken() is already declared`},
+		{"total()", "title", `total() can't be renamed: App\Livewire\Counter::$title is already declared`},
+		{"total()", "save", `total() can't be renamed: App\Livewire\Counter::save() is already declared`},
+		{"heading;", "used", `$heading can't be renamed: App\Livewire\Counter::$used is already declared`},
+		{"$count = 0", "$free", ""},
+		{"total()", "free", ""},
+		{"heading;", "free", ""},
+	} {
+		edit, err := a.Rename(t.Context(), memberClassURI, class, positionOf(t, class, c.needle), c.name, read)
+		if c.why == "" && (err != nil || edit == nil) || c.why != "" && (edit != nil || err == nil || err.Error() != c.why) {
+			t.Errorf("%s to %s: got %v, %v, want %q", c.needle, c.name, edit, err, c.why)
+		}
+	}
+}
+
 func TestRenamingAParameterOfMount(t *testing.T) {
 	a, files, read := memberAnalyzer(t)
 	edits := func(needle, name string) map[string][]string {

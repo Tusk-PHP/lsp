@@ -63,3 +63,14 @@ function priceToRename(int $base, int $fee): int {
 		t.Errorf("a free name still renames, got %v", resp)
 	}
 }
+
+func TestRenameToADeclaredNameIsRefused(t *testing.T) {
+	t.Parallel()
+	rename := openForRename(t, `<?php
+class OrderToRename {
+    public function total() {}
+    public function subtotal() {}
+}
+`)
+	wantRenameRefused(t, rename("total", 1, "subtotal"), "total() can't be renamed: OrderToRename::subtotal() is already declared")
+}

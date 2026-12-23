@@ -146,11 +146,7 @@ func (r References) checkRename(sym *symbols.Symbol, newName string) error {
 }
 
 func cantRename(sym *symbols.Symbol, why string) error {
-	name := sym.Name
-	if sym.Kind == symbols.KindMethod {
-		name += "()"
-	}
-	return fmt.Errorf("%s can't be renamed: %s", name, why)
+	return fmt.Errorf("%s can't be renamed: %s", withCall(sym.Name, sym.Kind), why)
 }
 
 // mountedParameterEdits renames a parameter of a component's mount() where a
