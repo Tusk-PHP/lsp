@@ -3,6 +3,7 @@ package parser
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -320,6 +321,23 @@ func TestFileNodeErrorPositions(t *testing.T) {
 	}
 	if !reflect.DeepEqual(file.Errors, want) {
 		t.Errorf("errors: %+v", file.Errors)
+	}
+}
+
+func TestFileNodeKeepsTheMethodsAfterAnUnclosedBlock(t *testing.T) {
+	for _, open := range []string{"if ($a) {", "foreach ($a as $b) {", "$f = function () {", "try {"} {
+		src := "<?php\nclass A {\n    public function first($a) {\n        " + open + "\n    }\n    protected function second(): int { return 2; }\n    private static function third() {}\n}\n"
+		file := ParseFile(src, token.Latest)
+		if len(file.Errors) == 0 || len(file.Classes) != 1 {
+			t.Fatalf("%s: %d classes, errors %v", open, len(file.Classes), file.Errors)
+		}
+		var names []string
+		for _, m := range file.Classes[0].Methods {
+			names = append(names, m.Name)
+		}
+		if want := []string{"first", "second", "third"}; !slices.Equal(names, want) {
+			t.Errorf("%s: methods %v, want %v", open, names, want)
+		}
 	}
 }
 
