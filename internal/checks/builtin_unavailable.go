@@ -66,7 +66,7 @@ func (r *BuiltinUnavailableRule) Check(file *parser.FileNode, source string, ind
 		}
 	}
 	for _, constant := range refs.constants {
-		findings = append(findings, r.constantFinding(syntax, constant, index, guards)...)
+		findings = append(findings, r.constantFinding(syntax, constant, file, index, guards)...)
 	}
 	slices.SortStableFunc(findings, compareFindingStarts)
 	// Code that checks for an extension or symbol first runs only where it
@@ -109,13 +109,18 @@ func (r *BuiltinUnavailableRule) classLikeFinding(syntax *fileSyntax, node *ast.
 	})}
 }
 
-func (r *BuiltinUnavailableRule) constantFinding(syntax *fileSyntax, node *ast.Name, index *symbols.Index, guards extensionGuards) []Finding {
-	name := strings.TrimPrefix(syntax.text(node), "\\")
+func (r *BuiltinUnavailableRule) constantFinding(syntax *fileSyntax, node *ast.Name, file *parser.FileNode, index *symbols.Index, guards extensionGuards) []Finding {
+	names := resolve.ConstantNames(syntax.text(node), file.NamespaceAt(syntax.position(node)))
+	if len(names) == 0 {
+		return nil
+	}
+	name := names[len(names)-1]
 	if strings.Contains(name, "\\") {
 		return nil
 	}
 	avail, ok := symbols.LookupAvailability(name)
-	if !ok || r.satisfies(avail) || guards.constants[name] || declaredByProject(index, name) {
+	if !ok || r.satisfies(avail) || guards.constants[name] ||
+		slices.ContainsFunc(names, func(fqn string) bool { return declaredByProject(index, fqn) }) {
 		return nil
 	}
 	return []Finding{syntax.at(node, Finding{

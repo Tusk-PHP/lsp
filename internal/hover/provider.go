@@ -264,38 +264,10 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 		return &protocol.Hover{Contents: protocol.MarkupContent{Kind: "markdown", Value: p.formatHover(declared) + p.drupalHookDoc(declared)}}
 	}
 
-	// Resolve the word via use statements
-	if file != nil {
-		for _, u := range file.Uses {
-			if u.Alias == word {
-				if sym := p.index.Lookup(u.FullName); sym != nil {
-					content := p.formatHover(sym)
-					if content != "" {
-						return &protocol.Hover{Contents: protocol.MarkupContent{Kind: "markdown", Value: content}}
-					}
-				}
-			}
-		}
-		// Try resolving as a class name in the current namespace context
-		if sym := p.index.Lookup(r.ResolveClassName(word, file)); sym != nil {
-			content := p.formatHover(sym)
-			if content != "" {
-				return &protocol.Hover{Contents: protocol.MarkupContent{Kind: "markdown", Value: content}}
-			}
-		}
+	best, ok := ctx.Constant(r)
+	if !ok {
+		best = ctx.StandaloneSymbol(r)
 	}
-
-	// If the word contains backslashes (FQN like Monolog\Logger), try direct FQN lookup
-	if strings.Contains(word, "\\") {
-		if sym := p.index.Lookup(word); sym != nil {
-			content := p.formatHover(sym)
-			if content != "" {
-				return &protocol.Hover{Contents: protocol.MarkupContent{Kind: "markdown", Value: content}}
-			}
-		}
-	}
-
-	best := p.index.LookupStandalone(word, ctx.EnclosingFQN)
 	if best == nil {
 		return nil
 	}

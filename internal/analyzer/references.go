@@ -106,6 +106,10 @@ func (a *Analyzer) resolveSymbolAt(r *resolve.Resolver, ctx *sourcectx.NameConte
 		return r.CalledFunction(word, file.NamespaceAt(pos.Line, pos.Character))
 	}
 
+	if constant, ok := ctx.Constant(r); ok {
+		return constant
+	}
+
 	if member := a.index.MemberDeclaredAt(ctx.URI, pos, word); member != nil {
 		return member
 	}
@@ -138,17 +142,7 @@ func (a *Analyzer) resolveSymbolAt(r *resolve.Resolver, ctx *sourcectx.NameConte
 		}
 	}
 
-	// Try resolving as a class/interface/enum/trait name
-	if sym := a.index.Lookup(r.ResolveClassName(word, file)); sym != nil {
-		return sym
-	}
-
-	// Try direct lookup
-	if sym := a.index.Lookup(word); sym != nil {
-		return sym
-	}
-
-	return a.index.LookupStandalone(word, ctx.EnclosingFQN)
+	return ctx.StandaloneSymbol(r)
 }
 
 func (a *Analyzer) traitAliasIn(classFQN, name string) *symbols.Symbol {

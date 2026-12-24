@@ -68,6 +68,11 @@ type NameContext struct {
 	// InString says whether the cursor is inside a string literal, between
 	// its quotes.
 	InString bool
+
+	// constant is the constant's name the cursor is on, as resolve.Constant
+	// reads it, and inCode whether it is on any name PHP reads as code.
+	constant string
+	inCode   bool
 }
 
 type CursorContext struct {
@@ -282,6 +287,8 @@ func (d *Document) nameAt(pos protocol.Position) (*NameContext, cursorDeclaratio
 		Callback:     callback,
 		Declared:     declared,
 		InString:     d.inString(off),
+		constant:     at.constant,
+		inCode:       at.inCode,
 	}, at
 }
 
@@ -475,6 +482,11 @@ type cursorDeclarations struct {
 	classFQN string
 	scoped   ast.Node
 	scopeFQN string
+	constant string
+	inCode   bool
+	// notConstant is the class or function part of the innermost expression
+	// around the cursor that has one: a name there isn't a constant's.
+	notConstant ast.Expr
 }
 
 func (d *Document) declarationsAt(pos protocol.Position) cursorDeclarations {
@@ -500,6 +512,8 @@ func (at *cursorDeclarations) enclose(n ast.Node) {
 			at.enterClass(n.Name)
 		}
 		at.encloseAttributes(n.Attrs)
+		at.encloseNames(n.Name, n.Extends)
+		at.encloseNames(nil, n.Implements...)
 		if n.Args != nil {
 			at.enclose(n.Args)
 		}
@@ -507,21 +521,26 @@ func (at *cursorDeclarations) enclose(n ast.Node) {
 		return
 	case *ast.InterfaceDecl:
 		at.enterClass(n.Name)
+		at.encloseNames(n.Name, n.Extends...)
 		at.encloseAttributes(n.Attrs)
 		at.encloseMembers(n.Members)
 		return
 	case *ast.TraitDecl:
 		at.enterClass(n.Name)
+		at.encloseNames(n.Name)
 		at.encloseAttributes(n.Attrs)
 		at.encloseMembers(n.Members)
 		return
 	case *ast.EnumDecl:
 		at.enterClass(n.Name)
+		at.encloseNames(n.Name, n.Implements...)
 		at.encloseAttributes(n.Attrs)
 		at.encloseMembers(n.Members)
 		return
 	case *ast.Method, *ast.FunctionDecl, *ast.Closure, *ast.ArrowFunction:
 		at.scoped, at.scopeFQN = n, at.classFQN
+	default:
+		at.readName(n)
 	}
 	ast.Children(n, at.enclose)
 }

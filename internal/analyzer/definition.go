@@ -235,29 +235,10 @@ func (a *Analyzer) symbolTarget(r *resolve.Resolver, uri, source string, ctx *so
 		return definitionTarget{sym: fn, loc: symbolLocation(fn)}
 	}
 
-	// Resolve via use statements
-	if file != nil {
-		for _, u := range file.Uses {
-			if u.Alias == word {
-				if s := a.index.Lookup(u.FullName); s != nil {
-					return definitionTarget{sym: s, loc: symbolLocation(s)}
-				}
-			}
-		}
-		// Try as class name in current namespace
-		if s := a.index.Lookup(r.ResolveClassName(word, file)); s != nil {
-			return definitionTarget{sym: s, loc: symbolLocation(s)}
-		}
+	best, ok := ctx.Constant(r)
+	if !ok {
+		best = ctx.StandaloneSymbol(r)
 	}
-
-	// FQN with backslashes
-	if strings.Contains(word, "\\") {
-		if s := a.index.Lookup(word); s != nil {
-			return definitionTarget{sym: s, loc: symbolLocation(s)}
-		}
-	}
-
-	best := a.index.LookupStandalone(word, ctx.EnclosingFQN)
 	return definitionTarget{sym: best, loc: symbolLocation(best)}
 }
 

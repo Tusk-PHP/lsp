@@ -177,7 +177,10 @@ func TestLookupStandaloneSkipsMembersOfOtherClasses(t *testing.T) {
 	if got := idx.LookupStandalone("area", `App\Plan`); got == nil || got.FQN != `App\Plan::area` {
 		t.Errorf("inside a class it reaches that class's own member, got %+v", got)
 	}
-	if got := idx.LookupStandalone(`App\SIZE`, `App\Plan`); got == nil || got.FQN != `App\SIZE` {
+	if got := idx.LookupStandalone(`Sub\Plan`, ""); got == nil || got.FQN != `App\Plan` {
 		t.Errorf("a qualified name is looked up by its last part, got %+v", got)
+	}
+	if got := idx.LookupStandalone(`App\SIZE`, `App\Plan`); got != nil {
+		t.Errorf("a global constant is never found by its bare name, got %+v", got)
 	}
 }

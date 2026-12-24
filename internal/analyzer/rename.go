@@ -71,6 +71,9 @@ func (a *Analyzer) PrepareRename(uri, source string, pos protocol.Position) *pro
 	if ctx.AccessKind != sourcectx.AccessNone || ctx.FunctionCall {
 		return nil
 	}
+	if _, constant := ctx.Constant(r); constant {
+		return nil // nor is it a class or function of the same name
+	}
 
 	// Allow rename for identifiers declared in the current file's AST
 	if file != nil {

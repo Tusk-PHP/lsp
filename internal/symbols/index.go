@@ -2035,6 +2035,9 @@ func (idx *Index) TraitsOf(fqn string) []string {
 	return append([]string(nil), idx.traitMap[fqn]...)
 }
 
+// LookupStandalone finds a symbol by its bare name in any namespace, or a
+// member of enclosingFQN. It never gives a constant declared outside a class:
+// those are found only by PHP's rules (resolve.ConstantNames).
 func (idx *Index) LookupStandalone(word, enclosingFQN string) *Symbol {
 	name := word
 	if i := strings.LastIndex(word, "\\"); i >= 0 {
@@ -2042,7 +2045,7 @@ func (idx *Index) LookupStandalone(word, enclosingFQN string) *Symbol {
 	}
 	var candidates []*Symbol
 	for _, sym := range idx.LookupByName(name) {
-		if sym.ParentFQN == "" || sym.ParentFQN == enclosingFQN {
+		if !sym.isGlobalConstant() && (sym.ParentFQN == "" || sym.ParentFQN == enclosingFQN) {
 			candidates = append(candidates, sym)
 		}
 	}

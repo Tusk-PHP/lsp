@@ -70,3 +70,30 @@ func TestBuiltinUnavailableReportsOnlyGlobalConstantUses(t *testing.T) {
 		}
 	}
 }
+
+func TestBuiltinUnavailableLooksAConstantUpInItsNamespaceFirst(t *testing.T) {
+	const declared = "<?php\nnamespace Lib;\nconst FILTER_VALIDATE_BOOL = 1;\n"
+	for src, reported := range map[string]bool{
+		"<?php\nnamespace Lib;\necho FILTER_VALIDATE_BOOL;\n":                                       false,
+		"<?php\nnamespace App;\nuse const Lib\\FILTER_VALIDATE_BOOL;\necho FILTER_VALIDATE_BOOL;\n": false,
+		"<?php\nnamespace Lib;\necho \\FILTER_VALIDATE_BOOL;\n":                                     true,
+		"<?php\nnamespace App;\necho FILTER_VALIDATE_BOOL;\n":                                       true,
+	} {
+		idx := symbols.NewIndex()
+		idx.RegisterBuiltinsForProfile(symbols.BuiltinProfile{PHPVersion: "7.4"})
+		idx.IndexFile("file:///lib.php", declared)
+		findings := (&BuiltinUnavailableRule{PHPVersion: "7.4"}).Check(parser.ParseFile(src, token.Latest), src, idx)
+		if (len(findings) > 0) != reported {
+			t.Errorf("%q: findings = %+v, want some: %v", src, findings, reported)
+		}
+	}
+}
+
+func TestBuiltinUnavailableNeedsANamespaceToLookAConstantUp(t *testing.T) {
+	src := "<?php\necho FILTER_VALIDATE_BOOL;\n"
+	file := parser.ParseFile(src, token.Latest)
+	file.Namespaces = nil
+	if got := (&BuiltinUnavailableRule{PHPVersion: "7.4"}).Check(file, src, symbols.NewIndex()); got != nil {
+		t.Errorf("findings = %+v, want none", got)
+	}
+}
