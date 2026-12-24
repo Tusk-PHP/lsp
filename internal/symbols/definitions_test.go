@@ -184,3 +184,23 @@ func TestLookupStandaloneSkipsMembersOfOtherClasses(t *testing.T) {
 		t.Errorf("a global constant is never found by its bare name, got %+v", got)
 	}
 }
+
+func TestLookupOwnMemberGivesOnlyWhatTheClassDeclares(t *testing.T) {
+	idx := NewIndex()
+	idx.IndexFile("file:///plan.php", "<?php\nnamespace App;\nclass Base { function up() {} }\nclass Plan extends Base { const SIZE = 1; public $area; function area() {} }\nfunction area() {}\n")
+	for _, c := range []struct{ owner, name, want string }{
+		{`App\Plan`, "area", `App\Plan::area`},
+		{`App\Plan`, "SIZE", `App\Plan::SIZE`},
+		{`App\Plan`, "up", ""},
+		{`App\Base`, "area", ""},
+		{"", "area", ""},
+	} {
+		got := ""
+		if sym := idx.LookupOwnMember(c.owner, c.name); sym != nil {
+			got = sym.FQN
+		}
+		if got != c.want {
+			t.Errorf("LookupOwnMember(%q, %q) = %q, want %q", c.owner, c.name, got, c.want)
+		}
+	}
+}

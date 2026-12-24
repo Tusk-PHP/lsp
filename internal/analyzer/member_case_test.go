@@ -118,7 +118,7 @@ func TestHighlightsOfAClassSkipMembersAndFunctionsOfTheSameName(t *testing.T) {
 }
 
 func TestHighlightsOfAClassInASnippetWithoutAnOpenTag(t *testing.T) {
-	source := "Room::SIZE;\n$r = new Room();\n"
+	source := "App\\Room::SIZE;\n$r = new App\\Room();\n"
 	got := highlightLines(roomAnalyzer(), "file:///app/snippet.php", source, protocol.Position{Line: 1, Character: 13})
 	if want := []int{0, 1}; !slices.Equal(got, want) {
 		t.Errorf("the class at the very start of a snippet is highlighted with the other use: lines %v, want %v", got, want)

@@ -162,8 +162,10 @@ func (a *Analyzer) occurrencesInDocument(r *resolve.Resolver, target referenceTa
 		case tok.Kind == token.DocComment:
 			if target.sym.Kind.IsClassLike() {
 				text := tok.Text(source)
+				at := doc.Position(tok.Start)
+				ns := doc.File().NamespaceAt(at.Line, at.Character)
 				symbols.ForEachDocClassName(text, func(start, end int, written string) {
-					if docNameSpelledLike(text, start, end, written, target.sym.Name) && token.EqualFold(r.ResolveClassName(written, doc.File()), target.sym.FQN) {
+					if docNameSpelledLike(text, start, end, written, target.sym.Name) && token.EqualFold(ns.ResolveClassName(written), target.sym.FQN) {
 						ranges = append(ranges, rangeOf(tok.Start+uint32(docNameStart(start, written)), tok.Start+uint32(end)))
 					}
 				})

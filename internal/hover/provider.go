@@ -203,7 +203,7 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 
 	// Check for -> or :: access context
 	if ctx.AccessKind != sourcectx.AccessNone {
-		owner := r.ReceiverTypeAt(source, pos, file)
+		owner := ctx.ReceiverType(r, source)
 		classFQN := owner.BaseFQN()
 		if classFQN == "" {
 			return nil
@@ -266,7 +266,7 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 
 	best, ok := ctx.Constant(r)
 	if !ok {
-		best = ctx.StandaloneSymbol(r)
+		best = ctx.MentionedSymbol(r)
 	}
 	if best == nil {
 		return nil

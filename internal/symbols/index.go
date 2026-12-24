@@ -2039,8 +2039,19 @@ func (idx *Index) TraitsOf(fqn string) []string {
 	return append([]string(nil), idx.traitMap[fqn]...)
 }
 
+// LookupOwnMember finds the member that the class owner itself declares by its
+// bare name, as PickBestStandalone picks one.
+func (idx *Index) LookupOwnMember(owner, name string) *Symbol {
+	if owner == "" {
+		return nil
+	}
+	members := idx.LookupByName(name)
+	return PickBestStandalone(slices.DeleteFunc(members, func(sym *Symbol) bool { return sym.ParentFQN != owner }), name)
+}
+
 // LookupStandalone finds a symbol by its bare name in any namespace, or a
-// member of enclosingFQN. It never gives a constant declared outside a class:
+// member of enclosingFQN. PHP finds no name that way, so it is only a guess at
+// what a word in a comment or a string means. It never gives a constant declared outside a class:
 // those are found only by PHP's rules (resolve.ConstantNames).
 func (idx *Index) LookupStandalone(word, enclosingFQN string) *Symbol {
 	name := word

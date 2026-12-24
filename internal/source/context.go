@@ -70,9 +70,11 @@ type NameContext struct {
 	InString bool
 
 	// constant is the constant's name the cursor is on, as resolve.Constant
-	// reads it, and inCode whether it is on any name PHP reads as code.
+	// reads it, role what PHP takes the name there for, and name that name
+	// where the role has one (see nameRole).
 	constant string
-	inCode   bool
+	role     nameRole
+	name     string
 }
 
 type CursorContext struct {
@@ -265,6 +267,13 @@ func (d *Document) nameAt(pos protocol.Position) (*NameContext, cursorDeclaratio
 	accessKind, member := memberAt(d.tree, d.source, off)
 	var called, declared bool
 	var callback *Callback
+	inString := d.inString(off)
+	role, name := at.role, at.name
+	if role == roleUnread {
+		if role, name = d.textRole(off); inString {
+			role = roleText
+		}
+	}
 	if word != "" {
 		tokens, start, end := d.codeTokens(), d.offset(wordRange.Start), d.offset(wordRange.End)
 		called, declared = isCalled(tokens, end), isDeclared(tokens, end)
@@ -286,9 +295,10 @@ func (d *Document) nameAt(pos protocol.Position) (*NameContext, cursorDeclaratio
 		FunctionCall: called && accessKind == AccessNone,
 		Callback:     callback,
 		Declared:     declared,
-		InString:     d.inString(off),
+		InString:     inString,
 		constant:     at.constant,
-		inCode:       at.inCode,
+		role:         role,
+		name:         name,
 	}, at
 }
 
@@ -483,7 +493,8 @@ type cursorDeclarations struct {
 	scoped   ast.Node
 	scopeFQN string
 	constant string
-	inCode   bool
+	role     nameRole
+	name     string
 	// notConstant is the class or function part of the innermost expression
 	// around the cursor that has one: a name there isn't a constant's.
 	notConstant ast.Expr
@@ -537,10 +548,14 @@ func (at *cursorDeclarations) enclose(n ast.Node) {
 		at.encloseAttributes(n.Attrs)
 		at.encloseMembers(n.Members)
 		return
-	case *ast.Method, *ast.FunctionDecl, *ast.Closure, *ast.ArrowFunction:
+	case *ast.FunctionDecl:
+		at.scoped, at.scopeFQN = n, at.classFQN
+		at.declareFunction(n.Name)
+	case *ast.Method, *ast.Closure, *ast.ArrowFunction:
 		at.scoped, at.scopeFQN = n, at.classFQN
 	default:
-		at.readName(n)
+		at.readConstant(n)
+		at.readRole(n)
 	}
 	ast.Children(n, at.enclose)
 }

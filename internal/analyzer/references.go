@@ -96,7 +96,7 @@ func (a *Analyzer) resolveSymbolAt(r *resolve.Resolver, ctx *sourcectx.NameConte
 	// the member, return nil — do not fall through to name-based lookups that
 	// would match unrelated symbols across the project.
 	if ctx.AccessKind != sourcectx.AccessNone {
-		owner := r.ReceiverTypeAt(source, pos, file)
+		owner := ctx.ReceiverType(r, source)
 		if owner.BaseFQN() == "" {
 			return nil
 		}
@@ -129,7 +129,7 @@ func (a *Analyzer) resolveSymbolAt(r *resolve.Resolver, ctx *sourcectx.NameConte
 	}
 
 	// Check if we're on a member declaration inside the enclosing type.
-	if ctx.EnclosingFQN != "" {
+	if ctx.EnclosingFQN != "" && !ctx.NamesClass() {
 		if sym := a.index.Lookup(ctx.EnclosingFQN + "::" + word); sym != nil {
 			return sym
 		}

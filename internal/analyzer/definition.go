@@ -206,7 +206,7 @@ func (a *Analyzer) symbolTarget(r *resolve.Resolver, uri, source string, ctx *so
 
 	// Check for -> or :: access (method/property on a class)
 	if ctx.AccessKind != sourcectx.AccessNone {
-		owner := r.ReceiverTypeAt(source, pos, file)
+		owner := ctx.ReceiverType(r, source)
 		classFQN := owner.BaseFQN()
 		if classFQN == "" {
 			return definitionTarget{}
@@ -237,7 +237,7 @@ func (a *Analyzer) symbolTarget(r *resolve.Resolver, uri, source string, ctx *so
 
 	best, ok := ctx.Constant(r)
 	if !ok {
-		best = ctx.StandaloneSymbol(r)
+		best = ctx.MentionedSymbol(r)
 	}
 	return definitionTarget{sym: best, loc: symbolLocation(best)}
 }
@@ -532,7 +532,7 @@ func (a *Analyzer) FindTypeDefinition(uri, source string, pos protocol.Position)
 	}
 
 	if ctx.AccessKind != sourcectx.AccessNone {
-		owner := r.ReceiverTypeAt(source, pos, file)
+		owner := ctx.ReceiverType(r, source)
 		if owner.BaseFQN() == "" {
 			return nil
 		}

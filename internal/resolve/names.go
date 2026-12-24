@@ -48,6 +48,18 @@ func (r *Resolver) Constant(name string, ns *parser.NamespaceNode) *symbols.Symb
 	return nil
 }
 
+// Class is the class that name, written in file's namespace with its imports,
+// is, or nil. PHP looks for a class nowhere else: unlike a function or a
+// constant, one of a namespace never falls back to the global one.
+func (r *Resolver) Class(name string, file *parser.FileNode) *symbols.Symbol {
+	return r.classLike(parser.ResolveImportedName(name, file.Namespace, file.Uses, "class"))
+}
+
+// Function is the function with the fully qualified name fqn, or nil.
+func (r *Resolver) Function(fqn string) *symbols.Symbol {
+	return r.Index.LookupFold(fqn, isFunction)
+}
+
 // fallbackNames lists what the name of a function or constant can reach, for
 // uses of the given kind whose alias is the name by same.
 func fallbackNames(name, namespace string, uses []parser.UseNode, kind string, same func(alias, name string) bool) []string {
