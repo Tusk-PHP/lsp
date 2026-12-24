@@ -212,14 +212,12 @@ func (s *Server) handleInlayHint(msg *jsonRPCMessage) {
 		return
 	}
 	uri := params.TextDocument.URI
+	p := s.positionsOf(uri, s.getDocument(uri))
 	req := s.phpDocument(uri)
-	hints := s.positionsOf(uri, s.getDocument(uri)).inlayHintsOut(uri, req.inlayHints(req.folder.session.InlayHints().GetInlayHints(req.uri, req.source, &req.folder.config().InlayHints)))
-	// Filter to the requested line range.
-	filtered := hints[:0]
-	for _, h := range hints {
-		if h.Position.Line >= params.Range.Start.Line && h.Position.Line <= params.Range.End.Line {
-			filtered = append(filtered, h)
-		}
+	hints := []protocol.InlayHint{}
+	if within, ok := req.fromView(p.rangeIn(uri, params.Range)); ok {
+		found := req.folder.session.InlayHints().GetInlayHintsIn(req.uri, req.source, within, &req.folder.config().InlayHints)
+		hints = append(hints, p.inlayHintsOut(uri, req.inlayHints(found))...)
 	}
-	s.sendResponse(msg.ID, filtered)
+	s.sendResponse(msg.ID, hints)
 }

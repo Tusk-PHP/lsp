@@ -141,6 +141,16 @@ func (r bladeRequest) toView(rng protocol.Range) (protocol.Range, bool) {
 	return protocol.Range{Start: protocol.Position{Line: sl, Character: sc}, End: protocol.Position{Line: el, Character: ec}}, true
 }
 
+// fromView moves a range in the view to the virtual PHP. ok is false when no
+// PHP in the view is in it.
+func (r bladeRequest) fromView(rng protocol.Range) (protocol.Range, bool) {
+	if r.doc == nil {
+		return rng, true
+	}
+	sl, sc, el, ec, ok := r.doc.PHPRange(rng.Start.Line, rng.Start.Character, rng.End.Line, rng.End.Character)
+	return protocol.Range{Start: protocol.Position{Line: sl, Character: sc}, End: protocol.Position{Line: el, Character: ec}}, ok
+}
+
 // fromSource moves the locations in this document's virtual PHP to the view
 // and drops those in generated PHP. Locations in other files are left alone.
 func (r bladeRequest) fromSource(locs []protocol.Location) []protocol.Location {

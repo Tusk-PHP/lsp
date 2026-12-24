@@ -198,6 +198,42 @@ func BenchmarkCompile(b *testing.B) {
 	}
 }
 
+func TestPHPRangeCoversTheTextCopiedFromATemplateRange(t *testing.T) {
+	tpl := "<p>\n  {{ $user->name }} é {{ $b }}\n</p>\n@if($a)\n@endif\n"
+	doc := Compile(tpl)
+	const past = 1 << 40
+	for name, c := range map[string]struct {
+		sl, sc, el, ec int
+		want           string
+	}{
+		"part of an echo":           {1, 6, 1, 10, "user"},
+		"several echoes":            {1, 7, 2, 0, "ser->name );echo ( $b "},
+		"from HTML into an echo":    {0, 0, 1, 10, " $user"},
+		"past the end of the line":  {1, 24, 1, past, " $b "},
+		"past the end of the file":  {3, 0, past, past, "$a"},
+		"a line before the first":   {-1, 0, 1, 10, " $user"},
+		"HTML":                      {2, 0, 3, 0, ""},
+		"between echoes":            {1, 19, 1, 20, ""},
+		"no columns":                {1, 6, 1, 6, ""},
+		"an end before the start":   {3, 0, 1, 0, ""},
+		"after the end of the file": {past, 0, past, 9, ""},
+	} {
+		sl, sc, el, ec, ok := doc.PHPRange(c.sl, c.sc, c.el, c.ec)
+		if ok != (c.want != "") {
+			t.Errorf("%s: ok = %v", name, ok)
+		}
+		if !ok {
+			continue
+		}
+		if got := doc.PHP[doc.phpLines[sl]+sc : doc.phpLines[el]+ec]; got != c.want {
+			t.Errorf("%s: got %q, want %q", name, got, c.want)
+		}
+	}
+	if _, _, _, _, ok := Compile("<p></p>").PHPRange(0, 0, 1, 0); ok {
+		t.Error("a template without PHP has a PHP range")
+	}
+}
+
 func TestPHPPositionRoundTrip(t *testing.T) {
 	tpl := "<p>\n  {{ $user->name }}\n</p>\n@if($a)\n"
 	doc := Compile(tpl)

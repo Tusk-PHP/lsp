@@ -1,6 +1,7 @@
 package inlayhint
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/config"
@@ -22,10 +23,18 @@ type hinter struct {
 	lines   []string
 	offsets ast.Lines
 	cfg     *config.InlayHintsConfig
+	within  protocol.Range
+	walked  ast.Span // the lines of within
 	hints   []protocol.InlayHint
 }
 
+// visit adds the hints n gives. A hint is always inside the node that gives
+// it, or at its end, so a node that doesn't reach the range is left out with
+// everything in it.
 func (h *hinter) visit(n ast.Node) bool {
+	if b := n.Bounds(); b.End < h.walked.Start || b.Start > h.walked.End {
+		return false
+	}
 	switch n := n.(type) {
 	case *ast.Assign:
 		if v, ok := n.Target.(*ast.Variable); ok && n.Op == token.Equals && h.cfg.VariableTypes {
@@ -41,28 +50,28 @@ func (h *hinter) visit(n ast.Node) bool {
 		}
 	case *ast.Closure:
 		if n.ReturnType == nil && n.Body != nil && h.cfg.ClosureReturnTypes {
-			h.closureReturnHint(n.Span, n.Attrs, n.Body.Start, h.firstReturnType(n.Body))
+			h.closureReturnHint(n.Span, n.Attrs, n.Body.Start, func() returned { return h.firstReturnType(n.Body) })
 		}
 	case *ast.ArrowFunction:
 		if n.ReturnType == nil && n.Body != nil && h.cfg.ClosureReturnTypes {
-			h.closureReturnHint(n.Span, n.Attrs, n.Body.Bounds().Start, h.valueType(n.Body))
+			h.closureReturnHint(n.Span, n.Attrs, n.Body.Bounds().Start, func() returned { return h.valueType(n.Body) })
 		}
 	case *ast.Method:
 		if n.ReturnType == nil && h.cfg.ReturnTypes {
 			h.methodReturnHint(n)
 		}
 	case *ast.Call:
-		if name, ok := n.Callee.(*ast.ConstFetch); ok && h.cfg.ParameterNames {
+		if name, ok := n.Callee.(*ast.ConstFetch); ok && h.cfg.ParameterNames && h.wantsArgs(n.Args) {
 			if fn := h.r.CalledFunction(h.text(name), h.file.NamespaceAt(h.offsets.Position(name.Start))); fn != nil {
 				h.parameterHints(fn.Params, n.Args)
 			}
 		}
 	case *ast.MethodCall:
-		if h.cfg.ParameterNames {
+		if h.cfg.ParameterNames && h.wantsArgs(n.Args) {
 			h.memberCallHints(n.Object, n.Name, n.Args)
 		}
 	case *ast.StaticCall:
-		if h.cfg.ParameterNames {
+		if h.cfg.ParameterNames && h.wantsArgs(n.Args) {
 			h.memberCallHints(n.Class, n.Name, n.Args)
 		}
 	}
@@ -84,6 +93,17 @@ func (h *hinter) position(off uint32) protocol.Position {
 	return protocol.Position{Line: line, Character: col}
 }
 
+// wants reports whether a hint at off is in the range. Ask before resolving
+// what the hint says.
+func (h *hinter) wants(off uint32) bool {
+	pos := h.position(off)
+	return comparePositions(pos, h.within.Start) >= 0 && comparePositions(pos, h.within.End) < 0
+}
+
+func (h *hinter) wantsArgs(args *ast.ArgList) bool {
+	return slices.ContainsFunc(args.Args, func(arg *ast.Arg) bool { return h.wants(arg.Start) })
+}
+
 func (h *hinter) typeHint(at uint32, rt resolve.ResolvedType) {
 	label := shortenFQNs(rt.String())
 	if label == "" || label == "mixed" {
@@ -102,6 +122,9 @@ func (h *hinter) variableTypeAfter(v *ast.Variable, line int) resolve.ResolvedTy
 }
 
 func (h *hinter) variableHint(v *ast.Variable, value ast.Expr) {
+	if !h.wants(v.End) {
+		return
+	}
 	line, _ := h.offsets.Position(v.Start)
 	if rt := h.variableTypeAfter(v, line); !h.states(rt, value) {
 		h.typeHint(v.End, rt)
@@ -113,10 +136,10 @@ func (h *hinter) foreachHints(n *ast.Foreach) {
 		return
 	}
 	line, _ := h.offsets.Position(n.Body.Bounds().Start)
-	if k, ok := n.Key.(*ast.Variable); ok {
+	if k, ok := n.Key.(*ast.Variable); ok && h.wants(k.End) {
 		h.typeHint(k.End, h.variableTypeAfter(k, line))
 	}
-	if v, ok := n.Value.(*ast.Variable); ok && !n.ByRef {
+	if v, ok := n.Value.(*ast.Variable); ok && !n.ByRef && h.wants(v.End) {
 		h.typeHint(v.End, h.variableTypeAfter(v, line))
 	}
 }
@@ -141,15 +164,16 @@ func (h *hinter) firstReturnType(body *ast.Block) returned {
 	return returned{}
 }
 
-func (h *hinter) closureReturnHint(span ast.Span, attrs []*ast.AttributeGroup, bodyStart uint32, ret returned) {
-	if ret.rt.IsEmpty() || h.states(ret.rt, ret.value) {
-		return
-	}
+func (h *hinter) closureReturnHint(span ast.Span, attrs []*ast.AttributeGroup, bodyStart uint32, result func() returned) {
 	from := span.Start
 	if len(attrs) > 0 {
 		from = attrs[len(attrs)-1].End
 	}
-	if end, ok := h.signatureEnd(from, bodyStart); ok {
+	end, ok := h.signatureEnd(from, bodyStart)
+	if !ok || !h.wants(end) {
+		return
+	}
+	if ret := result(); !ret.rt.IsEmpty() && !h.states(ret.rt, ret.value) {
 		h.typeHint(end, ret.rt)
 	}
 }
@@ -163,7 +187,7 @@ func (h *hinter) methodReturnHint(m *ast.Method) {
 		if m.Body != nil {
 			to = m.Body.Start
 		}
-		if end, ok := h.signatureEnd(m.Name.End, to); ok {
+		if end, ok := h.signatureEnd(m.Name.End, to); ok && h.wants(end) {
 			h.hints = append(h.hints, protocol.InlayHint{
 				Position:    h.position(end),
 				Label:       ": " + ret,
@@ -222,6 +246,9 @@ func (h *hinter) parameterHints(params []symbols.ParamInfo, args *ast.ArgList) {
 			continue
 		}
 		if v, ok := arg.Value.(*ast.Variable); ok && h.cfg.SuppressNameMatch && h.text(v) == "$"+label {
+			continue
+		}
+		if !h.wants(arg.Start) {
 			continue
 		}
 		h.hints = append(h.hints, protocol.InlayHint{

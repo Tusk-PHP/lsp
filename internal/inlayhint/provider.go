@@ -5,7 +5,9 @@
 package inlayhint
 
 import (
-	"sort"
+	"cmp"
+	"math"
+	"slices"
 
 	"github.com/Tusk-PHP/lsp/internal/container"
 
@@ -32,9 +34,14 @@ func NewProvider(index *symbols.Index, ca *container.ContainerAnalyzer) *Provide
 
 // GetInlayHints returns all inlay hints for the given source file, filtered by
 // the configuration flags.  The returned slice is sorted by line then character
-// for deterministic output.  Range filtering (to params.Range) is performed by
-// the LSP handler, not here.
+// for deterministic output.
 func (p *Provider) GetInlayHints(uri, source string, cfg *config.InlayHintsConfig) []protocol.InlayHint {
+	return p.GetInlayHintsIn(uri, source, protocol.Range{End: protocol.Position{Line: math.MaxInt}}, cfg)
+}
+
+// GetInlayHintsIn returns the hints of GetInlayHints whose position is in
+// within, resolving only the code that can give one there.
+func (p *Provider) GetInlayHintsIn(uri, source string, within protocol.Range, cfg *config.InlayHintsConfig) []protocol.InlayHint {
 	if !cfg.Enabled {
 		return nil
 	}
@@ -50,15 +57,22 @@ func (p *Provider) GetInlayHints(uri, source string, cfg *config.InlayHintsConfi
 		lines:   r.Lines(source),
 		offsets: offsets,
 		cfg:     cfg,
+		within:  within,
+		walked:  linesOf(offsets, within, len(source)),
 	}
 	ast.Walk(tree, h.visit)
 
-	sort.SliceStable(h.hints, func(i, j int) bool {
-		a, b := h.hints[i].Position, h.hints[j].Position
-		if a.Line != b.Line {
-			return a.Line < b.Line
-		}
-		return a.Character < b.Character
-	})
+	slices.SortStableFunc(h.hints, func(a, b protocol.InlayHint) int { return comparePositions(a.Position, b.Position) })
 	return h.hints
+}
+
+// linesOf is the span of the lines a range touches.
+func linesOf(lines ast.Lines, r protocol.Range, size int) ast.Span {
+	start, _ := lines.Offset(r.Start.Line, 0, size)
+	end, _ := lines.Offset(min(r.End.Line, len(lines))+1, 0, size)
+	return ast.Span{Start: start, End: end}
+}
+
+func comparePositions(a, b protocol.Position) int {
+	return cmp.Or(cmp.Compare(a.Line, b.Line), cmp.Compare(a.Character, b.Character))
 }

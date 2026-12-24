@@ -574,6 +574,38 @@ func (d *Document) TemplateRange(startLine, startCol, endLine, endCol int) (sl, 
 	return sl, sc, el, ec, true
 }
 
+// PHPRange maps a range in the template to the PHP: from the first text copied
+// from it to the last. ok is false when none was. A column past the end of its
+// line stands for that end, with the line break.
+func (d *Document) PHPRange(startLine, startCol, endLine, endCol int) (sl, sc, el, ec int, ok bool) {
+	start, end := d.templateOffset(startLine, startCol), d.templateOffset(endLine, endCol)
+	first := sort.Search(len(d.segments), func(i int) bool { return d.segments[i].template+d.segments[i].length > start })
+	last := sort.Search(len(d.segments), func(i int) bool { return d.segments[i].template >= end }) - 1
+	if start >= end || first > last {
+		return 0, 0, 0, 0, false
+	}
+	from, to := d.segments[first], d.segments[last]
+	sl, sc = Lines(d.phpLines).Position(from.php + max(start-from.template, 0))
+	el, ec = Lines(d.phpLines).Position(to.php + min(end-to.template, to.length))
+	return sl, sc, el, ec, true
+}
+
+// templateOffset is the offset of a line and column in the template, the
+// nearest one when it has no such position.
+func (d *Document) templateOffset(line, col int) int {
+	if line < 0 {
+		return 0
+	}
+	if line >= len(d.tplLines) {
+		return len(d.template)
+	}
+	next := len(d.template)
+	if line+1 < len(d.tplLines) {
+		next = d.tplLines[line+1]
+	}
+	return d.tplLines[line] + min(max(col, 0), next-d.tplLines[line])
+}
+
 func (d *Document) templateLineCol(off int) (int, int, bool) {
 	line := sort.Search(len(d.tplLines), func(i int) bool { return d.tplLines[i] > off }) - 1
 	if line < 0 {
