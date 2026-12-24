@@ -111,7 +111,7 @@ func (a *Analyzer) importOrganizeImportsAction(uri string, toks codeTokens, tree
 				uri: {{
 					Range: protocol.Range{
 						Start: protocol.Position{Line: block.startLine, Character: 0},
-						End:   importBlockReplaceEnd(toks, block.endLine),
+						End:   importBlockReplaceEnd(toks, block.endLine, len(kept) > 0),
 					},
 					NewText: replacement,
 				}},
@@ -184,11 +184,13 @@ func renderImportCodeActionBlock(lines []importCodeActionLine) string {
 	return b.String()
 }
 
-func importBlockReplaceEnd(toks codeTokens, endLine int) protocol.Position {
-	if endLine+1 < len(toks.lines) {
+// importBlockReplaceEnd is the end of the imports' last line: before its line
+// break, which stays with what follows, or after it when no import is kept.
+func importBlockReplaceEnd(toks codeTokens, endLine int, keepsImports bool) protocol.Position {
+	if !keepsImports && endLine+1 < len(toks.lines) {
 		return protocol.Position{Line: endLine + 1, Character: 0}
 	}
-	return protocol.Position{Line: endLine, Character: len(toks.line(endLine))}
+	return protocol.Position{Line: endLine, Character: len(strings.TrimSuffix(toks.line(endLine), "\r"))}
 }
 
 func importWholeLineRange(lines []string, line int) protocol.Range {

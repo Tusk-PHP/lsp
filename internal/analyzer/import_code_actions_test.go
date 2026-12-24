@@ -10,6 +10,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/textpos"
 	"github.com/Tusk-PHP/parser/token"
 )
 
@@ -91,7 +92,7 @@ $name = formatName('Ada');
 	if len(edits) != 1 {
 		t.Fatalf("expected one edit, got %#v", action.Edit)
 	}
-	if edits[0].Range.Start.Line != 1 || edits[0].Range.End.Line != 5 {
+	if want := (protocol.Range{Start: protocol.Position{Line: 1}, End: protocol.Position{Line: 4, Character: 20}}); edits[0].Range != want {
 		t.Fatalf("unexpected organize range %#v", edits[0].Range)
 	}
 	want := "use App\\Models\\User;\n\nuse function App\\Helpers\\formatName;"
@@ -323,4 +324,61 @@ func TestOrganizeImportsLeavesOrganizedImportsAloneWhateverTheLineEnding(t *test
 			t.Errorf("%q: unsorted imports can be organized, got %+v", ending, actions)
 		}
 	}
+}
+
+// What follows the imports is no part of them: it stays as it was, with the
+// line break before it.
+func TestOrganizeImportsKeepsWhatFollowsTheImports(t *testing.T) {
+	const (
+		open      = "<?php\n"
+		unordered = "use App\\B;\nuse App\\A;"
+		ordered   = "use App\\A;\nuse App\\B;"
+		unused    = "use App\\C;\nuse App\\D;"
+	)
+	for name, tc := range map[string]struct{ imports, rest, want string }{
+		"a blank line":              {unordered, "\n\nnew A(new B);\n", ordered + "\n\nnew A(new B);\n"},
+		"code on the next line":     {unordered, "\nnew A(new B);\n", ordered + "\nnew A(new B);\n"},
+		"two blank lines":           {unordered, "\n\n\nnew A(new B);\n", ordered + "\n\n\nnew A(new B);\n"},
+		"a close tag":               {unordered, "\n?>\n<?= new A(new B) ?>", ordered + "\n?>\n<?= new A(new B) ?>"},
+		"spaces after the last one": {unordered, "  \nnew A(new B);\n", ordered + "\nnew A(new B);\n"},
+		"nothing kept":              {unused, "\n\nnew A;\n", "\nnew A;\n"},
+		"nothing kept, code next":   {unused, "\nnew A;\n", "new A;\n"},
+		"end of the file":           {unused, "", ""},
+		"end of the file, a break":  {unused, "\n", ""},
+	} {
+		for ending, newline := range map[string]string{"LF": "\n", "CRLF": "\r\n"} {
+			t.Run(name+" "+ending, func(t *testing.T) {
+				source := strings.ReplaceAll(open+tc.imports+tc.rest, "\n", newline)
+				got, ok := organizedImports(t, source)
+				if !ok {
+					t.Fatal("the action isn't offered")
+				}
+				if want := strings.ReplaceAll(open+tc.want, "\n", newline); got != want {
+					t.Errorf("organized source = %q, want %q", got, want)
+				}
+			})
+		}
+	}
+}
+
+// organizedImports is source after Organize Imports, whose line breaks the
+// server turns into the file's.
+func organizedImports(t *testing.T, source string) (string, bool) {
+	t.Helper()
+	const uri = "file:///test.php"
+	a, _ := setupRenameAnalyzer(map[string]string{uri: source})
+	for _, action := range a.GetCodeActions(uri, source, protocol.CodeActionParams{
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri},
+		Context:      protocol.CodeActionContext{Only: []protocol.CodeActionKind{protocol.CodeActionSourceOrganizeImports}},
+	}) {
+		edit := action.Edit.Changes[uri][0]
+		toks := newCodeTokens(source, nil)
+		start, okStart := toks.offset(edit.Range.Start)
+		end, okEnd := toks.offset(edit.Range.End)
+		if !okStart || !okEnd {
+			t.Fatalf("edit %+v is outside the source", edit)
+		}
+		return source[:start] + textpos.WithLineEnding(edit.NewText, textpos.LineEnding(source)) + source[end:], true
+	}
+	return "", false
 }
