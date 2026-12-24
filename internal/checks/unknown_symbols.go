@@ -514,9 +514,18 @@ func (h *memberHierarchy) walk(fqn string, index *symbols.Index) {
 		h.open = true
 		return
 	}
+	// Code may run with another file's declaration of the class just as well,
+	// so what only that one has isn't missing.
+	for _, rival := range index.Rivals(sym.FQN) {
+		h.walkDeclaration(rival, index)
+	}
+	h.walkDeclaration(sym, index)
+}
+
+func (h *memberHierarchy) walkDeclaration(sym *symbols.Symbol, index *symbols.Index) {
 	// A class declared inside a block is a placeholder or polyfill: the class
 	// code runs with may be another one, with more members.
-	if sym.IsConditional() && fqn != h.subclass {
+	if sym.IsConditional() && sym.FQN != h.subclass {
 		h.open = true
 		return
 	}
@@ -545,14 +554,42 @@ func (h *memberHierarchy) walk(fqn string, index *symbols.Index) {
 	if sym.Extends() != "" {
 		h.walk(sym.Extends(), index)
 	}
-	for _, tr := range index.TraitsOf(fqn) {
-		if !index.Lookup(tr).IsClassLike() {
-			h.open = true
-		}
-	}
-	h.members = append(h.members, index.TraitMembers(fqn)...)
+	h.walkTraits(sym, index)
 	for _, iface := range sym.Implements() {
 		h.walk(iface, index)
+	}
+}
+
+// walkTraits adds what sym gets from its traits, as its own declaration uses
+// them, and what a rival of one of them has.
+func (h *memberHierarchy) walkTraits(sym *symbols.Symbol, index *symbols.Index) {
+	if len(sym.Traits()) == 0 {
+		return
+	}
+	h.members = append(h.members, index.DeclaredTraitMembers(sym)...)
+	for _, name := range sym.Traits() {
+		trait := index.Lookup(name)
+		if !trait.IsClassLike() {
+			h.open = true
+			continue
+		}
+		h.addTraitRivals(trait, index)
+	}
+}
+
+func (h *memberHierarchy) addTraitRivals(trait *symbols.Symbol, index *symbols.Index) {
+	if h.visited[trait.FQN] {
+		return
+	}
+	h.visited[trait.FQN] = true
+	for _, rival := range index.Rivals(trait.FQN) {
+		h.members = append(h.members, rival.Children...)
+		h.walkTraits(rival, index)
+	}
+	for _, name := range trait.Traits() {
+		if used := index.Lookup(name); used.IsClassLike() {
+			h.addTraitRivals(used, index)
+		}
 	}
 }
 

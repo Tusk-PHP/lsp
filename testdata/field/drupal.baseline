@@ -95,18 +95,6 @@ web/core/modules/migrate/src/Plugin/migrate/destination/DestinationBase.php	unkn
 web/core/modules/navigation/src/NavigationRenderer.php	unused-private-property	Private property 'NavigationRenderer::$moduleExtensionList' is never used
 web/core/modules/navigation/src/NavigationRenderer.php	unused-private-property	Private property 'NavigationRenderer::$requestStack' is never used
 web/core/modules/node/node.api.php	unknown-class	Unknown class 'Url'
-web/core/modules/node/node.module	unknown-member	Unknown member 'needsRebuild' on 'NodeAccessRebuild'
-web/core/modules/node/node.module	unknown-member	Unknown member 'setNeedsRebuild' on 'NodeAccessRebuild'
-web/core/modules/node/src/Hook/NodeHelpHooks.php	unknown-member	Unknown member 'needsRebuild' on 'NodeAccessRebuild'
-web/core/modules/node/src/Hook/NodeModuleHooks.php	unknown-member	Unknown member 'needsRebuild' on 'NodeAccessRebuild'
-web/core/modules/node/src/Hook/NodeModuleHooks.php	unknown-member	Unknown member 'needsRebuild' on 'NodeAccessRebuild'
-web/core/modules/node/src/Hook/NodeModuleHooks.php	unknown-member	Unknown member 'needsRebuild' on 'NodeAccessRebuild'
-web/core/modules/node/src/Hook/NodeModuleHooks.php	unknown-member	Unknown member 'setNeedsRebuild' on 'NodeAccessRebuild'
-web/core/modules/node/src/Hook/NodeModuleHooks.php	unknown-member	Unknown member 'setNeedsRebuild' on 'NodeAccessRebuild'
-web/core/modules/node/src/NodeAccessRebuild.php	unknown-member	Unknown member 't' on 'NodeAccessRebuild'
-web/core/modules/node/src/NodeAccessRebuild.php	unknown-member	Unknown member 't' on 'NodeAccessRebuild'
-web/core/modules/node/src/NodeAccessRebuild.php	unknown-member	Unknown member 't' on 'NodeAccessRebuild'
-web/core/modules/node/src/NodeAccessRebuild.php	unknown-member	Unknown member 't' on 'NodeAccessRebuild'
 web/core/modules/system/system.module	unknown-member	Unknown member 'preprocessAdminIndex' on 'SystemAdminThemePreprocess'
 web/core/modules/user/src/AccountCancellation.php	unknown-member	Unknown member 'sendStatusCancelled' on 'NotificationHandler'
 web/core/modules/views/src/ViewsConfigUpdater.php	unused-private-property	Private property 'ViewsConfigUpdater::$entityFieldManager' is never used

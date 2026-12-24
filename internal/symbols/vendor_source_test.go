@@ -95,6 +95,7 @@ func TestShadowedVendorDeclarationKeepsItsSourceOnDisk(t *testing.T) {
 	}
 	vendorURI := PathToURI(path)
 	idx := NewIndex()
+	idx.SetClassPaths(ClassPaths{PSR4: map[string][]string{"Lib": {"/app"}}})
 	idx.IndexFileWithSource(vendorURI, vendor, SourceVendor)
 	idx.IndexFileWithSource("file:///app/Str.php", "<?php\nnamespace Lib;\nclass Str { public function local() {} }\n", SourceProject)
 

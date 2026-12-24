@@ -172,6 +172,7 @@ func New(opts Options) *Bootstrapped {
 	}
 
 	index := symbols.NewIndexFor(opts.BuiltinProfile.Grammars)
+	index.SetClassPaths(symbols.ClassPaths{Root: opts.RootPath})
 	index.RegisterBuiltinsForProfile(opts.BuiltinProfile)
 	index.SetOptionalNamespaces(composer.SuggestedNamespaces(opts.RootPath))
 	index.SetTemplateMappings(frameworklaravel.TemplateMappings())
@@ -509,7 +510,7 @@ const namesHooks = 2
 const vendorCommitBatch = 256
 
 func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) bool, cache *indexing.VendorCache) int {
-
+	ws.Index.SetClassPaths(composer.ClassPaths(ws.RootPath, ws.autoload()))
 	if ws.Aliases != nil {
 		ws.Aliases.Load()
 	}

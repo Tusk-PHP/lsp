@@ -234,6 +234,17 @@ func (r *Resolver) uriOf(f *fileState) string {
 	return r.uri
 }
 
+// memoURI is what answers remembered for f are kept under: the file whose view
+// of the index they were worked out with, if it isn't the whole index, and
+// uriOf.
+func (r *Resolver) memoURI(f *fileState) string {
+	uri := r.uriOf(f)
+	if r.Index == nil || r.Index.File() == "" {
+		return uri
+	}
+	return r.Index.File() + "\n" + uri
+}
+
 func (r *Resolver) generation() uint64 {
 	if r.Index == nil {
 		return 0

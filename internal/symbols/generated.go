@@ -113,11 +113,11 @@ func (idx *Index) classLikeFoldLocked(fqn string) bool {
 }
 
 func (idx *Index) classLikeLocked(fqn string) *Symbol {
-	if sym := idx.symbols[fqn]; sym.IsClassLike() {
+	if sym := idx.symbolLocked(fqn); sym.IsClassLike() {
 		return sym
 	}
 	for _, candidate := range idx.foldIndex[token.FoldName(fqn)] {
-		if sym := idx.symbols[candidate]; sym.IsClassLike() {
+		if sym := idx.symbolLocked(candidate); sym.IsClassLike() {
 			return sym
 		}
 	}

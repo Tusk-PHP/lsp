@@ -62,7 +62,7 @@ func (r *Resolver) varMemoKeyAt(vs variableScope, varName string, lines []string
 
 func (r *Resolver) varMemoGet(lines []string, key varMemoKey) (ResolvedType, bool) {
 	f := r.fileOfLines(lines)
-	key.uri = r.uriOf(f)
+	key.uri = r.memoURI(f)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.varMemos.get(r.generation(), key)
@@ -70,7 +70,7 @@ func (r *Resolver) varMemoGet(lines []string, key varMemoKey) (ResolvedType, boo
 
 func (r *Resolver) varMemoPut(lines []string, key varMemoKey, t ResolvedType) {
 	f := r.fileOfLines(lines)
-	key.uri = r.uriOf(f)
+	key.uri = r.memoURI(f)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.varMemos.put(r.generation(), key, t, maxVarMemos)

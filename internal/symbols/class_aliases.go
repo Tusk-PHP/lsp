@@ -127,11 +127,11 @@ func (idx *Index) lookupAliasedLocked(fqn string) *Symbol {
 	if class == nil || !ofMember {
 		return class
 	}
-	return idx.symbols[class.FQN+"::"+member]
+	return idx.symbolLocked(class.FQN + "::" + member)
 }
 
 func (idx *Index) classNameLocked(fqn string) string {
-	if len(idx.classAliases.byName) == 0 || idx.symbols[fqn].IsClassLike() {
+	if len(idx.classAliases.byName) == 0 || idx.symbolLocked(fqn).IsClassLike() {
 		return fqn
 	}
 	if class := idx.aliasedClassLocked(fqn); class != nil {

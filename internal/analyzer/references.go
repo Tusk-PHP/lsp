@@ -87,7 +87,7 @@ func (a *Analyzer) resolveSymbolAt(r *resolve.Resolver, ctx *sourcectx.NameConte
 			if trait != "" {
 				trait = r.ResolveClassName(trait, file)
 			}
-			return a.index.TraitRuleMethod(owner, trait, method)
+			return r.Index.TraitRuleMethod(owner, trait, method)
 		}
 	}
 
@@ -110,7 +110,7 @@ func (a *Analyzer) resolveSymbolAt(r *resolve.Resolver, ctx *sourcectx.NameConte
 		return constant
 	}
 
-	if member := a.index.MemberDeclaredAt(ctx.URI, pos, word); member != nil {
+	if member := r.Index.MemberDeclaredAt(ctx.URI, pos, word); member != nil {
 		return member
 	}
 
@@ -119,10 +119,10 @@ func (a *Analyzer) resolveSymbolAt(r *resolve.Resolver, ctx *sourcectx.NameConte
 		bare := strings.TrimPrefix(word, "$")
 		classFQN := resolve.FindEnclosingClass(file, pos)
 		if classFQN != "" {
-			if sym := a.index.Lookup(classFQN + "::" + word); sym != nil {
+			if sym := r.Index.Lookup(classFQN + "::" + word); sym != nil {
 				return sym
 			}
-			if sym := a.index.Lookup(classFQN + "::" + bare); sym != nil && sym.Kind == symbols.KindProperty {
+			if sym := r.Index.Lookup(classFQN + "::" + bare); sym != nil && sym.Kind == symbols.KindProperty {
 				return sym
 			}
 		}
@@ -130,14 +130,14 @@ func (a *Analyzer) resolveSymbolAt(r *resolve.Resolver, ctx *sourcectx.NameConte
 
 	// Check if we're on a member declaration inside the enclosing type.
 	if ctx.EnclosingFQN != "" && !ctx.NamesClass() {
-		if sym := a.index.Lookup(ctx.EnclosingFQN + "::" + word); sym != nil {
+		if sym := r.Index.Lookup(ctx.EnclosingFQN + "::" + word); sym != nil {
 			return sym
 		}
 		if strings.HasPrefix(word, "$") {
-			if sym := a.index.Lookup(ctx.EnclosingFQN + "::" + strings.TrimPrefix(word, "$")); sym != nil {
+			if sym := r.Index.Lookup(ctx.EnclosingFQN + "::" + strings.TrimPrefix(word, "$")); sym != nil {
 				return sym
 			}
-		} else if alias := a.traitAliasIn(ctx.EnclosingFQN, word); alias != nil {
+		} else if alias := traitAliasIn(r, ctx.EnclosingFQN, word); alias != nil {
 			return alias
 		}
 	}
@@ -145,8 +145,8 @@ func (a *Analyzer) resolveSymbolAt(r *resolve.Resolver, ctx *sourcectx.NameConte
 	return ctx.StandaloneSymbol(r)
 }
 
-func (a *Analyzer) traitAliasIn(classFQN, name string) *symbols.Symbol {
-	for _, member := range a.index.TraitMembers(classFQN) {
+func traitAliasIn(r *resolve.Resolver, classFQN, name string) *symbols.Symbol {
+	for _, member := range r.Index.TraitMembers(classFQN) {
 		if member.AliasOf() != nil && token.EqualFold(member.Name, name) {
 			return member
 		}

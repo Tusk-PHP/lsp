@@ -25,10 +25,10 @@ func (p *Provider) completeMemberAccess(r *resolve.Resolver, source string, pos 
 	}
 	var items []protocol.CompletionItem
 	enclosing := resolve.FindEnclosingClass(file, pos)
-	members := p.index.GetClassMembers(typeName)
+	members := r.Index.GetClassMembers(typeName)
 	// What @mixin tags bring in, after the class's own members.
 	for _, mixin := range r.MixinTypes(resolved) {
-		members = append(members, p.index.GetClassMembers(mixin.MemberOwner())...)
+		members = append(members, r.Index.GetClassMembers(mixin.MemberOwner())...)
 	}
 	distance := memberDistances(members)
 	seen := make(map[string]bool, len(members))
@@ -141,7 +141,7 @@ func (p *Provider) completeStaticAccess(r *resolve.Resolver, source string, pos 
 		}
 	}
 	for set, fqn := range memberSets {
-		members := p.index.GetClassMembers(fqn)
+		members := r.Index.GetClassMembers(fqn)
 		distance := memberDistances(members)
 		for _, m := range members {
 			isFacadeForwarded := forwarded[fqn] && m.Kind == symbols.KindMethod && m.Visibility == symbols.VisibilityPublic && !strings.HasPrefix(m.Name, "__")

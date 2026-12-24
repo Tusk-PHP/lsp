@@ -48,7 +48,7 @@ func newTraitRules(owner string, adaptations parser.TraitAdaptations, resolve fu
 }
 
 func (idx *Index) traitRulesLocked(fqn string) *traitRules {
-	if sym := idx.symbols[fqn]; sym != nil {
+	if sym := idx.symbolLocked(fqn); sym != nil {
 		return sym.traitRules()
 	}
 	return nil
@@ -133,7 +133,7 @@ func (idx *Index) TraitRuleMethod(owner, trait, method string) *Symbol {
 }
 
 func (idx *Index) ruleMethodLocked(owner, trait, method string) *Symbol {
-	for _, used := range idx.traitMap[owner] {
+	for _, used := range idx.traitsLocked(owner) {
 		if trait != "" && !token.EqualFold(trait, used) {
 			continue
 		}

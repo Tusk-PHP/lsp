@@ -182,7 +182,7 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 			if word == "parent" {
 				enclosing := ctx.EnclosingFQN
 				if enclosing != "" {
-					chain := p.index.GetInheritanceChain(enclosing)
+					chain := r.Index.GetInheritanceChain(enclosing)
 					if len(chain) > 0 {
 						classFQN = chain[0]
 					}
@@ -191,7 +191,7 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 				classFQN = ctx.EnclosingFQN
 			}
 			if classFQN != "" {
-				if sym := p.index.Lookup(classFQN); sym != nil {
+				if sym := r.Index.Lookup(classFQN); sym != nil {
 					content := p.formatHover(sym)
 					if content != "" {
 						return &protocol.Hover{Contents: protocol.MarkupContent{Kind: "markdown", Value: content}}
@@ -257,7 +257,7 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 	}
 
 	if ctx.Declared {
-		declared := p.index.Lookup(declaredFQN(ctx))
+		declared := r.Index.Lookup(declaredFQN(ctx))
 		if declared == nil {
 			return nil
 		}
@@ -345,7 +345,7 @@ func (p *Provider) hoverVariable(r *resolve.Resolver, lines []string, pos protoc
 		sb.WriteString(fmt.Sprintf("**%s**\n", varName))
 		if summary := resolve.ParamDocSummary(file, pos, varName); summary != "" {
 			sb.WriteString("\n" + summary + "\n")
-		} else if sym := p.index.Lookup(typeName); sym != nil {
+		} else if sym := r.Index.Lookup(typeName); sym != nil {
 			if sym.DocComment != "" {
 				if doc := parser.ParseDocBlock(sym.DocComment); doc.Summary != "" {
 					sb.WriteString("\n" + doc.Summary + "\n")
@@ -430,9 +430,10 @@ func (p *Provider) appendContainerBinding(sb *strings.Builder, fqn string) {
 // appendMethodOrigin detects if a method overrides a parent method or implements an interface method.
 func (p *Provider) appendMethodOrigin(sb *strings.Builder, sym *symbols.Symbol) {
 	// Check interfaces
-	ifaces := p.index.GetImplementedInterfaces(sym.ParentFQN)
+	index := p.index.In(sym.URI)
+	ifaces := index.GetImplementedInterfaces(sym.ParentFQN)
 	for _, ifaceFQN := range ifaces {
-		ifaceSym := p.index.Lookup(ifaceFQN)
+		ifaceSym := index.Lookup(ifaceFQN)
 		if ifaceSym == nil {
 			continue
 		}
@@ -444,9 +445,9 @@ func (p *Provider) appendMethodOrigin(sb *strings.Builder, sym *symbols.Symbol) 
 		}
 	}
 	// Check parent chain
-	chain := p.index.GetInheritanceChain(sym.ParentFQN)
+	chain := index.GetInheritanceChain(sym.ParentFQN)
 	for _, parentFQN := range chain {
-		parentSym := p.index.Lookup(parentFQN)
+		parentSym := index.Lookup(parentFQN)
 		if parentSym == nil {
 			continue
 		}
@@ -497,8 +498,9 @@ func (p *Provider) getEffectiveDocBlock(sym *symbols.Symbol) *parser.DocBlock {
 	if !own.IsEmpty() || sym.Kind != symbols.KindMethod || sym.ParentFQN == "" {
 		return own
 	}
-	for _, ownerFQN := range slices.Concat(p.index.GetImplementedInterfaces(sym.ParentFQN), p.index.GetInheritanceChain(sym.ParentFQN)) {
-		owner := p.index.Lookup(ownerFQN)
+	index := p.index.In(sym.URI)
+	for _, ownerFQN := range slices.Concat(index.GetImplementedInterfaces(sym.ParentFQN), index.GetInheritanceChain(sym.ParentFQN)) {
+		owner := index.Lookup(ownerFQN)
 		if owner == nil {
 			continue
 		}

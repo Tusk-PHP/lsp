@@ -14,7 +14,7 @@ import (
 )
 
 func (a *Analyzer) implementMissingMethodsCodeActions(uri, source string, file *parser.FileNode, only []protocol.CodeActionKind, pos protocol.Position) []protocol.CodeAction {
-	r := a.engine.Resolver()
+	r := a.engine.ResolverSeeing(a.index.In(uri))
 	if !protocol.CodeActionRefactor.In(only) {
 		return nil
 	}
@@ -108,13 +108,13 @@ func (a *Analyzer) collectImplementMissingMethods(r *resolve.Resolver, source st
 	methodIndent := implementMissingMethodsIndent(source, target.startLine)
 
 	implementedConcrete := make(map[string]bool)
-	for _, member := range a.index.GetClassMembers(target.fqn) {
+	for _, member := range r.Index.GetClassMembers(target.fqn) {
 		if member == nil || member.Kind != symbols.KindMethod || member.IsAbstract() {
 			continue
 		}
 		// An interface's methods are listed with the class's members, but
 		// they're only declared there, never implemented.
-		if owner := a.index.Lookup(member.ParentFQN); owner != nil && owner.Kind == symbols.KindInterface {
+		if owner := r.Index.Lookup(member.ParentFQN); owner != nil && owner.Kind == symbols.KindInterface {
 			continue
 		}
 		implementedConcrete[token.FoldName(member.Name)] = true
@@ -157,12 +157,12 @@ func (a *Analyzer) collectImplementMissingMethods(r *resolve.Resolver, source st
 		parentFQN = r.ResolveClassName(target.extends, file)
 	}
 	if parentFQN == "" {
-		if sym := a.index.Lookup(target.fqn); sym != nil {
+		if sym := r.Index.Lookup(target.fqn); sym != nil {
 			parentFQN = sym.Extends()
 		}
 	}
 	for parentFQN != "" {
-		parent := a.index.Lookup(parentFQN)
+		parent := r.Index.Lookup(parentFQN)
 		if parent == nil {
 			break
 		}

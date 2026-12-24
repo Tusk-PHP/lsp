@@ -129,7 +129,7 @@ func assertSortedListsMatchRebuild(t *testing.T, idx *Index) {
 	defer idx.mu.Unlock()
 	names, fqns := idx.sortedNames.keys, idx.sortedFQNs.keys
 
-	var fresh Index
+	fresh := NewIndex()
 	fresh.nameIndex, fresh.symbols = idx.nameIndex, idx.symbols
 	fresh.updateSortedNamesLocked()
 	fresh.updateSortedFQNsLocked()

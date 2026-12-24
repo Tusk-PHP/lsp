@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 
@@ -178,6 +179,7 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 	ws.NamesChanged(r.Paths)
 	if out.Composer {
 		ws.rereadAutoload()
+		ws.Index.SetClassPaths(composer.ClassPaths(ws.RootPath, ws.autoload()))
 		if ws.Authorization != nil {
 			ws.Authorization.ComposerChanged(ws.autoload())
 		}

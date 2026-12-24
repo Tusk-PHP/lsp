@@ -63,14 +63,10 @@ func (idx *Index) ReplaceBuiltins(profile BuiltinProfile) {
 }
 
 func (idx *Index) declaredOverBuiltinLocked(sym *Symbol) bool {
-	if sym.Source != SourceBuiltin {
+	if sym.Source != SourceBuiltin || sym.Kind.IsMember() {
 		return false
 	}
-	holder := sym.FQN
-	if sym.Kind.IsMember() {
-		holder = sym.ParentFQN
-	}
-	prev := idx.symbols[holder]
+	prev := idx.symbols[sym.FQN]
 	return prev != nil && prev.Source != SourceBuiltin && prev.Source != SourceGenerated
 }
 

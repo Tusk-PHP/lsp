@@ -104,6 +104,9 @@ type Engine struct {
 // shared or kept after it.
 type Resolver struct {
 	*Engine
+	// Index is the engine's, or the view of it the request's file has
+	// (symbols.Index.In), where its own classes are the ones it declares.
+	Index  *symbols.Index
 	depth  int
 	active map[string]bool
 	cuts   int
@@ -126,20 +129,25 @@ func NewEngine(index *symbols.Index) *Engine {
 // Resolver starts a request: a Resolver sharing e's index, hooks and caches,
 // with a guard of its own.
 func (e *Engine) Resolver() *Resolver {
-	return &Resolver{Engine: e}
+	return &Resolver{Engine: e, Index: e.Index}
 }
 
 // ResolverFor starts a request on the file at uri whose text is source,
 // for answers that depend on where the file is, such as the variables a
 // template gets (TemplateVar).
 func (e *Engine) ResolverFor(uri, source string) *Resolver {
-	return &Resolver{Engine: e, uri: uri, uriSource: source}
+	return &Resolver{Engine: e, Index: e.Index.In(uri), uri: uri, uriSource: source}
+}
+
+// ResolverSeeing starts a request on index, a view of e's.
+func (e *Engine) ResolverSeeing(index *symbols.Index) *Resolver {
+	return &Resolver{Engine: e, Index: index}
 }
 
 // Fork starts a Resolver for another goroutine of r's request: on the
 // same engine and file as r, with a guard of its own.
 func (r *Resolver) Fork() *Resolver {
-	return &Resolver{Engine: r.Engine, uri: r.uri, uriSource: r.uriSource}
+	return &Resolver{Engine: r.Engine, Index: r.Index, uri: r.uri, uriSource: r.uriSource}
 }
 
 // NewResolver returns a Resolver for one request over a new Engine on index,

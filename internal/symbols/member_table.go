@@ -63,7 +63,7 @@ func memberNamed(m *Symbol, name string) bool {
 
 func (idx *Index) memberTable(classFQN string) map[string][]*Symbol {
 	gen := idx.Generation()
-	t := &idx.members
+	t := idx.members
 	t.mu.Lock()
 	if t.gen != gen || t.tables == nil {
 		t.tables = make(map[string]map[string][]*Symbol)

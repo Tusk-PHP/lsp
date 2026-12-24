@@ -50,7 +50,7 @@ func (p *Provider) GetInlayHintsIn(uri, source string, within protocol.Range, cf
 	r := p.engine.ResolverFor(uri, source)
 	offsets := ast.NewLines(source)
 	h := &hinter{
-		index:   p.index,
+		index:   r.Index,
 		r:       r,
 		file:    file,
 		blocks:  sourcectx.BlocksOf(offsets, file),

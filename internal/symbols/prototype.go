@@ -36,17 +36,17 @@ type prototypeWalk struct {
 }
 
 func (w *prototypeWalk) above(owner string, inherited bool) *Symbol {
-	for _, iface := range w.idx.implementsMap[owner] {
+	for _, iface := range w.idx.interfacesLocked(owner) {
 		if found := w.visit(iface, true); found != nil {
 			return found
 		}
 	}
-	if parent, ok := w.idx.inheritanceMap[owner]; ok {
+	if parent := w.idx.parentLocked(owner); parent != "" {
 		if found := w.visit(parent, true); found != nil {
 			return found
 		}
 	}
-	traits := w.idx.traitMap[owner]
+	traits := w.idx.traitsLocked(owner)
 	var rules *traitRules
 	if len(traits) > 0 && w.member.Kind == KindMethod {
 		rules = w.idx.traitRulesLocked(owner)
@@ -83,7 +83,7 @@ func (w *prototypeWalk) declared(ancestor string, inherited bool) *Symbol {
 	case inherited && sym.Visibility == VisibilityPrivate:
 		return nil
 	case w.member.Kind == KindMethod && token.EqualFold(w.member.Name, "__construct") && !sym.IsAbstract():
-		if owner := w.idx.symbols[ancestor]; owner == nil || owner.Kind != KindInterface {
+		if owner := w.idx.symbolLocked(ancestor); owner == nil || owner.Kind != KindInterface {
 			return nil
 		}
 	}
@@ -113,10 +113,10 @@ func (idx *Index) familyMemberLocked(owner string, member *Symbol) *Symbol {
 }
 
 func (idx *Index) ownMemberLocked(owner string, member *Symbol) (sym, methodOwner *Symbol) {
-	if sym := idx.symbols[owner+"::"+member.Name]; sym != nil && sym.Kind == member.Kind {
+	if sym := idx.symbolLocked(owner + "::" + member.Name); sym != nil && sym.Kind == member.Kind {
 		return sym, nil
 	}
-	ownerSym := idx.symbols[owner]
+	ownerSym := idx.symbolLocked(owner)
 	if member.Kind != KindMethod || ownerSym == nil {
 		return nil, nil
 	}

@@ -177,14 +177,14 @@ func (r *Resolver) closureMemoGet(lines []string, closure *scope.Scope) (closure
 	f := r.fileOfLines(lines)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.closureMemos.get(r.generation(), closureMemoKey{closure, r.uriOf(f)})
+	return f.closureMemos.get(r.generation(), closureMemoKey{closure, r.memoURI(f)})
 }
 
 func (r *Resolver) closureMemoPut(lines []string, closure *scope.Scope, m closureMemo) {
 	f := r.fileOfLines(lines)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.closureMemos.put(r.generation(), closureMemoKey{closure, r.uriOf(f)}, m, maxClosureMemos)
+	f.closureMemos.put(r.generation(), closureMemoKey{closure, r.memoURI(f)}, m, maxClosureMemos)
 }
 
 func (r *Resolver) computeClosureExpectations(closure *scope.Scope, lines []string, file *parser.FileNode) closureMemo {

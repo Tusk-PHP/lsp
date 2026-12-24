@@ -21,7 +21,7 @@ func (idx *Index) MemberDeclaredAt(uri string, pos textpos.Position, word string
 		if pos.Character < r.Start.Character || pos.Character > r.End.Character || !sym.isNamed(word) {
 			continue
 		}
-		if owner := idx.symbols[sym.ParentFQN]; owner != nil && owner.URI == uri && owner.Range == r {
+		if owner := idx.symbolLocked(sym.ParentFQN); owner != nil && owner.URI == uri && owner.Range == r {
 			continue
 		}
 		return sym

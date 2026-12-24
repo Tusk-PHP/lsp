@@ -26,11 +26,10 @@ func TestDefinitionsKeepEveryDeclarationOfAName(t *testing.T) {
 	if got := definitionURIs(idx.Definitions("h")); !slices.Equal(got, []string{"file:///a.php", "file:///b.php"}) {
 		t.Fatalf("re-indexing one declaration keeps the other: %v", got)
 	}
-	if sym := idx.Lookup("h"); sym == nil || sym.URI != "file:///a.php" {
-		t.Fatalf("the last declaration indexed is the one Lookup returns: %+v", sym)
+	if sym := idx.Lookup("h"); sym == nil || sym.URI != "file:///b.php" {
+		t.Fatalf("re-indexing one declaration doesn't change which one Lookup returns: %+v", sym)
 	}
 
-	idx.IndexFile("file:///b.php", "<?php\nif (!function_exists('h')) { function h($b) {} }\n")
 	idx.IndexFile("file:///b.php", "<?php\n")
 	if sym := idx.Lookup("h"); sym == nil || sym.URI != "file:///a.php" || len(sym.Params) != 2 {
 		t.Fatalf("removing the current declaration brings back the other one: %+v", sym)
@@ -144,12 +143,12 @@ func TestPromotedDeclarationReplacesTheRemovedOnesTraitsAndInterfaces(t *testing
 	idx := NewIndex()
 	idx.IndexFile("file:///t.php", "<?php\ninterface I {}\ntrait T { public function fromTrait() {} }\nclass P { public function fromParent() {} }\n")
 	idx.IndexFile("file:///b.php", "<?php\nclass Dup extends P {}\n")
-	idx.IndexFile("file:///a.php", "<?php\nclass Dup implements I { use T; }\n")
+	idx.IndexFile("file:///c.php", "<?php\nclass Dup implements I { use T; }\n")
 	if got := memberNames(idx, "Dup"); got["fromTrait"] == 0 || got["fromParent"] != 0 {
 		t.Fatalf("the current declaration has its trait's members and not the other's parent's: %v", got)
 	}
 
-	idx.IndexFile("file:///a.php", "<?php\n")
+	idx.IndexFile("file:///c.php", "<?php\n")
 	if got := memberNames(idx, "Dup"); got["fromTrait"] != 0 || got["fromParent"] == 0 {
 		t.Fatalf("the remaining declaration has its parent's members and not the removed one's trait's: %v", got)
 	}

@@ -53,7 +53,7 @@ func declaredInSource(r *resolve.Resolver, owner resolve.ResolvedType, word stri
 // classKeywordFQN returns the class that self, static or parent stands for at
 // the cursor (in any letter case), or "" when word isn't one of them or there
 // is no enclosing class. A word after -> or :: is a member, never the keyword.
-func (a *Analyzer) classKeywordFQN(word string, ctx *sourcectx.CursorContext) string {
+func (a *Analyzer) classKeywordFQN(r *resolve.Resolver, word string, ctx *sourcectx.CursorContext) string {
 	if ctx == nil || ctx.AccessKind != sourcectx.AccessNone || ctx.EnclosingFQN == "" {
 		return ""
 	}
@@ -61,7 +61,7 @@ func (a *Analyzer) classKeywordFQN(word string, ctx *sourcectx.CursorContext) st
 	case "self", "static":
 		return ctx.EnclosingFQN
 	case "parent":
-		if chain := a.index.GetInheritanceChain(ctx.EnclosingFQN); len(chain) > 0 {
+		if chain := r.Index.GetInheritanceChain(ctx.EnclosingFQN); len(chain) > 0 {
 			return chain[0]
 		}
 	}
@@ -96,7 +96,7 @@ func (a *Analyzer) FindDeclaration(uri, source string, pos protocol.Position) *p
 	if target.receiver == "" {
 		return target.loc
 	}
-	if declared := symbolLocation(a.index.Prototype(target.receiver, target.sym)); declared != nil {
+	if declared := symbolLocation(r.Index.Prototype(target.receiver, target.sym)); declared != nil {
 		return declared
 	}
 	return target.loc
@@ -189,8 +189,8 @@ func (a *Analyzer) symbolTarget(r *resolve.Resolver, uri, source string, ctx *so
 	}
 
 	// self, static and parent go to the class they stand for.
-	if fqn := a.classKeywordFQN(word, ctx); fqn != "" {
-		if s := a.index.Lookup(fqn); s != nil {
+	if fqn := a.classKeywordFQN(r, word, ctx); fqn != "" {
+		if s := r.Index.Lookup(fqn); s != nil {
 			return definitionTarget{sym: s, loc: symbolLocation(s)}
 		}
 		return definitionTarget{}
@@ -201,7 +201,7 @@ func (a *Analyzer) symbolTarget(r *resolve.Resolver, uri, source string, ctx *so
 		if method == nil {
 			return definitionTarget{}
 		}
-		return definitionTarget{sym: method, owner: a.index.Lookup(method.ParentFQN), receiver: owner.BaseFQN(), loc: symbolLocation(method)}
+		return definitionTarget{sym: method, owner: r.Index.Lookup(method.ParentFQN), receiver: owner.BaseFQN(), loc: symbolLocation(method)}
 	}
 
 	// Check for -> or :: access (method/property on a class)
@@ -221,14 +221,14 @@ func (a *Analyzer) symbolTarget(r *resolve.Resolver, uri, source string, ctx *so
 			if ownerFQN == "" {
 				ownerFQN = classFQN
 			}
-			ownerSym := a.index.Lookup(ownerFQN)
+			ownerSym := r.Index.Lookup(ownerFQN)
 			return definitionTarget{sym: member, owner: ownerSym, receiver: classFQN, loc: symbolLocation(member)}
 		}
 		return definitionTarget{}
 	}
 
-	if member := a.index.MemberDeclaredAt(uri, pos, word); member != nil {
-		return definitionTarget{sym: member, owner: a.index.Lookup(member.ParentFQN), receiver: member.ParentFQN, loc: symbolLocation(member)}
+	if member := r.Index.MemberDeclaredAt(uri, pos, word); member != nil {
+		return definitionTarget{sym: member, owner: r.Index.Lookup(member.ParentFQN), receiver: member.ParentFQN, loc: symbolLocation(member)}
 	}
 	if ctx.FunctionCall {
 		fn := r.CalledFunction(word, file.NamespaceAt(pos.Line, pos.Character))

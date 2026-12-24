@@ -57,7 +57,7 @@ class Ball extends Base {}
 
 	syms := map[string]func() []*Symbol{
 		"ClassMembersNamed of a union": func() []*Symbol { return idx.ClassMembersNamed(`App\Box|App\Base`, "area") },
-		"DefinitionMembers":            func() []*Symbol { return idx.DefinitionMembers(idx.Definitions(`App\Box`)[1]) },
+		"DefinitionMembers":            func() []*Symbol { return idx.DefinitionMembers(idx.Definitions(`App\Box`)[0]) },
 		"Definitions":                  func() []*Symbol { return idx.Definitions(`App\Box`) },
 		"FirstDeclaredByName":          func() []*Symbol { return idx.FirstDeclaredByName(3, SymbolKind.IsClassLike) },
 		"GetClassMembers":              func() []*Symbol { return idx.GetClassMembers(`App\Base`) },
