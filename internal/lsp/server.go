@@ -61,9 +61,9 @@ type Server struct {
 	reader      *bufio.Reader
 	writer      io.Writer
 	logger      *log.Logger
-	shutdown    bool
+	shutdown    bool      // a shutdown request was accepted; used by the message loop only
 	strict      bool      // when true, recovered panics are re-raised after logging
-	exitFunc    func(int) // called by the "exit" notification handler; defaults to os.Exit
+	exitFunc    func(int) // called by the "exit" notification handler, with 0 after shutdown and 1 without it; defaults to os.Exit
 	// vendorCacheDir is where the workspace keeps the index of its Composer
 	// dependencies between runs; see SetVendorCacheDir.
 	vendorCacheDir string

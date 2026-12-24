@@ -31,6 +31,7 @@ type rpcError struct {
 }
 
 const (
+	codeInvalidRequest       = -32600
 	codeMethodNotFound       = -32601
 	codeInvalidParams        = -32602
 	codeServerNotInitialized = -32002

@@ -12,12 +12,20 @@ func (s *Server) handleMessage(msg *jsonRPCMessage) {
 	if msg.Method == "" && msg.ID != nil {
 		return
 	}
-	switch msg.Method {
-	case "initialize":
-		s.handleInitialize(msg)
+	if msg.Method == "exit" {
+		if s.shutdown {
+			s.exitFunc(0)
+		} else {
+			s.exitFunc(1)
+		}
 		return
-	case "exit":
-		s.exitFunc(0)
+	}
+	if s.shutdown {
+		s.refuseAfterShutdown(msg)
+		return
+	}
+	if msg.Method == "initialize" {
+		s.handleInitialize(msg)
 		return
 	}
 	if s.mainFolder() == nil {
@@ -145,4 +153,18 @@ func (s *Server) rejectBeforeInitialize(msg *jsonRPCMessage) {
 	message := fmt.Sprintf("Server not initialized: %s arrived before initialize", msg.Method)
 	s.logger.Print(message)
 	s.sendError(msg.ID, codeServerNotInitialized, message)
+}
+
+// refuseAfterShutdown answers a request that arrived after shutdown with
+// InvalidRequest and drops a notification. $/cancelRequest still works: the
+// requests that were running at shutdown are answered as usual, and it can
+// only cut those short.
+func (s *Server) refuseAfterShutdown(msg *jsonRPCMessage) {
+	if msg.Method == "$/cancelRequest" && msg.ID == nil {
+		s.handleCancelRequest(msg)
+		return
+	}
+	message := fmt.Sprintf("Server is shut down: %s arrived after shutdown", msg.Method)
+	s.logger.Print(message)
+	s.sendError(msg.ID, codeInvalidRequest, message)
 }
