@@ -227,3 +227,13 @@ func TestStoreKeepsTheTextOfTheLastSave(t *testing.T) {
 	s.Close(uri)
 	want("closed", "", false)
 }
+
+func TestASnapshotKnowsTheLineEndingOfTheEditorsText(t *testing.T) {
+	for _, c := range []struct{ text, want string }{
+		{"<?php\n", "\n"}, {"<?php\r\n", "\r\n"}, {"<?php\r", "\r"}, {"<?php", "\n"},
+	} {
+		if got := NewStore().Open("file:///a.php", 1, c.text, false).LineEnding(); got != c.want {
+			t.Errorf("the line ending of %q is %q, want %q", c.text, got, c.want)
+		}
+	}
+}

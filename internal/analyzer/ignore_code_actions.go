@@ -77,7 +77,7 @@ func ignoreComments(layout checks.Layout, d protocol.Diagnostic, inBlade bool) [
 	at := protocol.Position{Line: line}
 	comments := make([]ignoreComment, len(targets))
 	for i, target := range targets {
-		text := layout.Indent(line) + layout.Wrap(style, checks.SuppressionComment(target)) + layout.LineEnding()
+		text := layout.Indent(line) + layout.Wrap(style, checks.SuppressionComment(target)) + "\n"
 		comments[i] = ignoreComment{"Ignore " + target.String() + " on this line", text, at}
 	}
 	return comments

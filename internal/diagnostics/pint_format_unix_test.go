@@ -122,3 +122,25 @@ func TestFindToolsSeesAPintComposerInstalled(t *testing.T) {
 		t.Error("FindTools finds the Pint Composer put in vendor/bin")
 	}
 }
+
+// Pint's presets write \n whatever the file had.
+func TestFormatKeepsTheTextsLineEndings(t *testing.T) {
+	pint := writeScript(t, t.TempDir(), "pint", `for last; do :; done
+tr -d '\r' < "$last" | sed 's/  / /g' > "$last.tmp" && mv "$last.tmp" "$last"
+`)
+	p := newTestProvider()
+	cfg := *p.settings.Load().cfg
+	enabled := true
+	cfg.PintEnabled, cfg.PintPath = &enabled, pint
+	p.SetConfig(&cfg)
+	for _, c := range []struct{ name, source, want string }{
+		{"LF", "<?php\necho  1;\n", "<?php\necho 1;\n"},
+		{"CRLF", "<?php\r\necho  1;\r\n", "<?php\r\necho 1;\r\n"},
+		{"a stray CRLF among LF", "<?php\n\necho  1;\r\n", "<?php\n\necho 1;\n"},
+		{"a stray LF among CRLF", "<?php\r\n\r\necho  1;\n", "<?php\r\n\r\necho 1;\r\n"},
+	} {
+		if got, ok := p.Format(context.Background(), c.source); !ok || got != c.want {
+			t.Errorf("%s: Format(%q) = %q, %v, want %q", c.name, c.source, got, ok, c.want)
+		}
+	}
+}

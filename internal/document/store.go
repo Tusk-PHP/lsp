@@ -29,6 +29,12 @@ func (d *Snapshot) setText(exact string) {
 	d.exact, d.Text = exact, textpos.CoreText(exact)
 }
 
+// LineEnding is the line ending of the text as the editor has it, which Text
+// no longer tells when it is a lone \r.
+func (d Snapshot) LineEnding() string {
+	return textpos.LineEnding(d.exact)
+}
+
 func (d Snapshot) Diverged() bool {
 	return d.diverged
 }

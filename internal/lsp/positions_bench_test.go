@@ -108,7 +108,7 @@ func BenchmarkCompletionsOut(b *testing.B) {
 				}
 				return items
 			}
-			p := &positions{enc: document.UTF16, text: func(string) (string, bool) { return bc.line + "\n", true }, logf: func(string, ...any) {}}
+			p := &positions{enc: document.UTF16, text: textOf(bc.line + "\n"), logf: func(string, ...any) {}}
 			b.ReportAllocs()
 			for b.Loop() {
 				b.StopTimer()

@@ -9,6 +9,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/checks"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
+	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/token"
 )
 
@@ -306,5 +307,20 @@ func TestGetCodeActionsOrganizeImportsScopesEachNamespaceBlock(t *testing.T) {
 	source := "<?php\nnamespace A;\nuse Foo\\Alpha;\nuse Foo\\Gamma;\nnew Gamma();\nnamespace B;\nnew Alpha();\n"
 	if got, ok := organizeImportsReplacement(t, source); !ok || got != "use Foo\\Gamma;" {
 		t.Fatalf("expected only Foo\\Gamma to stay, got %q (action %v)", got, ok)
+	}
+}
+
+func TestOrganizeImportsLeavesOrganizedImportsAloneWhateverTheLineEnding(t *testing.T) {
+	organized := "<?php\nuse App\\A;\nuse App\\B;\n\nnew A(new B());\n"
+	unsorted := "<?php\nuse App\\B;\nuse App\\A;\n\nnew A(new B());\n"
+	params := protocol.CodeActionParams{Context: protocol.CodeActionContext{Only: []protocol.CodeActionKind{protocol.CodeActionSourceOrganizeImports}}}
+	for _, ending := range []string{"\n", "\r\n"} {
+		a := NewAnalyzer(symbols.NewIndex(), nil)
+		if actions := a.GetCodeActions("file:///a.php", strings.ReplaceAll(organized, "\n", ending), params); len(actions) != 0 {
+			t.Errorf("%q: nothing to organize, got %+v", ending, actions)
+		}
+		if actions := a.GetCodeActions("file:///a.php", strings.ReplaceAll(unsorted, "\n", ending), params); len(actions) != 1 {
+			t.Errorf("%q: unsorted imports can be organized, got %+v", ending, actions)
+		}
 	}
 }

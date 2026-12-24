@@ -99,7 +99,7 @@ func (a *Analyzer) importOrganizeImportsAction(uri string, toks codeTokens, tree
 
 	replacement := renderImportCodeActionBlock(kept)
 	current := toks.src[toks.lines[block.startLine]:toks.lineEnd(block.endLine)]
-	if replacement == current {
+	if replacement == strings.TrimSuffix(strings.ReplaceAll(current, "\r\n", "\n"), "\r") {
 		return nil
 	}
 

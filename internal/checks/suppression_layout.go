@@ -343,13 +343,6 @@ func spanBefore(spans []Span, offset int) (Span, bool) {
 	return spans[i-1], true
 }
 
-func (l Layout) LineEnding() string {
-	if strings.Contains(l.source, "\r\n") {
-		return "\r\n"
-	}
-	return "\n"
-}
-
 func (l Layout) Indent(line int) string {
 	start, _ := l.LineStart(line)
 	return leadingSpace(l.source[start:], " \t")

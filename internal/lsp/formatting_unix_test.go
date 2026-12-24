@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -216,4 +217,23 @@ func TestFormattingIsRegisteredWhileAnyFolderHasPint(t *testing.T) {
 	h.readServerRequest("client/registerCapability")
 	h.changeFolders(nil, workspaceFolders(filepath.Join(dir, "blog")))
 	h.readServerRequest("client/unregisterCapability")
+}
+
+func TestFormatDocumentKeepsTheFilesLineEnding(t *testing.T) {
+	t.Parallel()
+	for _, ending := range []string{"\n", "\r\n", "\r"} {
+		h, root, _ := startFormattingProject(t, map[string]string{}, nil)
+		// Like Pint's presets, it writes \n whatever the file had.
+		writeProjectFiles(t, root, map[string]string{"vendor/bin/pint": "#!/bin/sh\nfor last; do :; done\ntr -d '\\r' < \"$last\" | sed 's/{ /{\\\n/' > \"$last.tmp\" && mv \"$last.tmp\" \"$last\"\n"})
+		uri := symbols.PathToURI(filepath.Join(root, "app/Order.php"))
+		text := strings.ReplaceAll("<?php\n\nif (1) { echo 'é'; }\necho 2;\n", "\n", ending)
+		openDocument(h, uri, text)
+		edits := resultAs[[]protocol.TextEdit](t, h, "textDocument/formatting", map[string]interface{}{"textDocument": map[string]interface{}{"uri": uri}, "options": map[string]interface{}{}})
+		if len(edits) != 1 || edits[0].Range.Start.Line != 2 || edits[0].Range.End.Line != 3 {
+			t.Errorf("%q: got %+v, want one edit to the only changed line", ending, edits)
+		}
+		if got, want := applyTextEdits(t, text, edits), strings.ReplaceAll("<?php\n\nif (1) {\necho 'é'; }\necho 2;\n", "\n", ending); got != want {
+			t.Errorf("%q: formatting gives %q, want %q", ending, got, want)
+		}
+	}
 }

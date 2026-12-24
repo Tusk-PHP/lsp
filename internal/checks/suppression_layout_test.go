@@ -81,9 +81,6 @@ func TestLayoutStyleAt(t *testing.T) {
 
 func TestLayoutLinesAndWhitespace(t *testing.T) {
 	l := PHPLayout("<?php\r\n\t$a = 1;\r\n")
-	if l.LineEnding() != "\r\n" || PHPLayout("<?php\n").LineEnding() != "\n" {
-		t.Error("the file's own line ending is kept")
-	}
 	if l.Indent(1) != "\t" || l.Indent(0) != "" {
 		t.Errorf("indent %q", l.Indent(1))
 	}

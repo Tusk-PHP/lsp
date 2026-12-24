@@ -7,14 +7,21 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/document"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
+	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
 const copyURI = "file:///copy.php"
 
+func textOf(exact string) func(string) (sourceText, bool) {
+	return func(string) (sourceText, bool) {
+		return sourceText{textpos.CoreText(exact), func() string { return textpos.LineEnding(exact) }}, true
+	}
+}
+
 func copyPositions() *positions {
 	return &positions{
 		enc:  document.UTF16,
-		text: func(string) (string, bool) { return "<?php $é = 1; $x = 2;\n", true },
+		text: textOf("<?php $é = 1; $x = 2;\n"),
 		logf: func(string, ...any) {},
 	}
 }
@@ -111,7 +118,7 @@ func TestPositionsConvertWithTheSourcesTheyAreGiven(t *testing.T) {
 	t.Parallel()
 	p := &positions{
 		enc:   document.UTF16,
-		text:  func(uri string) (string, bool) { t.Fatalf("%s was read again", uri); return "", false },
+		text:  func(uri string) (sourceText, bool) { t.Fatalf("%s was read again", uri); return sourceText{}, false },
 		logf:  func(string, ...any) {},
 		known: map[string]string{copyURI: "<?php $é = 1; $x = 2;\n"},
 	}

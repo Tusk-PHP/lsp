@@ -39,6 +39,8 @@ func (s *Server) handleWillRenameFiles(msg *jsonRPCMessage) {
 	}
 	s.answerCancellable(msg, func(ctx context.Context) (any, *rpcError) {
 		changes := map[string][]protocol.TextEdit{}
+		p := s.positions()
+		read := s.movedClassReader(p)
 		for f, files := range s.renamesByFolder(params.Files) {
 			select {
 			case <-f.indexed:
@@ -47,7 +49,7 @@ func (s *Server) handleWillRenameFiles(msg *jsonRPCMessage) {
 			case <-ctx.Done():
 				return nil, nil
 			}
-			edit := f.session.Analyzer().RenameFiles(ctx, files, composer.GetAutoloadPaths(f.root), s.openDocumentReader())
+			edit := f.session.Analyzer().RenameFiles(ctx, files, composer.GetAutoloadPaths(f.root), read)
 			if edit == nil {
 				continue
 			}
@@ -63,7 +65,7 @@ func (s *Server) handleWillRenameFiles(msg *jsonRPCMessage) {
 		if len(changes) == 0 {
 			return nil, nil
 		}
-		return s.positions().workspaceEditOut(&protocol.WorkspaceEdit{Changes: changes}), nil
+		return p.workspaceEditOut(&protocol.WorkspaceEdit{Changes: changes}), nil
 	})
 }
 

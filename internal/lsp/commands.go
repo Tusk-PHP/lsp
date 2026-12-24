@@ -45,7 +45,8 @@ func (s *Server) handleExecuteCommand(msg *jsonRPCMessage) {
 		}
 		f := s.folderFor(uri)
 		autoload := composer.GetAutoloadPaths(f.root)
-		s.sendResponse(msg.ID, s.positions().workspaceEditOut(f.session.Analyzer().MoveToNamespace(uri, s.getDocument(uri), targetNS, autoload, s.getDocumentReader())))
+		p := s.positions()
+		s.sendResponse(msg.ID, p.workspaceEditOut(f.session.Analyzer().MoveToNamespace(uri, s.getDocument(uri), targetNS, autoload, s.movedClassReader(p))))
 	case protocol.CommandCreateObject:
 		dirURI, ok := s.commandURI(msg, params, 0)
 		if !ok {

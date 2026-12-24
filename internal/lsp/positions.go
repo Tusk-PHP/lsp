@@ -4,18 +4,34 @@ import (
 	"encoding/json"
 	"maps"
 	"slices"
+	"strings"
+	"sync"
 
 	"github.com/Tusk-PHP/lsp/internal/document"
+	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
+// positions converts what the server answers from the core's terms to the
+// client's: byte columns to the negotiated encoding, and the \n the core
+// writes to each edited file's own line ending. It lives for one request.
 type positions struct {
 	enc     document.Encoding
-	text    func(uri string) (string, bool)
+	text    func(uri string) (sourceText, bool)
 	logf    func(format string, args ...any)
 	columns map[string]*document.Columns
 	known   map[string]string
+	texts   map[string]sourceText
+	endings map[string]string
+}
+
+// sourceText is a document's core text, and its line ending, which takes
+// reading the file when only the core text was at hand.
+type sourceText struct {
+	core       string
+	lineEnding func() string
 }
 
 func (s *Server) positions() *positions {
@@ -28,18 +44,96 @@ func (s *Server) positionsOf(uri, source string) *positions {
 	return p
 }
 
-func (s *Server) positionText(uri string) (string, bool) {
-	if source, open := s.docs.Text(uri); open {
-		return source, true
+func (s *Server) positionText(uri string) (sourceText, bool) {
+	if doc, open := s.docs.Get(uri); open {
+		return sourceText{doc.Text, doc.LineEnding}, true
 	}
 	if source := s.folderFor(uri).index().GetFileSource(uri); source != "" {
-		return source, true
+		return sourceText{source, func() string {
+			onDisk, ok := textOnDisk(uri)
+			if !ok {
+				return "\n"
+			}
+			return onDisk.lineEnding()
+		}}, true
 	}
-	content, err := symbols.ReadURIText(uri)
+	return textOnDisk(uri)
+}
+
+func textOnDisk(uri string) (sourceText, bool) {
+	content, err := symbols.ReadURI(uri)
 	if err != nil {
-		return "", false
+		return sourceText{}, false
 	}
-	return content, true
+	exact := string(content)
+	return sourceText{textpos.CoreText(exact), func() string { return textpos.LineEnding(exact) }}, true
+}
+
+// movedClassReader reads documents for an edit that gives classes new names:
+// the open ones, and the templates from disk, whose text p keeps rather than
+// read it again to convert the edits. It returns "" for the rest, so that the
+// caller falls back to the source the index keeps. Any goroutine may call it
+// until p converts the edit.
+func (s *Server) movedClassReader(p *positions) func(uri string) string {
+	var mu sync.Mutex
+	p.texts = make(map[string]sourceText)
+	return func(uri string) string {
+		if source, open := s.docs.Text(uri); open || !indexing.IsBlade(uri) {
+			return source
+		}
+		mu.Lock()
+		text, read := p.texts[uri]
+		mu.Unlock()
+		if read {
+			return text.core
+		}
+		text, ok := textOnDisk(uri)
+		if ok {
+			mu.Lock()
+			p.texts[uri] = text
+			mu.Unlock()
+		}
+		return text.core
+	}
+}
+
+func (p *positions) source(uri string) (sourceText, bool) {
+	if text, ok := p.texts[uri]; ok {
+		return text, true
+	}
+	text, ok := p.text(uri)
+	if ok {
+		if p.texts == nil {
+			p.texts = make(map[string]sourceText)
+		}
+		p.texts[uri] = text
+	}
+	return text, ok
+}
+
+// lineEnding is the line ending of the file at uri, "\n" for one that doesn't
+// exist yet.
+func (p *positions) lineEnding(uri string) string {
+	ending, ok := p.endings[uri]
+	if ok {
+		return ending
+	}
+	ending = "\n"
+	if text, ok := p.source(uri); ok {
+		ending = text.lineEnding()
+	}
+	if p.endings == nil {
+		p.endings = make(map[string]string)
+	}
+	p.endings[uri] = ending
+	return ending
+}
+
+func (p *positions) convertNewText(uri string, text *string) bool {
+	if strings.IndexByte(*text, '\n') < 0 {
+		return false
+	}
+	return convertTo(text, textpos.WithLineEnding(*text, p.lineEnding(uri)))
 }
 
 func (p *positions) of(uri string) *document.Columns {
@@ -51,7 +145,9 @@ func (p *positions) of(uri string) *document.Columns {
 	}
 	source, ok := p.known[uri]
 	if !ok {
-		source, ok = p.text(uri)
+		var text sourceText
+		text, ok = p.source(uri)
+		source = text.core
 	}
 	if !ok {
 		p.logf("positions: no text for %s, its columns are sent as byte offsets", uri)
@@ -132,7 +228,11 @@ func (p *positions) hoverOut(uri string, h *protocol.Hover) *protocol.Hover {
 }
 
 func (p *positions) convertTextEdits(uri string, edits []protocol.TextEdit) ([]protocol.TextEdit, bool) {
-	return convertEach(edits, func(e *protocol.TextEdit) bool { return p.convertRange(uri, &e.Range) })
+	return convertEach(edits, func(e *protocol.TextEdit) bool {
+		rangeConverted := p.convertRange(uri, &e.Range)
+		textConverted := p.convertNewText(uri, &e.NewText)
+		return rangeConverted || textConverted
+	})
 }
 
 func (p *positions) completionsOut(uri string, items []protocol.CompletionItem) []protocol.CompletionItem {
@@ -145,8 +245,13 @@ func (p *positions) completionsOut(uri string, items []protocol.CompletionItem) 
 			if e.Range != prev {
 				prev, converted = e.Range, p.rangeOut(uri, e.Range)
 			}
-			if r := converted; r != e.Range {
-				item.TextEdit = &protocol.TextEdit{Range: r, NewText: e.NewText}
+			// The client expands a snippet and puts in its line breaks
+			// itself: Neovim's expander knows \n only.
+			snippet := item.InsertTextFormat == 2
+			text := e.NewText
+			textConverted := !snippet && p.convertNewText(uri, &text)
+			if r := converted; r != e.Range || textConverted {
+				item.TextEdit = &protocol.TextEdit{Range: r, NewText: text}
 				changed = true
 			}
 		}

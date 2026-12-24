@@ -4,6 +4,8 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+
+	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
 // CanFormat reports whether Format can run: Pint was found and pintEnabled
@@ -13,7 +15,9 @@ func (p *Provider) CanFormat() bool {
 }
 
 // Format returns source as Pint formats it, under the project's Pint
-// configuration. Pint runs on a temporary copy, so the file on disk is never
+// configuration, but with source's own line ending: Pint's presets write \n
+// whatever the file had, which would make every line of a \r\n file a change.
+// Pint runs on a temporary copy, so the file on disk is never
 // touched. ok is false when Pint isn't available or fails; failures go to the
 // log.
 func (p *Provider) Format(ctx context.Context, source string) (formatted string, ok bool) {
@@ -21,7 +25,8 @@ func (p *Provider) Format(ctx context.Context, source string) (formatted string,
 	if !pint.available() {
 		return "", false
 	}
-	return pint.format(ctx, source)
+	formatted, ok = pint.format(ctx, source)
+	return textpos.WithLineEnding(formatted, textpos.LineEnding(source)), ok
 }
 
 func (r *pintRunner) format(ctx context.Context, source string) (string, bool) {
