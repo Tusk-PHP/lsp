@@ -201,7 +201,7 @@ function greet(string $name): string {
 
 ### `unused-variable`
 
-A variable assigned and never read. *Hint.*
+A variable that a function, method or closure assigns and never reads. *Hint.*
 
 ```php
 // Reported: $currency is never read
@@ -218,6 +218,23 @@ function price(int $cents): string {
     return number_format($cents / 100, 2) . " $currency";
 }
 ```
+
+```php
+// Fine: the file that includes this one can read $settings
+$settings = ['currency' => 'EUR'];
+```
+
+Not reported:
+
+- variables assigned at the top level of a file, also inside an `if`, a loop, a
+  `try` or a namespace block there. A file that `include`s it can read them;
+- parameters, `foreach` and `catch` variables, and variables set by `list()` or
+  `[…] =`;
+- names that start with an underscore, such as `$_unused`;
+- variables bound by reference, or declared with `global` or `static`;
+- functions that reach their variables by name, as with `compact()`,
+  `extract()`, `$$name` or `include`;
+- Blade views.
 
 ### `argument-count-mismatch`
 

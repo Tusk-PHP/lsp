@@ -117,6 +117,20 @@ func TestNativeRulesDeterministicOrder(t *testing.T) {
 	}
 }
 
+func TestUnusedVariableDoesNotRunOnBladeViews(t *testing.T) {
+	runs := func(opts NativeRulesOptions) bool {
+		return slices.ContainsFunc(EditRules(opts, &checks.Shared{}), func(r checks.Rule) bool {
+			return slices.Contains(r.Codes(), rule.UnusedVariable)
+		})
+	}
+	if runs(NativeRulesOptions{BladePHP: true}) {
+		t.Error("unused-variable runs on a Blade view")
+	}
+	if !runs(NativeRulesOptions{}) {
+		t.Error("unused-variable doesn't run on a PHP file")
+	}
+}
+
 func TestCompileErrorRunsOnViewsWithLaravelsControlFlow(t *testing.T) {
 	compileErrors := func(opts NativeRulesOptions) []*checks.CompileErrorRule {
 		var found []*checks.CompileErrorRule

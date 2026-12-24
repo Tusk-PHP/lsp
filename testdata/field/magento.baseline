@@ -25,8 +25,6 @@ app/code/Magento/Backend/Model/View/Page/Builder.php	unused-import	Unused import
 app/code/Magento/Backend/Model/View/Page/Builder.php	unused-import	Unused import 'Magento\Framework\Event'
 app/code/Magento/Backend/Model/View/Result/Page.php	unused-import	Unused import 'Magento\Framework\Translate'
 app/code/Magento/Backend/Model/View/Result/Redirect.php	unused-import	Unused import 'Magento\Backend\Model\UrlInterface'
-app/code/Magento/Backend/view/adminhtml/templates/widget/grid.phtml	unused-variable	Variable $numColumns is assigned but never read
-app/code/Magento/Backend/view/adminhtml/templates/widget/grid/extended.phtml	unused-variable	Variable $i is assigned but never read
 app/code/Magento/Bundle/Block/Catalog/Product/Price.php	unknown-member	Unknown member 'getIsPricesCalculatedByIndex' on 'Price'
 app/code/Magento/Bundle/Block/Catalog/Product/View/Type/Bundle/Option.php	unknown-member	Unknown member 'getSelectionPreFinalPrice' on 'Price'
 app/code/Magento/Bundle/Model/Product/CatalogPrice.php	unknown-member	Unknown member 'getTotalPrices' on 'Price'
@@ -39,8 +37,6 @@ app/code/Magento/Bundle/Model/Selection.php	unused-import	Unused import 'Magento
 app/code/Magento/Bundle/Pricing/Price/TierPrice.php	unused-import	Unused import 'Magento\Framework\Pricing\Amount\AmountInterface'
 app/code/Magento/Bundle/Setup/Patch/Data/ApplyAttributesUpdate.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
 app/code/Magento/Bundle/Ui/DataProvider/Product/Form/Modifier/AddSelectionQtyTypeToProductsData.php	unused-import	Unused import 'Magento\Framework\App\ObjectManager'
-app/code/Magento/Bundle/view/adminhtml/templates/catalog/product/edit/tab/attributes/extend.phtml	unused-variable	Variable $switchAttributeValue is assigned but never read
-app/code/Magento/Bundle/view/frontend/templates/sales/order/items/renderer.phtml	unused-variable	Variable $index is assigned but never read
 app/code/Magento/CacheInvalidate/Observer/FlushAllCacheObserver.php	unknown-member	Unknown member 'getType' on 'ScopeConfigInterface'
 app/code/Magento/CacheInvalidate/Observer/FlushAllCacheObserver.php	unknown-member	Unknown member 'isEnabled' on 'ScopeConfigInterface'
 app/code/Magento/CacheInvalidate/Observer/InvalidateVarnishObserver.php	unknown-member	Unknown member 'getType' on 'ScopeConfigInterface'
@@ -128,8 +124,6 @@ app/code/Magento/Catalog/Ui/DataProvider/Product/Attributes/Listing.php	unused-i
 app/code/Magento/Catalog/Ui/DataProvider/Product/Form/Modifier/AttributeSet.php	unused-import	Unused import 'Magento\Store\Model\StoreManagerInterface'
 app/code/Magento/Catalog/Ui/DataProvider/Product/Listing/Collector/Image.php	unused-import	Unused import 'Magento\Catalog\Model\Product\Image\NotLoadInfoImageException'
 app/code/Magento/Catalog/view/adminhtml/templates/catalog/product/attribute/js.phtml	unused-import	Unused import 'Magento\Catalog\Helper\Data'
-app/code/Magento/Catalog/view/frontend/templates/product/list/items.phtml	unused-variable	Variable $description is assigned but never read
-app/code/Magento/Catalog/view/frontend/templates/product/widget/new/content/new_grid.phtml	unused-variable	Variable $description is assigned but never read
 app/code/Magento/CatalogGraphQl/Model/Category/DepthCalculator.php	unused-import	Unused import 'GraphQL\Language\AST\InlineFragmentNode'
 app/code/Magento/CatalogGraphQl/Model/CategoryInterfaceTypeResolver.php	unused-import	Unused import 'Magento\Framework\GraphQl\Config\Data\TypeResolverInterface'
 app/code/Magento/CatalogGraphQl/Model/Resolver/Aggregations.php	unused-import	Unused import 'Magento\Store\Api\Data\StoreInterface'
@@ -165,12 +159,9 @@ app/code/Magento/CatalogUrlRewrite/Model/Product/CategoriesUrlRewriteGenerator.p
 app/code/Magento/CatalogUrlRewrite/Observer/CategorySaveRewritesHistorySetterObserver.php	unused-import	Unused import 'Magento\Framework\Event\Observer'
 app/code/Magento/CatalogUrlRewrite/Plugin/Catalog/Model/Product/UpdateProductWebsiteUrlRewrites.php	unused-import	Unused import 'Magento\Store\Api\StoreWebsiteRelationInterface'
 app/code/Magento/CatalogUrlRewrite/Setup/Patch/Data/CreateUrlAttributes.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
-app/code/Magento/CatalogWidget/view/frontend/templates/product/widget/content/grid.phtml	unused-variable	Variable $description is assigned but never read
-app/code/Magento/CatalogWidget/view/frontend/templates/product/widget/content/grid.phtml	unused-variable	Variable $exist is assigned but never read
 app/code/Magento/Checkout/Controller/ShippingRates/Index.php	unused-import	Unused import 'Magento\Framework\App\RequestInterface'
 app/code/Magento/Checkout/Controller/ShippingRates/Index.php	unused-import	Unused import 'Magento\Framework\App\ResponseInterface'
 app/code/Magento/Checkout/Setup/Patch/Data/PrepareInitialCheckoutConfiguration.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
-app/code/Magento/Checkout/view/frontend/templates/cart/item/default.phtml	unused-variable	Variable $isVisibleProduct is assigned but never read
 app/code/Magento/CheckoutAgreements/Model/Checkout/Plugin/Validation.php	unused-import	Unused import 'Magento\CheckoutAgreements\Model\EmulateStore'
 app/code/Magento/CheckoutAgreements/Model/CheckoutAgreementsRepository.php	unknown-member	Unknown member 'getId' on 'AgreementFactory'
 app/code/Magento/Cms/Api/PageRepositoryInterface.php	unused-import	Unused import 'Magento\Framework\Api\SearchCriteriaInterface'
@@ -265,7 +256,6 @@ app/code/Magento/Customer/Setup/Patch/Data/UpdateDefaultCustomerGroupInConfig.ph
 app/code/Magento/Customer/Ui/Component/ColumnFactory.php	unused-import	Unused import 'Magento\Customer\Api\CustomerMetadataInterface'
 app/code/Magento/Customer/Ui/Component/Listing/Address/DataProvider.php	unknown-member	Unknown member 'loadByCode' on 'CountryFactory'
 app/code/Magento/Customer/ViewModel/Address.php	unknown-member	Unknown member 'getAttributeValidationClass' on 'Data'
-app/code/Magento/Customer/view/frontend/templates/address/grid.phtml	unused-variable	Variable $customerAddressView is assigned but never read
 app/code/Magento/Customer/view/frontend/templates/form/register.phtml	unused-import	Unused import 'Magento\Customer\Helper\Address'
 app/code/Magento/Customer/view/frontend/templates/js/customer-data.phtml	unused-import	Unused import 'Magento\Customer\ViewModel\Customer\Data'
 app/code/Magento/CustomerGraphQl/Model/Customer/GetAllowedCustomerAttributes.php	unused-import	Unused import 'Magento\Customer\Api\Data\CustomerInterface'
@@ -363,7 +353,6 @@ app/code/Magento/Integration/Model/OpaqueToken/Reader.php	unused-import	Unused i
 app/code/Magento/Integration/Model/OpaqueToken/Revoker.php	unused-import	Unused import 'Magento\Framework\Exception\LocalizedException'
 app/code/Magento/Integration/Model/ResourceModel/Oauth/Token.php	unused-import	Unused import 'Magento\Framework\Oauth\Helper\Oauth'
 app/code/Magento/Integration/Setup/Patch/Data/RemoveInactiveTokens.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
-app/code/Magento/Integration/view/adminhtml/templates/integration/activate/permissions/tab/webapi.phtml	unused-variable	Variable $selectedJson is assigned but never read
 app/code/Magento/JwtFrameworkAdapter/Model/JweFactory.php	unused-import	Unused import 'Magento\Framework\Jwt\Jws\Jws'
 app/code/Magento/JwtFrameworkAdapter/Model/JweFactory.php	unused-import	Unused import 'Magento\Framework\Jwt\Jws\JwsHeader'
 app/code/Magento/JwtFrameworkAdapter/Model/JweFactory.php	unused-import	Unused import 'Magento\Framework\Jwt\Jws\JwsInterface'
@@ -419,7 +408,6 @@ app/code/Magento/Multishipping/Controller/Checkout.php	unused-import	Unused impo
 app/code/Magento/Multishipping/Controller/Checkout.php	unused-import	Unused import 'Magento\Framework\App\Action\Context'
 app/code/Magento/Multishipping/Model/Cart/Controller/MiniCartPlugin.php	unused-import	Unused import 'Magento\Checkout\Controller\Sidebar\UpdateItemQty'
 app/code/Magento/Multishipping/Model/Checkout/Type/Multishipping.php	unused-import	Unused import 'Magento\Quote\Model\Quote\Item'
-app/code/Magento/Multishipping/view/frontend/templates/checkout/overview.phtml	unused-variable	Variable $mergedCells is assigned but never read
 app/code/Magento/NewRelicReporting/Console/Command/DeployMarker.php	unused-import	Unused import 'Magento\Framework\Exception\LocalizedException'
 app/code/Magento/NewRelicReporting/Model/CronEvent.php	unknown-member	Unknown member 'encode' on 'Data'
 app/code/Magento/Newsletter/Block/Adminhtml/Problem.php	unused-variable	Variable $collection is assigned but never read
@@ -464,7 +452,6 @@ app/code/Magento/Paypal/Plugin/CheckoutIndex.php	unknown-member	Unknown member '
 app/code/Magento/Paypal/Setup/Patch/Data/AddPaypalOrderStatuses.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
 app/code/Magento/Persistent/Controller/Index/SaveMethod.php	unknown-member	Unknown member 'setGuest' on 'Observer'
 app/code/Magento/Persistent/Observer/CheckExpirePersistentQuoteObserver.php	unused-import	Unused import 'Magento\Quote\Api\Data\CartInterface'
-app/code/Magento/ProductVideo/view/adminhtml/templates/helper/gallery.phtml	unused-variable	Variable $elementToggleCode is assigned but never read
 app/code/Magento/Quote/Model/AddressAdditionalDataProcessor.php	unused-import	Unused import 'Magento\Framework\Model\AbstractExtensibleModel'
 app/code/Magento/Quote/Model/Cart/AddProductsToCart.php	unused-import	Unused import 'Magento\Framework\Message\MessageInterface'
 app/code/Magento/Quote/Model/CustomerCartMutex.php	unused-import	Unused import 'Magento\Framework\Exception\CouldNotSaveException'
@@ -503,32 +490,6 @@ app/code/Magento/RelatedProductGraphQl/Model/Resolver/Batch/RelatedProducts.php	
 app/code/Magento/Reports/Controller/Report/Product/View.php	unused-private-property	Private property 'View::$context' is never used
 app/code/Magento/Reports/Model/Config.php	unknown-member	Unknown member 'getBaseUrl' on 'StoreManagerInterface'
 app/code/Magento/Reports/Setup/Patch/Data/InitializeReportEntityTypesAndPages.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
-app/code/Magento/Reports/view/frontend/templates/widget/compared/column/compared_default_list.phtml	unused-variable	Variable $description is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/compared/column/compared_default_list.phtml	unused-variable	Variable $rating is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/compared/column/compared_default_list.phtml	unused-variable	Variable $showCart is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/compared/column/compared_default_list.phtml	unused-variable	Variable $showCompare is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/compared/column/compared_default_list.phtml	unused-variable	Variable $showWishlist is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/compared/column/compared_images_list.phtml	unused-variable	Variable $description is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/compared/column/compared_images_list.phtml	unused-variable	Variable $i is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/compared/column/compared_images_list.phtml	unused-variable	Variable $rating is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/compared/column/compared_images_list.phtml	unused-variable	Variable $showCart is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/compared/column/compared_images_list.phtml	unused-variable	Variable $showCompare is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/compared/column/compared_images_list.phtml	unused-variable	Variable $showWishlist is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/compared/column/compared_images_list.phtml	unused-variable	Variable $type is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/compared/column/compared_names_list.phtml	unused-variable	Variable $i is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/compared/content/compared_grid.phtml	unused-variable	Variable $description is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/viewed/column/viewed_default_list.phtml	unused-variable	Variable $description is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/viewed/column/viewed_default_list.phtml	unused-variable	Variable $rating is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/viewed/column/viewed_default_list.phtml	unused-variable	Variable $showCart is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/viewed/column/viewed_default_list.phtml	unused-variable	Variable $showCompare is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/viewed/column/viewed_default_list.phtml	unused-variable	Variable $showWishlist is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/viewed/column/viewed_images_list.phtml	unused-variable	Variable $description is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/viewed/column/viewed_images_list.phtml	unused-variable	Variable $rating is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/viewed/column/viewed_images_list.phtml	unused-variable	Variable $showCart is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/viewed/column/viewed_images_list.phtml	unused-variable	Variable $showCompare is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/viewed/column/viewed_images_list.phtml	unused-variable	Variable $showWishlist is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/viewed/column/viewed_images_list.phtml	unused-variable	Variable $type is assigned but never read
-app/code/Magento/Reports/view/frontend/templates/widget/viewed/content/viewed_grid.phtml	unused-variable	Variable $description is assigned but never read
 app/code/Magento/Review/Block/Adminhtml/Rating/Detailed.php	unused-import	Unused import 'Magento\Review\Model\Rating'
 app/code/Magento/Review/Block/Form.php	unused-import	Unused import 'Magento\Catalog\Model\Product'
 app/code/Magento/Review/Controller/Adminhtml/Product/ReviewGrid.php	unused-import	Unused import 'Magento\Framework\App\Request\Http'
@@ -604,7 +565,6 @@ app/code/Magento/Sales/Setup/Patch/Data/InstallOrderStatusesAndInitialSalesConfi
 app/code/Magento/Sales/Setup/Patch/Data/UpdateEntityTypeModelForInvoice.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
 app/code/Magento/Sales/Setup/Patch/Data/UpdateEntityTypes.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
 app/code/Magento/Sales/Ui/Component/Listing/Column/Address.php	unused-import	Unused import 'Magento\Sales\Model\ResourceModel\Order\Status\CollectionFactory'
-app/code/Magento/Sales/view/adminhtml/templates/order/totals/tax.phtml	unused-variable	Variable $percent is assigned but never read
 app/code/Magento/SalesGraphQl/Model/Resolver/CustomerOrders/Query/OrderFilter.php	unused-import	Unused import 'Magento\Framework\App\Config\ScopeConfigInterface'
 app/code/Magento/SalesGraphQl/Model/Resolver/OrderItems.php	unused-import	Unused import 'Magento\Framework\GraphQl\Exception\GraphQlAuthorizationException'
 app/code/Magento/SalesGraphQl/Model/Resolver/OrderItems.php	unused-import	Unused import 'Magento\GraphQl\Model\Query\ContextInterface'
@@ -651,7 +611,6 @@ app/code/Magento/Swatches/Setup/Patch/Data/AddSwatchImageAttribute.php	unused-im
 app/code/Magento/Swatches/Setup/Patch/Data/AddSwatchImageToDefaultAttribtueSet.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
 app/code/Magento/Swatches/Setup/Patch/Data/ConvertAdditionalDataToJson.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
 app/code/Magento/Swatches/Setup/Patch/Data/UpdateAdminTextSwatchValues.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
-app/code/Magento/Swatches/view/frontend/templates/product/view/renderer.phtml	unused-variable	Variable $swatchOptions is assigned but never read
 app/code/Magento/Tax/Controller/Adminhtml/Rule.php	unused-import	Unused import 'Magento\Backend\App\Action'
 app/code/Magento/Tax/Model/Calculation/RateRepository.php	unused-import	Unused import 'Magento\Tax\Model\Api\SearchCriteria\TaxRateCollectionProcessor'
 app/code/Magento/Tax/Model/Quote/GrandTotalDetailsPlugin.php	unused-import	Unused import 'Magento\Framework\App\ObjectManager'
@@ -659,8 +618,6 @@ app/code/Magento/Tax/Setup/Patch/Data/AddTaxAttributeAndTaxClasses.php	unused-im
 app/code/Magento/Tax/Setup/Patch/Data/UpdateTaxClassAttributeVisibility.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
 app/code/Magento/Tax/Setup/Patch/Data/UpdateTaxRegionId.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
 app/code/Magento/Tax/Setup/Patch/Data/UpdateTaxRegionId.php	unused-import	Unused import 'Magento\Tax\Setup\TaxSetupFactory'
-app/code/Magento/Tax/view/frontend/templates/checkout/tax.phtml	unused-variable	Variable $percent is assigned but never read
-app/code/Magento/Tax/view/frontend/templates/order/tax.phtml	unused-variable	Variable $baseAmount is assigned but never read
 app/code/Magento/Theme/Model/Design/Backend/Favicon.php	unused-import	Unused import 'Magento\Framework\Filesystem'
 app/code/Magento/Theme/Model/Theme/Registration.php	unused-import	Unused import 'Magento\Framework\Filesystem'
 app/code/Magento/Theme/Model/Theme/StoreThemesResolver.php	unused-import	Unused import 'Magento\Theme\Model\ResourceModel\Theme\CollectionFactory'
@@ -675,7 +632,6 @@ app/code/Magento/Theme/Observer/CheckThemeIsAssignedObserver.php	unused-import	U
 app/code/Magento/Theme/Observer/CleanThemeRelatedContentObserver.php	unused-import	Unused import 'Magento\Theme\Model\Theme'
 app/code/Magento/Theme/Setup/Patch/Data/ConvertSerializedData.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
 app/code/Magento/Theme/Setup/Patch/Data/RegisterThemes.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
-app/code/Magento/Theme/view/frontend/templates/js/css_rel_preload.phtml	unused-variable	Variable $scriptString is assigned but never read
 app/code/Magento/Ui/Component/AbstractComponent.php	unknown-member	Unknown member 'addActions' on 'ContextInterface'
 app/code/Magento/Ui/Component/Layout.php	unused-import	Unused import 'Magento\Framework\View\Element\Template'
 app/code/Magento/Ui/Component/Listing.php	unused-import	Unused import 'Magento\Ui\Component\Listing\Columns'
@@ -699,7 +655,6 @@ app/code/Magento/Ups/Model/Carrier.php	unused-import	Unused import 'GuzzleHttp\E
 app/code/Magento/Ups/Model/Carrier.php	unused-import	Unused import 'Magento\Shipping\Model\Shipment\Request'
 app/code/Magento/Ups/Model/UpsAuth.php	unused-import	Unused import 'Magento\Framework\Exception\NoSuchEntityException'
 app/code/Magento/Ups/Model/UpsAuth.php	unused-import	Unused import 'Magento\Quote\Model\Quote\Address\RateResult\Error'
-app/code/Magento/Ups/view/adminhtml/templates/system/shipping/carrier_config.phtml	unused-variable	Variable $sectionCode is assigned but never read
 app/code/Magento/UrlRewrite/Setup/Patch/Data/ConvertSerializedDataToJson.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
 app/code/Magento/User/Setup/Patch/Data/UpgradeSerializedFields.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
 app/code/Magento/Usps/Model/Carrier.php	unknown-class	Unknown class 'ProxyDeferredFactory'
@@ -720,16 +675,11 @@ app/code/Magento/Vault/Setup/Patch/Data/SetCreditCardAsDefaultTokenType.php	unus
 app/code/Magento/Webapi/Model/Rest/Swagger.php	unused-import	Unused import 'Magento\Webapi\Model\Config'
 app/code/Magento/WebapiAsync/Model/ServiceConfig.php	unused-import	Unused import 'Magento\WebapiAsync\Model\ServiceConfig\Converter'
 app/code/Magento/Weee/Observer/CustomerLoggedIn.php	unused-import	Unused import 'Magento\Tax\Helper\Data'
-app/code/Magento/Weee/view/base/templates/pricing/adjustment.phtml	unused-variable	Variable $closeBrace is assigned but never read
-app/code/Magento/Weee/view/base/templates/pricing/adjustment.phtml	unused-variable	Variable $openBrace is assigned but never read
-app/code/Magento/Weee/view/base/templates/pricing/adjustment.phtml	unused-variable	Variable $priceDisplay is assigned but never read
-app/code/Magento/Weee/view/base/templates/pricing/adjustment.phtml	unused-variable	Variable $weeeSeparator is assigned but never read
 app/code/Magento/WeeeGraphQl/Model/Resolver/StoreConfig.php	unused-private-property	Private property 'StoreConfig::$taxHelper' is never used
 app/code/Magento/Widget/Controller/Adminhtml/Widget/Instance/MassDelete.php	unused-import	Unused import 'Magento\Framework\App\Response\RedirectInterface'
 app/code/Magento/Widget/Model/Config/SchemaLocator.php	unused-import	Unused import 'Magento\Framework\Module\Dir'
 app/code/Magento/Widget/Model/Widget.php	unknown-member	Unknown member 'getXmlElementByType' on 'Widget'
 app/code/Magento/Widget/Setup/Patch/Data/ConvertSerializedData.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
-app/code/Magento/Widget/view/adminhtml/templates/instance/edit/layout.phtml	unused-variable	Variable $jsonHelper is assigned but never read
 app/code/Magento/Wishlist/Block/Customer/Wishlist/Item/Column/Cart.php	unused-import	Unused import 'Magento\Catalog\Controller\Adminhtml\Product\Initialization\StockDataFilter'
 app/code/Magento/Wishlist/Controller/Index/Share.php	unused-import	Unused import 'Magento\Framework\App\Action'
 app/code/Magento/Wishlist/Controller/WishlistProvider.php	unused-import	Unused import 'Magento\Framework\App\Action\HttpPostActionInterface'

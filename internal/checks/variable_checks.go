@@ -42,7 +42,9 @@ func (r *UndefinedVariableRule) Check(file *parser.FileNode, source string, inde
 	return checkUndefinedVariables(file, source, outArgChecker(file, index), r.IncludedFile, r.BladeView, r.Shared)
 }
 
-// UnusedVariableRule flags local variable assignments with no subsequent read.
+// UnusedVariableRule flags variables a function, method or closure assigns and
+// never reads. Those of the file's own top level aren't checked: whatever
+// includes the file can read them.
 type UnusedVariableRule struct {
 	// Shared, when set, shares the file's parse with the other rules.
 	Shared *Shared
@@ -204,7 +206,8 @@ func checkUndefinedVariables(file *parser.FileNode, source string, outArg func(s
 	return findings
 }
 
-// checkUnusedVariables detects local variable assignments with no reads.
+// checkUnusedVariables detects assignments with no reads inside functions,
+// methods and closures.
 func checkUnusedVariables(source string, shared *Shared) []Finding {
 	doc := scope.Collect(source)
 	if doc == nil {
@@ -224,6 +227,10 @@ func checkUnusedVariables(source string, shared *Shared) []Finding {
 	for _, b := range doc.Bindings {
 		// Only flag plain variable assignments (not parameters, foreach, catch, closure-use, destructure, import).
 		if b.Kind != scope.BindingVariable {
+			continue
+		}
+		// Skip the file's top level: a file that includes this one can read it.
+		if b.Scope.Kind == scope.ScopeFile {
 			continue
 		}
 		// Skip underscore-prefixed names ($_ or $_foo).

@@ -11,7 +11,6 @@ src/wp-admin/includes/class-pclzip.php	unknown-function	Unknown function 'PclErr
 src/wp-admin/includes/class-pclzip.php	unknown-function	Unknown function 'PclErrorCode'
 src/wp-admin/includes/class-pclzip.php	unknown-function	Unknown function 'PclErrorReset'
 src/wp-admin/includes/class-pclzip.php	unknown-function	Unknown function 'PclErrorString'
-src/wp-admin/includes/class-pclzip.php	unused-variable	Variable $g_pclzip_version is assigned but never read
 src/wp-admin/includes/class-pclzip.php	unused-variable	Variable $p_remove_path_size is assigned but never read
 src/wp-admin/includes/class-pclzip.php	unused-variable	Variable $v_add_path is assigned but never read
 src/wp-admin/includes/class-pclzip.php	unused-variable	Variable $v_list_detail is assigned but never read
@@ -23,18 +22,11 @@ src/wp-admin/includes/class-wp-internal-pointers.php	unused-private-method	Priva
 src/wp-admin/includes/class-wp-list-table.php	unused-variable	Variable $abbr is assigned but never read
 src/wp-admin/includes/class-wp-list-table.php	unused-variable	Variable $desc_first is assigned but never read
 src/wp-admin/includes/class-wp-site-health.php	unused-variable	Variable $errors is assigned but never read
-src/wp-admin/includes/edit-tag-messages.php	unused-variable	Variable $message is assigned but never read
-src/wp-admin/includes/file.php	unused-variable	Variable $wp_file_descriptions is assigned but never read
 src/wp-admin/includes/media.php	undefined-variable	Undefined variable $num_posts
 src/wp-admin/includes/template.php	unused-variable	Variable $widget_title is assigned but never read
-src/wp-admin/includes/theme-install.php	unused-variable	Variable $theme_field_defaults is assigned but never read
-src/wp-admin/includes/theme-install.php	unused-variable	Variable $themes_allowedtags is assigned but never read
-src/wp-admin/options-head.php	unused-variable	Variable $action is assigned but never read
-src/wp-content/themes/twentyeleven/functions.php	unused-variable	Variable $content_width is assigned but never read
 src/wp-content/themes/twentyfifteen/inc/back-compat.php	argument-count-mismatch	Too many arguments to switch_theme(): 2 passed, at most 1 expected
 src/wp-content/themes/twentyfourteen/inc/back-compat.php	argument-count-mismatch	Too many arguments to switch_theme(): 2 passed, at most 1 expected
 src/wp-content/themes/twentysixteen/inc/back-compat.php	argument-count-mismatch	Too many arguments to switch_theme(): 2 passed, at most 1 expected
-src/wp-content/themes/twentyten/functions.php	unused-variable	Variable $content_width is assigned but never read
 src/wp-content/themes/twentythirteen/inc/back-compat.php	argument-count-mismatch	Too many arguments to switch_theme(): 2 passed, at most 1 expected
 src/wp-includes/ID3/getid3.lib.php	unused-variable	Variable $keylength is assigned but never read
 src/wp-includes/ID3/getid3.php	unused-variable	Variable $PlaytimeSeconds is assigned but never read
@@ -112,10 +104,6 @@ src/wp-includes/deprecated.php	undefined-variable	Undefined variable $excerpt
 src/wp-includes/deprecated.php	undefined-variable	Undefined variable $excerpt
 src/wp-includes/deprecated.php	unknown-class	Unknown class 'WP_Press_This_Plugin'
 src/wp-includes/deprecated.php	unknown-class	Unknown class 'WP_Press_This_Plugin'
-src/wp-includes/feed-atom.php	unused-variable	Variable $more is assigned but never read
-src/wp-includes/feed-rdf.php	unused-variable	Variable $more is assigned but never read
-src/wp-includes/feed-rss.php	unused-variable	Variable $more is assigned but never read
-src/wp-includes/feed-rss2.php	unused-variable	Variable $more is assigned but never read
 src/wp-includes/ms-load.php	unused-variable	Variable $blog_id is assigned but never read
 src/wp-includes/php-ai-client/third-party/Http/Discovery/ClassDiscovery.php	unknown-class	Unknown class 'Strategy\GeneratedDiscoveryStrategy'
 src/wp-includes/php-ai-client/third-party/Http/Discovery/ClassDiscovery.php	unknown-class	Unknown class 'Strategy\GeneratedDiscoveryStrategy'
@@ -206,21 +194,4 @@ src/wp-includes/rss.php	unknown-function	Unknown function 'debug'
 src/wp-includes/rss.php	unknown-function	Unknown function 'debug'
 src/wp-includes/rss.php	unknown-member	Unknown member 'etag' on 'MagpieRSS'
 src/wp-includes/rss.php	unknown-member	Unknown member 'last_modified' on 'MagpieRSS'
-src/wp-includes/shortcodes.php	unused-variable	Variable $shortcode_tags is assigned but never read
 src/wp-includes/sodium_compat/src/Core32/Poly1305/State.php	unused-variable	Variable $b is assigned but never read
-src/wp-includes/vars.php	unused-variable	Variable $is_IE is assigned but never read
-src/wp-includes/vars.php	unused-variable	Variable $is_NS4 is assigned but never read
-src/wp-includes/vars.php	unused-variable	Variable $is_caddy is assigned but never read
-src/wp-includes/vars.php	unused-variable	Variable $is_edge is assigned but never read
-src/wp-includes/vars.php	unused-variable	Variable $is_gecko is assigned but never read
-src/wp-includes/vars.php	unused-variable	Variable $is_iis7 is assigned but never read
-src/wp-includes/vars.php	unused-variable	Variable $is_iphone is assigned but never read
-src/wp-includes/vars.php	unused-variable	Variable $is_lynx is assigned but never read
-src/wp-includes/vars.php	unused-variable	Variable $is_nginx is assigned but never read
-src/wp-includes/vars.php	unused-variable	Variable $is_opera is assigned but never read
-src/wp-includes/version.php	unused-variable	Variable $required_mysql_version is assigned but never read
-src/wp-includes/version.php	unused-variable	Variable $required_php_extensions is assigned but never read
-src/wp-includes/version.php	unused-variable	Variable $required_php_version is assigned but never read
-src/wp-includes/version.php	unused-variable	Variable $tinymce_version is assigned but never read
-src/wp-includes/version.php	unused-variable	Variable $wp_db_version is assigned but never read
-src/wp-includes/version.php	unused-variable	Variable $wp_version is assigned but never read

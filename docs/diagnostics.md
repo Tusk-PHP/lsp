@@ -139,7 +139,7 @@ $value = $row->total; // @tusk-ignore unknown-member, undefined-variable (set by
 
 Codes are separated by commas, and each may be followed by a reason in
 parentheses; anything after the list is ignored, as is punctuation right after a
-code (`unused-variable: read by an include`). A bare `@tusk-ignore` ignores every
+code (`unused-variable: kept for debugging`). A bare `@tusk-ignore` ignores every
 finding on that line, and so does `@tusk-ignore: reason`. In a Blade view, use
 a Blade comment: `{{-- @tusk-ignore unknown-view --}}`; inside
 `@php … @endphp`, use a PHP comment. A directive or `{{ … }}` echo that spans

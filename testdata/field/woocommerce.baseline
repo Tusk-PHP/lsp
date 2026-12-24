@@ -31,7 +31,6 @@ wp-content/plugins/woocommerce/includes/admin/class-wc-admin-pointers.php	unused
 wp-content/plugins/woocommerce/includes/admin/class-wc-admin-setup-wizard.php	unknown-function	Unknown function 'fastcgi_finish_request'
 wp-content/plugins/woocommerce/includes/admin/class-wc-admin-setup-wizard.php	unused-import	Unused import 'Automattic\Jetpack\Constants'
 wp-content/plugins/woocommerce/includes/admin/class-wc-admin-status.php	unused-variable	Variable $has_newer_version is assigned but never read
-wp-content/plugins/woocommerce/includes/admin/class-wc-admin-taxonomies.php	unused-variable	Variable $wc_admin_taxonomies is assigned but never read
 wp-content/plugins/woocommerce/includes/admin/helper/class-wc-helper-admin.php	unused-import	Unused import 'Automattic\WooCommerce\Internal\Admin\Marketplace'
 wp-content/plugins/woocommerce/includes/admin/helper/class-wc-helper-updater.php	unused-variable	Variable $payload is assigned but never read
 wp-content/plugins/woocommerce/includes/admin/importers/class-wc-product-csv-importer-controller.php	unused-import	Unused import 'Automattic\WooCommerce\Internal\Utilities\URL'
@@ -62,7 +61,6 @@ wp-content/plugins/woocommerce/includes/admin/settings/class-wc-settings-account
 wp-content/plugins/woocommerce/includes/admin/settings/class-wc-settings-general.php	unused-import	Unused import 'Automattic\WooCommerce\Admin\Features\Features'
 wp-content/plugins/woocommerce/includes/admin/settings/class-wc-settings-payment-gateways.php	unused-import	Unused import 'Automattic\WooCommerce\Admin\Settings\SettingsSectionRegistry'
 wp-content/plugins/woocommerce/includes/admin/views/html-admin-settings.php	unused-import	Unused import 'Automattic\WooCommerce\Utilities\FeaturesUtil'
-wp-content/plugins/woocommerce/includes/admin/views/html-admin-settings.php	unused-variable	Variable $is_settings_ui_page is assigned but never read
 wp-content/plugins/woocommerce/includes/admin/wc-admin-functions.php	unknown-member	Unknown member 'get_product' on 'WC_Order_Item'
 wp-content/plugins/woocommerce/includes/admin/wc-admin-functions.php	unknown-member	Unknown member 'set_amount' on 'WC_Order_Item'
 wp-content/plugins/woocommerce/includes/class-wc-ajax.php	unknown-member	Unknown member 'get_available_variation' on 'WC_Product'
@@ -227,7 +225,6 @@ wp-content/plugins/woocommerce/includes/widgets/class-wc-widget-brand-nav.php	un
 wp-content/plugins/woocommerce/includes/widgets/class-wc-widget-brand-nav.php	unused-variable	Variable $current_term is assigned but never read
 wp-content/plugins/woocommerce/includes/widgets/class-wc-widget-brand-nav.php	unused-variable	Variable $title is assigned but never read
 wp-content/plugins/woocommerce/lib/classes/symfony/polyfill-php80/Resources/stubs/PhpToken.php	unknown-class	Unknown class 'Symfony\Polyfill\Php80\WC_Vendor_PhpToken'
-wp-content/plugins/woocommerce/patterns/page-coming-soon-modern-black.php	unused-variable	Variable $current_theme is assigned but never read
 wp-content/plugins/woocommerce/src/Admin/API/Init.php	unused-import	Unused import 'Automattic\WooCommerce\Admin\Features\Features'
 wp-content/plugins/woocommerce/src/Admin/API/NoteActions.php	unused-import	Unused import 'Automattic\WooCommerce\Admin\Notes\Note'
 wp-content/plugins/woocommerce/src/Admin/API/Notes.php	unused-private-method	Private method 'Notes::is_tasklist_experiment_assigned_treatment' is never used
@@ -541,14 +538,5 @@ wp-content/plugins/woocommerce/src/StoreApi/deprecated.php	unknown-class	Unknown
 wp-content/plugins/woocommerce/src/StoreApi/deprecated.php	unknown-class	Unknown class 'Automattic\WooCommerce\Blocks\StoreApi\Schemas\TermSchema'
 wp-content/plugins/woocommerce/src/Utilities/PluginUtil.php	unused-import	Unused import 'Automattic\WooCommerce\Internal\Utilities\PluginInstaller'
 wp-content/plugins/woocommerce/src/Utilities/TimeUtil.php	unused-import	Unused import 'Exception'
-wp-content/plugins/woocommerce/templates/emails/email-fulfillment-details.php	unused-variable	Variable $order_total_text_align is assigned but never read
-wp-content/plugins/woocommerce/templates/emails/email-fulfillment-details.php	unused-variable	Variable $text_align is assigned but never read
 wp-content/plugins/woocommerce/templates/emails/email-fulfillment-items.php	unused-import	Unused import 'Automattic\WooCommerce\Utilities\FeaturesUtil'
-wp-content/plugins/woocommerce/templates/emails/email-fulfillment-items.php	unused-variable	Variable $margin_side is assigned but never read
-wp-content/plugins/woocommerce/templates/emails/email-styles.php	unused-variable	Variable $base_lighter_40 is assigned but never read
-wp-content/plugins/woocommerce/templates/emails/email-styles.php	unused-variable	Variable $text_lighter_40 is assigned but never read
-wp-content/plugins/woocommerce/templates/emails/plain/customer-pos-completed-order.php	unused-variable	Variable $email_improvements_enabled is assigned but never read
-wp-content/plugins/woocommerce/templates/emails/plain/customer-pos-refunded-order.php	unused-variable	Variable $email_improvements_enabled is assigned but never read
-wp-content/plugins/woocommerce/templates/myaccount/payment-methods.php	unused-variable	Variable $types is assigned but never read
-wp-content/plugins/woocommerce/templates/order/order-details-fulfillments.php	unused-variable	Variable $order_items is assigned but never read
 wp-content/plugins/woocommerce/templates/order/order-details.php	unknown-member	Unknown member 'get_product' on 'WC_Order_Item'

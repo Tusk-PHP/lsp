@@ -632,6 +632,7 @@ function f() { return $x; }
 function g($y) { return function () { return $y; }; }
 function h($z) { return fn() => fn($w) => $z + $w; }
 class P { public int $p { set => $value * 2; } }
+function k() { $v = 1; return function () { return $v; }; }
 `
 	file := parser.ParseFile(source, token.Latest)
 	var got []string
@@ -641,8 +642,69 @@ class P { public int $p { set => $value * 2; } }
 	for _, f := range (&UnusedVariableRule{}).Check(file, source, nil) {
 		got = append(got, f.Message)
 	}
-	want := []string{"Undefined variable $x", "Undefined variable $y", "Variable $x is assigned but never read"}
+	want := []string{"Undefined variable $x", "Undefined variable $y", "Undefined variable $v", "Variable $v is assigned but never read"}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings %q, want %q", got, want)
+	}
+}
+
+// A file that includes this one reads its top-level variables, so none of them
+// can be called unused.
+func TestUnusedVariableIgnoresFileScope(t *testing.T) {
+	cases := map[string]string{
+		"data file":                    "$base = [0x00 => null, '!'];",
+		"if and else":                  "if (PHP_OS === 'Linux') { $a = 1; } else { $b = 2; }",
+		"alternative if":               "if (PHP_OS === 'Linux'): $a = 1; endif;",
+		"loops":                        "for ($i = 0; ; ) { $a = 1; } while (true) { $b = 1; } do { $c = 1; } while (true);",
+		"foreach":                      "foreach ([1] as $k => $v) { $a = 1; }",
+		"switch":                       "switch (PHP_OS) { case 'Linux': $a = 1; }",
+		"try, catch and finally":       "try { $a = 1; } catch (Exception $e) { $b = 1; } finally { $c = 1; }",
+		"list":                         "list($a, $b) = [1, 2]; [$c, 'd' => $d] = [1, 'd' => 2];",
+		"namespace statement":          "namespace App; $a = 1;",
+		"namespace block":              "namespace App { $a = 1; } namespace { $b = 1; if (true) { $c = 1; } }",
+		"plain block":                  "{ $a = 1; }",
+		"after a function":             "function f() { return 1; } $a = 1;",
+		"after a class":                "class C { function f() { return 1; } } $a = 1;",
+		"closure assigned to it":       "$a = function () { return 1; };",
+		"arrow function assigned":      "$a = fn () => 1;",
+		"after inline HTML":            "?><p>Hi</p><?php $a = 1;",
+		"argument of a top-level call": "strlen($a = 'x');",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			source := "<?php\n" + body + "\n"
+			if findings := (&UnusedVariableRule{}).Check(parser.ParseFile(source, token.Latest), source, nil); len(findings) != 0 {
+				t.Errorf("unexpected findings: %+v", findings)
+			}
+		})
+	}
+}
+
+// Functions, methods and closures keep their variables to themselves wherever
+// they are declared, so theirs are still reported.
+func TestUnusedVariableStillFlaggedInsideFunctionsAtFileScope(t *testing.T) {
+	cases := map[string]string{
+		"function":                      "function f() { $local = 1; }",
+		"function in an if":             "if (!function_exists('f')) { function f() { $local = 1; } }",
+		"function in a namespace block": "namespace App { function f() { $local = 1; } }",
+		"method":                        "class C { function f() { $local = 1; } }",
+		"anonymous class method":        "$object = new class { function f() { $local = 1; } };",
+		"closure":                       "$run = function () { $local = 1; };",
+		"static closure argument":       "array_map(static function ($v) { $local = 1; return $v; }, [1]);",
+		"closure in an arrow function":  "$run = fn () => function () { $local = 1; };",
+		"arrow function":                "$run = fn () => $local = 1;",
+		"same name at the top level":    "$local = 1; function f() { $local = 2; }",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			source := "<?php\n" + body + "\n"
+			findings := (&UnusedVariableRule{}).Check(parser.ParseFile(source, token.Latest), source, nil)
+			if len(findings) != 1 || findings[0].Message != "Variable $local is assigned but never read" {
+				t.Fatalf("want $local reported once, got %+v", findings)
+			}
+			if want := strings.LastIndex(source, "$local") - len("<?php\n"); findings[0].StartCol != want {
+				t.Errorf("reported at column %d, want %d", findings[0].StartCol, want)
+			}
+		})
 	}
 }
