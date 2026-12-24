@@ -107,11 +107,11 @@ func TestEveryAdvertisedCommandIsHandled(t *testing.T) {
 	caps := h.readResponse(h.send("initialize", initParams()))["result"].(map[string]interface{})["capabilities"].(map[string]interface{})
 	h.notify("initialized", map[string]interface{}{})
 	advertised := caps["executeCommandProvider"].(map[string]interface{})["commands"].([]interface{})
-	if len(advertised) != len(protocol.Commands) {
+	if len(advertised) != len(protocol.Commands()) {
 		t.Fatalf("advertised %v, want every command in protocol.Commands", advertised)
 	}
 	kinds := caps["codeActionProvider"].(map[string]interface{})["codeActionKinds"].([]interface{})
-	if len(kinds) != len(protocol.CodeActionKinds) {
+	if len(kinds) != len(protocol.CodeActionKinds()) {
 		t.Errorf("advertised kinds %v, want every kind in protocol.CodeActionKinds", kinds)
 	}
 	for _, command := range advertised {

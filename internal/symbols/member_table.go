@@ -23,7 +23,8 @@ type memberTables struct {
 // ClassMembersNamed returns the members of classFQN named name or "$"+name,
 // in the order GetClassMembers lists them (the class's own first). Methods
 // match ignoring case, as PHP calls them; properties, constants and enum
-// cases match exactly. The slice may be shared: don't modify it.
+// cases match exactly. The slice is shared, as resolution asks for it at every
+// member access: its elements are read-only.
 func (idx *Index) ClassMembersNamed(classFQN, name string) []*Symbol {
 	if strings.ContainsAny(classFQN, "|&(") {
 		// Unions and intersections are rare and not worth a table.
@@ -49,7 +50,8 @@ func (idx *Index) ClassMembersNamed(classFQN, name string) []*Symbol {
 		}
 		return out
 	}
-	return bucket
+	// Clipped, so that a caller's append copies it.
+	return slices.Clip(bucket)
 }
 
 func memberNamed(m *Symbol, name string) bool {

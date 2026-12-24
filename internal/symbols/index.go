@@ -43,7 +43,8 @@ const (
 // member. Most symbols are members, so the fields only some symbols have
 // (class-like relations, constant values, generics, hooks, attributes) sit
 // behind one pointer and are read and set through methods, and the flags are
-// bits of Flags.
+// bits of Flags. The index shares its symbols with everyone who asks for them:
+// what they hold, slices and maps included, is read-only.
 type Symbol struct {
 	Name       string
 	FQN        string
@@ -1270,10 +1271,11 @@ func (idx *Index) WarmSearchIndexes() {
 	idx.updateSortedFQNsLocked()
 }
 
+// GetFileSymbols returns the symbols uri declares, as a new slice.
 func (idx *Index) GetFileSymbols(uri string) []*Symbol {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
-	return idx.fileSymbols[uri]
+	return slices.Clone(idx.fileSymbols[uri])
 }
 
 func (idx *Index) GetClassMembers(classFQN string) []*Symbol {
@@ -1740,11 +1742,13 @@ func withSymbolReplaced(syms []*Symbol, old, replacement *Symbol) []*Symbol {
 	return syms
 }
 
+// GetImplementedInterfaces returns the interfaces classFQN itself implements
+// (or, for an interface, extends), as a new slice.
 func (idx *Index) GetImplementedInterfaces(classFQN string) []string {
 	idx.ensureClass(classFQN)
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
-	return idx.implementsMap[classFQN]
+	return slices.Clone(idx.implementsMap[classFQN])
 }
 
 func (idx *Index) GetNamespaceMembers(ns string) []*Symbol {

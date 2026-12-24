@@ -31,21 +31,32 @@ func declaredConstants(t *testing.T, typeName string) []string {
 }
 
 func TestEveryCodeActionKindIsAdvertised(t *testing.T) {
-	declared := declaredConstants(t, "CodeActionKind")
-	if len(declared) != len(CodeActionKinds) {
-		t.Errorf("types.go declares %d code action kinds (%v), CodeActionKinds advertises %d", len(declared), declared, len(CodeActionKinds))
+	declared, advertised := declaredConstants(t, "CodeActionKind"), CodeActionKinds()
+	if len(declared) != len(advertised) {
+		t.Errorf("types.go declares %d code action kinds (%v), CodeActionKinds advertises %d", len(declared), declared, len(advertised))
 	}
 }
 
 func TestEveryCommandIsAdvertised(t *testing.T) {
-	declared := declaredConstants(t, "CommandName")
-	if len(declared) != len(Commands) {
-		t.Errorf("types.go declares %d commands (%v), Commands advertises %d", len(declared), declared, len(Commands))
+	declared, advertised := declaredConstants(t, "CommandName"), Commands()
+	if len(declared) != len(advertised) {
+		t.Errorf("types.go declares %d commands (%v), Commands advertises %d", len(declared), declared, len(advertised))
 	}
-	for i, c := range Commands {
-		if slices.Contains(Commands[i+1:], c) {
+	for i, c := range advertised {
+		if slices.Contains(advertised[i+1:], c) {
 			t.Errorf("%s is advertised twice", c)
 		}
+	}
+}
+
+func TestChangingAnAdvertisedListLeavesTheNextOneAlone(t *testing.T) {
+	clear(CodeActionKinds())
+	if slices.Contains(CodeActionKinds(), "") {
+		t.Error("CodeActionKinds hands out a list it keeps")
+	}
+	clear(Commands())
+	if slices.Contains(Commands(), "") {
+		t.Error("Commands hands out a list it keeps")
 	}
 }
 

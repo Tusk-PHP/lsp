@@ -1,5 +1,7 @@
 package symbols
 
+import "slices"
+
 // SetCallForwards records, for a framework, the classes that hand calls to
 // members they don't have to another type, as Laravel's Eloquent Model does
 // through __call and __callStatic. Keys are class FQNs; values are PHPDoc
@@ -12,12 +14,12 @@ func (idx *Index) SetCallForwards(forwards map[string][]string) {
 	idx.mu.Unlock()
 }
 
-// CallForwards returns the types class fqn itself forwards calls to, or nil.
-// The slice is read-only.
+// CallForwards returns the types class fqn itself forwards calls to, as a
+// new slice, or nil.
 func (idx *Index) CallForwards(fqn string) []string {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
-	return idx.callForwards[fqn]
+	return slices.Clone(idx.callForwards[fqn])
 }
 
 // ScopeConvention is how a query builder class finds the scopes of the model
@@ -41,11 +43,13 @@ func (idx *Index) SetScopeConventions(conventions map[string]ScopeConvention) {
 	idx.mu.Unlock()
 }
 
-// ScopeConventionOf returns the scope convention class fqn itself declares.
+// ScopeConventionOf returns the scope convention class fqn itself declares,
+// with its own MacroTraits.
 func (idx *Index) ScopeConventionOf(fqn string) (ScopeConvention, bool) {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
 	c, ok := idx.scopeConventions[fqn]
+	c.MacroTraits = slices.Clone(c.MacroTraits)
 	return c, ok
 }
 

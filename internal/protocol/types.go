@@ -883,14 +883,18 @@ const (
 	CodeActionSourceOrganizeImports CodeActionKind = "source.organizeImports"
 )
 
-var CodeActionKinds = []CodeActionKind{
-	CodeActionQuickFix,
-	CodeActionRefactor,
-	CodeActionRefactorExtract,
-	CodeActionRefactorInline,
-	CodeActionRefactorMove,
-	CodeActionSource,
-	CodeActionSourceOrganizeImports,
+// CodeActionKinds returns the code action kinds the server advertises, as a new
+// slice.
+func CodeActionKinds() []CodeActionKind {
+	return []CodeActionKind{
+		CodeActionQuickFix,
+		CodeActionRefactor,
+		CodeActionRefactorExtract,
+		CodeActionRefactorInline,
+		CodeActionRefactorMove,
+		CodeActionSource,
+		CodeActionSourceOrganizeImports,
+	}
 }
 
 func (k CodeActionKind) In(only []CodeActionKind) bool {
@@ -916,13 +920,17 @@ const (
 	CommandDebugDocument    CommandName = "tuskPhpLsp.debugDocument"
 )
 
-var Commands = []CommandName{
-	CommandNamespaceForPath,
-	CommandCopyNamespace,
-	CommandMoveToNamespace,
-	CommandCreateObject,
-	CommandCopyReference,
-	CommandDebugDocument,
+// Commands returns the commands the server advertises and runs, as a new
+// slice.
+func Commands() []CommandName {
+	return []CommandName{
+		CommandNamespaceForPath,
+		CommandCopyNamespace,
+		CommandMoveToNamespace,
+		CommandCreateObject,
+		CommandCopyReference,
+		CommandDebugDocument,
+	}
 }
 
 // ClientCommandShowReferences is the editor's own command for showing a list

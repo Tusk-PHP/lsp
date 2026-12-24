@@ -2,7 +2,6 @@ package mcpserver
 
 import (
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 
@@ -130,7 +129,7 @@ func (s *Service) explainSymbol(sym *symbols.Symbol) SymbolExplanation {
 	switch sym.Kind {
 	case symbols.KindClass, symbols.KindInterface, symbols.KindTrait, symbols.KindEnum:
 		out.InheritanceChain = ws.Index.GetInheritanceChain(sym.FQN)
-		out.ImplementedInterfaces = slices.Clone(ws.Index.GetImplementedInterfaces(sym.FQN))
+		out.ImplementedInterfaces = ws.Index.GetImplementedInterfaces(sym.FQN)
 		out.Members = memberList(ws.Index.GetClassMembers(sym.FQN))
 		out.MemberCount = len(out.Members)
 		out.Descendants = symbolFQNs(ws.Index.GetDescendants(sym.FQN))
