@@ -487,19 +487,3 @@ func TestValidationHelpersScopeClosureParameters(t *testing.T) {
 		}
 	}
 }
-
-func TestContainsFold(t *testing.T) {
-	for _, tc := range []struct {
-		s, sub string
-		want   bool
-	}{
-		{"ProfileRules", "rules", true},
-		{"VALIDATOR", "alidat", true},
-		{"rule", "rules", false},
-		{"", "rules", false},
-	} {
-		if got := containsFold(tc.s, tc.sub); got != tc.want {
-			t.Errorf("containsFold(%q, %q) = %v", tc.s, tc.sub, got)
-		}
-	}
-}

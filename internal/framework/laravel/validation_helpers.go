@@ -522,25 +522,3 @@ func (s *helperScan) helperCall(e ast.Expr) (method, owner string, ok bool) {
 	}
 	return "", "", false
 }
-
-// containsFold reports whether s contains lower, an ASCII lower-case
-// string, ignoring the case of ASCII letters in s.
-func containsFold(s, lower string) bool {
-	n := len(lower)
-	for i := 0; i+n <= len(s); i++ {
-		j := 0
-		for ; j < n; j++ {
-			c := s[i+j]
-			if 'A' <= c && c <= 'Z' {
-				c += 'a' - 'A'
-			}
-			if c != lower[j] {
-				break
-			}
-		}
-		if j == n {
-			return true
-		}
-	}
-	return false
-}

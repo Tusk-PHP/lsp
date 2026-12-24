@@ -476,10 +476,7 @@ func namesValidatorExtension(src string, version token.Version) bool {
 // mentionsExtend reports whether src names extend in any case, other than
 // as the extends of a class declaration.
 func mentionsExtend(src string) bool {
-	for i := 0; i+len("extend") <= len(src); i++ {
-		if !containsFold(src[i:i+len("extend")], "extend") {
-			continue
-		}
+	for i := range foldMatches(src, "extend") {
 		rest := src[i+len("extend"):]
 		if rest == "" || rest[0] != 's' && rest[0] != 'S' {
 			return true
