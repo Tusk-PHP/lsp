@@ -743,6 +743,10 @@ func expandAliases(expr *Type, aliases map[string]*Type, seen map[string]bool) *
 	}
 	if expr.ReturnType != nil {
 		out.ReturnType = expandAliases(expr.ReturnType, aliases, seen)
+		// Without parentheses, `|` and `&` end what a callable returns.
+		if kind := out.ReturnType.Kind; kind == TypeKindUnion || kind == TypeKindIntersection {
+			out.ReturnType.Wrapped = true
+		}
 	}
 	return &out
 }

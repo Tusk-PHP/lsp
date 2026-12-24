@@ -101,3 +101,82 @@ class Cases
 		t.Errorf("got\n  %s\nwant\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
 	}
 }
+
+// A closure with a signature, written or worked out, is a Closure: it has
+// that class's members, not those of what calling it gives.
+func TestMembersOfATypedClosure(t *testing.T) {
+	got := analyzeUnknowns(t, `<?php
+namespace App;
+
+class Foo { public function fooOnly(): int { return 1; } }
+
+function make(): Foo { return new Foo(); }
+
+class Cases
+{
+    /** @var \Closure(): Foo */
+    private \Closure $prop;
+
+    /**
+     * @param \Closure(int): Foo $doc
+     * @param callable(int): Foo $callable
+     * @param (\Closure(): Foo)|Foo $either
+     */
+    public function run(\Closure $doc, callable $callable, $either, bool $b): void
+    {
+        $doc->inDoc();
+        $this->prop->inProp();
+        $first = make(...);
+        $first->inFirst();
+        $method = $this->give(...);
+        $method->inMethod();
+        $arrow = fn (): Foo => new Foo();
+        $arrow->inArrow();
+        $closure = function () { return new Foo(); };
+        $closure->inClosure();
+        $union = fn () => $b ? new Foo() : new \DateTime();
+        $union->inUnion();
+
+        $doc(1)->fooOnly();
+        $doc->call($this)->fooOnly();
+        $doc->bindTo($this);
+        $doc->__invoke(1);
+        \Closure::bind($doc, $this);
+        if (method_exists($arrow, 'extra')) { $arrow->extra(); }
+        $callable->fooOnly();
+        $either->fooOnly();
+    }
+
+    private function give(): Foo { return new Foo(); }
+}
+`)
+	var want []string
+	for _, m := range []string{"inDoc", "inProp", "inFirst", "inMethod", "inArrow", "inClosure", "inUnion"} {
+		want = append(want, "Unknown member '"+m+"' on 'Closure'")
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n  %s\nwant\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
+	}
+}
+
+// A namespace's own Closure isn't PHP's, and \Closure still is.
+func TestTypedClosureInANamespaceWithItsOwn(t *testing.T) {
+	got := analyzeUnknowns(t, `<?php
+namespace App;
+
+class Closure { public function own(): void {} }
+
+/**
+ * @param Closure(int): int $mine
+ * @param \Closure(int): int $php
+ */
+function run($mine, $php): void
+{
+    $mine->own();
+    $php->own();
+}
+`)
+	if want := "Unknown member 'own' on 'Closure'"; len(got) != 1 || got[0] != want {
+		t.Errorf("got %q, want only %q", got, want)
+	}
+}

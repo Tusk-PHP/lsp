@@ -591,6 +591,18 @@ class Maker {
 	{name: "callables/a spread argument is still a call", completion: []string{"name"}, src: `
 class Maker { public function make(int ...$n): Person { return new Person(); } }
 function run(Maker $m, array $args): void { $m->make(...$args)-><|> }`},
+	{name: "callables/a typed closure has Closure's members", completion: []string{"bindTo", "call"}, src: `
+/** @param \Closure(int): Person $f */
+function run(\Closure $f): void { $f-><|> }`},
+	{name: "callables/so does a first-class callable", completion: []string{"bindTo", "call"}, src: `
+function make(): Person { return new Person(); }
+function run(): void { $f = make(...); $f-><|> }`},
+	{name: "callables/a typed closure's method shows on hover", hover: []string{"bindTo", "Closure"}, src: `
+/** @param \Closure(int): Person $f */
+function run(\Closure $f): void { $f->bind<|>To(null); }`},
+	{name: "callables/a typed closure has no other member", diag: []string{"unknown-member"}, src: `
+/** @param \Closure(int): Person $f */
+function run(\Closure $f): void { $f->name(); }`},
 }
 
 func TestGenericsCallables(t *testing.T) {

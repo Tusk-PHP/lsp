@@ -318,7 +318,9 @@ func collectClassLikes(expr types.TypeExpr, file *parser.FileNode, index *symbol
 		return true
 	case types.TypeKindLiteral:
 		return true
-	case types.TypeKindNamed, types.TypeKindGeneric:
+	// A callable type is named for what it is: `Closure(int): T` is the class
+	// Closure, and `callable(int): T` can be anything PHP can call.
+	case types.TypeKindNamed, types.TypeKindGeneric, types.TypeKindCallable:
 	default:
 		return false
 	}

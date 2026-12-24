@@ -129,6 +129,18 @@ func writeCompoundPart(sb *strings.Builder, part ResolvedType, inUnion bool) {
 	sb.WriteByte(')')
 }
 
+// writeCallableReturn writes what a callable returns, a union or intersection
+// in parentheses: `Closure(): A|B` reads as a closure or a B.
+func writeCallableReturn(sb *strings.Builder, ret ResolvedType) {
+	if len(ret.Union) == 0 && len(ret.Intersection) == 0 {
+		sb.WriteString(ret.FullString())
+		return
+	}
+	sb.WriteByte('(')
+	sb.WriteString(ret.FullString())
+	sb.WriteByte(')')
+}
+
 func needsParentheses(part ResolvedType, inUnion bool) bool {
 	switch {
 	case len(part.Union) > 0:
@@ -206,7 +218,7 @@ func (rt ResolvedType) FullString() string {
 		sb.WriteByte(')')
 		if rt.Callable.Return != nil {
 			sb.WriteString(": ")
-			sb.WriteString(rt.Callable.Return.FullString())
+			writeCallableReturn(&sb, *rt.Callable.Return)
 		}
 		return sb.String()
 	}
@@ -313,7 +325,7 @@ func resolvedTypeFromDocType(t types.TypeExpr) ResolvedType {
 		if name == "" {
 			name = "callable"
 		}
-		rt := ResolvedType{FQN: name, Nullable: t.Nullable}
+		rt := ResolvedType{FQN: name, Nullable: t.Nullable, Qualified: strings.HasPrefix(t.Name, "\\")}
 		if t.ParamTypes != nil || t.ReturnType != nil {
 			sig := &CallableType{}
 			for _, p := range t.ParamTypes {
