@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-24
+
+### Added
+
+- **WordPress hooks:** hook names complete in `add_action()`, `apply_filters()` and the other hook functions, go to the call that fires them and show its documentation on hover, and find references lists every place that uses them. The parameters of a hook's callbacks are typed from what the hook passes, so `$order->` completes in a callback without a docblock.
+- **Pest tests know their test case:** `$this` in a test's closures is your project's test case and traits, as bound with `uses()` or `pest()->extend()` in the test or in `tests/Pest.php`, with completion, hover, go to definition and find references. Properties set in `beforeEach()` and helpers added by Pest plugins are no longer reported as unknown members.
+- **More type tests narrow:** `is_string()`, `is_array()`, `is_null()` and PHP's other type-checking functions, `isset()` and `empty()` narrow what they test, in the branch they guard and after an early return. Properties (`$this->user`, `$order->customer`, `self::$cache`) narrow like variables, `instanceof` and null checks included, until they are assigned or something is called on their object. A variable whose value has no known type gets one from the tests on it.
+- **`compile-error` covers most of the code PHP refuses to compile,** as you type, with PHP's own message and only on the PHP versions that refuse it:
+  - **Types and properties:** `void` as a parameter, `?mixed`, duplicate or impossible union and intersection members, `readonly` without a type or, up to PHP 8.5, with a default value, and asymmetric visibility PHP doesn't allow.
+  - **Classes:** constructor promotion outside a constructor, modifiers that don't go together, interface constants and properties, enum backing types, property hooks, the signatures of magic methods, and reserved names such as `self` or `int`.
+  - **Writes:** assigning to a call's result or through `?->`, invalid destructuring, and `isset()` on an expression.
+  - **Statements:** `try` without `catch` or `finally`, a second `default`, misplaced namespaces, invalid `goto`, and an arrow function after `|>` without parentheses.
+  - **Constant expressions:** a variable, a call or anything else your PHP version can't work out in a constant, a default value, an enum case or an attribute's argument.
+- **`class_alias()`:** hover, completion, go to definition and type checks treat the alias as the class it stands for, and `unknown-class` no longer reports it. Find references includes uses of the alias, and renaming the class leaves the alias's name alone.
+- **Deprecated members of PHP's own classes:** methods and class constants show as deprecated from the PHP version that deprecated them, in hover, completion and the `deprecated` check. Hover shows `private(set)` on the DOM properties PHP 8.6 made so.
+- Completion strikes through your own deprecated members, marked `#[\Deprecated]` or `@deprecated`.
+- **Composer's `vendor-dir`:** projects that set `config.vendor-dir` in `composer.json` get their packages indexed from that folder, with the same completion, navigation and framework support as `vendor/`.
+- **Drush:** in Drupal projects that have it installed, `dt()` and the other functions in its `includes/*.inc` files hover, complete and go to their definition, and are no longer reported as unknown.
+- `builtin-unavailable` can also report calls to PHP's own methods with arguments only a newer PHP version takes, such as `mysqli_stmt::execute($params)` before PHP 8.1. It is off by default: set `checks.builtin-unavailable.signatureDeltas` to `true` in `.tusk-php.json`.
+
+### Changed
+
+- `unused-variable` no longer reports variables assigned at the top level of a file, such as those in data files, config files and templates, since a file that includes it may read them. Variables in functions, methods and closures are still checked.
+- Types PHP refuses, such as `int|mixed`, are now errors from `compile-error` instead of information from `redundant-union-member`, which keeps reporting a class beside one it extends.
+- Hover, completion and signature help show the parameters and return type of a method of PHP's own classes as your project's PHP version declares them, not as the newest PHP does. Methods from `intl`, `zip`, `soap`, `xsl`, `tidy`, `snmp` and `ffi` still show their newest signature.
+- `unknown-member` also checks closures with a known signature, whether written as `Closure(int): Foo` or inferred from `f(...)`, a closure or an arrow function.
+- With a custom `vendor-dir`, the `vendor` entries that `excludePaths` and `ai.denyPaths` have by default cover that folder too. If you keep your own code in it, remove `vendor` from `excludePaths` to keep that code indexed.
+- The first completion, hover or go to definition after you open a project with many Composer packages is answered sooner: in 89 ms instead of 133 ms on the Filament demo, once its packages have been indexed before.
+- Laravel projects are indexed faster the first time you open them: about 14% faster on the Filament demo.
+- Inlay hints are much faster while you scroll a long file, as only the code on screen is worked out. Hints outside the range the editor asks for are no longer returned.
+- For editor integrations: after `shutdown`, the server answers every request with `InvalidRequest` and ignores notifications, as the LSP specification asks. `exit` without a `shutdown` before it ends the process with status 1 instead of 0.
+
+### Fixed
+
+- Class, function and constant names resolve only as PHP resolves them, through imports and the current namespace, and for functions and constants the global one. Hover, go to definition, references and rename no longer pick something of the same name from another namespace, so renaming a class no longer edits unrelated code.
+- Renaming a parameter renames it in every method that shares it, across interfaces, parents and overrides, and in the named arguments of calls through any of them.
+- Renaming a method, property, constant, enum case, class or function to a name that is already declared is refused with a message that says where, instead of producing code PHP can't compile.
+- While you type a block that isn't closed yet, the class keeps the methods after it: they still complete and navigate, and calls to them aren't reported as unknown.
+- An unfinished method, such as `public function` with no name yet, in a Laravel file with validation rules no longer stops the project from being indexed or `tusk-php check` from running.
+- Problems found on save, including PHPStan's and Pint's, move with their code as you type and disappear once you edit or delete the lines they are about. Undoing the edit brings them back.
+- Variable types follow the code more closely: a value set in a branch that returns or throws no longer shows up after it, a `switch` that assigns in every case replaces the earlier value, and compound assignments such as `+=`, `static` variables and variables assigned in many places have the right type.
+- When a class is declared more than once, the one Composer would load is used, else one outside test, stub and fixture folders, so a stub no longer causes false `unknown-member` warnings on the real class. Inside each file, `$this`, `self` and `static` are that file's own class.
+- More syntax errors are shown as you type, matching PHP: `use`, `const` or `namespace` inside a function, loop or block, a function or class as the whole body of an `if` or loop without braces, `static` in the type of a property or parameter, a reference to something that isn't a variable, and invalid octal literals and `\u{…}` escapes.
+- Code actions, auto-imports, class renames and Format Document keep a file's own line endings (CRLF or lone `\r`). In CRLF files, Format Document changes only the lines Pint changed, and Organize Imports is no longer offered when there is nothing to organize.
+- Organize Imports no longer removes the blank line after the imports, or joins the next line to the last import when there is none.
+- Type hierarchy items cover the whole class declaration, also with unsaved edits, and name PHP's own parents and interfaces, such as `Countable`. Editors that send an item back without its `data` get its supertypes and subtypes.
+- `builtin-unavailable` no longer warns about your own namespaced constants that share the name of a newer PHP constant.
+- A closure that returns a union or intersection is shown with parentheses, as in `Closure(): (A|B)`.
+
 ## [0.24.0] - 2026-12-23
 
 ### Added
