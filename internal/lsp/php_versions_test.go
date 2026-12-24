@@ -355,6 +355,10 @@ function run(): void { $ctx = new \Io\Poll\Context(); $ctx-><|> }`},
 function run(mixed $v): bool { return is_integer($v); }`},
 	{name: "8.6/deprecated ArrayIterator method is reported", diag: []string{"deprecated"}, src: `
 function run(\ArrayIterator $it): void { $it->asort(); }`},
+	{name: "8.6/deprecated mysqli method is reported", diag: []string{"deprecated"}, src: `
+function run(\mysqli $db): void { $db->stmt_init(); }`},
+	{name: "8.6/private(set) builtin property shows in hover", hover: []string{"public private(set) int $nodeType"}, src: `
+function run(\DOMElement $e): int { return $e->node<|>Type; }`},
 	{name: "8.6/new namespaced function is known", clean: true, src: `
 function run(): string { return \Uri\WhatWg\url_percent_encode('a b', \Uri\WhatWg\UrlPercentEncodingMode::Path); }`},
 }

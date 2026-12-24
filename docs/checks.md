@@ -373,8 +373,8 @@ function year(?DateTimeImmutable $date): ?string {
 
 ### `deprecated`
 
-Use of a function, constant, argument or construct deprecated in your PHP version, or of
-anything marked `#[\Deprecated]`. *Warning.*
+Use of a function, method, constant, argument or construct deprecated in your PHP
+version, or of anything marked `#[\Deprecated]`. *Warning.*
 
 ```php
 // Reported on PHP 8.2 and later

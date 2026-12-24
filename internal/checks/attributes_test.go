@@ -186,3 +186,37 @@ func TestAttributeRulesWithoutATypeResolverReadOnlyClassNames(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+func TestDeprecatedBuiltinMembersAreReportedFromTheirVersionOn(t *testing.T) {
+	src := `<?php
+class Db extends \mysqli {}
+Db::init();
+\PDO::MYSQL_ATTR_SSL_CA;
+\DateTime::RFC7231;
+\PDO::ATTR_ERRMODE;
+`
+	file := parser.ParseFile(src, token.Latest)
+	for version, want := range map[string][]string{
+		"8.0": nil,
+		"8.4": {"'init' is deprecated: replace calls to parent::init() with parent::__construct()"},
+		"8.5": {
+			"'init' is deprecated: replace calls to parent::init() with parent::__construct()",
+			`'MYSQL_ATTR_SSL_CA' is deprecated: use Pdo\Mysql::ATTR_SSL_CA instead`,
+			"'RFC7231' is deprecated: as this format ignores the associated timezone and always uses GMT",
+		},
+	} {
+		idx := symbols.NewIndex()
+		idx.RegisterBuiltinsForProfile(symbols.BuiltinProfile{PHPVersion: version})
+		idx.IndexFile("file:///db.php", src)
+		var got []string
+		for _, f := range (&DeprecatedUsageRule{}).Check(file, src, idx) {
+			if len(f.Tags) != 1 || f.Tags[0] != TagDeprecated {
+				t.Errorf("%s is struck through: %v", f.Message, f.Tags)
+			}
+			got = append(got, f.Message)
+		}
+		if strings.Join(got, "\n") != strings.Join(want, "\n") {
+			t.Errorf("PHP %s: got %q, want %q", version, got, want)
+		}
+	}
+}

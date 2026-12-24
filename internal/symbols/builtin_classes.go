@@ -67,8 +67,15 @@ func (idx *Index) addBuiltinClassLikeWithMembersLocked(c builtinClassLike, profi
 		if m.Kind == KindMethod {
 			params, returnType = builtinMethodSignatureIn(fqn, m, profile.PHPVersion)
 		}
+		var setVisibility Visibility
+		var attributes []Attribute
+		if m.Kind == KindProperty {
+			setVisibility = builtinSetVisibilityIn(fqn, profile.PHPVersion)
+		} else if attributes = builtinDeprecationIn(fqn, profile.PHPVersion); attributes != nil {
+			idx.attributedSymbols.Store(true)
+		}
 		members = append(members, Symbol{Name: m.Name, FQN: fqn, Kind: m.Kind, Source: SourceBuiltin, URI: builtinRegistryURI,
-			ParentFQN: c.Name, Visibility: VisibilityOf(m.Visibility), Flags: FlagIf(FlagStatic, m.IsStatic) | FlagIf(FlagAbstract, m.IsAbstract) | FlagIf(FlagFinal, m.IsFinal) | FlagIf(FlagReadonly, m.IsReadonly), Type: m.Type, more: moreOf(symbolMore{Value: m.Value}), ReturnType: returnType, Params: params, DocComment: m.Docs.docFor(profile.PHPVersion)})
+			ParentFQN: c.Name, Visibility: VisibilityOf(m.Visibility), SetVisibility: setVisibility, Flags: FlagIf(FlagStatic, m.IsStatic) | FlagIf(FlagAbstract, m.IsAbstract) | FlagIf(FlagFinal, m.IsFinal) | FlagIf(FlagReadonly, m.IsReadonly), Type: m.Type, more: moreOf(symbolMore{Value: m.Value, Attributes: attributes}), ReturnType: returnType, Params: params, DocComment: m.Docs.docFor(profile.PHPVersion)})
 		member := &members[len(members)-1]
 		class.Children = append(class.Children, member)
 		if hidden {

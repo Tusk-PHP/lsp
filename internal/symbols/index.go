@@ -66,8 +66,10 @@ type Symbol struct {
 	Flags         SymbolFlags
 }
 
+// IsDeprecated reports whether the symbol has #[\Deprecated] or @deprecated.
+// Completion asks it of every member, so only PHPDoc naming the tag is parsed.
 func (s *Symbol) IsDeprecated() bool {
-	return s.Attribute("Deprecated") != nil || (s.DocComment != "" && parser.ParseDocBlock(s.DocComment).Deprecated)
+	return s.Attribute("Deprecated") != nil || (strings.Contains(s.DocComment, "@deprecated") && parser.ParseDocBlock(s.DocComment).Deprecated)
 }
 
 // Attribute is a PHP 8 attribute on a symbol.
@@ -940,7 +942,8 @@ func shortName(fqn string) string {
 
 // mergeEarlierLayer keeps what an earlier stub layer declared when a later one
 // only adds members to the same class, as version deltas do. A method the later
-// layer redeclares without native types takes them from the earlier one.
+// layer redeclares without native types takes them from the earlier one, and
+// any member its set visibility and deprecation.
 func mergeEarlierLayer(sym, previous *Symbol) {
 	if previous == nil || previous.URI == sym.URI || previous.Kind != sym.Kind {
 		return
@@ -952,6 +955,7 @@ func mergeEarlierLayer(sym, previous *Symbol) {
 	for _, child := range previous.Children {
 		if redeclared := declared[child.Name]; redeclared != nil {
 			inheritNativeTypes(redeclared, child)
+			inheritMemberFlags(redeclared, child)
 			continue
 		}
 		sym.Children = append(sym.Children, child)

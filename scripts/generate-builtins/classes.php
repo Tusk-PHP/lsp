@@ -71,6 +71,21 @@ function classLikeDumpCode(): string
 $visibility = function ($m) {
     return $m->isProtected() ? 'protected' : 'public';
 };
+// PHP 8.4 gives builtins the attribute, with the version and what to do instead.
+$deprecation = function ($m) {
+    if (!method_exists($m, 'isDeprecated') || !$m->isDeprecated()) {
+        return null;
+    }
+    $attributes = method_exists($m, 'getAttributes') ? $m->getAttributes('Deprecated') : [];
+    return ($attributes === [] ? [] : $attributes[0]->getArguments()) + ['since' => '', 'message' => ''];
+};
+// A readonly property is protected(set) without declaring it.
+$setVisibility = function ($p) {
+    if (!method_exists($p, 'isPrivateSet') || $p->isReadOnly()) {
+        return '';
+    }
+    return $p->isPrivateSet() ? 'private' : ($p->isProtectedSet() ? 'protected' : '');
+};
 $names = array_merge(get_declared_classes(), get_declared_interfaces(), get_declared_traits());
 $out['classes'] = [];
 $out['constants'] = array_keys(get_defined_constants());
@@ -101,13 +116,13 @@ foreach ($names as $name) {
         if ($m->isPrivate() || $m->getDeclaringClass()->getName() !== $c->getName()) {
             continue;
         }
-        $entry['methods'][$m->getName()] = [$visibility($m), $m->isStatic(), $m->isAbstract(), $m->isFinal(), $params($m), $returnType($m)];
+        $entry['methods'][$m->getName()] = [$visibility($m), $m->isStatic(), $m->isAbstract(), $m->isFinal(), $params($m), $returnType($m), $deprecation($m)];
     }
     foreach ($c->getProperties() as $p) {
         if ($p->isPrivate() || $p->getDeclaringClass()->getName() !== $c->getName()) {
             continue;
         }
-        $entry['properties']['$' . $p->getName()] = [$visibility($p), $p->isStatic(), method_exists($p, 'isReadOnly') && $p->isReadOnly(), method_exists($p, 'getType') ? $type($p->getType()) : ''];
+        $entry['properties']['$' . $p->getName()] = [$visibility($p), $p->isStatic(), method_exists($p, 'isReadOnly') && $p->isReadOnly(), method_exists($p, 'getType') ? $type($p->getType()) : '', $setVisibility($p)];
     }
     $isCase = function ($rc) {
         return method_exists($rc, 'isEnumCase') && $rc->isEnumCase();
@@ -117,11 +132,11 @@ foreach ($names as $name) {
             continue;
         }
         if ($isCase($k)) {
-            $entry['cases'][$k->getName()] = true;
+            $entry['cases'][$k->getName()] = [$deprecation($k)];
             continue;
         }
         $v = $k->getValue();
-        $entry['constants'][$k->getName()] = [$visibility($k), gettype($v), is_scalar($v) || is_array($v) || $v === null ? ['value' => $v] : null];
+        $entry['constants'][$k->getName()] = [$visibility($k), gettype($v), is_scalar($v) || is_array($v) || $v === null ? ['value' => $v] : null, $deprecation($k)];
     }
     $out['classes'][$c->getName()] = $entry;
 }

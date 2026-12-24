@@ -11,9 +11,11 @@ import (
 )
 
 // describeMember fills in a member item's detail and documentation, or marks
-// it to be filled in by completionItem/resolve. Over a class with hundreds of
+// it to be filled in by completionItem/resolve, and says whether the member is
+// deprecated, which editors show before resolving. Over a class with hundreds of
 // members, formatting them all is most of a completion request's time.
 func (p *Provider) describeMember(item *protocol.CompletionItem, m *symbols.Symbol) {
+	item.Deprecated = m.IsDeprecated()
 	if !p.lazyDetail {
 		item.Detail = formatDetail(m)
 	}
