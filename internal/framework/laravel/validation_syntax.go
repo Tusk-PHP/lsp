@@ -147,7 +147,9 @@ func (w *ruleWalk) walk(root ast.Node) {
 				w.helpers(n.Name, n.Members, read)
 			}
 		case *ast.TraitDecl:
-			w.helpers(n.Name, n.Members, false)
+			if n.Name != nil {
+				w.helpers(n.Name, n.Members, false)
+			}
 		case *ast.MethodCall:
 			w.rulesArg(n.Args, w.methodRulesArg(n))
 		case *ast.StaticCall:
@@ -182,7 +184,7 @@ func (w *ruleWalk) rulesClass(class *ast.ClassDecl) bool {
 		}
 		switch m := m.(type) {
 		case *ast.Method:
-			if m.Body != nil && token.EqualFold(m.Name.Text(w.src), "rules") {
+			if m.Name != nil && m.Body != nil && token.EqualFold(m.Name.Text(w.src), "rules") {
 				w.returned(m.Body, func(value ast.Expr) {
 					if rules, ok := value.(*ast.Array); ok {
 						w.rules(rules)
@@ -238,7 +240,7 @@ func (w *ruleWalk) helpers(name *ast.Identifier, members []ast.Member, rulesRead
 	}
 	for _, m := range members {
 		method, ok := m.(*ast.Method)
-		if !ok || method.Body == nil || !w.keep(method.Span) || (rulesRead && token.EqualFold(method.Name.Text(w.src), "rules")) {
+		if !ok || method.Name == nil || method.Body == nil || !w.keep(method.Span) || (rulesRead && token.EqualFold(method.Name.Text(w.src), "rules")) {
 			continue
 		}
 		form, ok := w.syn.Helper(class, method.Name.Text(w.src))

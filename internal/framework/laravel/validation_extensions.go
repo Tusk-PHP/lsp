@@ -247,7 +247,7 @@ func (s *extensionScan) classMembers(members []ast.Member) {
 				}
 			}
 		case *ast.Method:
-			if !token.EqualFold(m.Name.Text(s.src), "__construct") {
+			if m.Name == nil || !token.EqualFold(m.Name.Text(s.src), "__construct") {
 				continue
 			}
 			for _, p := range m.Params {

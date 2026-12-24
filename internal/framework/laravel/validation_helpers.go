@@ -236,7 +236,9 @@ func (s *helperScan) statement(stmt ast.Stmt) {
 			s.members(n.Name.Text(s.src), n.Members)
 		}
 	case *ast.TraitDecl:
-		s.members(n.Name.Text(s.src), n.Members)
+		if n.Name != nil {
+			s.members(n.Name.Text(s.src), n.Members)
+		}
 	default:
 		s.calls(stmt)
 	}
@@ -251,7 +253,7 @@ func (s *helperScan) members(name string, members []ast.Member) {
 	for _, m := range members {
 		switch m := m.(type) {
 		case *ast.Method:
-			if m.Body == nil {
+			if m.Name == nil || m.Body == nil {
 				continue
 			}
 			s.params = s.paramClasses(m.Params)

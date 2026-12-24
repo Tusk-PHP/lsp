@@ -240,7 +240,7 @@ func ruleAliases(src string, grammars phpparser.GrammarRange) map[string]string 
 		if !ok {
 			return true
 		}
-		if method.Body == nil || method.Name.Text(src) != "normalizeRule" {
+		if method.Name == nil || method.Body == nil || method.Name.Text(src) != "normalizeRule" {
 			return false
 		}
 		ast.Walk(method.Body, func(n ast.Node) bool {
