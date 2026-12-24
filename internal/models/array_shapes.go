@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/phparray"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -188,7 +189,7 @@ func (r *FrameworkArrayResolver) vendorConfigs() map[string]string {
 // InvalidateVendorConfigs forgets the installed packages' config files,
 // after the installed packages changed. They are found again on next use.
 func (r *FrameworkArrayResolver) InvalidateVendorConfigs() {
-	load := sync.OnceValue(func() map[string]string { return discoverVendorConfigs(filepath.Join(r.rootPath, "vendor")) })
+	load := sync.OnceValue(func() map[string]string { return discoverVendorConfigs(composer.VendorDir(r.rootPath)) })
 	r.vendor.Store(&load)
 }
 

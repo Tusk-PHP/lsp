@@ -120,7 +120,7 @@ func discoverRoutes(index *symbols.Index, bundles *BundleCatalog) []Route {
 func discoverAttributeRoutes(index *symbols.Index) []Route {
 	var routes []Route
 	for _, uri := range index.GetAllFileURIs() {
-		if strings.Contains(uri, "/vendor/") {
+		if inVendorDir(index, uri) {
 			continue
 		}
 		source := index.GetFileSource(uri)
@@ -132,12 +132,18 @@ func discoverAttributeRoutes(index *symbols.Index) []Route {
 	return routes
 }
 
+// inVendorDir reports whether uri is among the project's Composer packages,
+// or in the vendor/ folder of anything else indexed.
+func inVendorDir(index *symbols.Index, uri string) bool {
+	return strings.Contains(uri, "/vendor/") || index.InVendorDir(uri)
+}
+
 func discoverSymfonyRoots(index *symbols.Index) []string {
 	seen := make(map[string]bool)
 	var roots []string
 
 	for _, uri := range index.GetAllFileURIs() {
-		if strings.Contains(uri, "/vendor/") {
+		if inVendorDir(index, uri) {
 			continue
 		}
 		path, err := symbols.URIToPath(uri)

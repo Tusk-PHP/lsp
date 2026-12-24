@@ -78,7 +78,7 @@ func (s *Service) diagnosticTargets(path string) ([]string, error) {
 			continue
 		}
 		rel := normalizedRelativePath(s.RootPath, absPath)
-		if rel == "" || strings.HasPrefix(rel, "vendor/") {
+		if rel == "" || s.runtime().Workspace.Index.InVendorDir(uri) {
 			continue
 		}
 		if seen[rel] {

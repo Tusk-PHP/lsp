@@ -23,8 +23,8 @@ const PluginType = "shopware-platform-plugin"
 // shopware/production layout places them.
 var PluginDirs = []string{"custom/plugins", "custom/static-plugins"}
 
-// composer is the part of a composer.json detection reads.
-type composer struct {
+// composerJSON is the part of a composer.json detection reads.
+type composerJSON struct {
 	Name    string            `json:"name"`
 	Type    string            `json:"type"`
 	Require map[string]string `json:"require"`
@@ -33,17 +33,17 @@ type composer struct {
 	} `json:"extra"`
 }
 
-func readComposer(dir string) (composer, bool) {
-	var c composer
+func readComposer(dir string) (composerJSON, bool) {
+	var c composerJSON
 	data, err := os.ReadFile(filepath.Join(dir, "composer.json"))
 	if err != nil || json.Unmarshal(data, &c) != nil {
-		return composer{}, false
+		return composerJSON{}, false
 	}
 	return c, true
 }
 
 // isPlugin reports whether a composer.json is a Shopware plugin's.
-func (c composer) isPlugin() bool {
+func (c composerJSON) isPlugin() bool {
 	return c.Type == PluginType || c.Extra.PluginClass != ""
 }
 

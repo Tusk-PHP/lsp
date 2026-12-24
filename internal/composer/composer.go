@@ -127,7 +127,7 @@ func GetAutoloadPaths(rootPath string) []AutoloadEntry {
 		}
 	}
 
-	entries = appendVendorAutoload(entries, vendorComposerDir(rootPath), false)
+	entries = appendVendorAutoload(entries, rootPath, false)
 	if os.IsNotExist(manifestErr) {
 		entries = appendWordPressVendorAutoload(entries, rootPath)
 	}
@@ -142,17 +142,18 @@ func appendWordPressVendorAutoload(entries []AutoloadEntry, rootPath string) []A
 			if !dir.IsDir() {
 				continue
 			}
-			composerDir := vendorComposerDir(filepath.Join(parent, dir.Name()))
-			if info, err := os.Stat(composerDir); err == nil && info.IsDir() {
-				entries = append(entries, appendVendorAutoload(nil, composerDir, true)...)
+			extension := filepath.Join(parent, dir.Name())
+			if info, err := os.Stat(vendorComposerDir(extension)); err == nil && info.IsDir() {
+				entries = append(entries, appendVendorAutoload(nil, extension, true)...)
 			}
 		}
 	}
 	return entries
 }
 
-func appendVendorAutoload(entries []AutoloadEntry, composerDir string, generatedFallback bool) []AutoloadEntry {
-	baseDir := filepath.Dir(filepath.Dir(composerDir))
+func appendVendorAutoload(entries []AutoloadEntry, rootPath string, generatedFallback bool) []AutoloadEntry {
+	vendorDir := VendorDir(rootPath)
+	composerDir := filepath.Join(vendorDir, "composer")
 	data, err := os.ReadFile(filepath.Join(composerDir, "installed.json"))
 	var packages []installedPackage
 	if err == nil {
@@ -163,9 +164,9 @@ func appendVendorAutoload(entries []AutoloadEntry, composerDir string, generated
 		entries = appendComposerRuntime(entries, composerDir)
 	}
 	if generatedFallback && packages == nil {
-		entries = appendGeneratedClassAutoload(entries, baseDir)
+		entries = appendGeneratedClassAutoload(entries, rootPath, vendorDir)
 	}
-	return appendComposerAutoloadFiles(entries, baseDir)
+	return appendGeneratedFiles(entries, rootPath, vendorDir, "autoload_files.php")
 }
 
 func parseInstalledAutoload(data []byte) []installedPackage {
@@ -241,9 +242,11 @@ func withTargetDir(paths []string, base, targetDir string) []string {
 }
 
 func vendorComposerDir(rootPath string) string {
-	return filepath.Join(rootPath, "vendor", "composer")
+	return filepath.Join(VendorDir(rootPath), "composer")
 }
 
+// InstalledJSONPath is the file Composer writes the installed packages to once
+// it has installed, updated or removed some.
 func InstalledJSONPath(rootPath string) string {
 	return filepath.Join(vendorComposerDir(rootPath), "installed.json")
 }

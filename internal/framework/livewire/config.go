@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 	"github.com/Tusk-PHP/parser/ast"
 	phpparser "github.com/Tusk-PHP/parser/parser"
@@ -41,7 +42,7 @@ func ReadConfig(root string) Config {
 		ViewPath:       filepath.Join(root, "resources", "views", "livewire"),
 		LocationsKnown: true,
 	}
-	vendor := filepath.Join(root, "vendor", "livewire", "livewire")
+	vendor := filepath.Join(composer.VendorDir(root), "livewire", "livewire")
 	installed := isDir(vendor)
 	if installed {
 		c.read(root, filepath.Join(vendor, "config", "livewire.php"), installed)

@@ -56,15 +56,15 @@ func (ws *Bootstrapped) ComposerStatePaths() []string {
 	return append([]string{filepath.Join(ws.RootPath, indexing.ComposerManifest)}, ws.VendorStatePaths()...)
 }
 
-// VendorStatePaths are the paths of indexing.VendorStateFiles, with the
-// installed packages in the folder composer.json has them in.
+// VendorStatePaths are the files that change when Composer installs, updates
+// or removes a package.
 func (ws *Bootstrapped) VendorStatePaths() []string {
 	return []string{filepath.Join(ws.RootPath, indexing.ComposerLock), ws.InstalledPackagesPath()}
 }
 
 // InstalledPackagesPath is the path of the file Composer writes once it has
-// installed, updated or removed packages (indexing.InstalledPackagesFile in a
-// project that keeps them in vendor/).
+// installed, updated or removed packages: a change to it indexes the Composer
+// dependencies again. composer.lock is written before that, so it doesn't.
 func (ws *Bootstrapped) InstalledPackagesPath() string {
 	return filepath.Join(*ws.vendorDir.Load(), "composer", "installed.json")
 }
@@ -111,8 +111,10 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 		paths[i] = filepath.Clean(path)
 		profile = profile || paths[i] == configPath || paths[i] == manifest
 	}
-	if slices.Contains(paths, manifest) {
-		ws.readVendorDir()
+	if slices.Contains(paths, manifest) && ws.readVendorDir() {
+		// Until Composer has run, the packages are where they were.
+		_, err := os.Stat(ws.InstalledPackagesPath())
+		out.Vendor = err == nil
 	}
 	composerState := ws.ComposerStatePaths()
 	installed := ws.InstalledPackagesPath()
@@ -234,9 +236,9 @@ func (ws *Bootstrapped) NamesChanged(paths []string) {
 }
 
 func (ws *Bootstrapped) applyConfig(cfg *config.Config, editorOwns func(path string) bool, out *Refreshed) error {
-	next := newSettings(cfg)
+	next := newSettings(ws.RootPath, *ws.vendorDir.Load(), cfg)
 	out.Config = cfg
-	if old := ws.current.Swap(next); indexing.ScopeChanged(old.config, next.config) {
+	if old := ws.current.Swap(next); indexing.ScopeChanged(old.config, next.config) || old.vendorDir != next.vendorDir {
 		return ws.rescope(old, next, editorOwns, out)
 	}
 	return nil

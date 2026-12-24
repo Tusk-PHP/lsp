@@ -21,11 +21,12 @@ type routeLoader struct {
 	// bundles holds the routes of bundle files already read by a Scan.
 	bundles *BundleCatalog
 	// record, while a BundleCatalog scans, collects the routes of each file
-	// or folder read from the app's vendor folder, vendorDir.
-	record    map[string][]Route
-	vendorDir string
-	memo      map[string][]Route
-	loading   map[string]bool
+	// or folder read from packages, the vendor folder of the app at root.
+	record   map[string][]Route
+	packages symbols.VendorDir
+	root     string
+	memo     map[string][]Route
+	loading  map[string]bool
 }
 
 func newRouteLoader(index *symbols.Index, bundleDir func(string) (string, bool), bundles *BundleCatalog) *routeLoader {
@@ -122,16 +123,10 @@ func (l *routeLoader) file(path string) []Route {
 	routes := l.read(path)
 	delete(l.loading, path)
 	l.memo[path] = routes
-	if l.record != nil && l.inVendor(path) {
+	if l.record != nil && l.packages.Contains(path) {
 		l.record[path] = routes
 	}
 	return routes
-}
-
-// inVendor reports whether path is inside the app's vendor folder.
-func (l *routeLoader) inVendor(path string) bool {
-	rel, err := filepath.Rel(l.vendorDir, path)
-	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func (l *routeLoader) read(path string) []Route {
@@ -182,7 +177,7 @@ func (l *routeLoader) expand(path string, entries []routeConfigEntry) []Route {
 
 // resource reads what an import names, relative to baseDir.
 func (l *routeLoader) resource(baseDir, resource, resourceType string) []Route {
-	if resource == "" || symbols.OnOtherMachine(resource, filepath.Dir(l.vendorDir)) {
+	if resource == "" || symbols.OnOtherMachine(resource, l.root) {
 		return nil
 	}
 	var path string

@@ -154,7 +154,7 @@ func (f *folder) newFileSkeleton(uri string, autoload []composer.AutoloadEntry) 
 		return ""
 	}
 	namespace := composer.PathToNamespace(path, autoload)
-	if namespace == "" || !analyzer.ValidClassName(namespace+`\`+name) || strings.HasPrefix(path, filepath.Join(f.root, "vendor")+string(filepath.Separator)) {
+	if namespace == "" || !analyzer.ValidClassName(namespace+`\`+name) || f.workspace.Index.InVendorDir(uri) {
 		return ""
 	}
 	return renderSkeleton(namespace, "class", name, f.neighboursUseStrictTypes(path))

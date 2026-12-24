@@ -5,26 +5,26 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/ast"
 	phpparser "github.com/Tusk-PHP/parser/parser"
 	"github.com/Tusk-PHP/parser/token"
 )
 
-func appendGeneratedClassAutoload(entries []AutoloadEntry, rootPath string) []AutoloadEntry {
-	psr4 := readGeneratedNamespaces(rootPath, "autoload_psr4.php")
+func appendGeneratedClassAutoload(entries []AutoloadEntry, rootPath, vendorDir string) []AutoloadEntry {
+	psr4 := readGeneratedNamespaces(rootPath, vendorDir, "autoload_psr4.php")
 	entries = append(entries, parsePSR4(psr4, "", true)...)
-	psr0 := readGeneratedNamespaces(rootPath, "autoload_namespaces.php")
+	psr0 := readGeneratedNamespaces(rootPath, vendorDir, "autoload_namespaces.php")
 	entries = append(entries, parsePSR0(psr0, "")...)
-	return appendGeneratedFiles(entries, rootPath, "autoload_classmap.php")
+	return appendGeneratedFiles(entries, rootPath, vendorDir, "autoload_classmap.php")
 }
 
-func readGeneratedNamespaces(rootPath, name string) map[string]interface{} {
-	items, src := readGeneratedArray(rootPath, name)
+func readGeneratedNamespaces(rootPath, vendorDir, name string) map[string]interface{} {
+	items, src := readGeneratedArray(vendorDir, name)
 	if len(items) == 0 {
 		return nil
 	}
-	vendorDir := filepath.Join(rootPath, "vendor")
-	vendorPrefix := vendorDir + string(filepath.Separator)
+	packages := symbols.NewVendorDir(rootPath, vendorDir)
 	dirs := map[string]string{"$vendorDir": vendorDir, "$baseDir": rootPath}
 	mappings := make(map[string]interface{}, len(items))
 	for _, item := range items {
@@ -41,7 +41,7 @@ func readGeneratedNamespaces(rootPath, name string) map[string]interface{} {
 			if path == nil {
 				continue
 			}
-			if dir, ok := generatedAutoloadPath(path.Value, src, dirs); ok && (dir == vendorDir || strings.HasPrefix(dir, vendorPrefix)) {
+			if dir, ok := generatedAutoloadPath(path.Value, src, dirs); ok && packages.Contains(dir) {
 				resolved = append(resolved, dir)
 			}
 		}
@@ -50,12 +50,8 @@ func readGeneratedNamespaces(rootPath, name string) map[string]interface{} {
 	return mappings
 }
 
-func appendComposerAutoloadFiles(entries []AutoloadEntry, rootPath string) []AutoloadEntry {
-	return appendGeneratedFiles(entries, rootPath, "autoload_files.php")
-}
-
-func appendGeneratedFiles(entries []AutoloadEntry, rootPath, name string) []AutoloadEntry {
-	items, src := readGeneratedArray(rootPath, name)
+func appendGeneratedFiles(entries []AutoloadEntry, rootPath, vendorDir, name string) []AutoloadEntry {
+	items, src := readGeneratedArray(vendorDir, name)
 	if len(items) == 0 {
 		return entries
 	}
@@ -67,8 +63,7 @@ func appendGeneratedFiles(entries []AutoloadEntry, rootPath, name string) []Auto
 		}
 	}
 
-	vendorDir := filepath.Join(rootPath, "vendor")
-	vendorPrefix := vendorDir + string(filepath.Separator)
+	packages := symbols.NewVendorDir(rootPath, vendorDir)
 	dirs := map[string]string{"$vendorDir": vendorDir, "$baseDir": rootPath}
 	for _, item := range items {
 		if item == nil {
@@ -78,7 +73,7 @@ func appendGeneratedFiles(entries []AutoloadEntry, rootPath, name string) []Auto
 		if !ok || seen[path] {
 			continue
 		}
-		isVendor := strings.HasPrefix(path, vendorPrefix)
+		isVendor := packages.Contains(path)
 		if name == "autoload_classmap.php" {
 			if !isVendor {
 				continue
@@ -92,8 +87,8 @@ func appendGeneratedFiles(entries []AutoloadEntry, rootPath, name string) []Auto
 	return entries
 }
 
-func readGeneratedArray(rootPath, name string) ([]*ast.ArrayItem, string) {
-	data, err := os.ReadFile(filepath.Join(vendorComposerDir(rootPath), name))
+func readGeneratedArray(vendorDir, name string) ([]*ast.ArrayItem, string) {
+	data, err := os.ReadFile(filepath.Join(vendorDir, "composer", name))
 	if err != nil {
 		return nil, ""
 	}

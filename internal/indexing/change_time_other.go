@@ -6,6 +6,8 @@ import (
 	"crypto/sha256"
 	"os"
 	"path/filepath"
+
+	"github.com/Tusk-PHP/lsp/internal/composer"
 )
 
 // changeTime is 0: this system's change times aren't read.
@@ -16,8 +18,8 @@ func changeTime(os.FileInfo) int64 { return 0 }
 // starts over when the installed packages change.
 func composerStateKey(root string) []string {
 	var key []string
-	for _, name := range VendorStateFiles {
-		state, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+	for _, path := range []string{filepath.Join(root, ComposerLock), composer.InstalledJSONPath(root)} {
+		state, _ := os.ReadFile(path)
 		sum := sha256.Sum256(state)
 		key = append(key, string(sum[:]))
 	}

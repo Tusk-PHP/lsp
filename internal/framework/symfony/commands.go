@@ -157,7 +157,7 @@ func DiscoverCommands(index *symbols.Index) *CommandIndex {
 	ci := NewCommandIndex(index.GrammarOf)
 
 	for _, uri := range index.GetAllFileURIs() {
-		if strings.Contains(uri, "/vendor/") {
+		if inVendorDir(index, uri) {
 			continue
 		}
 		source := index.GetFileSource(uri)

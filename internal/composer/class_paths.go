@@ -12,11 +12,12 @@ import (
 // ClassPaths returns where Composer's autoloader finds classes, for the index
 // to tell the declarations of one name apart: entries, as GetAutoloadPaths
 // gives them, and the project's own classmap and PSR-0 directories, which it
-// leaves out. The source of a package linked into vendor/ comes before the
+// leaves out. The source of a package linked into the vendor folder comes before the
 // link, as it is the file being worked on.
 func ClassPaths(rootPath string, entries []AutoloadEntry) symbols.ClassPaths {
 	paths := symbols.ClassPaths{Root: rootPath, PSR4: map[string][]string{}}
 	links := map[string]string{}
+	vendorDir := VendorDir(rootPath) + string(filepath.Separator)
 	add := func(e AutoloadEntry, path string) {
 		switch {
 		case e.IsFile:
@@ -29,7 +30,7 @@ func ClassPaths(rootPath string, entries []AutoloadEntry) symbols.ClassPaths {
 	}
 	for _, e := range append(rootClassmap(rootPath), entries...) {
 		if e.IsVendor {
-			if source, linked := linkedSource(e.Path, links); linked {
+			if source, linked := linkedSource(e.Path, vendorDir, links); linked {
 				add(e, source)
 			}
 		}
@@ -59,14 +60,19 @@ func rootClassmap(rootPath string) []AutoloadEntry {
 }
 
 // linkedSource is path in the directory its package is a symbolic link to, as
-// Composer installs a `path` repository. links remembers each package's.
-func linkedSource(path string, links map[string]string) (string, bool) {
-	const vendor = string(filepath.Separator) + "vendor" + string(filepath.Separator)
-	i := strings.LastIndex(path, vendor)
-	if i < 0 {
-		return "", false
+// Composer installs a `path` repository. vendorDir, ending in a separator, is
+// the project's; a package outside it is in the vendor/ of a WordPress plugin
+// or theme. links remembers each package's.
+func linkedSource(path, vendorDir string, links map[string]string) (string, bool) {
+	rest, ok := strings.CutPrefix(path, vendorDir)
+	if !ok {
+		const vendor = string(filepath.Separator) + "vendor" + string(filepath.Separator)
+		i := strings.LastIndex(path, vendor)
+		if i < 0 {
+			return "", false
+		}
+		vendorDir, rest = path[:i+len(vendor)], path[i+len(vendor):]
 	}
-	vendorDir, rest := path[:i+len(vendor)], path[i+len(vendor):]
 	parts := strings.SplitN(rest, string(filepath.Separator), 3)
 	if len(parts) < 2 {
 		return "", false

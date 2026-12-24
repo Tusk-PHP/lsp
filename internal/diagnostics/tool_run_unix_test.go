@@ -426,3 +426,18 @@ func TestFindingsWithoutALineGoWithTheFirstEdit(t *testing.T) {
 		t.Errorf("undoing the edit brings them back, got %d findings", got)
 	}
 }
+
+func TestToolsAreFoundInTheConfiguredVendorDirsBin(t *testing.T) {
+	root := t.TempDir()
+	bin := filepath.Join(root, "packages", "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"config": {"vendor-dir": "packages"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	installed := writeScript(t, bin, "phpstan", "exit 0\n")
+	if tool := newExternalTool("PHPStan", "phpstan", "phpstanTimeoutMs", root, "", nil, time.Second, log.New(io.Discard, "", 0)); tool.binPath != installed {
+		t.Errorf("binary = %s, want %s", tool.binPath, installed)
+	}
+}

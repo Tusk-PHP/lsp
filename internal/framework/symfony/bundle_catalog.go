@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -81,7 +82,8 @@ func readBundles(root string, index *symbols.Index) bundleData {
 	if len(data.dirs) > 0 {
 		loader := newRouteLoader(index, data.bundleDir, nil)
 		loader.record = make(map[string][]Route)
-		loader.vendorDir = filepath.Join(root, "vendor")
+		loader.root = root
+		loader.packages = symbols.NewVendorDir(root, composer.VendorDir(root))
 		loader.appRoutes(root)
 		data.routes = loader.record
 		data.translations, data.byKey = bundleTranslations(data.dirs)

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/session"
@@ -167,7 +168,7 @@ func runCheck(args []string, stdout, stderr io.Writer) (int, error) {
 }
 
 // checkTargets lists the files to check, from the project's indexed source
-// files: all of them outside vendor/ when no paths are given; otherwise each
+// files: all of them but the Composer packages when no paths are given; otherwise each
 // file, each directory's indexed files, and each glob's matches, relative to
 // root.
 func checkTargets(root string, args []string, indexed []string) ([]string, error) {
@@ -192,9 +193,9 @@ func checkTargets(root string, args []string, indexed []string) ([]string, error
 		}
 	}
 	if len(args) == 0 {
-		vendor := filepath.Join(root, "vendor") + string(filepath.Separator)
+		packages := symbols.NewVendorDir(root, composer.VendorDir(root))
 		for _, path := range under(root) {
-			if !strings.HasPrefix(path, vendor) {
+			if !packages.Contains(path) {
 				add(path)
 			}
 		}

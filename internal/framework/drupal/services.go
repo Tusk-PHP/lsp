@@ -8,6 +8,8 @@ import (
 
 	"github.com/Tusk-PHP/parser/ast"
 	"github.com/Tusk-PHP/parser/token"
+
+	"github.com/Tusk-PHP/lsp/internal/composer"
 )
 
 // Drupal's service container is built from core's core.services.yml and the
@@ -109,14 +111,15 @@ func ContainerFiles(root string) Files {
 // named in skipped aren't entered.
 func walkExtensionFiles(root string, skipped []string, visit func(path string, d fs.DirEntry)) {
 	var bases []string
+	vendorDir := composer.VendorDir(root)
 	if docRoot, ok := DocRoot(root); ok {
 		for _, dir := range extensionRoots {
 			bases = append(bases, filepath.Join(docRoot, dir))
 		}
 	} else {
 		// An extension, or a folder of them, opened on its own: the core it
-		// requires is in vendor/drupal/core.
-		bases = append(bases, filepath.Join(root, "vendor", "drupal", "core"), root)
+		// requires is among its Composer packages.
+		bases = append(bases, filepath.Join(vendorDir, "drupal", "core"), root)
 	}
 	for _, base := range bases {
 		filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
@@ -127,8 +130,8 @@ func walkExtensionFiles(root string, skipped []string, visit func(path string, d
 				visit(path, d)
 				return nil
 			}
-			// vendor/ is skipped below root, never the base itself.
-			if path != base && slices.Contains(skipped, d.Name()) {
+			// The packages are skipped below root, never the base itself.
+			if path != base && (path == vendorDir || slices.Contains(skipped, d.Name())) {
 				return filepath.SkipDir
 			}
 			return nil

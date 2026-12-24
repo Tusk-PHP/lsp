@@ -30,7 +30,7 @@ func SuggestedNamespaces(rootPath string) []string {
 	if json.Unmarshal(data, &cj) != nil || len(cj.Suggest) == 0 {
 		return nil
 	}
-	vendorDir := filepath.Join(rootPath, "vendor")
+	vendorDir := VendorDir(rootPath)
 	seen := map[string]bool{}
 	var out []string
 	add := func(prefix string) {

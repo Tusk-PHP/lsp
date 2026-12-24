@@ -4,7 +4,6 @@ import (
 	"encoding/xml"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/textpos"
@@ -30,30 +29,19 @@ const defaultBlockClass = `Magento\Framework\View\Element\Template`
 // <Module_Name>/layout/*.xml under app/design and vendor, sorted so a load is
 // the same every time.
 func LayoutFiles(root string) []string {
-	var files []string
-	for _, pattern := range []string{
+	return moduleGlobs(root, []string{
 		"app/code/*/*/view/*/layout/*.xml",
-		"vendor/*/*/view/*/layout/*.xml",
 		"app/design/*/*/*/*_*/layout/*.xml",
-		"vendor/*/*/*_*/layout/*.xml",
-	} {
-		matches, _ := filepath.Glob(filepath.Join(root, filepath.FromSlash(pattern)))
-		files = append(files, matches...)
-	}
-	sort.Strings(files)
-	return files
+	}, []string{
+		"*/*/view/*/layout/*.xml",
+		"*/*/*_*/layout/*.xml",
+	})
 }
 
 // moduleFiles lists the etc/module.xml of every module under app/code and
 // vendor.
 func moduleFiles(root string) []string {
-	var files []string
-	for _, pattern := range []string{"app/code/*/*/etc/module.xml", "vendor/*/*/etc/module.xml"} {
-		matches, _ := filepath.Glob(filepath.Join(root, filepath.FromSlash(pattern)))
-		files = append(files, matches...)
-	}
-	sort.Strings(files)
-	return files
+	return moduleGlobs(root, []string{"app/code/*/*/etc/module.xml"}, []string{"*/*/etc/module.xml"})
 }
 
 // IsLayoutFile reports whether path may be a file LoadLayouts reads: an XML

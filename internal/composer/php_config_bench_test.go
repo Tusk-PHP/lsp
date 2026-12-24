@@ -29,7 +29,7 @@ func BenchmarkAppendComposerAutoloadFiles(b *testing.B) {
 	writeBenchFile(b, filepath.Join(root, "vendor", "composer", "autoload_files.php"), src.String())
 	b.ReportAllocs()
 	for b.Loop() {
-		if got := appendComposerAutoloadFiles(nil, root); len(got) != 81 {
+		if got := appendGeneratedFiles(nil, root, VendorDir(root), "autoload_files.php"); len(got) != 81 {
 			b.Fatalf("%d files", len(got))
 		}
 	}

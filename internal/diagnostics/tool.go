@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/Tusk-PHP/lsp/internal/composer"
 )
 
 const toolWaitDelay = 2 * time.Second
@@ -28,12 +30,13 @@ type externalTool struct {
 
 func newExternalTool(label, bin, timeoutOption, rootPath, configuredPath string, enabled *bool, timeout time.Duration, logger *log.Logger) externalTool {
 	t := externalTool{label: label, option: timeoutOption, rootPath: rootPath, timeout: timeout, logger: logger, enabled: toolEnabled(startsProcesses, enabled)}
+	installed := filepath.Join(composer.VendorDir(rootPath), "bin", bin)
 	switch {
 	case !t.enabled:
 	case configuredPath != "":
 		t.binPath = configuredPath
-	case fileExists(filepath.Join(rootPath, "vendor", "bin", bin)):
-		t.binPath = filepath.Join(rootPath, "vendor", "bin", bin)
+	case fileExists(installed):
+		t.binPath = installed
 	default:
 		if path, err := exec.LookPath(bin); err == nil {
 			t.binPath = path

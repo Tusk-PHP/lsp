@@ -399,7 +399,7 @@ func (r authReader) methodArray(tree *ast.File, name string) *ast.Array {
 }
 
 func readFrameworkAuth(rootPath string, grammarOf func(uri string) phpparser.GrammarRange) frameworkAuth {
-	src := filepath.Join(rootPath, "vendor", "laravel", "framework", "src", "Illuminate")
+	src := filepath.Join(composer.VendorDir(rootPath), "laravel", "framework", "src", "Illuminate")
 	var out frameworkAuth
 	if r, tree, ok := readVendorFile(filepath.Join(src, "Foundation", "Configuration", "Middleware.php"), grammarOf); ok {
 		var open authOpen
@@ -526,7 +526,7 @@ func readPackageProvider(src string, grammars phpparser.GrammarRange) authOpen {
 var permissionPackages = []string{"spatie/laravel-permission", "silber/bouncer", "santigarcor/laratrust"}
 
 func readPackageProviders(rootPath string, autoload []composer.AutoloadEntry, grammarOf func(uri string) phpparser.GrammarRange) authOpen {
-	if _, err := os.Stat(filepath.Join(rootPath, "vendor", "composer", "installed.json")); err != nil {
+	if _, err := os.Stat(composer.InstalledJSONPath(rootPath)); err != nil {
 		return authOpen{abilities: true, middleware: true}
 	}
 	var open authOpen

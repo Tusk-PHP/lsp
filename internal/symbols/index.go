@@ -180,6 +180,7 @@ type store struct {
 	ready                atomic.Bool // true once project + vendor indexing has completed at least once
 	generator            atomic.Pointer[classGeneratorHolder]
 	loader               atomic.Pointer[classLoaderHolder]
+	vendorDir            atomic.Pointer[VendorDir]
 	generatedURIs        map[string]bool     // URIs of generated classes, which are not files on disk
 	generatedFrom        map[string][]string // lowercase source FQN → URIs of the classes generated from it
 	// templateFiles holds the URIs of templates (Blade views) in the
@@ -2079,6 +2080,19 @@ func (idx *Index) IsVendorFile(uri string) bool {
 	defer idx.mu.RUnlock()
 	_, vendor := idx.diskSources[uri]
 	return vendor
+}
+
+// SetVendorDir says which folder the project's Composer packages are in.
+func (idx *Index) SetVendorDir(dir VendorDir) {
+	idx.vendorDir.Store(&dir)
+}
+
+// InVendorDir reports whether uri is in the folder the project's Composer
+// packages are in. A package installed elsewhere, such as one from a path
+// repository, isn't, though IsVendorFile says Composer loads it.
+func (idx *Index) InVendorDir(uri string) bool {
+	dir := idx.vendorDir.Load()
+	return dir != nil && dir.uris.contains(uri)
 }
 
 // Ready reports whether at least one full workspace + composer indexing pass

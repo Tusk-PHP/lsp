@@ -4,17 +4,6 @@ package indexing
 // change to it reads the autoload map again.
 const ComposerManifest = "composer.json"
 
-// VendorStateFiles are the files, relative to the root and slash-separated,
-// that change when Composer installs, updates or removes a package: a change
-// to one indexes every Composer dependency again. Read-only.
-var VendorStateFiles = []string{ComposerLock, InstalledPackagesFile}
-
 // ComposerLock is the file, relative to the root, Composer writes the versions
-// it resolved to.
+// it resolved to, before it installs the packages.
 const ComposerLock = "composer.lock"
-
-// InstalledPackagesFile is the file, relative to the root and slash-separated,
-// Composer writes once it has installed, updated or removed packages: a change
-// to it indexes the Composer dependencies again. composer.lock is written
-// before the packages are installed, so it doesn't.
-const InstalledPackagesFile = "vendor/composer/installed.json"

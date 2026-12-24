@@ -179,7 +179,7 @@ return array(
 
 	var got []string
 	listed := AutoloadEntry{Path: filepath.Join(root, "vendor", "kept", "package", "helpers.php"), IsVendor: true, IsFile: true}
-	for _, entry := range appendComposerAutoloadFiles([]AutoloadEntry{{Path: root}, listed}, root) {
+	for _, entry := range appendGeneratedFiles([]AutoloadEntry{{Path: root}, listed}, root, VendorDir(root), "autoload_files.php") {
 		rel, err := filepath.Rel(root, entry.Path)
 		if err != nil {
 			t.Fatal(err)
@@ -201,7 +201,7 @@ func TestGetAutoloadFilesWithoutReturnedArray(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(composerDir, "autoload_files.php"), []byte("<?php\nreturn require __DIR__ . '/other.php';\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if got := appendComposerAutoloadFiles(nil, root); len(got) != 0 {
+	if got := appendGeneratedFiles(nil, root, VendorDir(root), "autoload_files.php"); len(got) != 0 {
 		t.Fatalf("autoload files = %v, want none", got)
 	}
 }

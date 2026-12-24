@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 	"github.com/Tusk-PHP/parser/token"
 )
@@ -47,17 +48,29 @@ const (
 // global and area di.xml of every module under app/code and vendor, sorted
 // so a load is the same every time.
 func DIFiles(root string) []string {
-	var files []string
-	for _, pattern := range []string{
+	return moduleGlobs(root, []string{
 		"app/etc/di.xml",
 		"app/code/*/*/etc/di.xml",
 		"app/code/*/*/etc/*/di.xml",
-		"vendor/*/*/etc/di.xml",
-		"vendor/*/*/etc/*/di.xml",
-	} {
-		matches, _ := filepath.Glob(filepath.Join(root, filepath.FromSlash(pattern)))
-		files = append(files, matches...)
+	}, []string{
+		"*/*/etc/di.xml",
+		"*/*/etc/*/di.xml",
+	})
+}
+
+// moduleGlobs lists the files that match one of own, patterns from the root,
+// or one of packages, patterns from the folder Composer installs packages in,
+// sorted.
+func moduleGlobs(root string, own, packages []string) []string {
+	var files []string
+	add := func(dir string, patterns []string) {
+		for _, pattern := range patterns {
+			matches, _ := filepath.Glob(filepath.Join(dir, filepath.FromSlash(pattern)))
+			files = append(files, matches...)
+		}
 	}
+	add(root, own)
+	add(composer.VendorDir(root), packages)
 	sort.Strings(files)
 	return files
 }

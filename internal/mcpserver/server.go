@@ -313,10 +313,15 @@ func (s *Service) isPathReadable(absPath string) bool {
 	if rel == "." {
 		return true
 	}
-	cfg := s.runtime().Workspace.Config()
+	ws := s.runtime().Workspace
+	cfg := ws.Config()
 	for _, deny := range cfg.AIDenyPaths() {
 		deny = filepath.ToSlash(filepath.Clean(deny))
 		if rel == deny || strings.HasPrefix(rel, deny+"/") {
+			return false
+		}
+		// vendor stands for the packages, wherever composer.json has them.
+		if uri := symbols.PathToURI(cleanPath); deny == "vendor" && ws.Index.InVendorDir(uri+"/") {
 			return false
 		}
 	}

@@ -236,7 +236,7 @@ func (a *Authorization) projectPath(uri string) (string, bool) {
 		return "", false
 	}
 	rel = filepath.ToSlash(rel)
-	if !strings.HasSuffix(rel, ".php") || strings.HasSuffix(rel, ".blade.php") || strings.HasPrefix(rel, "../") || strings.HasPrefix(rel, "vendor/") {
+	if !strings.HasSuffix(rel, ".php") || strings.HasSuffix(rel, ".blade.php") || strings.HasPrefix(rel, "../") || strings.HasPrefix(rel, "vendor/") || a.index.InVendorDir(uri) {
 		return "", false
 	}
 	return rel, true

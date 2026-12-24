@@ -7,6 +7,7 @@ import (
 	"log"
 	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -289,19 +290,27 @@ func New(opts Options) *Bootstrapped {
 		ws.Container.SetTemplateVar(types.VarType)
 		ws.Container.SetHookTypes(&frameworkwordpress.HookTypes{Hooks: wpHooks, Index: index})
 	}
-	ws.current.Store(newSettings(cfg))
+	ws.current.Store(newSettings(opts.RootPath, *ws.vendorDir.Load(), cfg))
 	profile := opts.BuiltinProfile
 	ws.profile.Store(&profile)
 	return ws
 }
 
 type settings struct {
-	config  *config.Config
-	exclude indexing.Exclude
+	config    *config.Config
+	vendorDir string
+	exclude   indexing.Exclude
 }
 
-func newSettings(cfg *config.Config) *settings {
-	return &settings{config: cfg, exclude: indexing.NewExclude(cfg.ExcludePaths)}
+// newSettings is cfg for the project at root, whose packages are in
+// vendorDir. An excludePaths entry of vendor, as it has by default, excludes
+// that folder too when composer.json names another one.
+func newSettings(root, vendorDir string, cfg *config.Config) *settings {
+	exclude := indexing.NewExclude(cfg.ExcludePaths)
+	if rel, err := filepath.Rel(root, vendorDir); err == nil && filepath.IsLocal(rel) && exclude.Excludes("vendor") {
+		exclude = indexing.NewExclude(append(slices.Clone(cfg.ExcludePaths), "/"+filepath.ToSlash(rel)))
+	}
+	return &settings{config: cfg, vendorDir: vendorDir, exclude: exclude}
 }
 
 func (ws *Bootstrapped) Config() *config.Config {
@@ -822,7 +831,9 @@ func (ws *Bootstrapped) UpdateFile(uri, source string) {
 	if config.FeatureFramework(ws.Framework) == "laravel" {
 		livewire.AddMembers(ws.Index, uri)
 	}
-	ws.SymfonyCommands.UpdateFile(uri, source)
+	if !ws.Index.InVendorDir(uri) {
+		ws.SymfonyCommands.UpdateFile(uri, source)
+	}
 	ws.SymfonyMessageHandlers.UpdateFile(ws.Index, uri)
 	ws.SymfonyForms.UpdateFile(uri)
 	ws.DrupalHooks.UpdateFile(ws.Index, uri)

@@ -5,9 +5,11 @@ import (
 	"encoding/xml"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 	"github.com/Tusk-PHP/parser/ast"
@@ -28,13 +30,14 @@ const (
 )
 
 // coreConfigDirs are where core's System bundle keeps the config files its
-// `core.<domain>` settings come from, relative to the root: in a shop's
-// vendor/, in Shopware's own repository, and in shopware/core opened on
-// its own.
-var coreConfigDirs = []string{
-	"vendor/shopware/core/System/Resources/config",
-	"src/Core/System/Resources/config",
-	"System/Resources/config",
+// `core.<domain>` settings come from: among a shop's Composer packages, in
+// Shopware's own repository, and in shopware/core opened on its own.
+func coreConfigDirs(root string) []string {
+	return []string{
+		filepath.Join(composer.VendorDir(root), "shopware", "core", "System", "Resources", "config"),
+		filepath.Join(root, "src", "Core", "System", "Resources", "config"),
+		filepath.Join(root, "System", "Resources", "config"),
+	}
 }
 
 // configSource is one config file and the prefix its fields' keys take.
@@ -102,8 +105,8 @@ func readPluginManifest(path string) (pluginManifest, bool) {
 // vendorPluginSources are the config files of the plugins Composer
 // installed in vendor/, as vendor/composer/installed.json lists them.
 func vendorPluginSources(root string) []configSource {
-	composerDir := filepath.Join(root, "vendor", "composer")
-	data, err := os.ReadFile(filepath.Join(composerDir, "installed.json"))
+	installedJSON := composer.InstalledJSONPath(root)
+	data, err := os.ReadFile(installedJSON)
 	if err != nil {
 		return nil
 	}
@@ -118,7 +121,7 @@ func vendorPluginSources(root string) []configSource {
 		if m.Type != PluginType || m.InstallPath == "" {
 			continue
 		}
-		if src, ok := pluginConfigSource(filepath.Join(composerDir, filepath.FromSlash(m.InstallPath)), m); ok {
+		if src, ok := pluginConfigSource(filepath.Join(filepath.Dir(installedJSON), filepath.FromSlash(m.InstallPath)), m); ok {
 			sources = append(sources, src)
 		}
 	}
@@ -172,8 +175,7 @@ func pluginClassDir(dir, class string, psr4 map[string]json.RawMessage) string {
 // coreConfigSources are core's config files: each XML file in the System
 // bundle's Resources/config gives the domain `core.<file name>`.
 func coreConfigSources(root string) []configSource {
-	for _, rel := range coreConfigDirs {
-		dir := filepath.Join(root, filepath.FromSlash(rel))
+	for _, dir := range coreConfigDirs(root) {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			continue
@@ -194,12 +196,7 @@ func coreConfigSources(root string) []configSource {
 
 // isCoreConfigDir reports whether dir is where core's config files are.
 func isCoreConfigDir(root, dir string) bool {
-	for _, rel := range coreConfigDirs {
-		if dir == filepath.Join(root, filepath.FromSlash(rel)) {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(coreConfigDirs(root), dir)
 }
 
 // readConfigFile reads the fields a config file declares, each <input-field>

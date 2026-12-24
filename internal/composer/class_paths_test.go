@@ -81,3 +81,49 @@ func TestClassPathsWithoutAReadableManifest(t *testing.T) {
 		}
 	}
 }
+
+// A linked package comes before its link in whatever folder composer.json
+// has the packages, and in a WordPress plugin's own vendor/.
+func TestClassPathsPutsALinkedPackagesSourceFirst(t *testing.T) {
+	for _, vendorDir := range []string{"vendor", "packages", "lib/php/deps", "../packages", "."} {
+		t.Run(vendorDir, func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), "app")
+			vendor := filepath.Join(root, vendorDir)
+			writeProject(t, root, map[string]string{
+				"composer.json":                `{"config": {"vendor-dir": "` + vendorDir + `"}}`,
+				"pkgsrc/linked/src/Linked.php": "<?php\n",
+				vendorDir + "/composer/installed.json": `{"packages": [
+					{"name": "acme/linked", "install-path": "../acme/linked", "autoload": {"psr-4": {"Linked\\": "src/"}}},
+					{"name": "acme/copied", "install-path": "../acme/copied", "autoload": {"psr-4": {"Copied\\": "src/"}}}]}`,
+				vendorDir + "/acme/copied/src/Copied.php": "<?php\n",
+			})
+			if err := os.Symlink(filepath.Join(root, "pkgsrc/linked"), filepath.Join(vendor, "acme/linked")); err != nil {
+				t.Skip(err)
+			}
+			got := ClassPaths(root, GetAutoloadPaths(root)).PSR4
+			if want := []string{filepath.Join(root, "pkgsrc/linked/src"), filepath.Join(vendor, "acme/linked/src")}; !slices.Equal(got["Linked"], want) {
+				t.Errorf("linked package = %v, want %v", got["Linked"], want)
+			}
+			if want := []string{filepath.Join(vendor, "acme/copied/src")}; !slices.Equal(got["Copied"], want) {
+				t.Errorf("copied package = %v, want %v", got["Copied"], want)
+			}
+		})
+	}
+}
+
+func TestClassPathsPutsAPluginsLinkedPackagesSourceFirst(t *testing.T) {
+	root := t.TempDir()
+	plugin := filepath.Join(root, "wp-content/plugins/shop")
+	writeProject(t, plugin, map[string]string{
+		"pkgsrc/linked/src/Linked.php":   "<?php\n",
+		"vendor/composer/installed.json": `{"packages": [{"name": "acme/linked", "install-path": "../acme/linked", "autoload": {"psr-4": {"Linked\\": "src/"}}}]}`,
+		"vendor/acme/README":             "",
+	})
+	if err := os.Symlink(filepath.Join(plugin, "pkgsrc/linked"), filepath.Join(plugin, "vendor/acme/linked")); err != nil {
+		t.Skip(err)
+	}
+	got := ClassPaths(root, GetAutoloadPaths(root)).PSR4["Linked"]
+	if want := []string{filepath.Join(plugin, "pkgsrc/linked/src"), filepath.Join(plugin, "vendor/acme/linked/src")}; !slices.Equal(got, want) {
+		t.Errorf("linked package = %v, want %v", got, want)
+	}
+}

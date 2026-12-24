@@ -23,7 +23,8 @@ type Package struct {
 // {"packages":[...]} and the legacy v1 top-level array form are supported.
 // If the file is missing or cannot be parsed, nil is returned (no panic).
 func InstalledPackages(rootPath string) []Package {
-	data, err := os.ReadFile(InstalledJSONPath(rootPath))
+	composerDir := vendorComposerDir(rootPath)
+	data, err := os.ReadFile(filepath.Join(composerDir, "installed.json"))
 	if err != nil {
 		return nil
 	}
@@ -48,9 +49,9 @@ func InstalledPackages(rootPath string) []Package {
 			// Composer 1 records no install path; packages live at vendor/<name>.
 			installPath = filepath.Join("..", filepath.FromSlash(p.Name))
 		}
-		dir, err := filepath.Abs(filepath.Join(vendorComposerDir(rootPath), filepath.FromSlash(installPath)))
+		dir, err := filepath.Abs(filepath.Join(composerDir, filepath.FromSlash(installPath)))
 		if err != nil {
-			dir = filepath.Join(vendorComposerDir(rootPath), filepath.FromSlash(installPath))
+			dir = filepath.Join(composerDir, filepath.FromSlash(installPath))
 		}
 		pkg := Package{
 			Name:    p.Name,
