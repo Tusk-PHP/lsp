@@ -52,24 +52,20 @@ func (e *ConfigError) Unwrap() error {
 }
 
 func (ws *Bootstrapped) ComposerStatePaths() []string {
-	return ws.rootPaths(indexing.ComposerStateFiles)
+	return append([]string{filepath.Join(ws.RootPath, indexing.ComposerManifest)}, ws.VendorStatePaths()...)
 }
 
+// VendorStatePaths are the paths of indexing.VendorStateFiles, with the
+// installed packages in the folder composer.json has them in.
 func (ws *Bootstrapped) VendorStatePaths() []string {
-	return ws.rootPaths(indexing.VendorStateFiles)
+	return []string{filepath.Join(ws.RootPath, indexing.ComposerLock), ws.InstalledPackagesPath()}
 }
 
-// InstalledPackagesPath is the path of indexing.InstalledPackagesFile.
+// InstalledPackagesPath is the path of the file Composer writes once it has
+// installed, updated or removed packages (indexing.InstalledPackagesFile in a
+// project that keeps them in vendor/).
 func (ws *Bootstrapped) InstalledPackagesPath() string {
-	return filepath.Join(ws.RootPath, filepath.FromSlash(indexing.InstalledPackagesFile))
-}
-
-func (ws *Bootstrapped) rootPaths(names []string) []string {
-	paths := make([]string, len(names))
-	for i, name := range names {
-		paths[i] = filepath.Join(ws.RootPath, filepath.FromSlash(name))
-	}
-	return paths
+	return filepath.Join(*ws.vendorDir.Load(), "composer", "installed.json")
 }
 
 func (ws *Bootstrapped) ConfigPath() string {
@@ -80,12 +76,17 @@ func (ws *Bootstrapped) WatchGlobs() []string {
 	containerGlobs := ws.Container.WatchGlobs()
 	laravelGlobs := frameworklaravel.WatchGlobs()
 	exts := ws.Sources.Extensions()
-	globs := make([]string, 0, len(exts)+len(indexing.ComposerStateFiles)+1+len(containerGlobs)+len(laravelGlobs))
+	named := append(ws.ComposerStatePaths(), ws.ConfigPath())
+	globs := make([]string, 0, len(exts)+len(named)+len(containerGlobs)+len(laravelGlobs))
 	for _, ext := range exts {
 		globs = append(globs, "**/*"+ext)
 	}
-	for _, name := range append(slices.Clone(indexing.ComposerStateFiles), config.FileName) {
-		globs = append(globs, "**/"+name)
+	for _, path := range named {
+		// A client watches the folder only: packages installed outside it
+		// have no glob.
+		if name, err := filepath.Rel(ws.RootPath, path); err == nil && filepath.IsLocal(name) {
+			globs = append(globs, "**/"+filepath.ToSlash(name))
+		}
 	}
 	globs = append(globs, containerGlobs...)
 	if ws.SymfonyBundles != nil {
@@ -103,14 +104,17 @@ func (ws *Bootstrapped) Refresh(r Refresh) (Refreshed, error) {
 	var errs []error
 	manifest := filepath.Join(ws.RootPath, indexing.ComposerManifest)
 	configPath := ws.ConfigPath()
-	composerState := ws.ComposerStatePaths()
-	installed := ws.InstalledPackagesPath()
 	paths := make([]string, len(r.Paths))
 	profile := r.Profile
 	for i, path := range r.Paths {
 		paths[i] = filepath.Clean(path)
 		profile = profile || paths[i] == configPath || paths[i] == manifest
 	}
+	if slices.Contains(paths, manifest) {
+		ws.readVendorDir()
+	}
+	composerState := ws.ComposerStatePaths()
+	installed := ws.InstalledPackagesPath()
 	if profile {
 		cfg, err := r.Config()
 		if err != nil {

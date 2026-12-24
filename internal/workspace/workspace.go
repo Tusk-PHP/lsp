@@ -133,8 +133,10 @@ type Bootstrapped struct {
 	autoloadMu      sync.Mutex
 	autoloadRead    bool
 	autoloadEntries []composer.AutoloadEntry
-	projectFiles    *indexing.Budget
-	vendorFiles     indexing.VendorFiles
+	// vendorDir is composer.VendorDir, as composer.json last named it.
+	vendorDir    atomic.Pointer[string]
+	projectFiles *indexing.Budget
+	vendorFiles  indexing.VendorFiles
 	// filesIndexed counts the files the project and Composer passes have
 	// put in the index since the workspace was made; see FilesIndexed.
 	filesIndexed atomic.Int64
@@ -273,6 +275,7 @@ func New(opts Options) *Bootstrapped {
 		EnvKeys:                frameworklaravel.NewEnvKeys(opts.RootPath),
 		projectFiles:           indexing.NewBudget(cfg.MaxIndexFiles),
 	}
+	ws.readVendorDir()
 	ws.Container.SetPest(ws.Pest)
 	if drupalPlugins != nil {
 		mappings := frameworklaravel.TemplateMappings()
@@ -603,6 +606,11 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 						indexVendorFile(path)
 					}
 				})
+			}
+		}
+		if ws.Framework == "drupal" {
+			for _, path := range frameworkdrupal.DrushIncludes(*ws.vendorDir.Load()) {
+				indexVendorFile(path)
 			}
 		}
 	})

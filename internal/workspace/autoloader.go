@@ -28,6 +28,11 @@ func (ws *Bootstrapped) rereadAutoload() {
 	ws.autoloadRead = false
 }
 
+func (ws *Bootstrapped) readVendorDir() {
+	dir := composer.VendorDir(ws.RootPath)
+	ws.vendorDir.Store(&dir)
+}
+
 func (ws *Bootstrapped) ClassLoader() symbols.ClassLoader {
 	if ws == nil {
 		return nil
