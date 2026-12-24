@@ -7,7 +7,6 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
-	"github.com/Tusk-PHP/parser/ast"
 )
 
 type UnknownNamedArgumentRule struct {
@@ -59,13 +58,13 @@ func anyHasParam(callees []callee, name string) bool {
 	return false
 }
 
-func hasNamedArguments(args *ast.ArgList) bool {
+func hasNamedArguments(site callSite) bool {
 	named := false
-	for _, a := range args.Args {
+	for _, a := range site.args.Args {
 		if a.Unpack {
 			return false
 		}
 		named = named || a.Name != nil
 	}
-	return named && !args.RestPlaceholder
+	return named && !site.args.RestPlaceholder
 }

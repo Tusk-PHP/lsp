@@ -52,7 +52,7 @@ type callSite struct {
 	member memberReference
 }
 
-func eachResolvedCall(syntax *fileSyntax, file *parser.FileNode, source string, index *symbols.Index, typeResolver TypeResolver, wants func(*ast.ArgList) bool, visit func(resolvedCall)) {
+func eachResolvedCall(syntax *fileSyntax, file *parser.FileNode, source string, index *symbols.Index, typeResolver TypeResolver, wants func(callSite) bool, visit func(resolvedCall)) {
 	refs := syntax.references()
 	sites := make([]callSite, 0, len(refs.calls)+len(refs.constructions)+len(refs.members))
 	for _, c := range refs.calls {
@@ -73,7 +73,7 @@ func eachResolvedCall(syntax *fileSyntax, file *parser.FileNode, source string, 
 	}
 	slices.SortFunc(sites, func(a, b callSite) int { return cmp.Compare(a.name.Bounds().Start, b.name.Bounds().Start) })
 	for _, site := range sites {
-		if !syntax.closed(site.args) || (wants != nil && !wants(site.args)) {
+		if !syntax.closed(site.args) || (wants != nil && !wants(site)) {
 			continue
 		}
 		if callees := site.callees(syntax, file, source, index, typeResolver); len(callees) > 0 {

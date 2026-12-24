@@ -42,6 +42,7 @@ func EditRules(opts NativeRulesOptions, shared *checks.Shared) []checks.Rule {
 	if opts.BuiltinUnavailableRule != nil {
 		builtins := *opts.BuiltinUnavailableRule
 		builtins.Shared = shared
+		builtins.TypeResolver = typeResolver
 		rules = append(rules, &builtins)
 	}
 	rules = append(rules,

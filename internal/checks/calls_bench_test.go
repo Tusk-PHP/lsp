@@ -80,3 +80,32 @@ func BenchmarkDeprecatedUsage(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkBuiltinUnavailable(b *testing.B) {
+	var src strings.Builder
+	src.WriteString("<?php\nnamespace App;\nclass Report {\n    public function __construct(private \\mysqli_stmt $stmt, private \\SplFileObject $file, private Repo $repo) {}\n    public function run(int $id): void {\n")
+	for range 200 {
+		src.WriteString("        $this->stmt->execute();\n        $this->file->fputcsv([$id], ';');\n        $this->repo->execute($id);\n        strlen('x');\n")
+	}
+	src.WriteString("    }\n}\nclass Repo { public function execute(int $id): void {} }\n")
+	source := src.String()
+	idx := symbols.NewIndex()
+	idx.RegisterBuiltinsForProfile(symbols.BuiltinProfile{PHPVersion: "8.0"})
+	idx.IndexFile("file:///report.php", source)
+	file := parser.ParseFile(source, token.Latest)
+	types := resolve.NewEngine(idx)
+	for _, bench := range []struct {
+		name string
+		on   bool
+	}{{"off", false}, {"on", true}} {
+		b.Run(bench.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				r := &BuiltinUnavailableRule{PHPVersion: "8.0", SignatureDeltas: bench.on, TypeResolver: types.DiagnosticType, Shared: &Shared{}}
+				if len(r.Check(file, source, idx)) != 0 {
+					b.Fatal("PHP 8.0 takes every call in the benchmark file")
+				}
+			}
+		})
+	}
+}

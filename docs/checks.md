@@ -179,6 +179,35 @@ $value = clamp($input, 0, 10);
 $value = max(0, min($input, 10));
 ```
 
+It can also report calls to a method of one of PHP's own classes with arguments that
+only a newer PHP version takes. This is off by default; turn it on in `.tusk-php.json`:
+
+```json
+{
+  "checks": {
+    "builtin-unavailable": { "signatureDeltas": true }
+  }
+}
+```
+
+```php
+// Reported when composer.json requires "php": "^8.0": execute() takes parameters since PHP 8.1
+$statement->execute([$id]);
+```
+
+```php
+// Fine
+$statement->bind_param('i', $id);
+$statement->execute();
+```
+
+It compares how many arguments a call passes and, from PHP 8.0 on, the names of its named
+arguments, never their types. It skips calls that unpack arguments, calls on a value of
+unknown type, methods your class overrides, and every call in a file that checks PHP's
+version; a `method_exists()` check doesn't count, as it says nothing about arguments.
+Functions aren't covered, nor are the classes of `intl`, `zip`, `soap`, `xsl`, `tidy`,
+`snmp` and `ffi`.
+
 ## Variables and calls
 
 ### `undefined-variable`

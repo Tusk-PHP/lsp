@@ -60,7 +60,7 @@ func TestBuilderModelsAreReadFromTheFilesOwnDeclaration(t *testing.T) {
 		return true
 	})
 	for uri, want := range map[string]string{real: "", stub: "Access"} {
-		if got := p.ruleOptions(uri, nil, false).BuilderModelResolver(file, receiver); got.FQN != want {
+		if got := p.ruleOptions(p.settings.Load().cfg, uri, nil, false).BuilderModelResolver(file, receiver); got.FQN != want {
 			t.Errorf("in %s the query is on model %q, want %q", uri, got.FQN, want)
 		}
 	}

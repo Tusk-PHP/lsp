@@ -10,6 +10,7 @@ import (
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/ast"
@@ -181,5 +182,28 @@ func TestReanalyzeSavedFollowsSettingsChangedDuringTheRun(t *testing.T) {
 	}
 	if rels := filterByCode(p.Analyze(uri, builderSource), "unknown-relation"); len(rels) != 0 {
 		t.Errorf("a reanalysis follows settings that changed while it ran: %#v", rels)
+	}
+}
+
+func TestSignatureDeltasFollowTheCurrentConfiguration(t *testing.T) {
+	const uri = "file:///tmp/stmt.php"
+	const source = "<?php\nfunction f(\\mysqli_stmt $s): void { $s->execute([1]); }\n"
+	idx := symbols.NewIndex()
+	p := newTestProviderOn(idx)
+	profile := symbols.BuiltinProfile{PHPVersion: "8.0"}
+	idx.ReplaceBuiltins(profile)
+	idx.IndexFile(uri, source)
+	idx.MarkReady()
+	p.Profile = func() symbols.BuiltinProfile { return profile }
+	p.TypeResolver = resolve.NewEngine(idx).DiagnosticType
+	if got := p.Analyze(uri, source); len(got) != 0 {
+		t.Fatalf("off by default, got %+v", got)
+	}
+	cfg := *p.settings.Load().cfg
+	cfg.Checks.BuiltinUnavailable.SignatureDeltas = true
+	p.SetConfig(&cfg)
+	got := p.Analyze(uri, source)
+	if len(got) != 1 || got[0].Code != string(rule.BuiltinUnavailable) {
+		t.Errorf("turned on, the call is reported once: %+v", got)
 	}
 }

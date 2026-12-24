@@ -780,3 +780,23 @@ func TestCodeLensIsOnUntilTheFileOrTheClientTurnsItOff(t *testing.T) {
 		t.Error("a client that leaves the setting out keeps the file's")
 	}
 }
+
+func TestLoadFromFileReadsTheChecksOptions(t *testing.T) {
+	if DefaultConfig().Checks.BuiltinUnavailable.SignatureDeltas {
+		t.Error("signature deltas are off by default")
+	}
+	path := filepath.Join(t.TempDir(), FileName)
+	if err := os.WriteFile(path, []byte(`{"checks": {"builtin-unavailable": {"signatureDeltas": true, "deltas": 1}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadFromFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Checks.BuiltinUnavailable.SignatureDeltas {
+		t.Error("checks.builtin-unavailable.signatureDeltas turns them on")
+	}
+	if problems := cfg.Problems(); len(problems) != 1 || !strings.Contains(problems[0].Error(), `"checks.builtin-unavailable.deltas"`) {
+		t.Errorf("an unknown option of a rule is reported by name: %v", problems)
+	}
+}

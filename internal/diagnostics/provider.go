@@ -197,18 +197,18 @@ func (p *Provider) analyze(uri, source string, withSaveRules bool) []Diagnostic 
 }
 
 func (p *Provider) analyzeNative(cfg *config.Config, uri, source string, shared *checks.Shared, view *blade.Document, includedFile bool) []Diagnostic {
-	rules := EditRules(p.ruleOptions(uri, view, includedFile), shared)
+	rules := EditRules(p.ruleOptions(cfg, uri, view, includedFile), shared)
 	return toDiagnostics(cfg, p.runRules(cfg, uri, rules, shared.ParseFile(source, p.index.GrammarOf(uri)), source))
 }
 
-func (p *Provider) ruleOptions(uri string, view *blade.Document, includedFile bool) NativeRulesOptions {
+func (p *Provider) ruleOptions(cfg *config.Config, uri string, view *blade.Document, includedFile bool) NativeRulesOptions {
 	typeResolver, modelResolver := p.TypeResolver, p.BuilderModelResolver
 	if index := p.index.In(uri); index != p.index && p.typesSeeing != nil {
 		typeResolver, modelResolver = p.typesSeeing(index)
 	}
 	return NativeRulesOptions{
 		TypeResolver:           typeResolver,
-		BuiltinUnavailableRule: p.BuiltinUnavailableRule(),
+		BuiltinUnavailableRule: p.builtinUnavailableRule(cfg),
 		BuilderModelResolver:   modelResolver,
 		BuilderMemberChecker:   p.BuilderMemberChecker,
 		ValidationRules:        p.ValidationRules,
@@ -222,12 +222,12 @@ func (p *Provider) ruleOptions(uri string, view *blade.Document, includedFile bo
 	}
 }
 
-func (p *Provider) BuiltinUnavailableRule() *checks.BuiltinUnavailableRule {
+func (p *Provider) builtinUnavailableRule(cfg *config.Config) *checks.BuiltinUnavailableRule {
 	if p.Profile == nil {
 		return nil
 	}
 	profile := p.Profile()
-	return &checks.BuiltinUnavailableRule{PHPVersion: profile.PHPVersion, Extensions: profile.Extensions}
+	return &checks.BuiltinUnavailableRule{PHPVersion: profile.PHPVersion, Extensions: profile.Extensions, SignatureDeltas: cfg.Checks.BuiltinUnavailable.SignatureDeltas}
 }
 
 func (p *Provider) runRules(cfg *config.Config, uri string, rules []checks.Rule, file *parser.FileNode, source string) []checks.Finding {
@@ -348,7 +348,7 @@ func (p *Provider) saveDiagnostics(cfg *config.Config, uri, source string, share
 		doc = blade.CompileWith(source, blade.CompileOptions{Vars: p.ViewTypes.For(uri).BladeVars(), Custom: p.bladeCustom()})
 		source = doc.PHP
 	}
-	diags := toDiagnostics(cfg, p.runRules(cfg, uri, SaveRules(p.ruleOptions(uri, doc, false), shared), shared.ParseFile(source, p.index.GrammarOf(uri)), source))
+	diags := toDiagnostics(cfg, p.runRules(cfg, uri, SaveRules(p.ruleOptions(cfg, uri, doc, false), shared), shared.ParseFile(source, p.index.GrammarOf(uri)), source))
 	if doc != nil {
 		diags = toTemplate(doc, diags)
 	}
@@ -531,6 +531,6 @@ func findingToDiagnostic(f checks.Finding) Diagnostic {
 // findings introspection shows.
 func (p *Provider) NativeFindings(uri, source string) []checks.Finding {
 	shared := &checks.Shared{}
-	rules := NativeRules(p.ruleOptions(uri, nil, false), shared)
+	rules := NativeRules(p.ruleOptions(p.settings.Load().cfg, uri, nil, false), shared)
 	return checks.CheckFile(shared.ParseFile(source, p.index.GrammarOf(uri)), source, p.index.In(uri), rules)
 }

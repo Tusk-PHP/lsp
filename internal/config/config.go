@@ -74,6 +74,18 @@ func (r *DiagnosticRules) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// ChecksConfig holds the options of single diagnostic rules, by their code.
+type ChecksConfig struct {
+	BuiltinUnavailable BuiltinUnavailableConfig `json:"builtin-unavailable"`
+}
+
+// BuiltinUnavailableConfig holds the options of builtin-unavailable.
+type BuiltinUnavailableConfig struct {
+	// SignatureDeltas also reports calls to PHP's own methods with arguments
+	// only a newer PHP version takes.
+	SignatureDeltas bool `json:"signatureDeltas"`
+}
+
 // IntrospectionConfig holds configuration for the document introspection
 // feature (tuskPhpLsp.debugDocument / tusk-php introspect).
 type IntrospectionConfig struct {
@@ -178,6 +190,7 @@ type Config struct {
 	DatabaseSource          string          `json:"databaseSource,omitempty"`
 	DiagnosticRules         DiagnosticRules `json:"diagnosticRules,omitempty"`
 	DiagnosticIgnore        IgnoreRules     `json:"diagnosticIgnore,omitzero"`
+	Checks                  ChecksConfig    `json:"checks,omitzero"`
 	// MaxIndexFiles caps how many workspace PHP files are indexed; 0 means no
 	// limit (the native default). Composer dependencies aren't counted.
 	MaxIndexFiles             int                 `json:"maxIndexFiles"`

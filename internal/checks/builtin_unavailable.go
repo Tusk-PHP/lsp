@@ -28,6 +28,11 @@ type BuiltinUnavailableRule struct {
 	// Extensions is the set of project-enabled PHP extensions, lower-cased,
 	// without the "ext-" prefix (e.g. {"json", "mbstring"}).
 	Extensions []string
+	// SignatureDeltas also reports calls to builtin methods with arguments only
+	// a newer PHP version takes.
+	SignatureDeltas bool
+	// TypeResolver types the receiver of a `->` call, for SignatureDeltas.
+	TypeResolver TypeResolver
 
 	Shared *Shared
 
@@ -67,6 +72,9 @@ func (r *BuiltinUnavailableRule) Check(file *parser.FileNode, source string, ind
 	}
 	for _, constant := range refs.constants {
 		findings = append(findings, r.constantFinding(syntax, constant, file, index, guards)...)
+	}
+	if r.SignatureDeltas && !r.versionChecked && index != nil {
+		findings = append(findings, r.signatureFindings(syntax, file, source, index)...)
 	}
 	slices.SortStableFunc(findings, compareFindingStarts)
 	// Code that checks for an extension or symbol first runs only where it
