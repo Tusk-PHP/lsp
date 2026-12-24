@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/config"
@@ -514,10 +515,6 @@ const mayRegisterValidation = 1
 // again too.
 const namesHooks = 2
 
-// vendorCommitBatch is how many vendor files are committed to the index
-// under one lock.
-const vendorCommitBatch = 256
-
 func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) bool, cache *indexing.VendorCache) int {
 	ws.Index.SetClassPaths(composer.ClassPaths(ws.RootPath, ws.autoload()))
 	if ws.Aliases != nil {
@@ -526,16 +523,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 
 	vendorFiles := map[string]struct{}{}
 	cached := 0
-	// Files are committed in batches, in walk order: one lock per file
-	// keeps the workers, which read the index before parsing, waiting.
-	batch := make([]*symbols.PreparedFile, 0, vendorCommitBatch)
-	commit := func(p *symbols.PreparedFile) {
-		batch = append(batch, p)
-		if len(batch) == vendorCommitBatch {
-			ws.Index.CommitFiles(batch)
-			batch = batch[:0]
-		}
-	}
+	commits := newVendorCommits(ws.Index.CommitFiles, time.Now)
 	indexing.InOrder(indexing.Workers(), func(submit func(func() func())) {
 		indexVendorFile := func(path string) {
 			uri := symbols.PathToURI(path)
@@ -552,7 +540,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 					stamp, cacheable = indexing.StampOf(path)
 				}
 				if cacheable {
-					if read := ws.readCachedVendorFile(cache, path, uri, stamp, commit); read != nil {
+					if read := ws.readCachedVendorFile(cache, path, uri, stamp, commits.add); read != nil {
 						return func() {
 							read()
 							cached++
@@ -578,7 +566,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 					payload, cacheable = symbols.EncodePrepared(prepared)
 				}
 				return func() {
-					commit(prepared)
+					commits.add(prepared)
 					vendorFiles[uri] = struct{}{}
 					ws.filesIndexed.Add(1)
 					if cacheable {
@@ -606,7 +594,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 					ws.WordPressHooks.IndexFile(uri, content, prepared.File())
 					ws.Pest.IndexFile(uri, content, prepared.File())
 					return func() {
-						commit(prepared)
+						commits.add(prepared)
 						ws.filesIndexed.Add(1)
 					}
 				})
@@ -624,7 +612,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 			}
 		}
 	})
-	ws.Index.CommitFiles(batch)
+	commits.flush()
 	removed := ws.Index.RemoveVendorFilesExcept(vendorFiles)
 	for uri := range ws.vendorFiles.Replace(vendorFiles) {
 		if _, kept := vendorFiles[uri]; !kept {
