@@ -17,7 +17,6 @@ src/Illuminate/Foundation/Configuration/Middleware.php	unknown-class	Unknown cla
 src/Illuminate/Foundation/Console/DownCommand.php	unknown-class	Unknown class 'AppPreventRequestsDuringMaintenance'
 src/Illuminate/Foundation/DevCommands.php	unknown-class	Unknown class 'PailServiceProvider'
 src/Illuminate/Foundation/DevCommands.php	unused-variable	Variable $existing is assigned but never read
-src/Illuminate/Foundation/Exceptions/Renderer/Listener.php	unknown-class	Unknown class 'RequestReceived'
 src/Illuminate/Foundation/Exceptions/Renderer/Listener.php	unknown-class	Unknown class 'RequestTerminated'
 src/Illuminate/Foundation/Exceptions/Renderer/Listener.php	unknown-class	Unknown class 'TaskReceived'
 src/Illuminate/Foundation/Exceptions/Renderer/Listener.php	unknown-class	Unknown class 'TickReceived'

@@ -76,7 +76,8 @@ func pointsInto(v reflect.Value, lo, hi uintptr, path string, seen map[uintptr]b
 func vendorDeclarations(t *testing.T, source string) []*Symbol {
 	t.Helper()
 	indexed, disk := indexedText{from: SourceVendor}, diskSource{}
-	return declarationsOf("file:///vendor/a.php", source, parser.ParseFile(source, token.Latest), &indexed, &disk)
+	decls, _ := declarationsOf("file:///vendor/a.php", source, parser.ParseFile(source, token.Latest), &indexed, &disk)
+	return decls
 }
 
 func assertDetached(t *testing.T, source string) []*Symbol {
@@ -195,6 +196,6 @@ func BenchmarkDetach(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := range b.N {
-		detach(decls[i])
+		detach(decls[i], nil)
 	}
 }

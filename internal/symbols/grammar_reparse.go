@@ -24,6 +24,7 @@ type reparsedFile struct {
 	next     indexedText
 	nextDisk diskSource
 	decls    []*Symbol
+	aliases  []ClassAlias
 }
 
 func mayRegrammar(grammar token.Version, clean bool, grammars phpparser.GrammarRange) bool {
@@ -94,7 +95,7 @@ func (idx *Index) reparse(candidates []reparseCandidate, grammars phpparser.Gram
 		f.next, f.nextDisk = idx.entryFor(source, c.indexed.from)
 		f.next.ideHelper = c.indexed.ideHelper
 		if !c.indexed.ideHelper {
-			f.decls = declarationsOf(c.uri, source, file, &f.next, &f.nextDisk)
+			f.decls, f.aliases = declarationsOf(c.uri, source, file, &f.next, &f.nextDisk)
 		}
 		out = append(out, f)
 	}
@@ -127,7 +128,7 @@ func (idx *Index) swapReparsed(epoch uint64, batch []reparsedFile) ([]reparsedFi
 		if f.indexed.ideHelper {
 			idx.indexIDEHelperParsedLocked(f.uri, f.source, f.file)
 		} else {
-			idx.replaceFileLocked(f.uri, f.next, f.nextDisk, f.decls)
+			idx.replaceFileLocked(f.uri, f.next, f.nextDisk, f.decls, f.aliases)
 		}
 		swapped = append(swapped, f)
 	}

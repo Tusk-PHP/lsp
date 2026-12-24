@@ -14,6 +14,7 @@ import "github.com/Tusk-PHP/parser/token"
 func (idx *Index) GetDescendants(baseFQN string) []*Symbol {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
+	baseFQN = idx.classNameLocked(baseFQN)
 	return idx.symbolsForLocked(idx.subclassesLocked(baseFQN, map[string]bool{token.FoldName(baseFQN): true}))
 }
 
@@ -23,22 +24,25 @@ func (idx *Index) GetDescendants(baseFQN string) []*Symbol {
 func (idx *Index) GetImplementors(ifaceFQN string) []*Symbol {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
+	ifaceFQN = idx.classNameLocked(ifaceFQN)
 	seen := map[string]bool{token.FoldName(ifaceFQN): true}
 	var classes []string
 	ifaces := []string{ifaceFQN}
 	for len(ifaces) > 0 {
 		next := ifaces[0]
 		ifaces = ifaces[1:]
-		for _, class := range idx.reverseImplementsMap[next] {
-			if key := token.FoldName(class); !seen[key] {
-				seen[key] = true
-				classes = append(classes, class)
+		for _, name := range idx.namesLocked(next) {
+			for _, class := range idx.reverseImplementsMap[name] {
+				if key := token.FoldName(class); !seen[key] {
+					seen[key] = true
+					classes = append(classes, class)
+				}
 			}
-		}
-		for _, sub := range idx.subInterfaceMap[next] {
-			if key := token.FoldName(sub); !seen[key] {
-				seen[key] = true
-				ifaces = append(ifaces, sub)
+			for _, sub := range idx.subInterfaceMap[name] {
+				if key := token.FoldName(sub); !seen[key] {
+					seen[key] = true
+					ifaces = append(ifaces, sub)
+				}
 			}
 		}
 	}
@@ -56,13 +60,14 @@ func (idx *Index) GetImplementors(ifaceFQN string) []*Symbol {
 func (idx *Index) TraitUsers(traitFQN string) []*Symbol {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
+	traitFQN = idx.classNameLocked(traitFQN)
 	seen := map[string]bool{token.FoldName(traitFQN): true}
 	var out []*Symbol
 	queue := []string{traitFQN}
 	for len(queue) > 0 {
 		next := queue[0]
 		queue = queue[1:]
-		for _, user := range idx.traitUsersMap[token.FoldName(next)] {
+		for _, user := range idx.namedLocked(next, idx.traitUsersMap) {
 			key := token.FoldName(user)
 			if seen[key] {
 				continue
@@ -87,6 +92,7 @@ func (idx *Index) TraitUsers(traitFQN string) []*Symbol {
 func (idx *Index) Subclasses(fqn string) []string {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
+	fqn = idx.classNameLocked(fqn)
 	return idx.subclassesLocked(fqn, map[string]bool{token.FoldName(fqn): true})
 }
 
@@ -98,7 +104,7 @@ func (idx *Index) subclassesLocked(fqn string, seen map[string]bool) []string {
 	for len(queue) > 0 {
 		next := queue[0]
 		queue = queue[1:]
-		for _, child := range idx.childrenMap[token.FoldName(next)] {
+		for _, child := range idx.namedLocked(next, idx.childrenMap) {
 			key := token.FoldName(child)
 			if seen[key] {
 				continue
@@ -129,6 +135,7 @@ func (idx *Index) symbolsForLocked(fqns []string) []*Symbol {
 func (idx *Index) Implementations(fqn string) []string {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
+	fqn = idx.classNameLocked(fqn)
 	var out []string
 	seen := map[string]bool{token.FoldName(fqn): true}
 	queue := []string{fqn}
@@ -154,6 +161,7 @@ func (idx *Index) Implementations(fqn string) []string {
 func (idx *Index) DirectSubtypes(fqn string) []string {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
+	fqn = idx.classNameLocked(fqn)
 	var out []string
 	seen := map[string]bool{token.FoldName(fqn): true}
 	idx.directSubtypesLocked(fqn, func(names []string) {
@@ -168,8 +176,32 @@ func (idx *Index) DirectSubtypes(fqn string) []string {
 }
 
 func (idx *Index) directSubtypesLocked(fqn string, visit func([]string)) {
+	if len(idx.classAliases.byTarget) == 0 {
+		idx.subtypesNamingLocked(fqn, visit)
+		return
+	}
+	for _, name := range idx.namesLocked(fqn) {
+		idx.subtypesNamingLocked(name, visit)
+	}
+}
+
+// subtypesNamingLocked visits the class-likes whose declarations name fqn.
+func (idx *Index) subtypesNamingLocked(fqn string, visit func([]string)) {
 	visit(idx.childrenMap[token.FoldName(fqn)])
 	visit(idx.reverseImplementsMap[fqn])
 	visit(idx.subInterfaceMap[fqn])
 	visit(idx.traitUsersMap[token.FoldName(fqn)])
+}
+
+// namedLocked is what below, a map by lowercase name, holds for the class fqn
+// under any of its names.
+func (idx *Index) namedLocked(fqn string, below map[string][]string) []string {
+	if len(idx.classAliases.byTarget) == 0 {
+		return below[token.FoldName(fqn)]
+	}
+	var out []string
+	for _, name := range idx.namesLocked(fqn) {
+		out = append(out, below[token.FoldName(name)]...)
+	}
+	return out
 }

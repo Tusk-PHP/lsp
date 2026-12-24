@@ -27,6 +27,9 @@ func (idx *Index) NameTaken(sym *Symbol, name string) *Symbol {
 
 func (idx *Index) globalTaken(sym *Symbol, name string) *Symbol {
 	fqn := strings.TrimSuffix(sym.FQN, sym.Name) + name
+	if sym.IsClassLike() && idx.IsClassAlias(fqn) {
+		return &Symbol{Name: name, FQN: fqn, Kind: KindClass}
+	}
 	declared := idx.Definitions(fqn)
 	if sym.Kind != KindConstant {
 		idx.mu.RLock()

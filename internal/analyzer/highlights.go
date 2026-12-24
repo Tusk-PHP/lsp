@@ -54,7 +54,9 @@ func (a *Analyzer) DocumentHighlights(uri, source string, pos protocol.Position,
 			decls = append(decls, loc.Range)
 		}
 	} else {
-		ranges = a.occurrencesInDocument(r, ref, doc, source)
+		for _, named := range a.namedTargets(ref) {
+			ranges = append(ranges, a.occurrencesInDocument(r, named, doc, source)...)
+		}
 	}
 	highlights := make([]protocol.DocumentHighlight, 0, len(ranges))
 	for _, rng := range ranges {

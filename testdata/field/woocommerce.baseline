@@ -348,9 +348,6 @@ wp-content/plugins/woocommerce/src/Blocks/Templates/ProductTagTemplate.php	unuse
 wp-content/plugins/woocommerce/src/Blocks/Utils/ProductAvailabilityUtils.php	unknown-member	Unknown member 'has_purchasable_variations' on 'WC_Product'
 wp-content/plugins/woocommerce/src/Blocks/Utils/ProductAvailabilityUtils.php	unused-import	Unused import 'Automattic\WooCommerce\Blocks\Templates\ProductStockIndicator'
 wp-content/plugins/woocommerce/src/Caches/OrderCacheController.php	unused-private-property	Private property 'OrderCacheController::$features_controller' is never used
-wp-content/plugins/woocommerce/src/Deprecated.php	unknown-class	Unknown class 'Automattic\WooCommerce\Admin\Features\Navigation\CoreMenu'
-wp-content/plugins/woocommerce/src/Deprecated.php	unknown-class	Unknown class 'Automattic\WooCommerce\Admin\Features\Navigation\Menu'
-wp-content/plugins/woocommerce/src/Deprecated.php	unknown-class	Unknown class 'Automattic\WooCommerce\Admin\Features\Navigation\Screen'
 wp-content/plugins/woocommerce/src/Gateways/PayPal/Request.php	unused-variable	Variable $include_tax is assigned but never read
 wp-content/plugins/woocommerce/src/Gateways/PayPal/Request.php	unused-variable	Variable $response_data is assigned but never read
 wp-content/plugins/woocommerce/src/Gateways/PayPal/Request.php	unused-variable	Variable $rounding_enabled is assigned but never read

@@ -8,7 +8,7 @@ import (
 
 // FileSurface returns a fingerprint of what other files can read from uri's
 // declarations: its classes, interfaces, traits and enums with their parents,
-// its functions and constants, and every member the index holds for it, with
+// its functions, constants and class aliases, and every member the index holds for it, with
 // signatures, types, visibility, flags, attributes and PHPDoc, including the
 // members framework analysis adds (a model's columns, relations and
 // accessors). Positions are left out, so an edit inside a function body, or
@@ -25,6 +25,11 @@ func (idx *Index) FileSurface(uri string) uint64 {
 		w.h.Reset()
 		writeSurface(&w, sym)
 		// A sum doesn't depend on the order the symbols were added in.
+		sum += w.h.Sum64()
+	}
+	for _, alias := range idx.classAliases.byFile[uri] {
+		w.h.Reset()
+		w.str(alias.Name, alias.Target)
 		sum += w.h.Sum64()
 	}
 	return sum

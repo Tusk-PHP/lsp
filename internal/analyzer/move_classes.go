@@ -242,6 +242,7 @@ func cutNamespace(fqn, namespace string) (string, bool) {
 
 func (f *movedNames) edit() []protocol.TextEdit {
 	f.collectRefs()
+	f.aliasedNames()
 	f.claimKeptNames()
 	f.declarations(f.tree.Stmts)
 	for _, ref := range f.refs {
@@ -316,7 +317,9 @@ func (f *movedNames) addRef(span ast.Span, written string) {
 			if class == nil {
 				return
 			}
-			ref.target = class.FQN
+			if token.EqualFold(class.FQN, ref.fqn) { // not an alias of the class
+				ref.target = class.FQN
+			}
 		}
 	}
 	f.refs = append(f.refs, ref)

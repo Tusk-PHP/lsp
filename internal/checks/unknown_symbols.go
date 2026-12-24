@@ -374,8 +374,9 @@ func classLikeExists(name string, line, col int, file *parser.FileNode, index *s
 		return true
 	}
 	// A class from an optional package the project suggests but doesn't
-	// have installed is missing by design.
-	return index != nil && index.IsOptionalClass(fqn)
+	// have installed is missing by design, and class_alias() declares a name
+	// whether or not the class it gives it to is known.
+	return index != nil && (index.IsOptionalClass(fqn) || index.IsClassAlias(fqn))
 }
 
 // canonicalClassLike finds a class-like the way PHP does, ignoring case, and

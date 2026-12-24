@@ -279,6 +279,7 @@ type FileNode struct {
 	Functions        []FunctionNode
 	Constants        []ConstantNode
 	Defines          []ConstantNode
+	ClassAliases     []ClassAliasNode
 	Errors           []ParseError
 	Clean            bool
 }

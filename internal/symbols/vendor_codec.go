@@ -23,8 +23,9 @@ import (
 // vendorFile is what a payload holds: everything CommitFile reads from a
 // vendor file's PreparedFile.
 type vendorFile struct {
-	Disk  diskSource
-	Decls []*Symbol
+	Disk    diskSource
+	Decls   []*Symbol
+	Aliases []ClassAlias
 }
 
 var vendorFileType = reflect.TypeFor[vendorFile]()
@@ -37,7 +38,7 @@ func EncodePrepared(p *PreparedFile) ([]byte, bool) {
 	}
 	e := encoders.Get().(*encoder)
 	defer e.release()
-	file := vendorFile{Disk: p.disk, Decls: p.decls}
+	file := vendorFile{Disk: p.disk, Decls: p.decls, Aliases: p.aliases}
 	if !e.value(reflect.ValueOf(&file).Elem()) {
 		return nil, false
 	}
@@ -86,7 +87,7 @@ func DecodePrepared(uri string, data []byte) (p *PreparedFile, err error) {
 		return nil, errCorrupt
 	}
 	indexed := indexedText{from: SourceVendor, grammar: file.Disk.grammar, clean: file.Disk.clean}
-	return &PreparedFile{uri: uri, indexed: indexed, disk: file.Disk, decls: file.Decls}, nil
+	return &PreparedFile{uri: uri, indexed: indexed, disk: file.Disk, decls: file.Decls, aliases: file.Aliases}, nil
 }
 
 var errCorrupt = errors.New("corrupt prepared file")

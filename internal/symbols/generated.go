@@ -109,13 +109,17 @@ func (idx *Index) dropGeneratedLocked(fqn string) {
 // fqn, ignoring case, is indexed. A function of the same name, such as
 // Laravel's route() beside the Route alias, doesn't count.
 func (idx *Index) classLikeFoldLocked(fqn string) bool {
+	return idx.classLikeLocked(fqn) != nil
+}
+
+func (idx *Index) classLikeLocked(fqn string) *Symbol {
 	if sym := idx.symbols[fqn]; sym.IsClassLike() {
-		return true
+		return sym
 	}
 	for _, candidate := range idx.foldIndex[token.FoldName(fqn)] {
 		if sym := idx.symbols[candidate]; sym.IsClassLike() {
-			return true
+			return sym
 		}
 	}
-	return false
+	return nil
 }

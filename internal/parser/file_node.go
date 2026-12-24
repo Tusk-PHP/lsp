@@ -201,8 +201,15 @@ func (b *fileNodeBuilder) visit(n ast.Node, scope declScope) {
 			scope = scopeFunction
 		}
 	case *ast.Call:
-		if define, ok := b.define(n); ok {
-			b.file.Defines = append(b.file.Defines, define)
+		switch callee := b.globalCallee(n); {
+		case token.EqualFold(callee, "define"):
+			if define, ok := b.define(n); ok {
+				b.file.Defines = append(b.file.Defines, define)
+			}
+		case token.EqualFold(callee, "class_alias"):
+			if alias, ok := b.classAlias(n); ok {
+				b.file.ClassAliases = append(b.file.ClassAliases, alias)
+			}
 		}
 	}
 	if scope == scopeFile {
@@ -252,10 +259,6 @@ func (b *fileNodeBuilder) globalConstants(c *ast.Const) {
 }
 
 func (b *fileNodeBuilder) define(call *ast.Call) (ConstantNode, bool) {
-	callee, ok := call.Callee.(*ast.ConstFetch)
-	if !ok || call.Args == nil || !b.callsGlobalDefine(b.nameText(callee.Name)) {
-		return ConstantNode{}, false
-	}
 	nameArg, valueArg := b.argument(call.Args, 0, "constant_name"), b.argument(call.Args, 1, "value")
 	lit, ok := nameArg.(*ast.Literal)
 	if !ok || lit.Kind != token.ConstantString || valueArg == nil {
@@ -270,16 +273,23 @@ func (b *fileNodeBuilder) define(call *ast.Call) (ConstantNode, bool) {
 	return ConstantNode{Name: name, FullName: fullName, Namespace: b.ns, Value: b.compact(valueArg), StartLine: line, StartCol: col}, true
 }
 
-func (b *fileNodeBuilder) callsGlobalDefine(callee string) bool {
+// globalCallee is the global function call calls by name, as an import or a
+// leading `\` names it, or "" when it calls none.
+func (b *fileNodeBuilder) globalCallee(call *ast.Call) string {
+	fetch, ok := call.Callee.(*ast.ConstFetch)
+	if !ok || call.Args == nil {
+		return ""
+	}
+	callee := b.nameText(fetch.Name)
 	if fullyQualified, ok := strings.CutPrefix(callee, "\\"); ok {
-		return token.EqualFold(fullyQualified, "define")
+		return fullyQualified
 	}
 	for _, u := range b.ns.Uses {
 		if u.Kind == "function" && token.EqualFold(u.Alias, callee) {
-			return token.EqualFold(u.FullName, "define")
+			return u.FullName
 		}
 	}
-	return token.EqualFold(callee, "define")
+	return callee
 }
 
 func (b *fileNodeBuilder) argument(args *ast.ArgList, position int, name string) ast.Expr {

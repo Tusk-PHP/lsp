@@ -2,6 +2,7 @@ package analyzer
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/protocol"
@@ -46,7 +47,7 @@ func (a *Analyzer) PrepareRename(uri, source string, pos protocol.Position) *pro
 
 	sym := a.resolveSymbolAt(r, ctx.Name(), source)
 
-	if sym != nil && !a.referenceTargetOf(sym).renamable() {
+	if sym != nil && (!a.referenceTargetOf(sym).renamable() || a.namesAlias(ctx.Name(), sym)) {
 		return nil
 	}
 
@@ -186,7 +187,7 @@ func (a *Analyzer) rename(ctx context.Context, uri, source string, pos protocol.
 	}
 
 	sym := a.resolveSymbolAt(r, at.Name(), source)
-	if sym != nil {
+	if sym != nil && !a.namesAlias(at.Name(), sym) {
 		return a.renameSymbol(ctx, r, sym, newName, readDocument, uri, source)
 	}
 
@@ -257,7 +258,8 @@ func (a *Analyzer) renameSymbol(ctx context.Context, r *resolve.Resolver, sym *s
 		return nil, err
 	}
 	refs := a.findMemberOccurrences(ctx, r, sym, readDocument, uri, source)
-	locs := refs.Locations
+	// An alias keeps its name.
+	locs := slices.DeleteFunc(refs.Locations, func(loc protocol.Location) bool { return slices.Contains(refs.aliased, loc) })
 	if len(locs) == 0 {
 		return nil, nil
 	}

@@ -7,19 +7,21 @@ import (
 	"unsafe"
 )
 
-// detach copies every string the declarations of one file hold into one new
+// detach copies every string the declarations of one file, its class aliases
+// included, hold into one new
 // block, each distinct string once, so they keep neither the file's source
 // nor the strings built while making them. The index keeps only the
 // declarations of a vendor file, so this is all of it that stays in memory.
 //
-// decls must not be shared with another goroutine or file yet: detach
+// They must not be shared with another goroutine or file yet: detach
 // rewrites them in place.
-func detach(decls []*Symbol) {
+func detach(decls []*Symbol, aliases []ClassAlias) {
 	d := detachers.Get().(*detacher)
 	defer d.release()
 	for _, sym := range decls {
 		d.collect(reflect.ValueOf(sym))
 	}
+	d.collect(reflect.ValueOf(aliases))
 	var block strings.Builder
 	block.Grow(d.size)
 	for _, s := range d.fields {

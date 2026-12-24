@@ -21,6 +21,7 @@ func (idx *Index) Prototype(receiver string, member *Symbol) *Symbol {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
 	start := member.ParentFQN
+	receiver = idx.classNameLocked(receiver)
 	if receiver != "" && idx.isSubtypeOfLocked(receiver, start) {
 		start = receiver
 	}
@@ -62,6 +63,7 @@ func (w *prototypeWalk) above(owner string, inherited bool) *Symbol {
 }
 
 func (w *prototypeWalk) visit(ancestor string, inherited bool) *Symbol {
+	ancestor = w.idx.classNameLocked(ancestor)
 	key := token.FoldName(ancestor)
 	if w.visited[key] {
 		return nil

@@ -99,6 +99,8 @@ func classPart(fqn string) string {
 	return fqn
 }
 
+// ensureClass loads or generates the class fqn names, and the classes above it
+// and behind an alias, and reports whether that added any.
 func (idx *Index) ensureClass(fqn string) bool {
 	fqn = classPart(fqn)
 	if fqn == "" {
@@ -113,12 +115,17 @@ func (idx *Index) ensureClass(fqn string) bool {
 	for queue := []string{fqn}; len(queue) > 0; queue = queue[1:] {
 		var ancestors []string
 		idx.mu.RLock()
+		for _, a := range idx.classAliases.named(queue[0]) {
+			if a.Target != "" {
+				ancestors = append(ancestors, a.Target)
+			}
+		}
 		idx.walkAncestors(queue[0], func(next string, _ bool) { ancestors = append(ancestors, next) })
 		idx.mu.RUnlock()
 		for _, ancestor := range ancestors {
 			if key := token.FoldName(ancestor); !seen[key] {
 				seen[key] = true
-				idx.ensureLoaded(holder, ancestor)
+				found = idx.ensureLoaded(holder, ancestor) || found
 				queue = append(queue, ancestor)
 			}
 		}

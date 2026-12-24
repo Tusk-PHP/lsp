@@ -189,7 +189,7 @@ func BenchmarkReindexWriteLockHeld(b *testing.B) {
 		decls := fileDeclarations(uri, files[i%2])
 		b.StartTimer()
 		idx.mu.Lock()
-		idx.replaceFileLocked(uri, indexedText{text: texts[i%2], from: SourceProject}, diskSource{}, decls)
+		idx.replaceFileLocked(uri, indexedText{text: texts[i%2], from: SourceProject}, diskSource{}, decls, nil)
 		idx.mu.Unlock()
 		i++
 	}

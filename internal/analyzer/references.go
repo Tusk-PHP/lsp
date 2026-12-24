@@ -202,7 +202,12 @@ func (a *Analyzer) declarationsAmong(locs []protocol.Location, sym *symbols.Symb
 // Once ctx is done it stops taking files and returns what it found so far:
 // the caller checks ctx before using the result.
 func (a *Analyzer) findSymbolOccurrences(ctx context.Context, r *resolve.Resolver, sym *symbols.Symbol, readDocument func(string) string, uri, source string) References {
-	return a.targetOccurrences(ctx, r, a.referenceTargetOf(sym), readDocument, uri, source)
+	target := a.referenceTargetOf(sym)
+	refs := a.targetOccurrences(ctx, r, target, readDocument, uri, source)
+	if target.written != "" {
+		a.joinAliased(ctx, r, target, &refs, readDocument, uri, source)
+	}
+	return refs
 }
 
 func (a *Analyzer) targetOccurrences(ctx context.Context, r *resolve.Resolver, target referenceTarget, readDocument func(string) string, uri, source string) References {
@@ -247,6 +252,8 @@ type References struct {
 	// linked are the Locations that declare a member named after the symbol
 	// (see livewire.Linked) that is the same one.
 	linked []protocol.Location
+	// aliased are the Locations that name a class by an alias of it.
+	aliased []protocol.Location
 	// request is set when the request was made on a view's virtual PHP.
 	request templateRequest
 }

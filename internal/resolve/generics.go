@@ -357,6 +357,12 @@ func (r *Resolver) AncestorTypeArgs(classFQN string, args []ResolvedType, ancest
 	if token.EqualFold(classFQN, ancestor) {
 		return args, true
 	}
+	if r.Index != nil {
+		classFQN, ancestor = r.Index.ClassName(classFQN), r.Index.ClassName(ancestor)
+		if token.EqualFold(classFQN, ancestor) {
+			return args, true
+		}
+	}
 	return r.ancestorArgs(classFQN, args, ancestor, map[string]bool{classFQN: true}, 0)
 }
 
@@ -403,6 +409,7 @@ func (r *Resolver) ancestorArgs(classFQN string, args []ResolvedType, ancestor s
 		if parentArgs == nil && len(sym.Templates()) == 0 && parent == sym.Extends() {
 			parentArgs = args
 		}
+		parent = r.Index.ClassName(parent)
 		if token.EqualFold(parent, ancestor) {
 			return parentArgs, true
 		}
