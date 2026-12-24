@@ -50,6 +50,7 @@ go test -v -race -run TestHoverMethodChain ./internal/hover/   # one test
 php scripts/generate-builtins.php registry --output=internal/symbols/builtin_registry_generated.go
 php scripts/generate-builtins.php stubs --output=/tmp/php-builtins.generated.php
 php scripts/generate-builtins.php constants --php='docker run --rm php:7.4-cli php;docker run --rm php:8.0-cli php;…;docker run --rm php:8.6-cli php' --extensions-php='/path/to/php-with-extensions-8.4/bin/php;…'   # internal/symbols/builtin_constants_generated.go
+php scripts/generate-builtins.php method-signatures --php='…the same builds…' --extensions-php='docker run --rm php-ext:7.4 php;…'   # internal/symbols/builtin_method_signatures_generated.go; php-ext is php:7.4-cli and so on with mysqli, bcmath and pdo_mysql, which compile without more packages
 php scripts/generate-builtins.php platform-constants --dumps=DIR --output=scripts/generate-builtins/platform-constants/darwin.json   # from dumps/constants.php run by macOS (or Windows) builds; the Platform constants workflow (Actions tab) writes both files
 ```
 

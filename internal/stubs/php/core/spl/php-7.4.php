@@ -335,3 +335,10 @@ class SplObjectStorage implements \Countable, \Iterator, \Serializable, \ArrayAc
 
     public function __debugInfo(): array {}
 }
+
+// Its native return type is mixed in PHP 8.1 to 8.5.
+class DirectoryIterator extends \SplFileInfo implements \SeekableIterator
+{
+    /** @return static */
+    public function current() {}
+}

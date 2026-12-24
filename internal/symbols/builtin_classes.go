@@ -58,12 +58,17 @@ func (idx *Index) addBuiltinClassLikeWithMembersLocked(c builtinClassLike, profi
 	idx.storeBuiltinLocked(class)
 	members := make([]Symbol, 0, len(c.Members))
 	class.Children = make([]*Symbol, 0, len(c.Members))
-	for _, m := range c.Members {
+	for i := range c.Members {
+		m := &c.Members[i]
 		if !builtinInVersion(m.Since, m.Removed, profile.PHPVersion) {
 			continue
 		}
-		members = append(members, Symbol{Name: m.Name, FQN: c.Name + "::" + m.Name, Kind: m.Kind, Source: SourceBuiltin, URI: builtinRegistryURI,
-			ParentFQN: c.Name, Visibility: VisibilityOf(m.Visibility), Flags: FlagIf(FlagStatic, m.IsStatic) | FlagIf(FlagAbstract, m.IsAbstract) | FlagIf(FlagFinal, m.IsFinal) | FlagIf(FlagReadonly, m.IsReadonly), Type: m.Type, more: moreOf(symbolMore{Value: m.Value}), ReturnType: m.ReturnType, Params: m.Params, DocComment: m.Docs.docFor(profile.PHPVersion)})
+		fqn, params, returnType := c.Name+"::"+m.Name, m.Params, m.ReturnType
+		if m.Kind == KindMethod {
+			params, returnType = builtinMethodSignatureIn(fqn, m, profile.PHPVersion)
+		}
+		members = append(members, Symbol{Name: m.Name, FQN: fqn, Kind: m.Kind, Source: SourceBuiltin, URI: builtinRegistryURI,
+			ParentFQN: c.Name, Visibility: VisibilityOf(m.Visibility), Flags: FlagIf(FlagStatic, m.IsStatic) | FlagIf(FlagAbstract, m.IsAbstract) | FlagIf(FlagFinal, m.IsFinal) | FlagIf(FlagReadonly, m.IsReadonly), Type: m.Type, more: moreOf(symbolMore{Value: m.Value}), ReturnType: returnType, Params: params, DocComment: m.Docs.docFor(profile.PHPVersion)})
 		member := &members[len(members)-1]
 		class.Children = append(class.Children, member)
 		if hidden {
