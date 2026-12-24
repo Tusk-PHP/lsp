@@ -38,16 +38,23 @@ type progressEvent struct {
 
 // awaitProgressEnd returns the $/progress values the client receives up to
 // the end on token, or on any token when token is nil, and the tokens the
-// server asked the client to create meanwhile.
+// server asked the client to create meanwhile. The responses that come with
+// them are left for readResponse.
 func awaitProgressEnd(t *testing.T, h *lspHarness, token interface{}) (events []progressEvent, created []interface{}) {
 	t.Helper()
+	receive := func(msg map[string]interface{}) {
+		switch msg["method"] {
+		case "window/workDoneProgress/create":
+			created = append(created, msg["params"].(map[string]interface{})["token"])
+		case nil:
+			h.early = append(h.early, msg)
+		}
+	}
 	deadline := time.After(serverTimeout)
 	for {
 		select {
 		case msg := <-h.responses:
-			if msg["method"] == "window/workDoneProgress/create" {
-				created = append(created, msg["params"].(map[string]interface{})["token"])
-			}
+			receive(msg)
 		case msg := <-h.notes:
 			if msg["method"] != "$/progress" {
 				continue
@@ -59,6 +66,10 @@ func awaitProgressEnd(t *testing.T, h *lspHarness, token interface{}) (events []
 			e.message, _ = value["message"].(string)
 			events = append(events, e)
 			if e.kind == "end" && (token == nil || e.token == token) {
+				// What the server sent before the end is queued by now.
+				for len(h.responses) > 0 {
+					receive(<-h.responses)
+				}
 				return events, created
 			}
 		case <-deadline:
@@ -207,6 +218,28 @@ func TestFilesMessageGroupsThousands(t *testing.T) {
 	for n, want := range map[int64]string{0: "0 files", 1: "1 file", 999: "999 files", 12000: "12,000 files", 1234567: "1,234,567 files"} {
 		if got := filesMessage(n); got != want {
 			t.Errorf("filesMessage(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+// The end of a request's progress and its response are sent together, so a
+// test that waits for one may find the other queued beside it. Neither that
+// response nor a token created before the end is lost.
+func TestAwaitProgressEndLosesNoMessage(t *testing.T) {
+	t.Parallel()
+	for range 50 { // a select picks among the queued messages at random
+		h := &lspHarness{t: t, responses: make(chan map[string]interface{}, 8), notes: make(chan map[string]interface{}, 8)}
+		h.responses <- map[string]interface{}{"id": float64(1), "method": "window/workDoneProgress/create", "params": map[string]interface{}{"token": "t"}}
+		h.responses <- map[string]interface{}{"id": float64(3), "result": "found"}
+		for _, kind := range []string{"begin", "end"} {
+			h.notes <- map[string]interface{}{"method": "$/progress", "params": map[string]interface{}{"token": "t", "value": map[string]interface{}{"kind": kind}}}
+		}
+		events, created := awaitProgressEnd(t, h, "t")
+		if len(events) != 2 || len(created) != 1 {
+			t.Fatalf("events %+v, created %v, want a begin, an end and one token", events, created)
+		}
+		if resp := h.readResponse(3); resp["result"] != "found" {
+			t.Fatalf("response 3 = %v", resp)
 		}
 	}
 }

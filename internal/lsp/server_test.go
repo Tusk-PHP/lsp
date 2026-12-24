@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -31,6 +32,8 @@ type lspHarness struct {
 	nextID    int
 	responses chan map[string]interface{}
 	notes     chan map[string]interface{}
+	// early holds the responses awaitProgressEnd came across, for readResponse.
+	early []map[string]interface{}
 }
 
 func newHarness(t *testing.T) *lspHarness {
@@ -122,6 +125,11 @@ func (h *lspHarness) notify(method string, params interface{}) {
 
 func (h *lspHarness) readResponse(id int) map[string]interface{} {
 	h.t.Helper()
+	if i := slices.IndexFunc(h.early, func(msg map[string]interface{}) bool { return msg["id"] == float64(id) }); i >= 0 {
+		msg := h.early[i]
+		h.early = slices.Delete(h.early, i, i+1)
+		return msg
+	}
 	timeout := time.After(5 * time.Second)
 	for {
 		select {
