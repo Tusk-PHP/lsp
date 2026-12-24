@@ -385,10 +385,15 @@ $name = "unterminated;
 func TestToolResultsCaching(t *testing.T) {
 	p := newTestProvider()
 	uri := "file:///test.php"
+	source := `<?php
+class Foo {
+    public function bar(): void {}
+}
+`
 
 	// Simulate cached tool results
 	p.mu.Lock()
-	p.toolResults[uri] = []Diagnostic{
+	p.toolResults[uri] = toolFindings{source: source, diags: []Diagnostic{
 		{
 			Range:    textpos.Range{Start: textpos.Position{Line: 5, Character: 0}},
 			Severity: rule.SeverityError,
@@ -396,14 +401,9 @@ func TestToolResultsCaching(t *testing.T) {
 			Message:  "Test error",
 			Code:     "test.error",
 		},
-	}
+	}}
 	p.mu.Unlock()
 
-	source := `<?php
-class Foo {
-    public function bar(): void {}
-}
-`
 	diags := p.Analyze(uri, source)
 	phpstanDiags := filterBySource(diags, "phpstan")
 	if len(phpstanDiags) != 1 {

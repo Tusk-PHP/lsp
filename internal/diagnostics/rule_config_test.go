@@ -184,7 +184,7 @@ func TestSetConfigAppliesToTheNextAnalysis(t *testing.T) {
 func TestSetConfigDropsToolResultsWhenTheToolsChange(t *testing.T) {
 	p := newTestProvider()
 	tool := Diagnostic{Source: "phpstan", Message: "cached"}
-	p.toolResults["file:///t.php"] = []Diagnostic{tool}
+	p.toolResults["file:///t.php"] = toolFindings{diags: []Diagnostic{tool}}
 
 	same := *p.settings.Load().cfg
 	if err := same.SetDiagnosticRulesJSON(`{"redundant-union-member": "off"}`); err != nil {

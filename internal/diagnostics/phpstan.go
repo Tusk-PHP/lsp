@@ -66,7 +66,7 @@ func newPHPStanRunner(rootPath string, cfg *config.Config, logger *log.Logger) *
 	return r
 }
 
-func (r *phpstanRunner) analyze(ctx context.Context, filePath string) []Diagnostic {
+func (r *phpstanRunner) analyze(ctx context.Context, filePath, source string) []Diagnostic {
 	args := []string{"analyse", "--error-format=json", "--no-progress", "--no-ansi"}
 	if r.cfgFile != "" {
 		args = append(args, "-c", r.cfgFile)
@@ -79,12 +79,7 @@ func (r *phpstanRunner) analyze(ctx context.Context, filePath string) []Diagnost
 		return nil
 	}
 
-	var lines []string
-	if src, err := textpos.ReadText(filePath); err == nil {
-		lines = strings.Split(src, "\n")
-	}
-
-	return r.parseOutput(output, lines)
+	return r.parseOutput(output, strings.Split(source, "\n"))
 }
 
 func (r *phpstanRunner) parseOutput(data []byte, sourceLines []string) []Diagnostic {
@@ -118,6 +113,8 @@ func (r *phpstanRunner) parseOutput(data []byte, sourceLines []string) []Diagnos
 				Source:   string(rule.SourcePHPStan),
 				Message:  msg.Message,
 				Code:     code,
+
+				wholeFile: msg.Line < 1,
 			})
 		}
 	}

@@ -85,6 +85,8 @@ func (r *pintRunner) parseOutput(data []byte) []Diagnostic {
 					Source:   string(rule.SourcePint),
 					Message:  formatFixerName(fixer),
 					Code:     fixer,
+
+					wholeFile: true,
 				})
 			}
 		}

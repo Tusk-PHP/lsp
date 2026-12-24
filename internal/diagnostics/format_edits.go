@@ -23,20 +23,12 @@ func FormatEdits(source, formatted string) []TextEdit {
 		return nil
 	}
 	a, b := splitLinesKeepEnds(source), splitLinesKeepEnds(formatted)
-	prefix := 0
-	for prefix < len(a) && prefix < len(b) && a[prefix] == b[prefix] {
-		prefix++
-	}
-	suffix := 0
-	for suffix < len(a)-prefix && suffix < len(b)-prefix && a[len(a)-1-suffix] == b[len(b)-1-suffix] {
-		suffix++
-	}
-	hunks := lineHunks(a[prefix:len(a)-suffix], b[prefix:len(b)-suffix])
+	hunks := changedLines(a, b)
 	edits := make([]TextEdit, 0, len(hunks))
 	for _, h := range hunks {
 		edits = append(edits, TextEdit{
-			Range:   textpos.Range{Start: linesEnd(a, prefix+h.aStart), End: linesEnd(a, prefix+h.aEnd)},
-			NewText: joinLines(b[prefix+h.bStart : prefix+h.bEnd]),
+			Range:   textpos.Range{Start: linesEnd(a, h.aStart), End: linesEnd(a, h.aEnd)},
+			NewText: joinLines(b[h.bStart:h.bEnd]),
 		})
 	}
 	return edits
@@ -94,11 +86,40 @@ func splitLinesKeepEnds(text string) []string {
 // lineHunk replaces lines a[aStart:aEnd] with b[bStart:bEnd].
 type lineHunk struct{ aStart, aEnd, bStart, bEnd int }
 
+// changedLines are the runs of lines that differ between a and b, none when
+// they are the same. Past maxDiffSteps differing lines it is one run, from the
+// first difference to the last.
+func changedLines(a, b []string) []lineHunk {
+	prefix := 0
+	for prefix < len(a) && prefix < len(b) && a[prefix] == b[prefix] {
+		prefix++
+	}
+	suffix := 0
+	for suffix < len(a)-prefix && suffix < len(b)-prefix && a[len(a)-1-suffix] == b[len(b)-1-suffix] {
+		suffix++
+	}
+	a, b = a[prefix:len(a)-suffix], b[prefix:len(b)-suffix]
+	if len(a) == 0 && len(b) == 0 {
+		return nil
+	}
+	hunks := lineHunks(a, b)
+	for i := range hunks {
+		hunks[i].aStart += prefix
+		hunks[i].aEnd += prefix
+		hunks[i].bStart += prefix
+		hunks[i].bEnd += prefix
+	}
+	return hunks
+}
+
 // lineHunks is a shortest line diff of a and b (Myers), which differ, as runs
 // of changed lines. Past maxDiffSteps differences it gives up and replaces all of a.
 func lineHunks(a, b []string) []lineHunk {
 	n, m := len(a), len(b)
 	whole := []lineHunk{{0, n, 0, m}}
+	if n == 0 || m == 0 {
+		return whole
+	}
 	limit := min(n+m, maxDiffSteps)
 	off := limit + 1
 	v := make([]int, 2*limit+3)

@@ -261,7 +261,7 @@ func TestClearCache(t *testing.T) {
 	p := NewProvider(symbols.NewIndex(), "none", "/tmp", nil, cfg)
 
 	p.mu.Lock()
-	p.toolResults["file:///a.php"] = nil
+	p.toolResults["file:///a.php"] = toolFindings{}
 	p.saveResults["file:///a.php"] = savedFindings{}
 	p.mu.Unlock()
 

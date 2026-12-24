@@ -193,3 +193,37 @@ func TestStoreEditsTheEditorsTextAndGivesTheCoreItsLines(t *testing.T) {
 		t.Errorf("after a save with lone CRs the text is %q", doc.Text)
 	}
 }
+
+func TestStoreKeepsTheTextOfTheLastSave(t *testing.T) {
+	s := NewStore()
+	uri := "file:///a.php"
+	want := func(when, text string, ok bool) {
+		t.Helper()
+		if got, saved := s.Saved(uri); got != text || saved != ok {
+			t.Errorf("%s: Saved = %q, %v, want %q, %v", when, got, saved, text, ok)
+		}
+	}
+	typed := func(version int, text string) {
+		t.Helper()
+		if _, err := s.Change(uri, version, UTF16, []Change{{Text: text}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.MarkSaved(uri)
+	want("a save of a document that isn't open", "", false)
+	s.Open(uri, 1, "one", false)
+	want("opened", "", false)
+	s.MarkSaved(uri)
+	want("saved as opened", "one", true)
+	typed(2, "two")
+	want("edited since", "one", true)
+	s.MarkSaved(uri)
+	want("saved again", "two", true)
+	s.Save(uri, "three\rfour")
+	want("saved with its text, in the core's lines", "three\nfour", true)
+	s.Open(uri, 1, "five", false)
+	want("opened again", "", false)
+	s.MarkSaved(uri)
+	s.Close(uri)
+	want("closed", "", false)
+}

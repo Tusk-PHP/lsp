@@ -170,13 +170,33 @@ func (s *Server) handleDidSave(msg *jsonRPCMessage) {
 			if filePath, err := symbols.URIToPath(uri); err == nil && !indexing.IsTemplate(uri) && !f.analysis.RunTools(uri, filePath) {
 				return
 			}
-			doc, open := s.docs.Get(uri)
-			if !open {
-				return
+			s.runSaveRules(f, uri)
+			if doc, open := s.docs.Get(uri); open {
+				s.publishDiagnostics(doc)
 			}
-			f.analysis.Saved(uri, doc.Text)
-			s.publishDiagnostics(doc)
 		})
+	}
+}
+
+// runSaveRules runs the on-save rules on uri's text as it was last saved, not
+// on what was typed since, so undoing back to it finds their findings. A
+// document saved again meanwhile is checked again, as this run may have
+// replaced the newer save's findings, and one closed meanwhile keeps none.
+func (s *Server) runSaveRules(f *folder, uri string) {
+	for {
+		saved, ok := s.docs.Saved(uri)
+		if !ok {
+			return
+		}
+		f.analysis.Saved(uri, saved)
+		latest, open := s.docs.Saved(uri)
+		if !open {
+			f.analysis.Closed(uri)
+			return
+		}
+		if latest == saved {
+			return
+		}
 	}
 }
 

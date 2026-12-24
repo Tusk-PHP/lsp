@@ -20,4 +20,7 @@ type Diagnostic struct {
 	Code    string
 	Message string
 	Tags    []checks.Tag
+	// wholeFile is set when an external tool reported it for the file without
+	// saying which line it is about.
+	wholeFile bool
 }

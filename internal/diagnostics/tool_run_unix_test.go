@@ -356,3 +356,73 @@ exit 1
 		t.Errorf("the line Pint would change is reported with its fixer, got %+v", diags)
 	}
 }
+
+func TestAToolThatEndsAfterAnEditReportsOnlyWhatIsStillThere(t *testing.T) {
+	f := newToolFixture(t, 0)
+	f.block(t)
+	run := f.runInBackground()
+	f.waitUntilStarted(t)
+	if got := f.phpstanMessages(); len(got) != 0 {
+		t.Fatalf("the run is still going, got %v", got)
+	}
+	receive(t, run, 2*workerLifetime)
+	if got := filterBySource(f.p.Analyze(f.uri, "<?php\n"), "phpstan"); len(got) != 0 {
+		t.Errorf("the line PHPStan reported was deleted while it ran, got %+v", got)
+	}
+	if got := f.phpstanMessages(); len(got) != 1 {
+		t.Errorf("undoing the deletion brings the finding back, got %v", got)
+	}
+}
+
+func TestToolFindingsOfAFileRewrittenOrRemovedDuringTheRunAreDropped(t *testing.T) {
+	for name, change := range map[string]string{"rewritten": "echo '// new' >> ", "removed": "rm "} {
+		t.Run(name, func(t *testing.T) {
+			f := newToolFixture(t, 0)
+			f.p.RunTools(f.uri, f.file)
+			writeScript(t, f.dir, "phpstan", change+f.file+"\ncat <<'JSON'\n"+phpstanFinding(f.file, "Of an unknown text")+"\nJSON\n")
+			f.p.RunTools(f.uri, f.file)
+			if got := f.phpstanMessages(); len(got) != 0 {
+				t.Errorf("there is no telling which text the findings are about, got %v", got)
+			}
+		})
+	}
+}
+
+func TestToolsAreNotRunOnAFileThatIsGone(t *testing.T) {
+	f := newToolFixture(t, 0)
+	f.p.RunTools(f.uri, f.file)
+	if err := os.Remove(f.file); err != nil {
+		t.Fatal(err)
+	}
+	f.p.RunTools(f.uri, f.file)
+	if got := f.phpstanMessages(); len(got) != 0 {
+		t.Errorf("a deleted file has no tool findings, got %v", got)
+	}
+}
+
+func TestFindingsWithoutALineGoWithTheFirstEdit(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "Order.php")
+	text := "<?php\nstrlen(1);\n"
+	if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	phpstan := writeScript(t, dir, "phpstan", "cat <<'JSON'\n"+strings.Replace(phpstanFinding(file, "About the file"), `"line": 2`, `"line": null`, 1)+"\nJSON\n")
+	pint := writeScript(t, dir, "pint", "cat <<'JSON'\n"+`{"files": [{"name": "`+file+`", "appliedFixers": ["braces"]}]}`+"\nJSON\n")
+	p, _ := toolsProvider(t, phpstan, pint)
+	uri := symbols.PathToURI(file)
+	p.RunTools(uri, file)
+	count := func(text string) int {
+		diags := p.Analyze(uri, text)
+		return len(filterBySource(diags, "phpstan")) + len(filterBySource(diags, "pint"))
+	}
+	if got := count(text); got != 2 {
+		t.Fatalf("each tool reports on the saved text, got %d findings", got)
+	}
+	if got := count(text + "// new\n"); got != 0 {
+		t.Errorf("findings that name no line may be about code an edit removed, got %d", got)
+	}
+	if got := count(text); got != 2 {
+		t.Errorf("undoing the edit brings them back, got %d findings", got)
+	}
+}

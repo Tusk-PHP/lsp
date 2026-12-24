@@ -50,11 +50,11 @@ func TestInlineSuppressionDropsToolFindings(t *testing.T) {
 	p.index.MarkReady()
 	uri := "file:///tmp/tool.php"
 	source := "<?php\n// @tusk-ignore phpstan:argument.type\nstrlen(1);\nstrlen(2); // @tusk-ignore phpstan\nstrlen(3);\n"
-	p.toolResults[uri] = []Diagnostic{
+	p.toolResults[uri] = toolFindings{source: source, diags: []Diagnostic{
 		{Range: textpos.Range{Start: textpos.Position{Line: 2}}, Source: "phpstan", Code: "argument.type", Message: "a"},
 		{Range: textpos.Range{Start: textpos.Position{Line: 3}}, Source: "phpstan", Code: "argument.type", Message: "b"},
 		{Range: textpos.Range{Start: textpos.Position{Line: 4}}, Source: "phpstan", Code: "argument.type", Message: "c"},
-	}
+	}}
 	diags := p.Analyze(uri, source)
 	if len(diags) != 1 || diags[0].Message != "c" {
 		t.Errorf("only the unsuppressed PHPStan finding stays, got %+v", diags)
@@ -120,9 +120,9 @@ function run() {
     echo $fifth;
 }
 `
-	p.toolResults[uri] = []Diagnostic{
+	p.toolResults[uri] = toolFindings{source: source, diags: []Diagnostic{
 		{Range: textpos.Range{Start: textpos.Position{Line: 4}}, Source: "phpstan", Code: "argument.type", Message: "ignored by PHPStan's own comment"},
-	}
+	}}
 	got := codesAt(p.Analyze(uri, source))
 	for _, line := range []int{3, 6, 7} {
 		if _, ok := got[line]; ok {

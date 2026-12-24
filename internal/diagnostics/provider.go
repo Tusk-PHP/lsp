@@ -67,7 +67,7 @@ type Provider struct {
 	ValidationRules *frameworklaravel.ValidationRules
 
 	mu          sync.RWMutex
-	toolResults map[string][]Diagnostic
+	toolResults map[string]toolFindings
 	toolRuns    map[string]*toolRun
 	saveResults map[string]savedFindings
 	saveGen     uint64
@@ -76,6 +76,13 @@ type Provider struct {
 type toolRun struct {
 	cancel context.CancelFunc
 	done   chan struct{}
+}
+
+// toolFindings are what the external tools found in source, the file's text on
+// disk when they ran.
+type toolFindings struct {
+	source string
+	diags  []Diagnostic
 }
 
 type savedFindings struct {
@@ -91,7 +98,7 @@ func NewProvider(index *symbols.Index, framework, rootPath string, logger *log.L
 		framework:   framework,
 		rootPath:    rootPath,
 		logger:      logger,
-		toolResults: make(map[string][]Diagnostic),
+		toolResults: make(map[string]toolFindings),
 		toolRuns:    make(map[string]*toolRun),
 		saveResults: make(map[string]savedFindings),
 	}
@@ -135,8 +142,9 @@ func (p *Provider) setTools(cfg *config.Config) {
 	p.mu.Unlock()
 }
 
-// Analyze runs fast static checks and merges cached external tool results.
-// Called on every file change — only includes lightweight checks.
+// Analyze runs fast static checks and merges the findings of the last save,
+// the external tools' included, at the places their code has in source (see
+// placeIn). Called on every file change — only includes lightweight checks.
 func (p *Provider) Analyze(uri, source string) []Diagnostic {
 	return p.analyze(uri, source, false)
 }
@@ -164,15 +172,13 @@ func (p *Provider) analyze(uri, source string, withSaveRules bool) []Diagnostic 
 		diags = p.analyzeNative(cfg, uri, source, shared, nil, indexing.IsTemplate(uri))
 	}
 	p.mu.RLock()
-	if cached, ok := p.toolResults[uri]; ok {
-		diags = append(diags, cached...)
-	}
-	if cached, ok := p.saveResults[uri]; ok && !withSaveRules {
-		diags = append(diags, cached.diags...)
-	}
+	tools, saved := p.toolResults[uri], p.saveResults[uri]
 	p.mu.RUnlock()
+	diags = append(diags, placeIn(source, tools.source, tools.diags)...)
 	if withSaveRules {
 		diags = append(diags, p.saveDiagnostics(cfg, uri, source, shared)...)
+	} else {
+		diags = append(diags, placeIn(source, saved.source, saved.diags)...)
 	}
 
 	// Soft-mode the unknown-* rules until the workspace + composer index has
@@ -345,8 +351,10 @@ func (p *Provider) saveDiagnostics(cfg *config.Config, uri, source string, share
 // file and caches their findings for later Analyze calls. A file has at most
 // one run at a time: a new run stops the one in progress and waits for it to
 // end. Tool findings describe the file on disk, so the newest run keeps its
-// findings when it ends even if the editor's text changed meanwhile; a run
-// stopped by ClearCache, StopTools or new tool settings keeps none.
+// findings with that text when it ends, even if the editor's text changed
+// meanwhile. A run during which the file itself changed or couldn't be read
+// has none, as there is no telling which text they are about; one stopped by
+// ClearCache, StopTools or new tool settings leaves what was there.
 // RunTools reports false only when a newer run for the file took over, which
 // then sees the save through.
 func (p *Provider) RunTools(uri, filePath string) bool {
@@ -364,13 +372,7 @@ func (p *Provider) RunTools(uri, filePath string) bool {
 		<-prev.done
 	}
 
-	var toolDiags []Diagnostic
-	if tools.phpstan.available() && ctx.Err() == nil {
-		toolDiags = append(toolDiags, tools.phpstan.analyze(ctx, filePath)...)
-	}
-	if tools.pint.available() && ctx.Err() == nil {
-		toolDiags = append(toolDiags, tools.pint.analyze(ctx, filePath)...)
-	}
+	found := tools.run(ctx, filePath)
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -379,9 +381,34 @@ func (p *Provider) RunTools(uri, filePath string) bool {
 	}
 	delete(p.toolRuns, uri)
 	if ctx.Err() == nil && p.settings.Load().sameTools(tools) {
-		p.toolResults[uri] = toolDiags
+		p.toolResults[uri] = found
 	}
 	return true
+}
+
+// run runs the available tools on the file at filePath.
+func (s *settings) run(ctx context.Context, filePath string) toolFindings {
+	if !s.phpstan.available() && !s.pint.available() {
+		return toolFindings{}
+	}
+	source, err := textpos.ReadText(filePath)
+	if err != nil {
+		return toolFindings{}
+	}
+	var diags []Diagnostic
+	if s.phpstan.available() && ctx.Err() == nil {
+		diags = append(diags, s.phpstan.analyze(ctx, filePath, source)...)
+	}
+	if s.pint.available() && ctx.Err() == nil {
+		diags = append(diags, s.pint.analyze(ctx, filePath)...)
+	}
+	if len(diags) == 0 {
+		return toolFindings{}
+	}
+	if now, err := textpos.ReadText(filePath); err != nil || now != source {
+		return toolFindings{}
+	}
+	return toolFindings{source: source, diags: diags}
 }
 
 // StopTools stops every external tool run in progress; their findings are
