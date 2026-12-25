@@ -66,6 +66,13 @@ func TestStandaloneSymbolLooksWherePHPDoes(t *testing.T) {
 		"<?php\nnamespace App;\nuse function Other\\{g|o};":            `Other\go`,
 		"<?php\nnamespace App;\nuse Other\\{function g|o};":            `Other\go`,
 		"<?php\nnamespace App;\nuse T|op;":                             "Top",
+		// The keywords of an import name nothing.
+		"<?php\nnamespace App;\nuse Other\\Box a|s Mine;":          "",
+		"<?php\nnamespace App;\nuse Other\\Box as| Mine;":          "",
+		"<?php\nnamespace App;\nuse Other\\Box as |Mine;":          `Other\Box`,
+		"<?php\nnamespace App;\nuse Other\\{Box a|s Mine};":        "",
+		"<?php\nnamespace App;\nuse function Other\\go a|s leave;": "",
+		"<?php\nnamespace App;\nuse Other\\{func|tion go};":        "",
 		// Names that are no class's or function's.
 		"<?php\nnamespace Other\\B|ox;":                                 "",
 		"<?php\nnamespace Other;\nf(B|ox: 1);":                          "",

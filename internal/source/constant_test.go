@@ -92,6 +92,8 @@ func TestConstantIsNotSetOnOtherNames(t *testing.T) {
 		"<?php\nclass A { const T|OP = 1; }",
 		"<?php\nuse T|OP;",
 		"<?php\nuse function T|OP;",
+		"<?php\nuse const Foo\\BARX a|s MINE;",
+		"<?php\nuse Foo\\{co|nst BARX};",
 		"<?php\n// T|OP",
 		"<?php\n$x = 'T|OP';",
 		"<?php\n$x = \"$a[T|OP]\";",

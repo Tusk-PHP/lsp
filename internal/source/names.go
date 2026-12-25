@@ -117,8 +117,12 @@ func (at *cursorDeclarations) readRole(n ast.Node) {
 			at.setRole(roleNone, "")
 		}
 		for _, item := range n.Items {
-			if item.Name != nil && at.in(item.Span) {
+			switch {
+			case item.Name == nil || !at.in(item.Span):
+			case at.in(item.Name.Span) || item.Alias != nil && at.in(item.Alias.Span):
 				at.readImport(item)
+			default: // on a keyword: `as`, or a group item's `function` or `const`
+				at.setRole(roleNone, "")
 			}
 		}
 	case *ast.Arg:
