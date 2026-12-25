@@ -43,6 +43,7 @@ type Provider struct {
 	shopwareConfig      *frameworkshopware.ConfigKeys
 	drupalHooks         *frameworkdrupal.Hooks
 	wordpressHooks      *frameworkwordpress.Hooks
+	wordpressThemes     *frameworkwordpress.Themes
 	drupalPlugins       *frameworkdrupal.Plugins
 	drupalRoutes        *frameworkdrupal.Routes
 	validation          *frameworklaravel.ValidationRules
@@ -212,6 +213,9 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 	}
 	if name, ok := p.wordpressHooks.NameArg(arg); ok {
 		return sanitizeCompletions(p.completeWordPressHooks(name, pos))
+	}
+	if template, ok := p.wordpressThemes.TemplateArg(arg); ok {
+		return sanitizeCompletions(p.completeWordPressTemplates(uri, template, pos))
 	}
 	if name, ok := p.drupalPlugins.NameAt(r, p.index, ctx.File, ctx.Offset, p.container.ServiceArgument); ok {
 		return sanitizeCompletions(p.completeDrupalPlugins(name, uri, pos))

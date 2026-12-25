@@ -70,6 +70,9 @@ type Bootstrapped struct {
 	// WordPressHooks indexes the calls that name the hooks of a WordPress
 	// project, its Composer dependencies' included; nil in any other.
 	WordPressHooks *frameworkwordpress.Hooks
+	// WordPressThemes knows the files of a WordPress project's themes. It is
+	// nil in other projects.
+	WordPressThemes *frameworkwordpress.Themes
 	// Pest indexes what the project's Pest tests are bound to.
 	Pest *pest.Bindings
 	// ValidationExtensions are the custom validation rules a Laravel app's
@@ -191,10 +194,12 @@ func New(opts Options) *Bootstrapped {
 	}
 	var wpTemplates *frameworkwordpress.TemplateData
 	var wpHooks *frameworkwordpress.Hooks
+	var wpThemes *frameworkwordpress.Themes
 	if opts.Framework == "wordpress" {
 		index.IndexFileWithSource(frameworkwordpress.WPCLIStubsURI, frameworkwordpress.WPCLIStubs, symbols.SourceBuiltin)
 		wpTemplates = frameworkwordpress.NewTemplateData()
 		wpHooks = frameworkwordpress.NewHooks()
+		wpThemes = frameworkwordpress.NewThemes(opts.RootPath)
 	}
 
 	var routeIndex *frameworklaravel.RouteIndex
@@ -258,6 +263,7 @@ func New(opts Options) *Bootstrapped {
 		LivewireEvents:         livewireEvents,
 		WordPressTemplates:     wpTemplates,
 		WordPressHooks:         wpHooks,
+		WordPressThemes:        wpThemes,
 		Pest:                   pest.NewBindings(),
 		ValidationHelpers:      validationHelpers,
 		Aliases:                aliases,
@@ -435,6 +441,7 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 				ws.ViewData.IndexFile(uri, content)
 				ws.LivewireEvents.IndexFile(uri, content)
 				ws.WordPressTemplates.IndexFile(uri, content)
+				ws.WordPressThemes.AddFile(uri)
 				ws.WordPressHooks.IndexFile(uri, content, prepared.File())
 				ws.Pest.IndexFile(uri, content, prepared.File())
 				ws.TwigData.IndexFile(uri, content)

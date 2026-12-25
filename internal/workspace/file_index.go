@@ -79,6 +79,7 @@ func (ws *Bootstrapped) updateFromTree(uri, source string) {
 		ws.ValidationExtensions.IndexFile(uri, source)
 		ws.ValidationHelpers.IndexFile(uri, source)
 		ws.WordPressTemplates.IndexFile(uri, source)
+		ws.WordPressThemes.AddFile(uri)
 		if ws.WordPressHooks != nil {
 			_, file, _ := ws.Index.IndexedParse(uri, source)
 			ws.WordPressHooks.IndexFile(uri, source, file)
@@ -115,6 +116,7 @@ func (ws *Bootstrapped) forgetProjectFile(uri string) {
 	ws.ViewData.IndexFile(uri, "")
 	ws.LivewireEvents.IndexFile(uri, "")
 	ws.WordPressTemplates.IndexFile(uri, "")
+	ws.WordPressThemes.RemoveFile(uri)
 	if ws.WordPressHooks != nil {
 		ws.WordPressHooks.IndexFile(uri, "", nil)
 		ws.Index.AnswersChanged()

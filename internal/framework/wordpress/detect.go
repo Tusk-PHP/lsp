@@ -57,19 +57,23 @@ func IsPluginOrTheme(root string) bool {
 	return false
 }
 
-// hasHeader reports whether the file's first 8 KiB has the header with a
-// value, matched as WordPress does: at the start of a line, after an
-// optional "<?php" and any of the comment characters " \t/*#@", and in any
-// case.
+// hasHeader reports whether the file has the header with a value.
 func hasHeader(path, name string) bool {
+	return headerValue(path, name) != ""
+}
+
+// headerValue is the value of a header in the file's first 8 KiB, matched as
+// WordPress does: at the start of a line, after an optional "<?php" and any of
+// the comment characters " \t/*#@", and in any case. It is "" without one.
+func headerValue(path, name string) string {
 	f, err := os.Open(path)
 	if err != nil {
-		return false
+		return ""
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, headerBytes))
 	if err != nil {
-		return false
+		return ""
 	}
 	data = bytes.ReplaceAll(data, []byte("\r"), []byte("\n"))
 	prefix := []byte(name + ":")
@@ -83,10 +87,10 @@ func hasHeader(path, name string) bool {
 		value := bytes.TrimSpace(line[len(prefix):])
 		value = bytes.TrimSpace(bytes.TrimSuffix(value, []byte("*/")))
 		if len(value) > 0 {
-			return true
+			return string(value)
 		}
 	}
-	return false
+	return ""
 }
 
 func isFile(path string) bool {
