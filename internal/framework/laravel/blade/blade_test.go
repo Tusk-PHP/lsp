@@ -134,6 +134,37 @@ func TestUseMapsItsClassToTheTemplate(t *testing.T) {
 	}
 }
 
+func TestUseImportsAGroup(t *testing.T) {
+	for src, want := range map[string]string{
+		`@use('App\Models\{Post, Tag}')`:             `use App\Models\{Post, Tag};`,
+		`@use( "\App\Models\{Post as P,Sub\Tag,}" )`: `use App\Models\{Post as P,Sub\Tag,};`,
+		"@use('App\\Models\\{\n  Post,\n  Tag\n}')":  "use App\\Models\\{\n  Post,\n  Tag\n};",
+	} {
+		doc := Compile(src)
+		at := strings.Index(doc.PHP, want)
+		if at < 0 {
+			t.Errorf("%s: want %s in\n%s", src, want, doc.PHP)
+			continue
+		}
+		if file := parser.ParseFile(doc.PHP, token.Latest); len(file.Errors) > 0 {
+			t.Errorf("%s: syntax errors %v", src, file.Errors)
+		}
+		for _, name := range []string{`App\Models`, "Post", "Tag"} {
+			if off, ok := doc.TemplateOffset(at + strings.Index(want, name)); !ok || !strings.HasPrefix(src[off:], name) {
+				t.Errorf("%s: %s maps to %d (%v)", src, name, off, ok)
+			}
+		}
+	}
+	for _, src := range []string{
+		`@use('App\Models\{}')`, `@use('App\Models\{Post')`, `@use('App\Models{Post}')`, `@use('{Post}')`,
+		`@use('App\{A\{B}}')`, `@use('App\{A}', 'B')`, `@use('App\{A;B}')`, `@use('A\B', 'C', 'D')`, `@use('A B')`, `@use($a)`,
+	} {
+		if php := Compile(src).PHP; strings.Contains(php, "use ") {
+			t.Errorf("%s: imports something:\n%s", src, php)
+		}
+	}
+}
+
 func TestCompileUnbalancedIsFlat(t *testing.T) {
 	doc := Compile("@if($a)\n{{ $b }}\n@foreach($c as $d)\n@endif")
 	if doc.Structured {

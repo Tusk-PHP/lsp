@@ -471,10 +471,17 @@ func (c *compiler) flatDirective(n Node) {
 	}
 }
 
-// use writes `@use('App\Models\User')` or `@use('App\Models\User', 'Alias')`
-// as an import, at the top level only, where PHP allows one.
+// use writes `@use('App\Models\User')`, `@use('App\Models\User', 'Alias')` or
+// `@use('App\Models\{User, Post as P}')` as an import, at the top level only,
+// where PHP allows one.
 func (c *compiler) use(n Node) {
 	if !n.HasArgs || len(c.stack) > 0 {
+		return
+	}
+	if group, ok := c.useGroup(n.Args); ok {
+		c.emit("use ")
+		c.copy(group)
+		c.emit(";")
 		return
 	}
 	var parts []string
@@ -497,6 +504,23 @@ func (c *compiler) use(n Node) {
 		c.emit(" as " + parts[1])
 	}
 	c.emit(";")
+}
+
+// useGroup is the text of a group import, when that is all args holds.
+func (c *compiler) useGroup(args Span) (Span, bool) {
+	written := strings.TrimSpace(c.tpl[args.Start:args.End])
+	if len(written) < 2 || written[0] != '\'' && written[0] != '"' || written[len(written)-1] != written[0] {
+		return Span{}, false
+	}
+	group := strings.TrimPrefix(written[1:len(written)-1], `\`)
+	prefix, items, ok := strings.Cut(group, "{")
+	items, closed := strings.CutSuffix(items, "}")
+	if !ok || !closed || len(prefix) < 2 || prefix[len(prefix)-1] != '\\' ||
+		strings.ContainsAny(prefix, "{}()'\", ") || strings.TrimSpace(items) == "" || strings.ContainsAny(items, "{}()'\";$") {
+		return Span{}, false
+	}
+	start := args.Start + strings.Index(c.tpl[args.Start:args.End], group)
+	return Span{Start: start, End: start + len(group)}, true
 }
 
 // injected returns the variables `@inject('name', Service::class)` defines.
