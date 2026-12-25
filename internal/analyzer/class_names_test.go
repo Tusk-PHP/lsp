@@ -185,3 +185,43 @@ func TestDefinitionOfAClassAFrameworkMakes(t *testing.T) {
 		}
 	}
 }
+
+func TestAClassInAStringIsTheSameHoweverItsSeparatorsAreWritten(t *testing.T) {
+	a, read := classAnalyzer()
+	const uri = "file:///strings.php"
+	for _, name := range []string{`'Other\Box'`, `'Other\\Box'`, `'\Other\Box'`, `'\\Other\\Box'`, `"Other\\Box"`} {
+		src := "<?php\n$c = " + name + ";\n"
+		at := protocol.Position{Line: 1, Character: 5 + len(name) - 3}
+		var got []string
+		for _, loc := range a.FindAllReferences(uri, src, at, read) {
+			got = append(got, places(loc.URI, loc.Range)...)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, otherBox) {
+			t.Errorf("%s: references = %v, want %v", name, got, otherBox)
+		}
+		if a.PrepareRename(uri, src, at) == nil {
+			t.Errorf("%s: rename is refused", name)
+		}
+		edit, err := a.Rename(context.Background(), uri, src, at, "Crate", read)
+		if got := editPlaces(edit); err != nil || !slices.Equal(got, otherBox) {
+			t.Errorf("%s: rename edits %v (%v), want %v", name, got, err, otherBox)
+		}
+	}
+}
+
+func TestAnAliasInAStringWithEscapedSeparatorsIsNotRenamed(t *testing.T) {
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///box.php", "<?php\nnamespace Other;\nclass Box {}\nclass_alias(Box::class, 'Old\\Box');\n")
+	a := NewAnalyzer(idx, nil)
+	for _, name := range []string{`'Old\Box'`, `'Old\\Box'`} {
+		src := "<?php\n$c = " + name + ";\n"
+		at := protocol.Position{Line: 1, Character: 5 + len(name) - 3}
+		if got := a.PrepareRename("file:///strings.php", src, at); got != nil {
+			t.Errorf("%s: an alias can be renamed: %+v", name, got)
+		}
+		if a.FindReferences("file:///strings.php", src, at) == nil {
+			t.Errorf("%s: the alias has no references", name)
+		}
+	}
+}

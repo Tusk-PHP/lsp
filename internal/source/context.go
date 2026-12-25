@@ -50,8 +50,10 @@ type Scope struct {
 }
 
 type NameContext struct {
-	URI          string
-	Position     protocol.Position
+	URI      string
+	Position protocol.Position
+	// SymbolText is the word at the cursor. In a string its separators are
+	// unescaped, so it may be shorter than WordRange.
 	SymbolText   string
 	SymbolKind   ContextSymbolKind
 	AccessKind   AccessKind
@@ -273,6 +275,9 @@ func (d *Document) nameAt(pos protocol.Position) (*NameContext, cursorDeclaratio
 		if role, name = d.textRole(off); inString {
 			role = roleText
 		}
+	}
+	if inString {
+		word = strings.ReplaceAll(word, `\\`, `\`) // as PHP reads it
 	}
 	if word != "" {
 		tokens, start, end := d.codeTokens(), d.offset(wordRange.Start), d.offset(wordRange.End)

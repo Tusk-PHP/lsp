@@ -97,6 +97,14 @@ func TestStandaloneSymbolLooksWherePHPDoes(t *testing.T) {
 		"<?php\nnamespace App;\n$c = 'B|ox';":          "",
 		"<?php\nnamespace App;\n$c = 'O|wn';":          "",
 		"<?php\nnamespace App;\n$c = \"Other\\B|ox\";": `Other\Box`,
+		// PHP reads \\\\ in a string as one separator.
+		"<?php\nnamespace App;\n$c = 'Other\\\\B|ox';":        `Other\Box`,
+		"<?php\nnamespace App;\n$c = 'Oth|er\\\\Box';":        `Other\Box`,
+		"<?php\nnamespace App;\n$c = '\\\\Other\\\\B|ox';":    `Other\Box`,
+		"<?php\nnamespace App;\n$c = \"Other\\\\B|ox\";":      `Other\Box`,
+		"<?php\nnamespace App;\n$c = <<<A\nOther\\\\B|ox\nA;": `Other\Box`,
+		"<?php\nnamespace App;\n$c = 'Nope\\\\B|ox';":         "",
+		"<?php\nnamespace App;\n// see Other\\\\B|ox":         "",
 	} {
 		if got := fqnOf(nameAtMark(t, marked).StandaloneSymbol(r)); got != want {
 			t.Errorf("%q: StandaloneSymbol = %q, want %q", marked, got, want)

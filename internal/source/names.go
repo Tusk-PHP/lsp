@@ -2,6 +2,7 @@ package sourcectx
 
 import (
 	"sort"
+	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -70,13 +71,15 @@ func (c *NameContext) NamesClass() bool {
 }
 
 func (c *NameContext) namedInText(r *resolve.Resolver) *symbols.Symbol {
-	name := c.SymbolText
-	if c.InString {
-		name = `\` + name // a string gives a name in full
+	word := c.SymbolText
+	name := word
+	if c.InString { // a string gives a name in full
+		word = strings.TrimPrefix(word, `\`)
+		name = `\` + word
 	} else if sym := r.Class(name, c.File); sym != nil {
 		return sym
 	}
-	if sym := r.Index.LookupNonConstant(c.SymbolText); sym != nil {
+	if sym := r.Index.LookupNonConstant(word); sym != nil {
 		return sym
 	}
 	if sym := c.constantNamed(r, name); sym != nil {
