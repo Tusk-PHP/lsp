@@ -1,44 +1,44 @@
 {
   "server": "tusk-php",
-  "comment": "First proposal for Tusk-PHP/lsp#431, from runs on 2026-11-27 (Apple silicon). minPass is the count passed then: a ratchet, raised when a change earns it and lowered only with a reason (Sylius, WooCommerce and Mage-OS raised on 2026-12-10 to the 0.19.0 scores). maxSettledRssMB (the RSS once indexing has finished, Tusk-PHP/lsp#403) is from three runs on 2026-12-14. Readiness, memory and latency marks leave room for slower CI runners (about 3-4x for time, +30% for memory). Interactive features must answer within 50 ms at p95; references and rename scan the workspace and get 1 s. Completion right after a 300-keystroke burst (Tusk-PHP/lsp#715) gets 150 ms: it answers once the queued edits are applied, 38 ms on 2026-12-19. Drupal CMS (Tusk-PHP/lsp#752) is from three runs on 2026-12-20: 12 of 21 cases, ready in 1.15 s, 306 MB settled and 324 MB peak; its Drupal cases (services, entities, routes, plugins, hooks) fail until Tusk-PHP/lsp#743. Shopware (Tusk-PHP/lsp#758) is from three runs on 2026-12-20: 10 of 15 cases, ready in 0.32 s, 270 MB settled and 274 MB peak; its Shopware cases (DAL repositories and criteria, plugin config) fail until Tusk-PHP/lsp#744.",
+  "comment": "The marks 1.0.0 has to hold (Tusk-PHP/lsp#431). minPass is what 0.25.0 passes, the same in three runs on Linux x86-64 and in the nightly CI run of 2026-12-25: a ratchet, raised when a change earns it and lowered only with a reason. maxPeakRssMB and maxSettledRssMB (the RSS once indexing has finished, Tusk-PHP/lsp#403) are about 15-45% over the highest of the nightly runs of 2026-12-23 to 25. Readiness and latency marks leave room for slower CI runners (about 3-4x). Interactive features must answer within 50 ms at p95; references and rename scan the workspace and get 1 s. Completion right after a 300-keystroke burst (Tusk-PHP/lsp#715) gets 150 ms: it answers once the queued edits are applied.",
   "workspaces": {
     "filament": {
-      "minPass": 27,
+      "minPass": 34,
       "maxReadyMs": 1500,
-      "maxPeakRssMB": 650,
-      "maxSettledRssMB": 450,
+      "maxPeakRssMB": 400,
+      "maxSettledRssMB": 275,
       "maxP95Ms": { "completion": 50, "hover": 50, "definition": 50, "signatureHelp": 50, "references": 1000, "rename": 1000, "completion after typing": 150, "workspaceSymbol after a disk change": 50 }
     },
     "sylius": {
-      "minPass": 47,
+      "minPass": 53,
       "maxReadyMs": 5000,
-      "maxPeakRssMB": 800,
-      "maxSettledRssMB": 675,
+      "maxPeakRssMB": 450,
+      "maxSettledRssMB": 450,
       "maxP95Ms": { "completion": 50, "hover": 50, "definition": 50, "signatureHelp": 50, "references": 1000 }
     },
     "woocommerce": {
-      "minPass": 49,
+      "minPass": 55,
       "maxReadyMs": 3000,
       "maxPeakRssMB": 300,
-      "maxSettledRssMB": 250,
+      "maxSettledRssMB": 200,
       "maxP95Ms": { "completion": 50, "hover": 50, "definition": 50, "signatureHelp": 50, "references": 1000 }
     },
     "mageos": {
-      "minPass": 44,
+      "minPass": 51,
       "maxReadyMs": 15000,
-      "maxPeakRssMB": 1700,
-      "maxSettledRssMB": 1150,
+      "maxPeakRssMB": 800,
+      "maxSettledRssMB": 650,
       "maxP95Ms": { "completion": 50, "hover": 50, "definition": 50, "signatureHelp": 50, "references": 1000 }
     },
     "drupal": {
-      "minPass": 12,
+      "minPass": 20,
       "maxReadyMs": 5000,
       "maxPeakRssMB": 450,
       "maxSettledRssMB": 400,
       "maxP95Ms": { "completion": 50, "hover": 50, "definition": 50, "signatureHelp": 50, "references": 1000 }
     },
     "shopware": {
-      "minPass": 10,
+      "minPass": 15,
       "maxReadyMs": 1500,
       "maxPeakRssMB": 375,
       "maxSettledRssMB": 350,
