@@ -11,6 +11,9 @@ import (
 // $/cancelRequest.
 const codeRequestCancelled = -32800
 
+// codeInternalError answers a request whose handler panicked.
+const codeInternalError = -32603
+
 // inflightRequests are the requests answered off the message loop that have
 // not been answered yet, each with the function that cancels its context.
 // The zero value is ready to use.
@@ -86,11 +89,19 @@ func (s *Server) handleCancelRequest(msg *jsonRPCMessage) {
 // returns, under a context that $/cancelRequest for msg's id cancels. Once
 // that context is cancelled, the answer is RequestCancelled whatever answer
 // returned, so a result cut short is never sent as if it were complete.
-// answer returns either a result or an error to send instead.
+// answer returns either a result or an error to send instead; if it panics,
+// the answer is InternalError.
 func (s *Server) answerCancellable(msg *jsonRPCMessage, answer func(ctx context.Context) (any, *rpcError)) {
 	ctx := s.requests.start(msg.ID)
+	s.unanswered.CompareAndSwap(msg.ID, nil)
 	s.goSafe(msg.Method, func() {
 		defer s.requests.finish(msg.ID)
+		answered := false
+		defer func() {
+			if !answered {
+				s.sendPanicError(msg.ID, msg.Method)
+			}
+		}()
 		result, rpcErr := answer(ctx)
 		switch {
 		case ctx.Err() != nil:
@@ -100,5 +111,6 @@ func (s *Server) answerCancellable(msg *jsonRPCMessage, answer func(ctx context.
 		default:
 			s.sendResponse(msg.ID, result)
 		}
+		answered = true
 	})
 }

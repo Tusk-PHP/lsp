@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -43,6 +44,9 @@ type Server struct {
 	// requests are the requests answered off the message loop, which
 	// $/cancelRequest can cancel (see answerCancellable).
 	requests inflightRequests
+	// unanswered is the id of the request the message loop is handling, until
+	// it is answered or handed over to a goroutine (see handleGuarded).
+	unanswered atomic.Pointer[json.RawMessage]
 	// docIndex orders background indexing of open documents.
 	docIndex docIndexQueue
 	// edits holds back indexing while a burst of edits is queued (see
@@ -139,7 +143,7 @@ func (s *Server) SetVendorCacheDir(dir string) {
 // swallowing them.
 //
 // In the default (non-strict) mode all panics are caught, logged, and the
-// server continues running; individual requests may silently return no result.
+// server continues running; the request being answered gets InternalError.
 func (s *Server) SetStrict(strict bool) {
 	s.strict = strict
 }
@@ -166,14 +170,41 @@ func (s *Server) Run() error {
 			continue
 		}
 		readErrors = 0
-		func() {
-			defer s.recoverPanic("handleMessage")
-			s.edits.queued = s.messageQueued()
-			s.handleMessage(msg)
-			if !s.edits.queued {
-				s.indexHeldBack()
-			}
-		}()
+		s.handleGuarded(msg, s.handleQueued)
+	}
+}
+
+// handleGuarded runs handle for msg on the message loop, which goes on if it
+// panics. A request it panicked on without answering, or handing over to
+// answerCancellable, is answered InternalError.
+func (s *Server) handleGuarded(msg *jsonRPCMessage, handle func(*jsonRPCMessage)) {
+	defer s.recoverPanic("handleMessage")
+	if msg.Method != "" { // not a response to a request of ours
+		s.unanswered.Store(msg.ID)
+	}
+	returned := false
+	defer func() {
+		if id := s.unanswered.Swap(nil); !returned {
+			s.sendPanicError(id, msg.Method)
+		}
+	}()
+	handle(msg)
+	returned = true
+}
+
+// sendPanicError answers the request id, whose handler panicked. The panic
+// itself is only logged (see recoverPanic).
+func (s *Server) sendPanicError(id *json.RawMessage, method string) {
+	s.sendError(id, codeInternalError, method+": internal error")
+}
+
+// handleQueued handles msg, holding back indexing while more messages are
+// already waiting.
+func (s *Server) handleQueued(msg *jsonRPCMessage) {
+	s.edits.queued = s.messageQueued()
+	s.handleMessage(msg)
+	if !s.edits.queued {
+		s.indexHeldBack()
 	}
 }
 
