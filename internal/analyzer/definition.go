@@ -146,6 +146,9 @@ func (a *Analyzer) frameworkDefinition(r *resolve.Resolver, ctx *sourcectx.Curso
 	if l := a.wordpressTemplateDefinition(ctx); l != nil {
 		return l
 	}
+	if l := a.wordpressAssetDefinition(ctx); l != nil {
+		return l
+	}
 	if l := a.drupalPluginDefinition(r, ctx); l != nil {
 		return l
 	}

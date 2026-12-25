@@ -73,6 +73,9 @@ type Bootstrapped struct {
 	// WordPressThemes knows the files of a WordPress project's themes. It is
 	// nil in other projects.
 	WordPressThemes *frameworkwordpress.Themes
+	// WordPressAssets indexes the scripts and styles a WordPress project
+	// registers. It is nil in other projects.
+	WordPressAssets *frameworkwordpress.Assets
 	// Pest indexes what the project's Pest tests are bound to.
 	Pest *pest.Bindings
 	// ValidationExtensions are the custom validation rules a Laravel app's
@@ -195,11 +198,13 @@ func New(opts Options) *Bootstrapped {
 	var wpTemplates *frameworkwordpress.TemplateData
 	var wpHooks *frameworkwordpress.Hooks
 	var wpThemes *frameworkwordpress.Themes
+	var wpAssets *frameworkwordpress.Assets
 	if opts.Framework == "wordpress" {
 		index.IndexFileWithSource(frameworkwordpress.WPCLIStubsURI, frameworkwordpress.WPCLIStubs, symbols.SourceBuiltin)
 		wpTemplates = frameworkwordpress.NewTemplateData()
 		wpHooks = frameworkwordpress.NewHooks()
 		wpThemes = frameworkwordpress.NewThemes(opts.RootPath)
+		wpAssets = frameworkwordpress.NewAssets()
 	}
 
 	var routeIndex *frameworklaravel.RouteIndex
@@ -264,6 +269,7 @@ func New(opts Options) *Bootstrapped {
 		WordPressTemplates:     wpTemplates,
 		WordPressHooks:         wpHooks,
 		WordPressThemes:        wpThemes,
+		WordPressAssets:        wpAssets,
 		Pest:                   pest.NewBindings(),
 		ValidationHelpers:      validationHelpers,
 		Aliases:                aliases,
@@ -443,6 +449,7 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 				ws.WordPressTemplates.IndexFile(uri, content)
 				ws.WordPressThemes.AddFile(uri)
 				ws.WordPressHooks.IndexFile(uri, content, prepared.File())
+				ws.WordPressAssets.IndexFile(uri, content, prepared.File())
 				ws.Pest.IndexFile(uri, content, prepared.File())
 				ws.TwigData.IndexFile(uri, content)
 				ws.ValidationExtensions.IndexFile(uri, content)
@@ -522,6 +529,10 @@ const mayRegisterValidation = 1
 // again too.
 const namesHooks = 2
 
+// registersAssets flags one whose source registers WordPress scripts or
+// styles, which is read again too.
+const registersAssets = 4
+
 func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) bool, cache *indexing.VendorCache) int {
 	ws.Index.SetClassPaths(composer.ClassPaths(ws.RootPath, ws.autoload()))
 	if ws.Aliases != nil {
@@ -568,6 +579,9 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 				if ws.WordPressHooks.IndexFile(uri, content, nil) {
 					flags |= namesHooks
 				}
+				if ws.WordPressAssets.IndexFile(uri, content, nil) {
+					flags |= registersAssets
+				}
 				var payload []byte
 				if cacheable && int64(len(content)) == stamp.Size {
 					payload, cacheable = symbols.EncodePrepared(prepared)
@@ -599,6 +613,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 					ws.ValidationExtensions.IndexFile(uri, content)
 					ws.ValidationHelpers.IndexFile(uri, content)
 					ws.WordPressHooks.IndexFile(uri, content, prepared.File())
+					ws.WordPressAssets.IndexFile(uri, content, prepared.File())
 					ws.Pest.IndexFile(uri, content, prepared.File())
 					return func() {
 						commits.add(prepared)
@@ -625,6 +640,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 		if _, kept := vendorFiles[uri]; !kept {
 			ws.ValidationExtensions.IndexFile(uri, "")
 			ws.WordPressHooks.IndexFile(uri, "", nil)
+			ws.WordPressAssets.IndexFile(uri, "", nil)
 		}
 	}
 
@@ -643,13 +659,14 @@ func (ws *Bootstrapped) readCachedVendorFile(cache *indexing.VendorCache, path, 
 	if err != nil {
 		return nil
 	}
-	if cached.Flags&mayRegisterValidation != 0 && ws.ValidationExtensions != nil || cached.Flags&namesHooks != 0 {
+	if cached.Flags&mayRegisterValidation != 0 && ws.ValidationExtensions != nil || cached.Flags&(namesHooks|registersAssets) != 0 {
 		content, err := textpos.ReadText(path)
 		if err != nil {
 			return nil
 		}
 		ws.ValidationExtensions.IndexFile(uri, content)
 		ws.WordPressHooks.IndexFile(uri, content, nil)
+		ws.WordPressAssets.IndexFile(uri, content, nil)
 	}
 	return func() {
 		commit(prepared)

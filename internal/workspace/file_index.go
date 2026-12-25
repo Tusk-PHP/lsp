@@ -83,6 +83,7 @@ func (ws *Bootstrapped) updateFromTree(uri, source string) {
 		if ws.WordPressHooks != nil {
 			_, file, _ := ws.Index.IndexedParse(uri, source)
 			ws.WordPressHooks.IndexFile(uri, source, file)
+			ws.WordPressAssets.IndexFile(uri, source, file)
 			// The index changed first: an answer worked out meanwhile from
 			// the hooks as they were isn't kept.
 			ws.Index.AnswersChanged()
@@ -119,6 +120,7 @@ func (ws *Bootstrapped) forgetProjectFile(uri string) {
 	ws.WordPressThemes.RemoveFile(uri)
 	if ws.WordPressHooks != nil {
 		ws.WordPressHooks.IndexFile(uri, "", nil)
+		ws.WordPressAssets.IndexFile(uri, "", nil)
 		ws.Index.AnswersChanged()
 	}
 	if ws.Pest.IndexFile(uri, "", nil) {

@@ -314,6 +314,7 @@ func (ws *Bootstrapped) refreshFile(path, uri string) (changed bool, castDepende
 		ws.ValidationExtensions.IndexFile(uri, content)
 		ws.forgetProjectFile(uri)
 		ws.WordPressHooks.IndexFile(uri, content, nil)
+		ws.WordPressAssets.IndexFile(uri, content, nil)
 		return true, nil, nil
 	}
 	if !ws.Index.HasFile(uri) && !ws.projectFiles.AdmitCreated(path) {

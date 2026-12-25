@@ -39,6 +39,7 @@ type Analyzer struct {
 	drupalHooks         *frameworkdrupal.Hooks
 	wordpressHooks      *frameworkwordpress.Hooks
 	wordpressThemes     *frameworkwordpress.Themes
+	wordpressAssets     *frameworkwordpress.Assets
 	drupalPlugins       *frameworkdrupal.Plugins
 	drupalRoutes        *frameworkdrupal.Routes
 	// clientCommands lists the commands the client handles itself, from the
