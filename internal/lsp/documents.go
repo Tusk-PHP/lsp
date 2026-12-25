@@ -237,6 +237,56 @@ func (s *Server) openDocumentReader() func(string) string {
 	return s.getDocument
 }
 
+// openTexts are the texts of the documents open at one moment, by URI.
+type openTexts map[string]string
+
+func (s *Server) openTexts() openTexts {
+	docs := s.docs.All()
+	texts := make(openTexts, len(docs))
+	for _, doc := range docs {
+		texts[doc.URI] = doc.Text
+	}
+	return texts
+}
+
+// read is openDocumentReader for the documents as they were.
+func (t openTexts) read(uri string) string {
+	return t[uri]
+}
+
+// changedSince returns a file that edit changes and whose text is no longer
+// the one the edit was worked out from, with the documents in then open. A
+// file that was closed was read as it is on disk. An empty document has
+// nothing to edit: read has no way to say that it's open, so the edit is for
+// the text the index still had.
+func (s *Server) changedSince(then openTexts, edit *protocol.WorkspaceEdit) (uri string, changed bool) {
+	if edit == nil {
+		return "", false
+	}
+	for uri := range edit.Changes {
+		before, wasOpen := then[uri]
+		now, isOpen := s.docs.Text(uri)
+		if !wasOpen && !isOpen {
+			continue
+		}
+		if !wasOpen {
+			before = textOnDiskOf(uri)
+		}
+		if !isOpen {
+			now = textOnDiskOf(uri)
+		}
+		if now != before || before == "" {
+			return uri, true
+		}
+	}
+	return "", false
+}
+
+func textOnDiskOf(uri string) string {
+	text, _ := textOnDisk(uri)
+	return text.core
+}
+
 func (s *Server) getDocument(uri string) string {
 	source, _ := s.docs.Text(uri)
 	return source

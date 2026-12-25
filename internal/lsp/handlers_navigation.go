@@ -168,13 +168,18 @@ func (s *Server) answerInBackground(msg *jsonRPCMessage, req bladeRequest, answe
 			return answer(ctx)
 		}()
 		if s.getDocumentReader()(req.uri) != req.text() {
-			return nil, &rpcError{Code: codeContentModified, Message: msg.Method + ": " + req.uri + " changed while the request ran"}
+			return nil, contentModified(msg, req.uri)
 		}
 		if refusal, refused := result.(*rpcError); refused {
 			return nil, refusal
 		}
 		return result, nil
 	})
+}
+
+// contentModified refuses msg because the document at uri changed under it.
+func contentModified(msg *jsonRPCMessage, uri string) *rpcError {
+	return &rpcError{Code: codeContentModified, Message: msg.Method + ": " + uri + " changed while the request ran"}
 }
 
 type documentSymbolParams struct {
