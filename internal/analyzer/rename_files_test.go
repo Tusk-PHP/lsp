@@ -231,6 +231,93 @@ func TestRenameFilesRenamesInTemplates(t *testing.T) {
 	}
 }
 
+func TestRenameFilesRenamesUseDirectives(t *testing.T) {
+	from := symbols.PathToURI("/p/app/Models/Post.php")
+	for name, c := range map[string]struct{ to, template, want string }{
+		"alias": {
+			"/p/app/Models/Item.php",
+			"@use('App\\Models\\Post', 'P')\n{{ P::x() }}\n",
+			"@use('App\\Models\\Item', 'P')\n{{ P::x() }}\n",
+		},
+		"alias, moved": {
+			"/p/app/Blog/Item.php",
+			"@use(\"\\App\\Models\\Post\", \"P\")\n{{ P::x() }}\n",
+			"@use(\"\\App\\Blog\\Item\", \"P\")\n{{ P::x() }}\n",
+		},
+		"new name taken": {
+			"/p/app/Models/Item.php",
+			"@use('Other\\Item')\n@use('App\\Models\\Post')\n{{ Post::x() }}{{ Item::x() }}\n",
+			"@use('Other\\Item')\n@use('App\\Models\\Item', 'Post')\n{{ Post::x() }}{{ Item::x() }}\n",
+		},
+		"group": {
+			"/p/app/Models/Item.php",
+			"@use('App\\Models\\{Post, Tag}')\n{{ Post::x() }}{{ Tag::x() }}\n",
+			"@use('App\\Models\\{Item, Tag}')\n{{ Item::x() }}{{ Tag::x() }}\n",
+		},
+		"alias in a group": {
+			"/p/app/Models/Item.php",
+			"@use('App\\Models\\{Post as P, Tag}')\n{{ P::x() }}\n",
+			"@use('App\\Models\\{Item as P, Tag}')\n{{ P::x() }}\n",
+		},
+		"new name taken in a group": {
+			"/p/app/Models/Item.php",
+			"@use('App\\{Models\\Post, Other\\Item}')\n{{ Post::x() }}\n",
+			"@use('App\\{Models\\Item as Post, Other\\Item}')\n{{ Post::x() }}\n",
+		},
+		"moved out of a group": {
+			"/p/app/Blog/Post.php",
+			"@use('App\\Models\\{Post, Tag}')\n{{ Post::x() }}{{ Tag::x() }}\n",
+			"@use('App\\Models\\{Tag}')\n@use('App\\Blog\\Post')\n{{ Post::x() }}{{ Tag::x() }}\n",
+		},
+		"moved out of a group over several lines": {
+			"/p/app/Blog/Item.php",
+			"@use(\"\\App\\Models\\{\n    Post as P,\n    Tag\n}\")\n{{ P::x() }}\n",
+			"@use(\"\\App\\Models\\{\n    Tag,\n}\")\n@use(\"App\\Blog\\Item\", \"P\")\n{{ P::x() }}\n",
+		},
+		"PHP block": {
+			"/p/app/Blog/Item.php",
+			"@php\nuse Other\\Item;\nuse App\\Models\\{Post, Tag};\n@endphp\n{{ Post::x() }}\n",
+			"@php\nuse Other\\Item;\nuse App\\Models\\{Tag};\nuse App\\Blog\\Item as Post;\n@endphp\n{{ Post::x() }}\n",
+		},
+		"the only one of a group": {
+			"/p/app/Blog/Post.php",
+			"@use('App\\Models\\{Post}')\n{{ Post::x() }}\n",
+			"@use('App\\Blog\\Post')\n{{ Post::x() }}\n",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, _ := setupRenameAnalyzer(map[string]string{from: "<?php\nnamespace App\\Models;\nclass Post {}\n"})
+			a.index.AddTemplateFile("file:///p/v/a.blade.php")
+			edit := a.RenameFiles(context.Background(), []protocol.FileRename{{OldURI: from, NewURI: symbols.PathToURI(c.to)}}, appAutoload,
+				func(uri string) string { return map[string]string{"file:///p/v/a.blade.php": c.template}[uri] })
+			if edit == nil {
+				t.Fatal("expected edits")
+			}
+			if got := applyEdits(c.template, edit.Changes["file:///p/v/a.blade.php"]); got != c.want {
+				t.Errorf("template =\n%s\nwant\n%s", got, c.want)
+			}
+		})
+	}
+}
+
+func TestRenameFilesKeepsToTheTextOfATemplate(t *testing.T) {
+	// The PHP @can compiles to names Gate itself; the view names it once.
+	const from, view = "file:///p/auth/Gate.php", "file:///p/v/a.blade.php"
+	template := "{{ \\Illuminate\\Contracts\\Auth\\Access\\Gate::x() }}\n@can('view', $post) yes @endcan\n"
+	want := "{{ \\Illuminate\\Contracts\\Auth\\Access\\Door::x() }}\n@can('view', $post) yes @endcan\n"
+	a, _ := setupRenameAnalyzer(map[string]string{from: "<?php\nnamespace Illuminate\\Contracts\\Auth\\Access;\ninterface Gate {}\n"})
+	a.index.AddTemplateFile(view)
+	edit := a.RenameFiles(context.Background(), []protocol.FileRename{{OldURI: from, NewURI: "file:///p/auth/Door.php"}},
+		[]composer.AutoloadEntry{{Namespace: `Illuminate\Contracts\Auth\Access`, Path: "/p/auth"}},
+		func(uri string) string { return map[string]string{view: template}[uri] })
+	if edit == nil {
+		t.Fatal("expected edits")
+	}
+	if got := applyEdits(template, edit.Changes[view]); got != want || len(edit.Changes[view]) != 1 {
+		t.Errorf("template =\n%s\nwant\n%s\nedits %+v", got, want, edit.Changes[view])
+	}
+}
+
 func TestRenameFilesLeavesOtherFilesAlone(t *testing.T) {
 	class := "<?php\nnamespace App\\Models;\nclass Post {}\n"
 	cases := map[string]struct{ src, from, to string }{
