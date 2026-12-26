@@ -394,6 +394,11 @@ func (r *Resolver) ancestorArgs(classFQN string, args []ResolvedType, ancestor s
 			}
 			if own == nil {
 				own = r.withDefaults(r.zipTemplates(sym.Templates(), args), sym.Templates(), classFQN)
+				if depth > 0 {
+					// A class that extends this one without type arguments
+					// knows nothing by its templates' names.
+					own = r.fillUnbound(own, sym.Templates(), classFQN, nil)
+				}
 			}
 			parentArgs = make([]ResolvedType, len(st.Args))
 			env := typeEnv{subst: own, owner: classFQN}
@@ -724,6 +729,16 @@ func (r *Resolver) IterableTypes(rt ResolvedType) (key, value ResolvedType, ok b
 	}
 	if rt.FQN == "" || IsBuiltinTypeName(rt.FQN) {
 		return ResolvedType{}, ResolvedType{}, false
+	}
+	if len(rt.Params) == 0 {
+		// `new ArrayIterator($rows)` typed without arguments gives what its
+		// templates are bounded by, not their names.
+		if tmpls := r.templatesOf(rt.FQN); len(tmpls) > 0 {
+			subst := r.fillUnbound(nil, tmpls, rt.FQN, nil)
+			for _, t := range tmpls {
+				rt.Params = append(rt.Params, subst[t.Name])
+			}
+		}
 	}
 	for _, iface := range []string{"Iterator", "IteratorAggregate", "Traversable"} {
 		args, found := r.AncestorTypeArgs(rt.FQN, rt.Params, iface)

@@ -1,6 +1,9 @@
 package resolve
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 	"github.com/Tusk-PHP/parser/ast"
@@ -34,7 +37,7 @@ func (r *Resolver) enclosingReturnType(lines []string, pos textpos.Position, fil
 
 // resolveForeachValueType finds the nearest foreach before pos that binds
 // varPrefix as its value or key variable and returns the value or key type
-// of what it iterates.
+// of what it iterates, or the one a `@var Type $name` on the loop declares.
 func (r *Resolver) resolveForeachValueType(varPrefix string, lines []string, pos textpos.Position, file *parser.FileNode, vs variableScope) ResolvedType {
 	t := r.syntaxTree(lines, file)
 	off := t.offset(pos)
@@ -56,6 +59,11 @@ func (r *Resolver) resolveForeachValueType(varPrefix string, lines []string, pos
 		if !isKey && !destructured && !t.isVariable(f.Value, varPrefix) {
 			continue
 		}
+		if declared := r.foreachVarDoc(t, f, varPrefix); declared != "" {
+			if rt := r.declaredVarType(declared, pos, file); !rt.IsEmpty() {
+				return rt
+			}
+		}
 		iterableType := r.iterableType(t, f.Subject, ctx)
 		if iterableType.IsEmpty() {
 			continue
@@ -72,6 +80,41 @@ func (r *Resolver) resolveForeachValueType(varPrefix string, lines []string, pos
 		return r.elementAt(v, path)
 	}
 	return ResolvedType{}
+}
+
+// foreachVarDoc returns the type that a `@var Type $name` in the doc comment
+// of the loop f declares for name. In a template the comment may have PHP tags
+// of its own, with nothing but space between them and the loop.
+func (r *Resolver) foreachVarDoc(t *syntaxTree, f *ast.Foreach, name string) string {
+	if end, ok := t.firstVarDocEnd()[name]; !ok || end > f.Start {
+		return ""
+	}
+	path := t.path(f.Start)
+	for i := len(path) - 1; i >= 0; i-- {
+		stmts, ok := statementsOf(path[i])
+		if !ok {
+			continue
+		}
+		k := slices.Index(stmts, ast.Stmt(f))
+		if k < 0 {
+			continue
+		}
+		from := path[i].Bounds().Start
+		for k--; k >= 0; k-- {
+			if html, ok := stmts[k].(*ast.InlineHTML); !ok || strings.TrimSpace(t.text(html)) != "" {
+				from = stmts[k].Bounds().End
+				break
+			}
+		}
+		declared := ""
+		for _, doc := range t.docsBetween(from, f.Start) {
+			if d := r.docVarType(t, doc.Doc, name, false); d != "" {
+				declared = d
+			}
+		}
+		return declared
+	}
+	return ""
 }
 
 func (t *syntaxTree) destructuredPath(pattern ast.Expr, name string) ([]string, bool) {

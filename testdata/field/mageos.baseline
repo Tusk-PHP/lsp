@@ -572,6 +572,12 @@ vendor/mage-os/module-integration/Model/OpaqueToken/Reader.php	unused-import	Unu
 vendor/mage-os/module-integration/Model/OpaqueToken/Revoker.php	unused-import	Unused import 'Magento\Framework\Exception\LocalizedException'
 vendor/mage-os/module-integration/Model/ResourceModel/Oauth/Token.php	unused-import	Unused import 'Magento\Framework\Oauth\Helper\Oauth'
 vendor/mage-os/module-integration/Setup/Patch/Data/RemoveInactiveTokens.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
+vendor/mage-os/module-integration/Setup/Patch/Data/UpgradeConsumerSecret.php	unknown-member	Unknown member 'getEntityId' on 'Consumer'
+vendor/mage-os/module-integration/Setup/Patch/Data/UpgradeConsumerSecret.php	unknown-member	Unknown member 'getSecret' on 'Consumer'
+vendor/mage-os/module-integration/Setup/Patch/Data/UpgradeOauthToken.php	unknown-member	Unknown member 'getEntityId' on 'Token'
+vendor/mage-os/module-integration/Setup/Patch/Data/UpgradeOauthToken.php	unknown-member	Unknown member 'getSecret' on 'Token'
+vendor/mage-os/module-integration/Setup/Patch/Data/UpgradeOauthToken.php	unknown-member	Unknown member 'getType' on 'Token'
+vendor/mage-os/module-integration/Setup/Patch/Data/UpgradeOauthToken.php	unknown-member	Unknown member 'getType' on 'Token'
 vendor/mage-os/module-inventory-admin-ui/Controller/Adminhtml/Source/MassDelete.php	unused-import	Unused import 'Magento\Framework\Exception\CouldNotDeleteException'
 vendor/mage-os/module-inventory-admin-ui/Controller/Adminhtml/Source/MassEnable.php	unused-import	Unused import 'Magento\Inventory\Model\Source'
 vendor/mage-os/module-inventory-admin-ui/Ui/Component/Listing/Column/EditAction.php	unused-import	Unused import 'Magento\Framework\App\ObjectManager'
@@ -737,6 +743,7 @@ vendor/mage-os/module-quote/Model/CustomerManagement.php	redundant-nullsafe	Redu
 vendor/mage-os/module-quote/Model/Quote/Item/CartItemCustomOptionsValidator.php	redundant-nullsafe	Redundant nullsafe operator: type 'CartItemInterface' is non-nullable
 vendor/mage-os/module-quote/Model/Quote/TotalsCollectorList.php	unused-import	Unused import 'Magento\Quote\Model\Quote\Address\Total\CollectorInterface'
 vendor/mage-os/module-quote/Model/ResourceModel/Quote/Address/Rate/Collection.php	argument-count-mismatch	Too few arguments to save(): 0 passed, at least 1 required
+vendor/mage-os/module-quote/Model/ResourceModel/Quote/Address/Rate/Collection.php	unknown-member	Unknown member 'isDeleted' on 'Rate'
 vendor/mage-os/module-quote/Plugin/ValidateQuoteOrigOrder.php	unused-import	Unused import 'Magento\Framework\Webapi\Rest\Request'
 vendor/mage-os/module-re-captcha-checkout-sales-rule/Block/LayoutProcessor/Checkout/Onepage.php	unused-import	Unused import 'Magento\Framework\Exception\InputException'
 vendor/mage-os/module-re-captcha-checkout/Block/LayoutProcessor/Checkout/Onepage.php	unused-import	Unused import 'Magento\Framework\Exception\InputException'

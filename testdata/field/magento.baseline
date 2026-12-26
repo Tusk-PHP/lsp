@@ -353,6 +353,12 @@ app/code/Magento/Integration/Model/OpaqueToken/Reader.php	unused-import	Unused i
 app/code/Magento/Integration/Model/OpaqueToken/Revoker.php	unused-import	Unused import 'Magento\Framework\Exception\LocalizedException'
 app/code/Magento/Integration/Model/ResourceModel/Oauth/Token.php	unused-import	Unused import 'Magento\Framework\Oauth\Helper\Oauth'
 app/code/Magento/Integration/Setup/Patch/Data/RemoveInactiveTokens.php	unused-import	Unused import 'Magento\Framework\App\ResourceConnection'
+app/code/Magento/Integration/Setup/Patch/Data/UpgradeConsumerSecret.php	unknown-member	Unknown member 'getEntityId' on 'Consumer'
+app/code/Magento/Integration/Setup/Patch/Data/UpgradeConsumerSecret.php	unknown-member	Unknown member 'getSecret' on 'Consumer'
+app/code/Magento/Integration/Setup/Patch/Data/UpgradeOauthToken.php	unknown-member	Unknown member 'getEntityId' on 'Token'
+app/code/Magento/Integration/Setup/Patch/Data/UpgradeOauthToken.php	unknown-member	Unknown member 'getSecret' on 'Token'
+app/code/Magento/Integration/Setup/Patch/Data/UpgradeOauthToken.php	unknown-member	Unknown member 'getType' on 'Token'
+app/code/Magento/Integration/Setup/Patch/Data/UpgradeOauthToken.php	unknown-member	Unknown member 'getType' on 'Token'
 app/code/Magento/JwtFrameworkAdapter/Model/JweFactory.php	unused-import	Unused import 'Magento\Framework\Jwt\Jws\Jws'
 app/code/Magento/JwtFrameworkAdapter/Model/JweFactory.php	unused-import	Unused import 'Magento\Framework\Jwt\Jws\JwsHeader'
 app/code/Magento/JwtFrameworkAdapter/Model/JweFactory.php	unused-import	Unused import 'Magento\Framework\Jwt\Jws\JwsInterface'
@@ -363,7 +369,6 @@ app/code/Magento/JwtUserToken/Model/ConfigurableJwtSettingsProvider.php	unused-i
 app/code/Magento/JwtUserToken/Model/Revoker.php	unused-import	Unused import 'Magento\Integration\Api\Exception\UserTokenException'
 app/code/Magento/JwtUserToken/Model/SecretBasedJwksFactory.php	unused-import	Unused import 'Magento\Framework\Jwt\JwkSet'
 app/code/Magento/LayeredNavigation/Block/Navigation/State.php	unused-import	Unused import 'Magento\Framework\View\Element\Template'
-app/code/Magento/LoginAsCustomerApi/Model/IsLoginAsCustomerEnabledForCustomerChain.php	unknown-member	Unknown member 'execute' on 'IsLoginAsCustomerEnabledForCustomerResultInterface'
 app/code/Magento/LoginAsCustomerAssistance/Model/IsAssistanceEnabled.php	unused-import	Unused import 'Magento\Customer\Api\CustomerRepositoryInterface'
 app/code/Magento/LoginAsCustomerAssistance/Model/IsAssistanceEnabled.php	unused-import	Unused import 'Magento\Customer\Api\Data\CustomerExtensionFactory'
 app/code/Magento/LoginAsCustomerAssistance/Model/IsAssistanceEnabled.php	unused-import	Unused import 'Magento\Framework\Exception\NoSuchEntityException'
@@ -464,6 +469,7 @@ app/code/Magento/Quote/Model/CustomerManagement.php	redundant-nullsafe	Redundant
 app/code/Magento/Quote/Model/Quote/Item/CartItemCustomOptionsValidator.php	redundant-nullsafe	Redundant nullsafe operator: type 'CartItemInterface' is non-nullable
 app/code/Magento/Quote/Model/Quote/TotalsCollectorList.php	unused-import	Unused import 'Magento\Quote\Model\Quote\Address\Total\CollectorInterface'
 app/code/Magento/Quote/Model/ResourceModel/Quote/Address/Rate/Collection.php	argument-count-mismatch	Too few arguments to save(): 0 passed, at least 1 required
+app/code/Magento/Quote/Model/ResourceModel/Quote/Address/Rate/Collection.php	unknown-member	Unknown member 'isDeleted' on 'Rate'
 app/code/Magento/Quote/Plugin/ValidateQuoteOrigOrder.php	unused-import	Unused import 'Magento\Framework\Webapi\Rest\Request'
 app/code/Magento/QuoteCommerceCeGraphQl/Model/Cart/ClearCartItems.php	unused-import	Unused import 'Exception'
 app/code/Magento/QuoteGraphQl/Model/AddProductsToCart.php	unused-import	Unused import 'Magento\Framework\App\ObjectManager'
