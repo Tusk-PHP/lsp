@@ -375,6 +375,15 @@ func TestWordAt(t *testing.T) {
 		}
 	})
 
+	t.Run("anywhere in it", func(t *testing.T) {
+		lines := []string{"echo $user, $, Foo;"}
+		for character, want := range map[int]string{0: "echo", 2: "echo", 4: "echo", 7: "$user", 10: "$user", 12: "", 15: "Foo", 18: "Foo", 19: ""} {
+			if got := WordAt(lines, textpos.Position{Character: character}); got != want {
+				t.Errorf("at %d: got %q, want %q", character, got, want)
+			}
+		}
+	})
+
 	t.Run("out of bounds line", func(t *testing.T) {
 		if WordAt(lines, textpos.Position{Line: 5, Character: 0}) != "" {
 			t.Error("expected empty for OOB line")
@@ -386,6 +395,75 @@ func TestWordAt(t *testing.T) {
 			t.Error("expected empty for OOB character")
 		}
 	})
+}
+
+func TestMembersOfAnEnum(t *testing.T) {
+	const source = `<?php
+namespace App;
+enum Size: string {
+    case Big = 'b';
+    const int LIMIT = 3;
+    public function label(): string {
+        return 'x';
+    }
+}
+`
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///size.php", source)
+	r, file := NewResolver(idx), parser.ParseFile(source, token.Latest)
+	inLabel := textpos.Position{Line: 6, Character: 8}
+	if got := FindEnclosingClass(file, inLabel); got != `App\Size` {
+		t.Errorf("enclosing class = %q", got)
+	}
+	if got := FindEnclosingMethod(file, inLabel); got == nil || got.Name != "label" {
+		t.Errorf("enclosing method = %+v", got)
+	}
+	// A method is found in any letter case.
+	if got := r.FindMember(`App\Size`, "LABEL"); got == nil || got.Name != "label" {
+		t.Errorf("LABEL = %+v", got)
+	}
+	for name, want := range map[string]string{"Big": `App\Size`, "LIMIT": "int"} {
+		member := r.FindMember(`App\Size`, name)
+		if member == nil {
+			t.Errorf("%s isn't found", name)
+		} else if got := r.MemberType(member, file); got != want {
+			t.Errorf("%s: type %q, want %q", name, got, want)
+		}
+	}
+	if got := r.MemberType(idx.Lookup(`App\Size`), file); got != "" {
+		t.Errorf("a class has the type %q as a member", got)
+	}
+}
+
+func TestParamDocSummary(t *testing.T) {
+	const source = `<?php
+class Box {
+    public function fill(/** How many. */ int $size, /** @var string */ $kind, $plain) {
+        return 1;
+    }
+}
+function pack(/** What to pack. */ $thing) {
+    return 2;
+}
+`
+	file := parser.ParseFile(source, token.Latest)
+	for _, c := range []struct {
+		line       int
+		name, want string
+	}{
+		{3, "$size", "How many."},
+		{3, "$kind", ""},
+		{3, "$plain", ""},
+		{3, "$thing", ""},
+		{7, "$thing", "What to pack."},
+	} {
+		if got := ParamDocSummary(file, textpos.Position{Line: c.line, Character: 8}, c.name); got != c.want {
+			t.Errorf("%s on line %d: got %q, want %q", c.name, c.line, got, c.want)
+		}
+	}
+	if got := ParamDocSummary(nil, textpos.Position{}, "$size"); got != "" {
+		t.Errorf("without a file: got %q", got)
+	}
 }
 
 func TestIsWordChar(t *testing.T) {

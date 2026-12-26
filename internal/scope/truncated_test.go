@@ -30,16 +30,40 @@ final class Box extends Base implements I {
 }
 `
 
+const truncatedHooks = `<?php
+class Price {
+    public int $net { get => $this->net; set => max(0, $value); }
+    public int $tax {
+        get { return $this->tax; }
+        set(int $tax) { $this->tax = $tax; }
+    }
+    public function fill(array &$rows): void {
+        $rows['a'][] = 1;
+        $rows[0]['b'] = [1, fn() => 2];
+        preg_match('/x/', $text, $found);
+        $this->read($out, [1, 2]);
+        $total += $x ??= 1;
+        if ($total) $flag = 1; else $flag = 2;
+        foreach ($rows as $row) echo $row;
+    }
+}
+`
+
 func TestCollectReadsEveryTruncationOfAFile(t *testing.T) {
-	for n := range len(truncatedSource) + 1 {
-		src := truncatedSource[:n]
-		lines := strings.Split(src, "\n")
-		inside := func(p textpos.Position) bool {
-			return p.Line >= 0 && p.Line < len(lines) && p.Character >= 0 && p.Character <= len(lines[p.Line])
-		}
-		for _, b := range Collect(src).Bindings {
-			if !inside(b.Decl.Start) || !inside(b.Decl.End) {
-				t.Fatalf("the first %d bytes: %s is declared at %+v, outside the source", n, b.Name, b.Decl)
+	outArg := func(OutArgument) bool { return true }
+	for _, source := range []string{truncatedSource, truncatedHooks} {
+		for n := range len(source) + 1 {
+			src := source[:n]
+			lines := strings.Split(src, "\n")
+			inside := func(p textpos.Position) bool {
+				return p.Line >= 0 && p.Line < len(lines) && p.Character >= 0 && p.Character <= len(lines[p.Line])
+			}
+			c := NewCollector()
+			c.OutArg = outArg
+			for _, b := range c.Collect(src).Bindings {
+				if !inside(b.Decl.Start) || !inside(b.Decl.End) {
+					t.Fatalf("the first %d bytes: %s is declared at %+v, outside the source", n, b.Name, b.Decl)
+				}
 			}
 		}
 	}

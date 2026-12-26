@@ -290,24 +290,6 @@ func dedupeRanges(in []textpos.Range) []textpos.Range {
 	return out
 }
 
-func ScopeNames(doc *Document) []string {
-	var names []string
-	for _, scope := range doc.Scopes {
-		if scope.Name != "" {
-			names = append(names, scope.Name)
-		}
-	}
-	return names
-}
-
-func BindingNames(doc *Document) []string {
-	var names []string
-	for _, binding := range doc.Bindings {
-		names = append(names, strings.TrimPrefix(binding.Name, "$"))
-	}
-	return names
-}
-
 func scopeContains(outer, inner textpos.Range) bool {
 	if comparePos(outer.Start, inner.Start) > 0 {
 		return false
