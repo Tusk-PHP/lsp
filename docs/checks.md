@@ -167,7 +167,8 @@ A method, property or constant that the receiver's class doesn't have. *Warning.
 
 A PHP function, class or constant that exists, but not in your project's PHP version
 (from `composer.json`) or installed extensions. Uses behind `function_exists()`, a
-version check or a polyfill aren't reported. *Warning.*
+version check or a polyfill aren't reported. *Warning.* One of PHP's own attributes is only
+a *Hint*, as PHP ignores an attribute it doesn't have yet.
 
 ```php
 // Reported when composer.json requires "php": "^8.4": clamp() is new in PHP 8.6
