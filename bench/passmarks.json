@@ -1,6 +1,6 @@
 {
   "server": "tusk-php",
-  "comment": "The marks 1.0.0 has to hold (Tusk-PHP/lsp#431). minPass is what 0.25.0 passes, the same in three runs on Linux x86-64 and in the nightly CI run of 2026-12-25: a ratchet, raised when a change earns it and lowered only with a reason. maxPeakRssMB and maxSettledRssMB (the RSS once indexing has finished, Tusk-PHP/lsp#403) are about 15-45% over the highest of the nightly runs of 2026-12-23 to 25. Readiness and latency marks leave room for slower CI runners (about 3-4x). Interactive features must answer within 50 ms at p95; references and rename scan the workspace and get 1 s. Completion right after a 300-keystroke burst (Tusk-PHP/lsp#715) gets 150 ms: it answers once the queued edits are applied.",
+  "comment": "The marks 1.0.0 has to hold (Tusk-PHP/lsp#431). minPass is what 0.25.0 passes, the same in three runs on Linux x86-64 and in the nightly CI run of 2026-12-25, plus one more each on Sylius and Mage-OS since Tusk-PHP/lsp#1030 and #1031: a ratchet, raised when a change earns it and lowered only with a reason. maxPeakRssMB and maxSettledRssMB (the RSS once indexing has finished, Tusk-PHP/lsp#403) are about 15-45% over the highest of the nightly runs of 2026-12-23 to 25. Readiness and latency marks leave room for slower CI runners (about 3-4x). Interactive features must answer within 50 ms at p95; references and rename scan the workspace and get 1 s. Completion right after a 300-keystroke burst (Tusk-PHP/lsp#715) gets 150 ms: it answers once the queued edits are applied.",
   "workspaces": {
     "filament": {
       "minPass": 34,
@@ -10,7 +10,7 @@
       "maxP95Ms": { "completion": 50, "hover": 50, "definition": 50, "signatureHelp": 50, "references": 1000, "rename": 1000, "completion after typing": 150, "workspaceSymbol after a disk change": 50 }
     },
     "sylius": {
-      "minPass": 53,
+      "minPass": 54,
       "maxReadyMs": 5000,
       "maxPeakRssMB": 450,
       "maxSettledRssMB": 450,
@@ -24,7 +24,7 @@
       "maxP95Ms": { "completion": 50, "hover": 50, "definition": 50, "signatureHelp": 50, "references": 1000 }
     },
     "mageos": {
-      "minPass": 51,
+      "minPass": 52,
       "maxReadyMs": 15000,
       "maxPeakRssMB": 800,
       "maxSettledRssMB": 650,
