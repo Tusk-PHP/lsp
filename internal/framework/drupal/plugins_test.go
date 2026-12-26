@@ -157,7 +157,7 @@ func TestPluginsAreFoundInTheirManagersType(t *testing.T) {
 	for _, c := range []struct{ manager, argument, id, class string }{
 		{blockManager, "", "branding", `Drupal\system\Plugin\Block\Branding`},
 		{`\` + blockManager, "", "branding", `Drupal\system\Plugin\Block\Branding`},
-		{blockManager + "|null", "", "branding", `Drupal\system\Plugin\Block\Branding`},
+		{blockManager, "", "branding", `Drupal\system\Plugin\Block\Branding`},
 		{`Drupal\Core\Block\SortedBlockManager`, "", "branding", `Drupal\system\Plugin\Block\Branding`},
 		{`Drupal\Core\Block\BlockManagerInterface`, "", "branding", `Drupal\system\Plugin\Block\Branding`},
 		{blockManager, "", "legacy", `Drupal\old\Plugin\Block\Legacy`},
@@ -204,7 +204,7 @@ func TestPluginsAreFoundInTheirManagersType(t *testing.T) {
 		{`Drupal\Core\Block\BareManager`, "", "subquery", ""},
 		{`Drupal\Core\Block\MissingManager`, "", "subquery", ""},
 	} {
-		typ, ok := plugins.ManagedType(idx, c.manager, c.argument)
+		typ, ok := plugins.ManagedType(idx, []string{c.manager}, c.argument)
 		if !ok {
 			t.Errorf("%s finds its plugins in classes", c.manager)
 		}
@@ -213,7 +213,7 @@ func TestPluginsAreFoundInTheirManagersType(t *testing.T) {
 		}
 	}
 	for _, manager := range []string{`Drupal\Core\Block\LinkManager`, `Drupal\Core\Block\LinkManagerInterface`} {
-		if _, ok := plugins.ManagedType(idx, manager, ""); ok {
+		if _, ok := plugins.ManagedType(idx, []string{manager}, ""); ok {
 			t.Errorf("%s doesn't find its plugins in classes", manager)
 		}
 	}
@@ -234,7 +234,7 @@ func TestPluginsStartingWith(t *testing.T) {
 	plugins := DiscoverPlugins(idx)
 	source := symbols.PathToURI(filepath.Join(root, "modules/old/src/A.php"))
 	test := symbols.PathToURI(filepath.Join(root, "modules/old/tests/src/A.php"))
-	blocks, _ := plugins.ManagedType(idx, blockManager, "")
+	blocks, _ := plugins.ManagedType(idx, []string{blockManager}, "")
 	for _, c := range []struct {
 		typ         PluginType
 		partial, in string
@@ -258,7 +258,7 @@ func TestPluginsFollowTheirFiles(t *testing.T) {
 	plugins := NewPlugins()
 	plugins.Scan(idx)
 	find := func(id string) string {
-		typ, _ := plugins.ManagedType(idx, blockManager, "")
+		typ, _ := plugins.ManagedType(idx, []string{blockManager}, "")
 		found, _ := plugins.Find(idx, typ, id)
 		return found.Class
 	}
@@ -292,7 +292,7 @@ func TestPluginsFollowTheirFiles(t *testing.T) {
 	}
 	idx.RemoveFile(manager)
 	plugins.UpdateFile(idx, manager)
-	if typ, _ := plugins.ManagedType(idx, blockManager, ""); typ != (PluginType{}) {
+	if typ, _ := plugins.ManagedType(idx, []string{blockManager}, ""); typ != (PluginType{}) {
 		t.Errorf("a deleted manager has type %+v", typ)
 	}
 	index("src/Plain.php", "<?php\nclass Plain {}\n")
@@ -308,7 +308,7 @@ func TestPluginsScanKeepsFilesUpdatedMeanwhile(t *testing.T) {
 	idx.IndexFile(uri, strings.Replace(pluginSite[branding], "'branding'", "'renamed'", 1))
 	plugins.UpdateFile(idx, uri)
 	plugins.finishScan(scan, found, idx)
-	typ, _ := plugins.ManagedType(idx, blockManager, "")
+	typ, _ := plugins.ManagedType(idx, []string{blockManager}, "")
 	if got, _ := plugins.Find(idx, typ, "renamed"); got.Class != `Drupal\system\Plugin\Block\Branding` {
 		t.Errorf("the plugin renamed during the scan = %q", got.Class)
 	}
@@ -349,7 +349,7 @@ func TestManagerConstructors(t *testing.T) {
 	} {
 		files := map[string]string{"core.php": pluginCore, "manager.php": "<?php\nnamespace Drupal\\a;\nclass Manager extends \\Drupal\\Core\\Plugin\\DefaultPluginManager {\n    public function __construct($type, $other) {\n        PARENT::__construct(" + args + ");\n    }\n}\n"}
 		idx, _ := indexTree(t, files)
-		if got, ok := NewPlugins().ManagedType(idx, `Drupal\a\Manager`, ""); got != want || !ok {
+		if got, ok := NewPlugins().ManagedType(idx, []string{`Drupal\a\Manager`}, ""); got != want || !ok {
 			t.Errorf("parent::__construct(%s) = %+v %v, want %+v", args, got, ok, want)
 		}
 	}
@@ -371,7 +371,7 @@ func TestManagersOfOneInterface(t *testing.T) {
 		{"", PluginType{}},
 	} {
 		idx, _ := indexTree(t, map[string]string{"core.php": pluginCore, "managers.php": "<?php\nnamespace Drupal\\a;\ninterface ManagerInterface extends \\Drupal\\Component\\Plugin\\PluginManagerInterface {}\n" + c.managers})
-		if got, ok := NewPlugins().ManagedType(idx, `Drupal\a\ManagerInterface`, ""); got != c.want || !ok {
+		if got, ok := NewPlugins().ManagedType(idx, []string{`Drupal\a\ManagerInterface`}, ""); got != c.want || !ok {
 			t.Errorf("%s= %+v %v, want %+v", c.managers, got, ok, c.want)
 		}
 	}

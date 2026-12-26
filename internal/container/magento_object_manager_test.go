@@ -1,9 +1,9 @@
 package container
 
 import (
+	"strings"
 	"testing"
 
-	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -37,7 +37,7 @@ class Order {}
 	} {
 		src := "<?php\n" + code
 		file, call := lastCall(t, src)
-		if got := resolve.PlainTypeName(r.NodeType(file, call)); got != want {
+		if got := strings.Join(r.NodeType(file, call).Owners(), "|"); got != want {
 			t.Errorf("%s is %q, want %q", code, got, want)
 		}
 	}

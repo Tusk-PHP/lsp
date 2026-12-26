@@ -253,8 +253,8 @@ func TestThisVarDocCommentOutsideAClass(t *testing.T) {
 	lines := SplitLines(src)
 	at := func(line int, v string) string {
 		pos := textpos.Position{Line: line, Character: strings.Index(lines[line], v) + 2}
-		if typed := r.ResolveVariableTypeTyped(v, lines, pos, file).FullString(); typed != r.ResolveVariableType(v, lines, pos, file) {
-			t.Errorf("typed %q and plain %q disagree", typed, r.ResolveVariableType(v, lines, pos, file))
+		if typed := r.ResolveVariableTypeTyped(v, lines, pos, file).FullString(); typed != variableTypeNames(r, v, lines, pos, file) {
+			t.Errorf("typed %q and plain %q disagree", typed, variableTypeNames(r, v, lines, pos, file))
 		}
 		return r.ResolveVariableTypeTyped(v, lines, pos, file).FullString()
 	}

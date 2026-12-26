@@ -26,7 +26,7 @@ class Access {
 	file := parser.ParseFile(stubSrc, token.Latest)
 	e := NewEngine(idx)
 	typeOf := func(r *Resolver) string {
-		return r.ResolveVariableType("$got", r.Lines(stubSrc), textpos.Position{Line: 5, Character: 14}, file)
+		return variableTypeNames(r, "$got", r.Lines(stubSrc), textpos.Position{Line: 5, Character: 14}, file)
 	}
 	// One engine keeps answers for both, which must not be mixed up.
 	for range 2 {

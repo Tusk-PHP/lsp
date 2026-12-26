@@ -110,7 +110,7 @@ function f(array $items, $y, float $rate) {
 		if plain == "" {
 			plain = c.want
 		}
-		if got := r.ResolveVariableType(c.v, lines, pos, file); got != plain {
+		if got := variableTypeNames(r, c.v, lines, pos, file); got != plain {
 			t.Errorf("plain %s (%s) = %q, want %q", c.v, c.marker, got, plain)
 		}
 	}

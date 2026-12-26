@@ -1,8 +1,6 @@
 package drupal
 
 import (
-	"strings"
-
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -64,36 +62,35 @@ func takesRouteName(r *resolve.Resolver, index *symbols.Index, file *parser.File
 	if arg.New {
 		method = "__construct"
 	}
-	types, typed := "", false
+	var classes []string
+	typed := false
 	for _, p := range routeNameParameters {
 		if !token.EqualFold(p.method, method) || arg.Name != p.name && (arg.Name != "" || arg.Index != p.index) {
 			continue
 		}
 		if !typed {
-			types, typed = calledTypes(r, file, arg), true
+			classes, typed = calledClasses(r, file, arg), true
 		}
-		for part := range strings.SplitSeq(types, "|") {
-			if part != "" && index.IsSubtypeOf(strings.TrimPrefix(part, `\`), p.class) {
-				return true
-			}
+		if index.AnySubtypeOf(classes, p.class) {
+			return true
 		}
 	}
 	return false
 }
 
-// calledTypes is the class a static call or new names, or the type of the
-// object a method is called on.
-func calledTypes(r *resolve.Resolver, file *parser.FileNode, arg ast.CallArg) string {
+// calledClasses are the class a static call or new names, or those the object
+// a method is called on may be.
+func calledClasses(r *resolve.Resolver, file *parser.FileNode, arg ast.CallArg) []string {
 	switch call := arg.Call.(type) {
 	case *ast.StaticCall:
-		return r.ResolveClassName(call.Class.Bounds().Text(file.Source), file)
+		return []string{r.ResolveClassName(call.Class.Bounds().Text(file.Source), file)}
 	case *ast.New:
 		if arg.Class == "" {
-			return ""
+			return nil
 		}
-		return r.ResolveClassName(call.Class.Bounds().Text(file.Source), file)
+		return []string{r.ResolveClassName(call.Class.Bounds().Text(file.Source), file)}
 	}
-	return resolve.PlainTypeName(r.NodeType(file, arg.Receiver))
+	return r.NodeType(file, arg.Receiver).ClassNames()
 }
 
 // comparedRouteName reads the string at off when it's compared to the name

@@ -373,33 +373,33 @@ func (r formReader) className(e ast.Expr) string {
 // that create a form of a given type. A call whose type argument isn't a
 // class constant, such as add() with a guessed type, gives no type.
 // resolveClass resolves a class name as written in the file.
-func FormOptionsArg(index *symbols.Index, arg ast.CallArg, receiverType func(ast.Expr) string, resolveClass func(string) string) (string, bool) {
+func FormOptionsArg(index *symbols.Index, arg ast.CallArg, receiverClasses func(ast.Expr) []string, resolveClass func(string) string) (string, bool) {
 	if !arg.ArrayKey || arg.Name != "" || arg.Static || arg.Receiver == nil {
 		return "", false
 	}
-	receiver := receiverType(arg.Receiver)
+	receiver := receiverClasses(arg.Receiver)
 	typeAt := -1
 	switch token.FoldName(arg.Method) {
 	case "add", "create":
-		if arg.Index == 2 && isSubtype(index, receiver, formBuilderFQN, formFQN) {
+		if arg.Index == 2 && index.AnySubtypeOf(receiver, formBuilderFQN, formFQN) {
 			typeAt = 1
-		} else if token.EqualFold(arg.Method, "create") && arg.Index == 2 && isSubtype(index, receiver, formFactoryFQN) {
+		} else if token.EqualFold(arg.Method, "create") && arg.Index == 2 && index.AnySubtypeOf(receiver, formFactoryFQN) {
 			typeAt = 0
 		}
 	case "createbuilder":
-		if arg.Index == 2 && isSubtype(index, receiver, formFactoryFQN) {
+		if arg.Index == 2 && index.AnySubtypeOf(receiver, formFactoryFQN) {
 			typeAt = 0
 		}
 	case "createnamed", "createnamedbuilder":
-		if arg.Index == 3 && isSubtype(index, receiver, formFactoryFQN) {
+		if arg.Index == 3 && index.AnySubtypeOf(receiver, formFactoryFQN) {
 			typeAt = 1
 		}
 	case "createform":
-		if arg.Index == 2 && isSubtype(index, receiver, abstractControllerFQN) {
+		if arg.Index == 2 && index.AnySubtypeOf(receiver, abstractControllerFQN) {
 			typeAt = 0
 		}
 	case "createformbuilder":
-		if arg.Index == 1 && isSubtype(index, receiver, abstractControllerFQN) {
+		if arg.Index == 1 && index.AnySubtypeOf(receiver, abstractControllerFQN) {
 			return formTypeFQN, true
 		}
 	}
@@ -416,17 +416,4 @@ func FormOptionsArg(index *symbols.Index, arg ast.CallArg, receiverType func(ast
 	}
 	name := resolveClass(class.Name.Bounds().Text(arg.Source()))
 	return strings.TrimPrefix(name, `\`), name != ""
-}
-
-func isSubtype(index *symbols.Index, fqn string, parents ...string) bool {
-	fqn = strings.TrimPrefix(fqn, `\`)
-	if fqn == "" {
-		return false
-	}
-	for _, parent := range parents {
-		if token.EqualFold(fqn, parent) || index.IsSubtypeOf(fqn, parent) {
-			return true
-		}
-	}
-	return false
 }

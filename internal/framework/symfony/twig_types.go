@@ -117,12 +117,7 @@ func (t *TwigTypes) isRender(d *twigDataReader, render twigRender) bool {
 	if render.attribute != "" {
 		return token.EqualFold(strings.TrimPrefix(d.r.ResolveClassName(render.attribute, d.file), `\`), templateAttribute)
 	}
-	for _, class := range d.receiverClasses(render) {
-		if hasTemplateMethod(t.Index, class, render.method) {
-			return true
-		}
-	}
-	return false
+	return hasTemplateMethod(t.Index, d.receiverClasses(render), render.method)
 }
 
 func (t *TwigTypes) source(uri string) string {

@@ -484,6 +484,22 @@ func literalExprType(e ast.Expr, src string) string {
 	return ""
 }
 
+// viewVarType writes a type as a view variable's is kept: the names of its
+// parts, without type arguments.
+func viewVarType(rt resolve.ResolvedType) string {
+	parts := rt.Parts()
+	names := make([]string, 0, len(parts)+1)
+	for _, part := range parts {
+		if !slices.Contains(names, part.FQN) {
+			names = append(names, part.FQN)
+		}
+	}
+	if len(rt.Union) > 0 && rt.Nullable {
+		names = append(names, "null")
+	}
+	return strings.Join(names, "|")
+}
+
 // siteType types the expression passed at one place.
 func (t *ViewTypes) siteType(site ViewVar, st *typingState) string {
 	expr := strings.TrimSpace(site.Expr)
@@ -523,13 +539,13 @@ func (t *ViewTypes) siteType(site ViewVar, st *typingState) string {
 	}
 	r := t.Resolver()
 	if e := ast.ExprSpanning(f.file.Tree, ast.Span{Start: start, End: start + uint32(len(expr))}); e != nil {
-		return resolve.PlainTypeName(r.NodeType(f.file, e))
+		return viewVarType(r.NodeType(f.file, e))
 	}
 	if !strings.HasPrefix(expr, "$") || !isVarName(expr[1:]) {
 		return ""
 	}
 	pos := textpos.Position{Line: site.ExprLine, Character: site.ExprCol}
-	return resolve.PlainTypeName(r.ResolveVariableTypeTyped(expr, r.Lines(f.source), pos, f.file))
+	return viewVarType(r.ResolveVariableTypeTyped(expr, r.Lines(f.source), pos, f.file))
 }
 
 func (t *ViewTypes) source(uri string) string {

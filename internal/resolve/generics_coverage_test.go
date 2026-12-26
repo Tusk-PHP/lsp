@@ -288,7 +288,7 @@ class Category {}
 		t.Fatalf("got %q", rt.String())
 	}
 
-	if got := r.ResolveVariableType("$response", SplitLines(source), pos, file); got != "OpenSoutheners\\LaravelApiable\\Http\\JsonApiResponse" {
+	if got := variableTypeNames(r, "$response", SplitLines(source), pos, file); got != "OpenSoutheners\\LaravelApiable\\Http\\JsonApiResponse" {
 		t.Fatalf("plain type got %q", got)
 	}
 }

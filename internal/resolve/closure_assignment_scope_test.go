@@ -64,7 +64,7 @@ echo $script; // top level
 		if got := r.ResolveVariableTypeTyped(c.v, lines, pos, file).FullString(); got != c.want {
 			t.Errorf("typed %s (%s) = %q, want %q", c.v, c.marker, got, c.want)
 		}
-		if got := r.ResolveVariableType(c.v, lines, pos, file); got != c.want {
+		if got := variableTypeNames(r, c.v, lines, pos, file); got != c.want {
 			t.Errorf("plain %s (%s) = %q, want %q", c.v, c.marker, got, c.want)
 		}
 	}

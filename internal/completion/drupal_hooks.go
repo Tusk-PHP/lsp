@@ -32,7 +32,7 @@ func (p *Provider) drupalHookArg(r *resolve.Resolver, ctx *sourcectx.CursorConte
 	file := ctx.File
 	return frameworkdrupal.HookNameArg(p.index, arg,
 		func(name string) string { return r.ResolveClassName(name, file) },
-		func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) })
+		func(e ast.Expr) []string { return r.NodeType(file, e).ClassNames() })
 }
 
 // completeDrupalHooks offers the documented hooks' names starting with the

@@ -64,10 +64,20 @@ func namedExactly(m *symbols.Symbol, name string) bool {
 }
 
 func (r *Resolver) FindAccessedMember(classFQN, memberName string, access MemberAccess) *symbols.Symbol {
-	if m := r.findAccessedMemberOf(classFQN, memberName, access); m != nil || r.Preferences == nil {
+	return r.memberOfAny([]string{classFQN}, memberName, access)
+}
+
+// memberOfAny finds a member on a value that may be any of classes.
+func (r *Resolver) memberOfAny(classes []string, name string, access MemberAccess) *symbols.Symbol {
+	if m := r.declaredMemberOf(classes, name, access); m != nil || r.Preferences == nil {
 		return m
 	}
-	return r.preferredMember(classFQN, memberName, access)
+	for _, class := range classes {
+		if m := r.preferredMember(class, name, access); m != nil {
+			return m
+		}
+	}
+	return nil
 }
 
 // preferredMember looks a member an interface doesn't declare up on the
@@ -78,24 +88,29 @@ func (r *Resolver) preferredMember(classFQN, memberName string, access MemberAcc
 		return nil
 	}
 	for _, class := range r.Preferences(classFQN) {
-		if m := r.findAccessedMemberOf(class, memberName, access); m != nil {
+		if m := r.declaredMemberOf([]string{class}, memberName, access); m != nil {
 			return m
 		}
 	}
 	return nil
 }
 
-func (r *Resolver) findAccessedMemberOf(classFQN, memberName string, access MemberAccess) *symbols.Symbol {
+// declaredMemberOf finds a member one of classes has: the first the access
+// names, or else, where PHP would call __get() and the like, the first of
+// another kind with the name.
+func (r *Resolver) declaredMemberOf(classes []string, memberName string, access MemberAccess) *symbols.Symbol {
 	var fallback *symbols.Symbol
-	for _, m := range r.Index.ClassMembersNamed(classFQN, memberName) {
-		if !access.answeredBy(m, memberName) {
-			continue
-		}
-		if access.names(m) {
-			return m
-		}
-		if fallback == nil && access.reachesMagic() {
-			fallback = m
+	for _, class := range classes {
+		for _, m := range r.Index.ClassMembersNamed(class, memberName) {
+			if !access.answeredBy(m, memberName) {
+				continue
+			}
+			if access.names(m) {
+				return m
+			}
+			if fallback == nil && access.reachesMagic() {
+				fallback = m
+			}
 		}
 	}
 	return fallback

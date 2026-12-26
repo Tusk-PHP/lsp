@@ -194,10 +194,12 @@ func TestFormOptionsArg(t *testing.T) {
 		"$builder": `Symfony\Component\Form\FormBuilderInterface`,
 		"$factory": `Symfony\Component\Form\FormFactoryInterface`,
 		"$this":    `Symfony\Bundle\FrameworkBundle\Controller\AbstractController`,
+		"$either":  `App\Other Symfony\Component\Form\FormBuilderInterface`,
 	}
 	for _, tc := range []struct{ src, want string }{
 		{`$builder->add('color', ColorType::class, ['pal|']);`, `App\Form\ColorType`},
 		{`$builder->add('color', ColorType::class, ['label' => 'x', |]);`, `App\Form\ColorType`},
+		{`$either->add('color', ColorType::class, ['|']);`, `App\Form\ColorType`},
 		{`$builder->create('color', ColorType::class, ['|']);`, `App\Form\ColorType`},
 		{`$this->createForm(ColorType::class, null, ['|']);`, `App\Form\ColorType`},
 		{`$this->createFormBuilder(null, ['|']);`, `Symfony\Component\Form\Extension\Core\Type\FormType`},
@@ -214,9 +216,9 @@ func TestFormOptionsArg(t *testing.T) {
 		tree := parser.Parse(src, token.Latest)
 		var got string
 		if arg, ok := ast.ArrayKeyArgAt(tree, src, uint32(len("<?php\n")+at)); ok {
-			receiverType := func(e ast.Expr) string { return types[e.Bounds().Text(src)] }
+			receiverClasses := func(e ast.Expr) []string { return strings.Split(types[e.Bounds().Text(src)], " ") }
 			resolve := func(name string) string { return `App\Form\` + name }
-			got, _ = FormOptionsArg(idx, arg, receiverType, resolve)
+			got, _ = FormOptionsArg(idx, arg, receiverClasses, resolve)
 		}
 		if got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.src, got, tc.want)

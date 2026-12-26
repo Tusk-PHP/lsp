@@ -125,7 +125,7 @@ class UsageMaintenance {
 		for i, l := range lines {
 			if strings.HasSuffix(l, "// "+marker) {
 				pos := textpos.Position{Line: i, Character: strings.Index(l, v) + 2}
-				return r.ResolveVariableTypeTyped(v, lines, pos, file).FullString(), r.ResolveVariableType(v, lines, pos, file)
+				return r.ResolveVariableTypeTyped(v, lines, pos, file).FullString(), variableTypeNames(r, v, lines, pos, file)
 			}
 		}
 		t.Fatalf("no line marked %q", marker)

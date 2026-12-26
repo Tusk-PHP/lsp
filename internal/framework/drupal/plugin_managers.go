@@ -43,16 +43,16 @@ type managerArgument struct {
 	known     bool
 }
 
-// ManagedType tells which plugins a manager finds, from its class or
-// interface as a resolved type gives it (an interface's is its managers',
-// when they agree). argument is the first argument its service is built
+// ManagedType tells which plugins a manager finds, from the classes or
+// interfaces it may be (an interface's plugins are its managers', when they
+// agree). argument is the first argument its service is built
 // with, or "", which is the type for a manager that serves several, such as
 // the views ones. The type is the zero value when it can't be told. It
 // reports false for a manager that doesn't look for classes at all, but
 // reads YAML files for example.
-func (p *Plugins) ManagedType(index *symbols.Index, manager, argument string) (PluginType, bool) {
+func (p *Plugins) ManagedType(index *symbols.Index, managers []string, argument string) (PluginType, bool) {
 	findsClasses := true
-	for part := range strings.SplitSeq(manager, "|") {
+	for _, part := range managers {
 		part = strings.TrimPrefix(part, `\`)
 		class := index.Lookup(part)
 		if class == nil || !index.IsSubtypeOf(part, pluginManagerFQN) {

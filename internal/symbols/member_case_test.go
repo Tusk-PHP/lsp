@@ -40,8 +40,6 @@ func TestClassMembersNamedMatchesMethodsIgnoringCaseOtherMembersExactly(t *testi
 		{`App\Shape`, "area", []string{`App\Shape::$area`, `App\Shape::AREA`, `App\Shape::area`}},
 		{`App\Shape`, "Area", []string{`App\Shape::$Area`, `App\Shape::AREA`, `App\Shape::Area`}},
 		{`App\Shape`, "aREA", []string{`App\Shape::AREA`}},
-		{`App\Shape|App\Label`, "area", []string{`App\Shape::$area`, `App\Shape::AREA`, `App\Shape::area`, `App\Label::area`}},
-		{`App\Shape|App\Label`, "aREA", []string{`App\Shape::AREA`, `App\Label::area`}},
 		{`App\Shape`, "COMPUTETHEENCLOSEDSURFACEOFTHISSHAPEINSQUAREMETRESPRECISELY", []string{`App\Shape::computeTheEnclosedSurfaceOfThisShapeInSquareMetresPrecisely`}},
 	} {
 		got := memberLabels(idx.ClassMembersNamed(c.class, c.name))

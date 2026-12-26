@@ -97,7 +97,7 @@ class StatisticsComponent {
 	}
 	for i, l := range lines {
 		if strings.HasSuffix(l, "// string arms") {
-			if got := r.ResolveVariableType("$interval", lines, textpos.Position{Line: i, Character: 15}, file); got != "string" {
+			if got := variableTypeNames(r, "$interval", lines, textpos.Position{Line: i, Character: 15}, file); got != "string" {
 				t.Errorf("plain type of $interval = %q, want %q", got, "string")
 			}
 		}

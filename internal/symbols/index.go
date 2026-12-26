@@ -1316,10 +1316,24 @@ func (idx *Index) GetFileSymbols(uri string) []*Symbol {
 }
 
 func (idx *Index) GetClassMembers(classFQN string) []*Symbol {
-	idx.ensureClass(classFQN)
+	return idx.MembersOfClasses([]string{classFQN})
+}
+
+// MembersOfClasses returns the members of each of classes, in order: those of
+// a value that is one of them or all of them. A class they share, such as a
+// parent, gives its members once.
+func (idx *Index) MembersOfClasses(classes []string) []*Symbol {
+	for _, class := range classes {
+		idx.ensureClass(class)
+	}
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
-	return idx.getClassMembersRecursive(classFQN, make(map[string]bool))
+	var members []*Symbol
+	visited := make(map[string]bool)
+	for _, class := range classes {
+		members = append(members, idx.getClassMembersRecursive(class, visited)...)
+	}
+	return members
 }
 
 func (idx *Index) TraitMembers(fqn string) []*Symbol {
@@ -1399,14 +1413,6 @@ func isAbstractMethod(m *Symbol) bool {
 }
 
 func (idx *Index) getClassMembersRecursive(fqn string, visited map[string]bool) []*Symbol {
-	// A union, intersection or DNF type has the members of each class in it.
-	if strings.ContainsAny(fqn, "|&(") {
-		var members []*Symbol
-		for _, part := range strings.FieldsFunc(fqn, func(r rune) bool { return strings.ContainsRune("|&()", r) }) {
-			members = append(members, idx.getClassMembersRecursive(strings.TrimPrefix(strings.TrimPrefix(part, "?"), "\\"), visited)...)
-		}
-		return members
-	}
 	fqn = idx.classNameLocked(fqn)
 	if visited[fqn] {
 		return nil
@@ -1573,6 +1579,18 @@ func (idx *Index) IsSubtypeOf(child, parent string) bool {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
 	return idx.isSubtypeOfLocked(child, parent)
+}
+
+// AnySubtypeOf reports whether one of classes, which a value may be, is one of
+// parents or a subtype of it. Names may start with a backslash. Without an
+// index only the names themselves are compared.
+func (idx *Index) AnySubtypeOf(classes []string, parents ...string) bool {
+	return slices.ContainsFunc(classes, func(class string) bool {
+		class = strings.TrimPrefix(class, `\`)
+		return class != "" && slices.ContainsFunc(parents, func(parent string) bool {
+			return token.EqualFold(class, parent) || idx != nil && idx.IsSubtypeOf(class, parent)
+		})
+	})
 }
 
 func (idx *Index) isSubtypeOfLocked(child, parent string) bool {

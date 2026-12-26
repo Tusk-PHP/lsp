@@ -23,7 +23,7 @@ func TestTopLevelVariableTypeDoesNotDependOnLineLayout(t *testing.T) {
 		i := strings.LastIndex(src, "$shop")
 		pos := textpos.Position{Line: strings.Count(src[:i], "\n"), Character: i - strings.LastIndex(src[:i], "\n") - 1}
 		file := parser.ParseFile(src, token.Latest)
-		if got := r.ResolveVariableType("$shop", SplitLines(src), pos, file); got != `App\Shop` {
+		if got := variableTypeNames(r, "$shop", SplitLines(src), pos, file); got != `App\Shop` {
 			t.Errorf("%q: $shop = %q, want App\\Shop", src, got)
 		}
 		if got := r.ResolveVariableTypeTyped("$shop", SplitLines(src), pos, file); got.FQN != `App\Shop` {

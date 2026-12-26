@@ -130,7 +130,7 @@ func assignedTypesWith(t *testing.T, src string, setup func(*Resolver)) (typed, 
 		return r.ResolveVariableTypeTyped(v, lines, read(v, marker), file).FullString()
 	}
 	plain = func(v, marker string) string {
-		return r.ResolveVariableType(v, lines, read(v, marker), file)
+		return variableTypeNames(r, v, lines, read(v, marker), file)
 	}
 	return typed, plain
 }

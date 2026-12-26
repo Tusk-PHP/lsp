@@ -14,21 +14,21 @@ func (p *Provider) completeMemberAccess(r *resolve.Resolver, source string, pos 
 	if resolved.FQN == "object" && len(resolved.Fields) > 0 {
 		return objectShapeCompletions(resolved)
 	}
-	typeName := resolved.MemberOwner()
-	if typeName == "" {
+	owners := resolved.Owners()
+	if len(owners) == 0 {
 		return nil
 	}
-	if p.container != nil {
-		if binding := p.container.ResolveDependency(typeName); binding != nil {
-			typeName = binding.Concrete
+	if p.container != nil && len(owners) == 1 {
+		if binding := p.container.ResolveDependency(owners[0]); binding != nil {
+			owners = []string{binding.Concrete}
 		}
 	}
 	var items []protocol.CompletionItem
 	enclosing := resolve.FindEnclosingClass(file, pos)
-	members := r.Index.GetClassMembers(typeName)
+	members := r.Index.MembersOfClasses(owners)
 	// What @mixin tags bring in, after the class's own members.
 	for _, mixin := range r.MixinTypes(resolved) {
-		members = append(members, r.Index.GetClassMembers(mixin.MemberOwner())...)
+		members = append(members, r.Index.MembersOfClasses(mixin.Owners())...)
 	}
 	distance := memberDistances(members)
 	seen := make(map[string]bool, len(members))
@@ -124,9 +124,11 @@ func (p *Provider) completeStaticAccess(r *resolve.Resolver, source string, pos 
 	// its query builder, and that type's @mixin (the base query builder).
 	for _, fwd := range r.ForwardTypes(resolve.ResolvedType{FQN: typeName}) {
 		for _, t := range append([]resolve.ResolvedType{fwd}, r.MixinTypes(fwd)...) {
-			if fqn := t.MemberOwner(); fqn != "" && !forwarded[fqn] {
-				memberSets = append(memberSets, fqn)
-				forwarded[fqn] = true
+			for _, fqn := range t.Owners() {
+				if !forwarded[fqn] {
+					memberSets = append(memberSets, fqn)
+					forwarded[fqn] = true
+				}
 			}
 		}
 	}

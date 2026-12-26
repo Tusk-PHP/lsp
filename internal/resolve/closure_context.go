@@ -117,7 +117,7 @@ func (r *Resolver) calleeForClosure(site closureCallSite, lines []string, file *
 		if rt.IsEmpty() {
 			return nil, ResolvedType{}, false
 		}
-		m := r.FindAccessedMember(rt.MemberOwner(), site.name, CallAccess)
+		m := r.memberOfAny(rt.Owners(), site.name, CallAccess)
 		if m == nil {
 			return nil, ResolvedType{}, false
 		}

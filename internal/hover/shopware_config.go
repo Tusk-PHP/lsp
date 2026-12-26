@@ -29,7 +29,7 @@ func (p *Provider) shopwareConfigHover(r *resolve.Resolver, ctx *sourcectx.Curso
 		return nil
 	}
 	file := ctx.File
-	keyCtx, ok := frameworkshopware.ConfigKeyArg(p.index, arg, func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) })
+	keyCtx, ok := frameworkshopware.ConfigKeyArg(p.index, arg, func(e ast.Expr) []string { return r.NodeType(file, e).ClassNames() })
 	if !ok {
 		return nil
 	}

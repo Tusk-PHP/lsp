@@ -2,7 +2,6 @@ package resolve
 
 import (
 	"github.com/Tusk-PHP/parser/token"
-	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
 )
@@ -25,7 +24,6 @@ func (r *Resolver) narrowInstanceof(t ResolvedType, name string, value bool, fil
 		return t
 	}
 	cls := ResolvedType{FQN: fqn}
-	t = r.splitWrittenUnion(t)
 	if !value {
 		return r.removeType(t, cls)
 	}
@@ -68,15 +66,4 @@ func (r *Resolver) narrowInstanceof(t ResolvedType, name string, value bool, fil
 		return cls
 	}
 	return makeIntersection(append(objects, cls), false)
-}
-
-// splitWrittenUnion makes a union kept as written in its name, as a
-// parameter's declared `Foo|Bar` is, into its parts.
-func (r *Resolver) splitWrittenUnion(t ResolvedType) ResolvedType {
-	if len(t.Union) > 0 || len(t.Intersection) > 0 || !strings.Contains(t.FQN, "|") {
-		return t
-	}
-	parsed := r.parseType(t.FQN)
-	parsed.Nullable = parsed.Nullable || t.Nullable
-	return parsed
 }

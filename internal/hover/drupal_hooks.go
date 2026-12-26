@@ -33,7 +33,7 @@ func (p *Provider) drupalHookNameHover(r *resolve.Resolver, ctx *sourcectx.Curso
 	file := ctx.File
 	hook, ok := frameworkdrupal.HookNameArg(p.index, arg,
 		func(name string) string { return r.ResolveClassName(name, file) },
-		func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) })
+		func(e ast.Expr) []string { return r.NodeType(file, e).ClassNames() })
 	if !ok {
 		return nil
 	}

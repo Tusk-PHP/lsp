@@ -53,7 +53,7 @@ $y = $x->bar();
 	// Position the cursor on the "$y = $x->bar();" line, resolving $x.
 	// This will hit $x = $x->foo() on the line above and recurse.
 	pos := textpos.Position{Line: 2}
-	got := r.ResolveVariableType("$x", lines, pos, file)
+	got := variableTypeNames(r, "$x", lines, pos, file)
 
 	// We don't assert a specific type — any return (including "") is a pass.
 	// The important thing is that we reach this line (no fatal crash).
@@ -97,8 +97,8 @@ $b = $a->y();
 	r := buildRecursionResolver(t, idx)
 
 	pos := textpos.Position{Line: 2}
-	gotA := r.ResolveVariableType("$a", lines, pos, file)
-	gotB := r.ResolveVariableType("$b", lines, pos, file)
+	gotA := variableTypeNames(r, "$a", lines, pos, file)
+	gotB := variableTypeNames(r, "$b", lines, pos, file)
 
 	t.Logf("$a → %q, $b → %q", gotA, gotB)
 }
@@ -139,7 +139,7 @@ $c = $a->z();
 	r := buildRecursionResolver(t, idx)
 
 	pos := textpos.Position{Line: 3}
-	got := r.ResolveVariableType("$a", lines, pos, file)
+	got := variableTypeNames(r, "$a", lines, pos, file)
 
 	t.Logf("deep cycle $a → %q", got)
 }
@@ -172,7 +172,7 @@ class Logger {
 
 	// $logger is assigned from "new Logger()" — must resolve to Monolog\Logger.
 	pos := textpos.Position{Line: 6}
-	got := r.ResolveVariableType("$logger", lines, pos, file)
+	got := variableTypeNames(r, "$logger", lines, pos, file)
 	if got != "Monolog\\Logger" {
 		t.Errorf("expected Monolog\\Logger, got %q (regression: depth guard triggered prematurely)", got)
 	}
@@ -204,7 +204,7 @@ class Logger {}
 	pos := textpos.Position{Line: 1}
 
 	// First call: self-referential, guard should fire and return ""
-	_ = r.ResolveVariableType("$x", lines, pos, file)
+	_ = variableTypeNames(r, "$x", lines, pos, file)
 
 	if r.depth != 0 || len(r.active) != 0 {
 		t.Fatalf("guard after the guarded call: depth %d, active %v; want none", r.depth, r.active)
@@ -212,7 +212,7 @@ class Logger {}
 
 	// Second call: normal resolution must still work.
 	pos2 := textpos.Position{Line: 2}
-	got2 := r.ResolveVariableType("$logger", lines, pos2, file)
+	got2 := variableTypeNames(r, "$logger", lines, pos2, file)
 	if got2 != "Monolog\\Logger" {
 		t.Errorf("after guarded call, normal resolution got %q, want Monolog\\Logger", got2)
 	}

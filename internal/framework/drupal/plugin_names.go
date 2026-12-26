@@ -47,14 +47,14 @@ func (p *Plugins) NameAt(r *resolve.Resolver, index *symbols.Index, file *parser
 	if !ok || !namesPlugin && !namesEntityType {
 		return PluginName{}, false
 	}
-	manager := resolve.PlainTypeName(r.NodeType(file, arg.Receiver))
-	if namesEntityType && isAny(index, manager, EntityTypeManagerInterface) {
+	managers := r.NodeType(file, arg.Receiver).ClassNames()
+	if namesEntityType && index.AnySubtypeOf(managers, EntityTypeManagerInterface) {
 		return PluginName{Type: EntityTypes, ID: arg.Text, Partial: arg.Partial}, true
 	}
-	if !namesPlugin || !isAny(index, manager, pluginManagerFQN) {
+	if !namesPlugin || !index.AnySubtypeOf(managers, pluginManagerFQN) {
 		return PluginName{}, false
 	}
-	typ, ok := p.ManagedType(index, manager, serviceArgument(file.Source, arg.Receiver))
+	typ, ok := p.ManagedType(index, managers, serviceArgument(file.Source, arg.Receiver))
 	return PluginName{Type: typ, ID: arg.Text, Partial: arg.Partial}, ok
 }
 
@@ -73,16 +73,6 @@ func isIDArg(arg ast.CallArg, param string, methods []string) bool {
 		return false
 	}
 	return slices.Contains(methods, strings.ToLower(arg.Method)) && (arg.Name == param || arg.Name == "" && arg.Index == 0)
-}
-
-// isAny reports whether one of types, separated by |, is fqn or a subtype.
-func isAny(index *symbols.Index, types, fqn string) bool {
-	for part := range strings.SplitSeq(types, "|") {
-		if part != "" && index.IsSubtypeOf(strings.TrimPrefix(part, `\`), fqn) {
-			return true
-		}
-	}
-	return false
 }
 
 // elementTypeAt reads the string at off when it's a render array's '#type':

@@ -153,18 +153,16 @@ type ConfigKeyContext struct {
 
 // ConfigKeyArg recognizes the key argument of SystemConfigService's get(),
 // getString(), getInt(), getFloat(), getBool(), set() and delete(), passed
-// first or by name as `key:`. receiverType tells the receiver's type; a
-// receiver whose type it can't tell, or that is no SystemConfigService, is
-// not taken for one.
-func ConfigKeyArg(index *symbols.Index, arg ast.CallArg, receiverType func(ast.Expr) string) (*ConfigKeyContext, bool) {
-	if arg.InArray || arg.Attribute || arg.Value != ast.ArgString || arg.Receiver == nil || arg.Static || receiverType == nil {
+// first or by name as `key:`. receiverClasses gives the classes the
+// receiver may be; one of them has to be SystemConfigService.
+func ConfigKeyArg(index *symbols.Index, arg ast.CallArg, receiverClasses func(ast.Expr) []string) (*ConfigKeyContext, bool) {
+	if arg.InArray || arg.Attribute || arg.Value != ast.ArgString || arg.Receiver == nil || arg.Static || receiverClasses == nil {
 		return nil, false
 	}
 	if !(arg.Index == 0 && arg.Name == "" || arg.Name == "key") || !isConfigKeyMethod(arg.Method) {
 		return nil, false
 	}
-	fqn := strings.TrimPrefix(receiverType(arg.Receiver), `\`)
-	if fqn == "" || fqn != systemConfigService && (index == nil || !index.IsSubtypeOf(fqn, systemConfigService)) {
+	if !index.AnySubtypeOf(receiverClasses(arg.Receiver), systemConfigService) {
 		return nil, false
 	}
 	return &ConfigKeyContext{Key: arg.Text, Partial: arg.Partial}, true

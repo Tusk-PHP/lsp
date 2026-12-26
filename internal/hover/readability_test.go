@@ -190,7 +190,7 @@ class K {
 		{"$cast = (int)", "$cast", "int $cast"},
 		{"return function (Other $typed", "$typed", "Other $typed"},
 		{"return function (Other $typed", "$untypedInClosure", "mixed $untypedInClosure"},
-		{"return function (Other $typed", "$union", "null|int|string $union"},
+		{"return function (Other $typed", "$union", "int|string|null $union"},
 		{"return function (Other $typed", "$nullable", "?int $nullable"},
 		{"return function (Other $typed", "$documented", "array<string> $documented"},
 		{"$inner = fn", "$arrow", "Other $arrow"},

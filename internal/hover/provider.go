@@ -335,11 +335,6 @@ func (p *Provider) hoverVariable(r *resolve.Resolver, lines []string, pos protoc
 	resolvedType := r.ResolveVariableTypeTyped(varName, lines, pos, file)
 	typeName := resolvedType.BaseFQN()
 	typeDisplay := resolvedType.FullString()
-	if typeDisplay == "" {
-		// Fall back to non-typed resolution
-		typeName = r.ResolveVariableType(varName, lines, pos, file)
-		typeDisplay = typeName
-	}
 	if typeName != "" {
 		var sb strings.Builder
 		sb.WriteString(fmt.Sprintf("**%s**\n", varName))

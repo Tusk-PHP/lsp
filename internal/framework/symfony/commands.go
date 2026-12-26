@@ -306,20 +306,8 @@ const consoleApplicationFQN = "Symfony\\Component\\Console\\Application"
 // argument is a command name.
 var commandNameMethods = []string{"find", "get", "has"}
 
-// IsConsoleApplication reports whether fqn is Symfony's console Application
-// or a class extending it, such as FrameworkBundle's.
-func IsConsoleApplication(index *symbols.Index, fqn string) bool {
-	fqn = strings.TrimPrefix(fqn, "\\")
-	if fqn == consoleApplicationFQN {
-		return true
-	}
-	if index == nil || fqn == "" {
-		return false
-	}
-	for _, parent := range index.GetInheritanceChain(fqn) {
-		if strings.TrimPrefix(parent, "\\") == consoleApplicationFQN {
-			return true
-		}
-	}
-	return false
+// IsConsoleApplication reports whether one of classes is Symfony's console
+// Application or a class extending it, such as FrameworkBundle's.
+func IsConsoleApplication(index *symbols.Index, classes []string) bool {
+	return index.AnySubtypeOf(classes, consoleApplicationFQN)
 }

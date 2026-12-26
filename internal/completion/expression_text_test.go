@@ -37,7 +37,7 @@ func (p *Provider) exprTypeAt(expr, source string, pos protocol.Position, file *
 }
 
 func (p *Provider) plainExprTypeAt(expr, source string, pos protocol.Position, file *parser.FileNode) string {
-	return resolve.PlainTypeName(p.exprTypeAt(expr, source, pos, file))
+	return p.exprTypeAt(expr, source, pos, file).FQN
 }
 
 func insertionPoint(tree *ast.File, off uint32) uint32 {

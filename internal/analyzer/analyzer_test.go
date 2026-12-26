@@ -10,6 +10,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/container"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/token"
 )
@@ -241,7 +242,7 @@ func TestDefinitionNoResult(t *testing.T) {
 	}
 }
 
-func TestLocationsForTypeNameReadUnionPartsWhole(t *testing.T) {
+func TestLocationsForTypeReadUnionPartsWhole(t *testing.T) {
 	a, src := setupAnalyzer(t)
 	r := a.engine.Resolver()
 	file := parser.ParseFile(src, token.Latest)
@@ -250,12 +251,12 @@ func TestLocationsForTypeNameReadUnionPartsWhole(t *testing.T) {
 		`?Logger`,
 		`\Monolog\Logger|null`,
 	} {
-		locs := a.locationsForTypeName(r, typeName, file)
+		locs := a.locationsForType(r, resolve.ParseGenericType(typeName), file)
 		if len(locs) != 1 || !strings.HasSuffix(locs[0].URI, "Monolog/Logger.php") {
-			t.Errorf("locationsForTypeName(%s) = %v, want Monolog\\Logger", typeName, locs)
+			t.Errorf("locationsForType(%s) = %v, want Monolog\\Logger", typeName, locs)
 		}
 	}
-	if locs := a.locationsForTypeName(r, "int|null", file); locs != nil {
-		t.Errorf("locationsForTypeName(int|null) = %v, want none", locs)
+	if locs := a.locationsForType(r, resolve.ParseGenericType("int|null"), file); locs != nil {
+		t.Errorf("locationsForType(int|null) = %v, want none", locs)
 	}
 }

@@ -114,18 +114,39 @@ func (r *Resolver) resolveVariableTypeTypedBase(varName string, lines []string, 
 		break
 	}
 
-	// Fall back to standard resolution
-	fqn := r.resolveVariableTypePlain(varName, lines, pos, file, vs)
-	if fqn == "" {
-		if rt := r.frameworkGlobalType(varName, lines, file, vs); !rt.IsEmpty() {
-			return rt
+	// The declaration of a property, unless a local variable has its name.
+	if !vs.isLocal && !vs.inClosure {
+		for _, cls := range file.Classes {
+			for _, prop := range cls.Properties {
+				if "$"+prop.Name == varName && prop.Type.Name != "" {
+					return r.resolveDocType(prop.Type.Name, file)
+				}
+			}
 		}
 	}
-	// An `@var` says more than a name can: that it may be null, or several.
-	if rt, ok := r.varAssertion(varName, pos, file, tree, tree.offset(textpos.Position{Line: vs.firstLine}), tree.offset(pos)); ok && rt.String() == fqn {
+	if rt := r.assignedLiteral(varPrefix, tree, lines, pos, vs); !rt.IsEmpty() {
 		return rt
 	}
-	return ResolvedType{FQN: fqn}
+	// An inline `@var Type $var` on a statement before the read.
+	if rt, ok := r.varAssertion(varName, pos, file, tree, tree.offset(textpos.Position{Line: vs.firstLine}), tree.offset(pos)); ok {
+		return rt
+	}
+	return r.frameworkGlobalType(varName, lines, file, vs)
+}
+
+// assignedLiteral is the type of the literal the variable was last assigned
+// before pos, looking past assignments whose value can't be told.
+func (r *Resolver) assignedLiteral(varName string, tree *syntaxTree, lines []string, pos textpos.Position, vs variableScope) ResolvedType {
+	for i := min(pos.Line, len(lines)-1); i >= vs.firstLine && i >= pos.Line-200; i-- {
+		a, ok := vs.assignedValue(tree, i, varName)
+		if !ok {
+			continue
+		}
+		if typ, stop := r.assignedPlainType(tree, tree.valueOf(a)); typ != "" || stop {
+			return ResolvedType{FQN: typ}
+		}
+	}
+	return ResolvedType{}
 }
 
 // arrayElementType extracts the value element type from an array ResolvedType.
@@ -136,104 +157,6 @@ func arrayElementType(rt ResolvedType) ResolvedType {
 	}
 	// array<K, V> — value is last param
 	return rt.Params[len(rt.Params)-1]
-}
-
-// ResolveVariableType infers the type of a variable from context:
-// method/function parameters, class properties, $var = new ClassName(...),
-// @var annotations, and literal type inference.
-func (r *Resolver) ResolveVariableType(varName string, lines []string, pos textpos.Position, file *parser.FileNode) string {
-	if varName == "$this" || file == nil {
-		return r.resolveVariableTypePlain(varName, lines, pos, file, variableScope{})
-	}
-	vs := r.variableScopeAt(varName, lines, pos)
-	if rt, ok := r.reachingType(varName, lines, pos, file, vs); ok {
-		return PlainTypeName(rt)
-	}
-	return r.resolveVariableTypePlain(varName, lines, pos, file, vs)
-}
-
-func (r *Resolver) resolveVariableTypePlain(varName string, lines []string, pos textpos.Position, file *parser.FileNode, vs variableScope) string {
-	exit, ok := r.enterResolution("plain|" + varName + "|" + strconv.Itoa(pos.Line) + ":" + strconv.Itoa(pos.Character))
-	if !ok {
-		return ""
-	}
-	defer exit()
-
-	if file == nil {
-		return ""
-	}
-
-	// Special case: $this
-	if varName == "$this" {
-		return r.thisType(lines, pos, file).FQN
-	}
-
-	if vs.severalValues() {
-		return PlainTypeName(r.ResolveVariableTypeTyped(varName, lines, pos, file))
-	}
-	if vs.param != nil {
-		return r.closureParamType(vs.param, lines, file).String()
-	}
-	if vs.capturedAt != nil {
-		return r.ResolveVariableType(varName, lines, *vs.capturedAt, file)
-	}
-
-	// 1. Check enclosing method/function parameter type hints
-	if !vs.inClosure && !vs.reassigned {
-		enclosingMethod := FindEnclosingMethod(file, pos)
-		if enclosingMethod != nil {
-			if typ := r.resolveMethodParamType(enclosingMethod, varName, file); typ != "" {
-				return typ
-			}
-		}
-		// Also check standalone function parameters
-		for _, fn := range file.Functions {
-			if pos.Line >= fn.StartLine && (fn.EndLine == 0 || pos.Line <= fn.EndLine) {
-				if typ := r.resolveFunctionParamType(&fn, varName, file); typ != "" {
-					return typ
-				}
-			}
-		}
-	}
-
-	// 2. Check class properties, unless a local variable has this name
-	if !vs.isLocal && !vs.inClosure {
-		for _, cls := range file.Classes {
-			for _, prop := range cls.Properties {
-				if "$"+prop.Name == varName && prop.Type.Name != "" {
-					return r.ResolveClassName(prop.Type.Name, file)
-				}
-			}
-		}
-	}
-
-	bare := strings.TrimPrefix(varName, "$")
-	varPrefix := "$" + bare
-
-	// 3. Look for $var = new ClassName(...) and literal assignments
-	tree := r.syntaxTree(lines, file)
-	for i := pos.Line; i >= vs.firstLine && i >= pos.Line-200; i-- {
-		if i >= len(lines) {
-			continue
-		}
-		a, ok := vs.assignedValue(tree, i, varPrefix)
-		if !ok {
-			continue
-		}
-		typ, stop := r.assignedPlainType(tree, tree.valueOf(a))
-		if typ != "" {
-			return typ
-		}
-		if stop {
-			break
-		}
-	}
-
-	// 4. An inline `@var Type $var` on a statement before the read.
-	if rt, ok := r.varAssertion(varName, pos, file, tree, tree.offset(textpos.Position{Line: vs.firstLine}), tree.offset(pos)); ok {
-		return rt.String()
-	}
-	return ""
 }
 
 // thisType is the class `$this` is at pos: the class around it or, in a

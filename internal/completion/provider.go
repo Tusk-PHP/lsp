@@ -279,8 +279,8 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 		}
 	}
 	if inArg && p.shopwareConfig != nil {
-		receiverType := func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }
-		if keyCtx, ok := frameworkshopware.ConfigKeyArg(p.index, arg, receiverType); ok {
+		receiverClasses := func(e ast.Expr) []string { return r.NodeType(file, e).ClassNames() }
+		if keyCtx, ok := frameworkshopware.ConfigKeyArg(p.index, arg, receiverClasses); ok {
 			return sanitizeCompletions(p.completeShopwareConfigKeys(keyCtx, pos))
 		}
 	}
@@ -294,7 +294,7 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 			return sanitizeCompletions(p.completeSymfonyRouteNames(arg.Partial, arg.Quote))
 		}
 		if p.symfonyCommands != nil && frameworksymfony.IsCommandNameArg(arg) &&
-			frameworksymfony.IsConsoleApplication(p.index, resolve.PlainTypeName(r.NodeType(file, arg.Receiver))) {
+			frameworksymfony.IsConsoleApplication(p.index, r.NodeType(file, arg.Receiver).ClassNames()) {
 			return sanitizeCompletions(p.completeSymfonyCommandNames(arg.Partial, arg.Quote))
 		}
 		if p.symfonyTranslations != nil {
@@ -305,8 +305,8 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 	}
 	if config.FeatureFramework(p.framework) == "symfony" && p.symfonyForms != nil {
 		if keyArg, ok := ctx.ArrayKeyArg(); ok {
-			receiverType := func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }
-			if formType, ok := frameworksymfony.FormOptionsArg(p.index, keyArg, receiverType, func(name string) string { return r.ResolveClassName(name, file) }); ok {
+			receiverClasses := func(e ast.Expr) []string { return r.NodeType(file, e).ClassNames() }
+			if formType, ok := frameworksymfony.FormOptionsArg(p.index, keyArg, receiverClasses, func(name string) string { return r.ResolveClassName(name, file) }); ok {
 				// A type whose options can't be read leaves the array to the
 				// other completions.
 				if items := p.completeSymfonyFormOptions(formType, keyArg, pos); len(items) > 0 {
@@ -321,12 +321,12 @@ func (p *Provider) GetCompletions(uri, source string, pos protocol.Position) []p
 			parameterArg, ok = ctx.AttributeArg()
 		}
 		if ok {
-			receiverType := func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }
-			if paramCtx, ok := frameworksymfony.ParameterArg(p.index, parameterArg, receiverType); ok {
+			receiverClasses := func(e ast.Expr) []string { return r.NodeType(file, e).ClassNames() }
+			if paramCtx, ok := frameworksymfony.ParameterArg(p.index, parameterArg, receiverClasses); ok {
 				return sanitizeCompletions(p.completeSymfonyParameters(paramCtx, pos))
 			}
 			if p.symfonyTemplates != nil &&
-				frameworksymfony.TemplateNameArg(p.index, parameterArg, receiverType, func(name string) string { return r.ResolveClassName(name, file) }) {
+				frameworksymfony.TemplateNameArg(p.index, parameterArg, receiverClasses, func(name string) string { return r.ResolveClassName(name, file) }) {
 				return sanitizeCompletions(p.completeSymfonyTemplates(parameterArg.Partial, pos))
 			}
 		}

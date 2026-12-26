@@ -1,7 +1,6 @@
 package symfony
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -89,14 +88,14 @@ var KernelParameters = []KernelParameter{
 //   - `getParameter('…')` and `hasParameter('…')` on an AbstractController
 //     (as `$this` in a controller) or a ContainerInterface;
 //   - `get('…')` and `has('…')` on a ParameterBagInterface (or a
-//     ContainerBagInterface), whose type receiverType tells;
+//     ContainerBagInterface);
 //   - `param('…')` and `env('…')` in a ContainerConfigurator file;
 //   - `#[Autowire(param: '…')]`, `#[Autowire(env: '…')]`, and
 //     `#[Autowire('%…%')]` or `#[Autowire('%env(…)%')]`.
 //
-// receiverType tells the receiver's type for those method calls; a receiver
-// whose type it can't tell is not taken for one.
-func ParameterArg(index *symbols.Index, arg ast.CallArg, receiverType func(ast.Expr) string) (*ParameterContext, bool) {
+// receiverClasses gives the classes a method call's receiver may be, one of
+// which has to be one of those.
+func ParameterArg(index *symbols.Index, arg ast.CallArg, receiverClasses func(ast.Expr) []string) (*ParameterContext, bool) {
 	if arg.InArray || arg.Value != ast.ArgString {
 		return nil, false
 	}
@@ -117,11 +116,11 @@ func ParameterArg(index *symbols.Index, arg ast.CallArg, receiverType func(ast.E
 	case arg.Receiver != nil && !arg.Static:
 		switch arg.Method {
 		case containerGetParam, containerHasParam:
-			if receiverType != nil && isSubtypeOfAny(index, receiverType(arg.Receiver), parameterOwnerFQNs) {
+			if receiverClasses != nil && index.AnySubtypeOf(receiverClasses(arg.Receiver), parameterOwnerFQNs...) {
 				return plainName(ParameterContainer, arg), true
 			}
 		case parameterBagGet, parameterBagHas:
-			if receiverType != nil && IsParameterBag(index, receiverType(arg.Receiver)) {
+			if receiverClasses != nil && index.AnySubtypeOf(receiverClasses(arg.Receiver), parameterBagFQNs...) {
 				return plainName(ParameterContainer, arg), true
 			}
 		}
@@ -181,22 +180,6 @@ func referenceIn(arg ast.CallArg) (*ParameterContext, bool) {
 		ctx.Close = parameterDelimiter
 	}
 	return ctx, true
-}
-
-// IsParameterBag reports whether fqn is Symfony's ParameterBagInterface or
-// ContainerBagInterface, or a type that extends or implements one.
-func IsParameterBag(index *symbols.Index, fqn string) bool {
-	return isSubtypeOfAny(index, fqn, parameterBagFQNs)
-}
-
-func isSubtypeOfAny(index *symbols.Index, fqn string, supertypes []string) bool {
-	fqn = strings.TrimPrefix(fqn, `\`)
-	if fqn == "" {
-		return false
-	}
-	return slices.ContainsFunc(supertypes, func(super string) bool {
-		return fqn == super || index != nil && index.IsSubtypeOf(fqn, super)
-	})
 }
 
 // AutowireService is the service id an argument of #[Autowire] names:

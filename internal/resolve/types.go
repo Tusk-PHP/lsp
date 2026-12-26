@@ -62,27 +62,18 @@ func (rt ResolvedType) BaseFQN() string {
 	return rt.FQN
 }
 
-// MemberOwner is what to look members up on: the class, or for a union or
-// intersection of classes every one of them, as "A|B" or "A&B" (which the
-// symbol index reads as the members of each).
-func (rt ResolvedType) MemberOwner() string {
-	sep := ""
-	switch {
-	case len(rt.Intersection) > 0:
-		sep = "&"
-	case len(rt.Union) > 0:
-		sep = "|"
-	default:
-		return rt.FQN
+// Owners are the classes to look members up on: the type's own, or for a union
+// or intersection every class in it. It is empty for an empty type.
+func (rt ResolvedType) Owners() []string {
+	if len(rt.Union) > 0 || len(rt.Intersection) > 0 {
+		if classes := rt.ClassNames(); len(classes) > 0 {
+			return classes
+		}
 	}
-	names := rt.ClassNames()
-	switch len(names) {
-	case 0:
-		return rt.FQN
-	case 1:
-		return names[0]
+	if rt.FQN == "" {
+		return nil
 	}
-	return strings.Join(names, sep)
+	return []string{rt.FQN}
 }
 
 // IsGeneric returns true if the type has generic parameters.

@@ -36,7 +36,7 @@ func (a *Analyzer) drupalHookAt(r *resolve.Resolver, ctx *sourcectx.CursorContex
 	file := ctx.File
 	hook, ok := frameworkdrupal.HookNameArg(a.index, arg,
 		func(name string) string { return r.ResolveClassName(name, file) },
-		func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) })
+		func(e ast.Expr) []string { return r.NodeType(file, e).ClassNames() })
 	if !ok {
 		return frameworkdrupal.HookDeclaration{}, false
 	}

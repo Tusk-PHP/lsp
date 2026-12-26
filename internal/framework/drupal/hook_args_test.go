@@ -21,6 +21,7 @@ var receiverTypes = map[string]string{
 	"$handler": `Drupal\Core\Extension\ModuleHandler`,
 	"$theme":   `\Drupal\Core\Theme\ThemeManagerInterface`,
 	"$other":   `App\Other`,
+	"$either":  `App\Other Drupal\Core\Extension\ModuleHandler`,
 }
 
 func TestHookNameArg(t *testing.T) {
@@ -57,6 +58,8 @@ func TestHookNameArg(t *testing.T) {
 		{code: "$theme->alterDeprecated('Use X.', 'fo|rm', $form);"},
 		{code: "$theme->invokeAll('cr|on');"},
 		{code: "$other->invokeAll('cr|on');"},
+		{code: "$either->invokeAll('cr|on');", ok: true, name: "cron", partial: "cr"},
+		{code: "$untyped->invokeAll('cr|on');"},
 		{code: "$unknown->invokeAll('cr|on');"},
 		{code: "$handler->build('cr|on');"},
 		{code: "Handler::invokeAll('cr|on');"},
@@ -81,8 +84,8 @@ func TestHookNameArg(t *testing.T) {
 			}
 			return name
 		}
-		receiverType := func(e ast.Expr) string { return receiverTypes[e.Bounds().Text(src)] }
-		hook, ok := HookNameArg(idx, arg, resolveClass, receiverType)
+		receiverClasses := func(e ast.Expr) []string { return strings.Split(receiverTypes[e.Bounds().Text(src)], " ") }
+		hook, ok := HookNameArg(idx, arg, resolveClass, receiverClasses)
 		if ok != c.ok || hook.Name != c.name || hook.Partial != c.partial || hook.Alter != c.alter {
 			t.Errorf("HookNameArg(%q) = %+v, %v", c.code, hook, ok)
 		}

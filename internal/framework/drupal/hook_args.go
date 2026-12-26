@@ -56,9 +56,9 @@ type HookArg struct {
 //   - the type of its alter() and alterDeprecated(), or a ThemeManagerInterface's
 //     alter(), alone or in an array of types: the hook is <type>_alter.
 //
-// receiverType tells a method call's receiver's type; a receiver whose type
-// it can't tell is not taken for a module handler.
-func HookNameArg(index *symbols.Index, arg ast.CallArg, resolveClass func(string) string, receiverType func(ast.Expr) string) (HookArg, bool) {
+// receiverClasses gives the classes a method call's receiver may be; with none,
+// it isn't taken for a module handler.
+func HookNameArg(index *symbols.Index, arg ast.CallArg, resolveClass func(string) string, receiverClasses func(ast.Expr) []string) (HookArg, bool) {
 	if arg.Value != ast.ArgString {
 		return HookArg{}, false
 	}
@@ -77,14 +77,9 @@ func HookNameArg(index *symbols.Index, arg ast.CallArg, resolveClass func(string
 	if !ok || !(arg.Name == want.name || arg.Name == "" && arg.Index == want.position) || arg.InArray && !want.alter {
 		return HookArg{}, false
 	}
-	owner := strings.TrimPrefix(receiverType(arg.Receiver), `\`)
-	if owner == "" {
-		return HookArg{}, false
-	}
-	switch {
-	case index.IsSubtypeOf(owner, moduleHandlerFQN):
-	case want.alter && want.position == 0 && index.IsSubtypeOf(owner, themeManagerFQN):
-	default:
+	owners := receiverClasses(arg.Receiver)
+	if !index.AnySubtypeOf(owners, moduleHandlerFQN) &&
+		!(want.alter && want.position == 0 && index.AnySubtypeOf(owners, themeManagerFQN)) {
 		return HookArg{}, false
 	}
 	if want.alter {

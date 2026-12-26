@@ -123,7 +123,7 @@ abstract class AbstractController {}
 namespace App;
 class ProductController extends \Symfony\Bundle\FrameworkBundle\Controller\AbstractController {}
 `)
-	types := map[string]string{"$this": `App\ProductController`, "$twig": `\Twig\Environment`, "$email": `Symfony\Bridge\Twig\Mime\TemplatedEmail`, "$menu": `Knp\Menu\Renderer`}
+	types := map[string]string{"$this": `App\ProductController`, "$twig": `\Twig\Environment`, "$email": `Symfony\Bridge\Twig\Mime\TemplatedEmail`, "$menu": `Knp\Menu\Renderer`, "$either": `Knp\Menu\Renderer Twig\Environment`}
 	resolveClass := func(name string) string {
 		if name == "Template" {
 			return `Symfony\Bridge\Twig\Attribute\Template`
@@ -132,6 +132,7 @@ class ProductController extends \Symfony\Bundle\FrameworkBundle\Controller\Abstr
 	}
 	cases := map[string]bool{
 		`$this->render('|');`:                           true,
+		`$either->render('|');`:                         true,
 		`$this->renderView('a|');`:                      true,
 		`$this->render('a', ['x' => '|']);`:             false,
 		`$this->render(|);`:                             false,
@@ -153,8 +154,8 @@ class ProductController extends \Symfony\Bundle\FrameworkBundle\Controller\Abstr
 		if !ok {
 			arg, ok = ast.AttributeArgAt(tree, src, off)
 		}
-		receiverType := func(e ast.Expr) string { return types[e.Bounds().Text(src)] }
-		if got := ok && TemplateNameArg(idx, arg, receiverType, resolveClass); got != want {
+		receiverClasses := func(e ast.Expr) []string { return strings.Split(types[e.Bounds().Text(src)], " ") }
+		if got := ok && TemplateNameArg(idx, arg, receiverClasses, resolveClass); got != want {
 			t.Errorf("%s: got %v, want %v", code, got, want)
 		}
 	}

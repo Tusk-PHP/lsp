@@ -43,7 +43,7 @@ func (r *Resolver) MixinTypes(rt ResolvedType) []ResolvedType {
 // first, then on what its @mixin tags bring in. owner is the type the member
 // was found on, which is rt or one of its mixins.
 func (r *Resolver) FindMemberOn(rt ResolvedType, name string, access MemberAccess) (member *symbols.Symbol, owner ResolvedType) {
-	if m := r.FindAccessedMember(rt.MemberOwner(), name, access); m != nil || !access.reachesMagic() {
+	if m := r.memberOfAny(rt.Owners(), name, access); m != nil || !access.reachesMagic() {
 		return m, rt
 	}
 	return r.findMixinMember(rt, name, access, 0)
@@ -54,7 +54,7 @@ func (r *Resolver) findMixinMember(rt ResolvedType, name string, access MemberAc
 		return nil, ResolvedType{}
 	}
 	for _, mixin := range r.MixinTypes(rt) {
-		if m := r.FindAccessedMember(mixin.MemberOwner(), name, access); m != nil {
+		if m := r.memberOfAny(mixin.Owners(), name, access); m != nil {
 			return m, mixin
 		}
 		if m, owner := r.findMixinMember(mixin, name, access, depth+1); m != nil {

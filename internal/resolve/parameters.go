@@ -60,20 +60,6 @@ func (r *Resolver) resolveFunctionParamTypeTyped(fn *parser.FunctionNode, varNam
 	return ResolvedType{}
 }
 
-func (r *Resolver) resolveMethodParamType(method *parser.MethodNode, varName string, file *parser.FileNode) string {
-	if rt := r.resolveMethodParamTypeTyped(method, varName, file); !rt.IsEmpty() {
-		return rt.BaseFQN()
-	}
-	return ""
-}
-
-func (r *Resolver) resolveFunctionParamType(fn *parser.FunctionNode, varName string, file *parser.FileNode) string {
-	if rt := r.resolveFunctionParamTypeTyped(fn, varName, file); !rt.IsEmpty() {
-		return rt.BaseFQN()
-	}
-	return ""
-}
-
 // ParamDocSummary returns the summary of the doc comment written on the
 // parameter varName (PHP 8.6) of the method or function enclosing pos, or ""
 // when it has none.

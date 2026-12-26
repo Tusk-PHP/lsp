@@ -27,6 +27,7 @@ func TestParameterArg(t *testing.T) {
 		{`$other->get('kernel.|');`, ""},
 		{`param('app.|');`, "param app. app. "},
 		{`env('DATABASE_|');`, "env DATABASE_ DATABASE_ "},
+		{`$either->get('app.|');`, "param app. app. "},
 		{`trans('app.|');`, ""},
 		{`#[Autowire(param: 'app.|')] function f() {}`, "param app. app. "},
 		{`#[Autowire(env: 'APP_|')] function f() {}`, "env APP_ APP_ "},
@@ -55,45 +56,27 @@ class HomeController extends \Symfony\Bundle\FrameworkBundle\Controller\Abstract
 		}
 		var got string
 		if ok {
-			receiverType := func(e ast.Expr) string {
+			receiverClasses := func(e ast.Expr) []string {
 				switch e.Bounds().Text(src) {
 				case "$bag":
-					return bag
+					return []string{bag}
 				case "$this":
-					return `App\Controller\HomeController`
+					return []string{`App\Controller\HomeController`}
 				case "$container":
-					return `Symfony\Component\DependencyInjection\ContainerInterface`
+					return []string{`Symfony\Component\DependencyInjection\ContainerInterface`}
 				case "$qb":
-					return `Doctrine\ORM\QueryBuilder`
+					return []string{`Doctrine\ORM\QueryBuilder`}
+				case "$either":
+					return []string{`Doctrine\ORM\QueryBuilder`, `\` + bag}
 				}
-				return ""
+				return nil
 			}
-			if ctx, ok := ParameterArg(idx, arg, receiverType); ok {
+			if ctx, ok := ParameterArg(idx, arg, receiverClasses); ok {
 				got = kinds[ctx.Kind] + " " + ctx.Name + " " + ctx.Partial + " " + ctx.Close
 			}
 		}
 		if got != c.want {
 			t.Errorf("%s: got %q, want %q", c.src, got, c.want)
-		}
-	}
-}
-
-func TestIsParameterBag(t *testing.T) {
-	idx := symbols.NewIndex()
-	idx.IndexFile("file:///vendor/bag.php", `<?php
-namespace Symfony\Component\DependencyInjection\ParameterBag;
-interface ParameterBagInterface {}
-class ParameterBag implements ParameterBagInterface {}
-class FrozenParameterBag extends ParameterBag {}
-`)
-	for fqn, want := range map[string]bool{
-		`Symfony\Component\DependencyInjection\ParameterBag\FrozenParameterBag`:     true,
-		`\Symfony\Component\DependencyInjection\ParameterBag\ContainerBagInterface`: true,
-		`Psr\Container\ContainerInterface`:                                          false,
-		"":                                                                          false,
-	} {
-		if got := IsParameterBag(idx, fqn); got != want {
-			t.Errorf("IsParameterBag(%q) = %v, want %v", fqn, got, want)
 		}
 	}
 }

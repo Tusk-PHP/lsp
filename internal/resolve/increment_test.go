@@ -110,7 +110,7 @@ function f() {
 			if got := r.ResolveVariableTypeTyped(c.v, lines, pos, file).FQN; got != "int" {
 				t.Errorf("typed %s (%s) = %q, want int", c.v, c.marker, got)
 			}
-			if got := r.ResolveVariableType(c.v, lines, pos, file); got != "int" {
+			if got := variableTypeNames(r, c.v, lines, pos, file); got != "int" {
 				t.Errorf("plain %s (%s) = %q, want int", c.v, c.marker, got)
 			}
 		}

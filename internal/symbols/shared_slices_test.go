@@ -56,17 +56,17 @@ class Ball extends Base {}
 	}
 
 	syms := map[string]func() []*Symbol{
-		"ClassMembersNamed of a union": func() []*Symbol { return idx.ClassMembersNamed(`App\Box|App\Base`, "area") },
-		"DefinitionMembers":            func() []*Symbol { return idx.DefinitionMembers(idx.Definitions(`App\Box`)[0]) },
-		"Definitions":                  func() []*Symbol { return idx.Definitions(`App\Box`) },
-		"FirstDeclaredByName":          func() []*Symbol { return idx.FirstDeclaredByName(3, SymbolKind.IsClassLike) },
-		"GetClassMembers":              func() []*Symbol { return idx.GetClassMembers(`App\Base`) },
-		"GetDescendants":               func() []*Symbol { return idx.GetDescendants(`App\Base`) },
-		"GetFileSymbols":               func() []*Symbol { return idx.GetFileSymbols(uri) },
-		"GetImplementors":              func() []*Symbol { return idx.GetImplementors(`App\Shape`) },
-		"GetNamespaceMembers":          func() []*Symbol { return idx.GetNamespaceMembers("App") },
-		"LookupByName":                 func() []*Symbol { return idx.LookupByName("area") },
-		"MemberFamily":                 func() []*Symbol { return idx.MemberFamily(idx.Lookup(`App\Base::area`)) },
+		"MembersOfClasses":    func() []*Symbol { return idx.MembersOfClasses([]string{`App\Box`, `App\Base`}) },
+		"DefinitionMembers":   func() []*Symbol { return idx.DefinitionMembers(idx.Definitions(`App\Box`)[0]) },
+		"Definitions":         func() []*Symbol { return idx.Definitions(`App\Box`) },
+		"FirstDeclaredByName": func() []*Symbol { return idx.FirstDeclaredByName(3, SymbolKind.IsClassLike) },
+		"GetClassMembers":     func() []*Symbol { return idx.GetClassMembers(`App\Base`) },
+		"GetDescendants":      func() []*Symbol { return idx.GetDescendants(`App\Base`) },
+		"GetFileSymbols":      func() []*Symbol { return idx.GetFileSymbols(uri) },
+		"GetImplementors":     func() []*Symbol { return idx.GetImplementors(`App\Shape`) },
+		"GetNamespaceMembers": func() []*Symbol { return idx.GetNamespaceMembers("App") },
+		"LookupByName":        func() []*Symbol { return idx.LookupByName("area") },
+		"MemberFamily":        func() []*Symbol { return idx.MemberFamily(idx.Lookup(`App\Base::area`)) },
 		"SearchByFQNPrefix": func() []*Symbol {
 			found, _ := idx.SearchByFQNPrefix(`App\`)
 			return found

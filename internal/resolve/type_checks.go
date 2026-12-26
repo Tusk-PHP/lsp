@@ -104,7 +104,6 @@ func (n narrowing) applyIsset(t ResolvedType, c *ast.Isset, value bool) Resolved
 // narrowTypeCheck is what t becomes where a type check of the variable is
 // value. A part that may or may not pass stays as it is on both sides.
 func (r *Resolver) narrowTypeCheck(t ResolvedType, check typeCheck, value bool) ResolvedType {
-	t = r.splitWrittenUnion(t)
 	if value && t.IsEmpty() && !t.Nullable {
 		return check.typ
 	}

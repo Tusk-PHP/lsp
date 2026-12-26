@@ -83,7 +83,7 @@ func TestFirstClassCallableVariable(t *testing.T) {
 			t.Errorf("%s = %q, want %q", name, got, want)
 		}
 	}
-	if got := r.ResolveVariableType("$len", lines, end, file); got != "Closure" {
+	if got := variableTypeNames(r, "$len", lines, end, file); got != "Closure" {
 		t.Errorf("plain type of $len = %q, want Closure", got)
 	}
 }

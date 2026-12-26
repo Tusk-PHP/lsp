@@ -191,7 +191,8 @@ func (a *Authorization) AbilityOf(r *resolve.Resolver, file *parser.FileNode, na
 }
 
 // ModelClass returns the class of the model e names: the class of
-// `Post::class`, or the type of an expression. It is "" for nil.
+// `Post::class`, or the type of an expression. It is "" for nil, and for an
+// expression that may be one of several, which no one policy is for.
 func ModelClass(r *resolve.Resolver, file *parser.FileNode, e ast.Expr) string {
 	if e == nil || ast.IsMissing(e) {
 		return ""
@@ -203,5 +204,9 @@ func ModelClass(r *resolve.Resolver, file *parser.FileNode, e ast.Expr) string {
 		}
 		return r.ResolveClassName(class.Bounds().Text(file.Source), file)
 	}
-	return resolve.PlainTypeName(r.NodeType(file, e))
+	typ := r.NodeType(file, e)
+	if len(typ.Union) > 0 {
+		return ""
+	}
+	return typ.FQN
 }

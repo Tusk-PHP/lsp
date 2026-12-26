@@ -26,16 +26,6 @@ type memberTables struct {
 // cases match exactly. The slice is shared, as resolution asks for it at every
 // member access: its elements are read-only.
 func (idx *Index) ClassMembersNamed(classFQN, name string) []*Symbol {
-	if strings.ContainsAny(classFQN, "|&(") {
-		// Unions and intersections are rare and not worth a table.
-		var out []*Symbol
-		for _, m := range idx.GetClassMembers(classFQN) {
-			if memberNamed(m, name) {
-				out = append(out, m)
-			}
-		}
-		return out
-	}
 	var buf [64]byte
 	bucket := idx.memberTable(classFQN)[string(token.FoldKey(&buf, strings.TrimPrefix(name, "$")))]
 	for i, m := range bucket {

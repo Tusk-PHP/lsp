@@ -279,9 +279,9 @@ const templateAttribute = `Symfony\Bridge\Twig\Attribute\Template`
 // argument of a controller's render(), renderView(), renderBlock(),
 // renderBlockView() or stream(), of Twig's Environment render(), display(),
 // load() or resolveTemplate(), of a TemplatedEmail's htmlTemplate() or
-// textTemplate(), or of #[Template]. receiverType tells a method call's
-// receiver type; resolveClass the attribute's class as written.
-func TemplateNameArg(index *symbols.Index, arg ast.CallArg, receiverType func(ast.Expr) string, resolveClass func(string) string) bool {
+// textTemplate(), or of #[Template]. receiverClasses gives the classes a
+// method call's receiver may be; resolveClass the attribute's class as written.
+func TemplateNameArg(index *symbols.Index, arg ast.CallArg, receiverClasses func(ast.Expr) []string, resolveClass func(string) string) bool {
 	if arg.InArray || arg.Value != ast.ArgString {
 		return false
 	}
@@ -289,24 +289,31 @@ func TemplateNameArg(index *symbols.Index, arg ast.CallArg, receiverType func(as
 		return (arg.Index == 0 && arg.Name == "" || arg.Name == "template") &&
 			resolveClass != nil && token.EqualFold(strings.TrimPrefix(resolveClass(arg.Class), `\`), templateAttribute)
 	}
-	if arg.Index != 0 || arg.Name != "" || arg.Receiver == nil || arg.Static || receiverType == nil {
+	if arg.Index != 0 || arg.Name != "" || arg.Receiver == nil || arg.Static || receiverClasses == nil {
 		return false
 	}
-	if !hasTemplateMethod(index, "", arg.Method) {
+	if !isTemplateMethod(arg.Method) {
 		return false
 	}
-	fqn := strings.TrimPrefix(receiverType(arg.Receiver), `\`)
-	if fqn == "" {
-		return false
-	}
-	return hasTemplateMethod(index, fqn, arg.Method)
+	return hasTemplateMethod(index, receiverClasses(arg.Receiver), arg.Method)
 }
 
-// hasTemplateMethod reports whether a method of the class fqn takes a
-// template name, or whether one of any class does when fqn is "".
-func hasTemplateMethod(index *symbols.Index, fqn, method string) bool {
+// isTemplateMethod reports whether a method of any class with this name takes
+// a template name.
+func isTemplateMethod(method string) bool {
+	for _, methods := range templateNameMethods {
+		if slices.Contains(methods, method) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasTemplateMethod reports whether a method of one of classes takes a template
+// name.
+func hasTemplateMethod(index *symbols.Index, classes []string, method string) bool {
 	for owner, methods := range templateNameMethods {
-		if slices.Contains(methods, method) && (fqn == "" || fqn == owner || index != nil && index.IsSubtypeOf(fqn, owner)) {
+		if slices.Contains(methods, method) && index.AnySubtypeOf(classes, owner) {
 			return true
 		}
 	}

@@ -204,8 +204,7 @@ func (r *Resolver) closureParamType(param *scope.Binding, lines []string, file *
 			declared = p.Type
 		}
 	}
-	switch declared.(type) {
-	case nil:
+	if declared == nil {
 		if expected, ok := r.closureExpectations(param.Scope, lines, file); ok {
 			if sig := callableSignature(expected); sig != nil {
 				if i := closureParamIndex(param); i >= 0 && i < len(sig.Params) {
@@ -214,8 +213,6 @@ func (r *Resolver) closureParamType(param *scope.Binding, lines []string, file *
 			}
 		}
 		return r.injectedParam(param, lines, file)
-	case *ast.UnionType, *ast.IntersectionType:
-		return ResolvedType{FQN: t.text(declared)}
 	}
 	return r.resolveDocType(t.text(declared), file)
 }

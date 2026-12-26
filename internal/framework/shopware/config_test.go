@@ -197,12 +197,14 @@ func TestParseConfigXMLSkipsOtherDocuments(t *testing.T) {
 
 func TestConfigKeyArg(t *testing.T) {
 	receiver := &ast.Variable{}
-	service := func(ast.Expr) string { return `\` + systemConfigService }
-	other := func(ast.Expr) string { return `App\Settings` }
+	service := func(ast.Expr) []string { return []string{`\` + systemConfigService} }
+	other := func(ast.Expr) []string { return []string{`App\Settings`} }
+	either := func(ast.Expr) []string { return []string{`App\Settings`, systemConfigService} }
+	untyped := func(ast.Expr) []string { return nil }
 	cases := []struct {
 		name string
 		arg  ast.CallArg
-		typ  func(ast.Expr) string
+		typ  func(ast.Expr) []string
 		want bool
 	}{
 		{"get", ast.CallArg{Method: "get", Receiver: receiver, Value: ast.ArgString, Text: "A.config.b", Partial: "A.con"}, service, true},
@@ -211,6 +213,8 @@ func TestConfigKeyArg(t *testing.T) {
 		{"named key", ast.CallArg{Method: "set", Receiver: receiver, Value: ast.ArgString, Index: 1, Name: "key"}, service, true},
 		{"sales channel argument", ast.CallArg{Method: "get", Receiver: receiver, Value: ast.ArgString, Index: 1}, service, false},
 		{"getDomain", ast.CallArg{Method: "getDomain", Receiver: receiver, Value: ast.ArgString}, service, false},
+		{"receiver of several classes", ast.CallArg{Method: "get", Receiver: receiver, Value: ast.ArgString}, either, true},
+		{"untyped receiver", ast.CallArg{Method: "get", Receiver: receiver, Value: ast.ArgString}, untyped, false},
 		{"other receiver", ast.CallArg{Method: "get", Receiver: receiver, Value: ast.ArgString}, other, false},
 		{"static", ast.CallArg{Method: "get", Receiver: receiver, Static: true, Value: ast.ArgString}, service, false},
 	}

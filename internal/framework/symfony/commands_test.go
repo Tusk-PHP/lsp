@@ -294,9 +294,10 @@ class Application extends BaseApplication {}
 		`\Symfony\Component\Console\Application`:             true,
 		`Symfony\Bundle\FrameworkBundle\Console\Application`: true,
 		`Symfony\Component\DependencyInjection\Container`:    false,
+		`App\Kernel Symfony\Component\Console\Application`:   true,
 		``: false,
 	} {
-		if got := IsConsoleApplication(idx, fqn); got != want {
+		if got := IsConsoleApplication(idx, strings.Fields(fqn)); got != want {
 			t.Errorf("IsConsoleApplication(%q) = %v, want %v", fqn, got, want)
 		}
 	}

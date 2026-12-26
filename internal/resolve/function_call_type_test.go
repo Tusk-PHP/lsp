@@ -55,7 +55,7 @@ foreach (orphans() as $stray) {
 		if got := r.ResolveVariableTypeTyped(variable, lines, pos, file).FullString(); got != want {
 			t.Errorf("%s = %q, want %q", variable, got, want)
 		}
-		if got := r.ResolveVariableType(variable, lines, pos, file); got != want {
+		if got := variableTypeNames(r, variable, lines, pos, file); got != want {
 			t.Errorf("untyped %s = %q, want %q", variable, got, want)
 		}
 	}
@@ -220,7 +220,7 @@ $d = build();
 		if got := r.ResolveVariableTypeTyped(variable, lines, pos, file).FullString(); got != want {
 			t.Errorf("%s = %q, want %q", variable, got, want)
 		}
-		if got := r.ResolveVariableType(variable, lines, pos, file); got != want {
+		if got := variableTypeNames(r, variable, lines, pos, file); got != want {
 			t.Errorf("untyped %s = %q, want %q", variable, got, want)
 		}
 	}

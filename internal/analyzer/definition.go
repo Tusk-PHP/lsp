@@ -294,7 +294,7 @@ func (a *Analyzer) definitionForCallArg(r *resolve.Resolver, arg ast.CallArg, fi
 		}
 	}
 	if a.shopwareConfig != nil {
-		if ctx, ok := frameworkshopware.ConfigKeyArg(a.index, arg, func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }); ok {
+		if ctx, ok := frameworkshopware.ConfigKeyArg(a.index, arg, func(e ast.Expr) []string { return r.NodeType(file, e).ClassNames() }); ok {
 			if field := a.shopwareConfig.Find(ctx.Key); field != nil {
 				return &protocol.Location{URI: field.URI, Range: field.Range}
 			}
@@ -323,7 +323,7 @@ func (a *Analyzer) symfonyCallArgDefinition(r *resolve.Resolver, arg ast.CallArg
 	}
 	if a.symfonyCommands != nil && frameworksymfony.IsCommandNameArg(arg) {
 		if cmd := a.symfonyCommands.Find(arg.Text); cmd != nil &&
-			frameworksymfony.IsConsoleApplication(a.index, resolve.PlainTypeName(r.NodeType(file, arg.Receiver))) {
+			frameworksymfony.IsConsoleApplication(a.index, r.NodeType(file, arg.Receiver).ClassNames()) {
 			return &protocol.Location{URI: cmd.URI, Range: cmd.Range}
 		}
 	}
@@ -350,8 +350,8 @@ func (a *Analyzer) symfonyFormOptionDefinition(r *resolve.Resolver, ctx *sourcec
 		return nil
 	}
 	file := ctx.File
-	receiverType := func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }
-	formType, ok := frameworksymfony.FormOptionsArg(a.index, arg, receiverType, func(name string) string { return r.ResolveClassName(name, file) })
+	receiverClasses := func(e ast.Expr) []string { return r.NodeType(file, e).ClassNames() }
+	formType, ok := frameworksymfony.FormOptionsArg(a.index, arg, receiverClasses, func(name string) string { return r.ResolveClassName(name, file) })
 	if !ok {
 		return nil
 	}
@@ -369,8 +369,8 @@ func (a *Analyzer) symfonyTemplateDefinition(r *resolve.Resolver, arg ast.CallAr
 	if a.symfonyTemplates == nil {
 		return nil
 	}
-	receiverType := func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) }
-	if !frameworksymfony.TemplateNameArg(a.index, arg, receiverType, func(name string) string { return r.ResolveClassName(name, file) }) {
+	receiverClasses := func(e ast.Expr) []string { return r.NodeType(file, e).ClassNames() }
+	if !frameworksymfony.TemplateNameArg(a.index, arg, receiverClasses, func(name string) string { return r.ResolveClassName(name, file) }) {
 		return nil
 	}
 	if template := a.symfonyTemplates.Find(arg.Text); template != nil {
@@ -408,7 +408,7 @@ func (a *Analyzer) symfonyParameterDefinition(r *resolve.Resolver, arg ast.CallA
 	if arg.Value != ast.ArgString {
 		return nil
 	}
-	ctx, ok := frameworksymfony.ParameterArg(a.index, arg, func(e ast.Expr) string { return resolve.PlainTypeName(r.NodeType(file, e)) })
+	ctx, ok := frameworksymfony.ParameterArg(a.index, arg, func(e ast.Expr) []string { return r.NodeType(file, e).ClassNames() })
 	if !ok {
 		return nil
 	}
@@ -449,12 +449,8 @@ func (a *Analyzer) definitionForVariable(r *resolve.Resolver, varName string, so
 	if file == nil {
 		return nil
 	}
-	typeName := r.ResolveVariableType(varName, r.Lines(source), pos, file)
-	if typeName == "" {
-		return nil
-	}
 	// A variable that may hold several values goes to the first class of them.
-	for _, name := range resolve.ParseGenericType(typeName).ClassNames() {
+	for _, name := range r.ResolveVariableTypeTyped(varName, r.Lines(source), pos, file).ClassNames() {
 		if sym := a.index.Lookup(name); sym != nil {
 			return symbolLocation(sym)
 		}
@@ -541,7 +537,7 @@ func (a *Analyzer) FindTypeDefinition(uri, source string, pos protocol.Position)
 	}
 
 	if strings.HasPrefix(word, "$") {
-		return a.locationsForTypeName(r, r.ResolveVariableType(word, r.Lines(source), pos, file), file)
+		return a.locationsForType(r, r.ResolveVariableTypeTyped(word, r.Lines(source), pos, file), file)
 	}
 
 	if ctx.AccessKind != sourcectx.AccessNone {
@@ -571,17 +567,35 @@ func (a *Analyzer) FindTypeDefinition(uri, source string, pos protocol.Position)
 }
 
 func (a *Analyzer) locationsForMemberType(r *resolve.Resolver, member *symbols.Symbol, file *parser.FileNode) []protocol.Location {
-	return a.locationsForTypeName(r, r.MemberType(member, file), file)
+	return a.locationsForType(r, resolve.ParseGenericType(r.MemberType(member, file)), file)
 }
 
-func (a *Analyzer) locationsForTypeName(r *resolve.Resolver, typeName string, file *parser.FileNode) []protocol.Location {
-	rt := resolve.ParseGenericType(typeName)
-	if rt.FQN == "" || symbols.IsPHPBuiltinType(rt.FQN) {
-		return nil
+// locationsForType is where the first class of a type is declared: a union's
+// first one that has a place to go to.
+func (a *Analyzer) locationsForType(r *resolve.Resolver, rt resolve.ResolvedType, file *parser.FileNode) []protocol.Location {
+	for _, part := range classParts(rt) {
+		name := part.FQN
+		if !part.Qualified {
+			name = r.ResolveClassName(name, file)
+		}
+		if loc := symbolLocation(a.index.Lookup(name)); loc != nil {
+			return singleLocation(loc)
+		}
 	}
-	name := rt.FQN
-	if !rt.Qualified {
-		name = r.ResolveClassName(name, file)
+	return nil
+}
+
+// classParts are the parts of a type that are classes.
+func classParts(rt resolve.ResolvedType) []resolve.ResolvedType {
+	var parts []resolve.ResolvedType
+	for _, part := range rt.Parts() {
+		if len(part.Intersection) > 0 {
+			for _, both := range part.Intersection {
+				parts = append(parts, classParts(both)...)
+			}
+		} else if part.FQN != "" && !symbols.IsPHPBuiltinType(part.FQN) {
+			parts = append(parts, part)
+		}
 	}
-	return singleLocation(symbolLocation(a.index.Lookup(name)))
+	return parts
 }

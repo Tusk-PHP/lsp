@@ -85,7 +85,7 @@ func TestDocCommentsAreReadFromTheSyntaxTree(t *testing.T) {
 		{"var after a comment", "$u", `App\User`, `App\User`},
 		{"param after an attribute", "$p", `App\User`, `App\User`},
 		{"typed param with a comment", "$q", `App\User`, `App\User`},
-		{"union param", "$both", "User|Repo", "User|Repo"},
+		{"union param", "$both", `App\User`, `App\User|App\Repo`},
 		{"var in a string", "$s", "", ""},
 		{"var in the function before", "$w", "", ""},
 		{"standalone var", "$t", `App\User`, `App\User`},
@@ -96,7 +96,7 @@ func TestDocCommentsAreReadFromTheSyntaxTree(t *testing.T) {
 		if got := r.ResolveVariableTypeTyped(tc.variable, lines, pos, file).String(); got != tc.typed {
 			t.Errorf("%s: typed %s = %q, want %q", tc.marker, tc.variable, got, tc.typed)
 		}
-		if got := r.ResolveVariableType(tc.variable, lines, pos, file); got != tc.plain {
+		if got := variableTypeNames(r, tc.variable, lines, pos, file); got != tc.plain {
 			t.Errorf("%s: plain %s = %q, want %q", tc.marker, tc.variable, got, tc.plain)
 		}
 	}
@@ -121,7 +121,7 @@ func TestDocLookupsOutsideTheSourceFindNothing(t *testing.T) {
 	r, file, lines := docCommentTreeFixture(t)
 	tree := r.syntaxTree(lines, file)
 	outside := textpos.Position{Line: len(lines) + 1}
-	if got := r.ResolveVariableType("$t", lines, outside, file); got != "" {
+	if got := variableTypeNames(r, "$t", lines, outside, file); got != "" {
 		t.Errorf("ResolveVariableType past the end = %q", got)
 	}
 	if _, ok := tree.assignmentStartingLine(len(lines)+1, "$u"); ok {

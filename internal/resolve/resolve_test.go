@@ -270,7 +270,7 @@ class Service {
     public function foo() { $this->bar(); }
 }
 `)
-		typ := r.ResolveVariableType("$this", lines, textpos.Position{Line: 3}, file)
+		typ := variableTypeNames(r, "$this", lines, textpos.Position{Line: 3}, file)
 		if typ != "App\\Service" {
 			t.Errorf("expected App\\Service, got %q", typ)
 		}
@@ -288,7 +288,7 @@ class Foo {
 `
 		file := parser.ParseFile(source, token.Latest)
 		lines := SplitLines(source)
-		typ := r.ResolveVariableType("$log", lines, textpos.Position{Line: 5}, file)
+		typ := variableTypeNames(r, "$log", lines, textpos.Position{Line: 5}, file)
 		if typ != "Monolog\\Logger" {
 			t.Errorf("expected Monolog\\Logger, got %q", typ)
 		}
@@ -302,14 +302,14 @@ $x->info("test");
 `
 		file := parser.ParseFile(source, token.Latest)
 		lines := SplitLines(source)
-		typ := r.ResolveVariableType("$x", lines, textpos.Position{Line: 3}, file)
+		typ := variableTypeNames(r, "$x", lines, textpos.Position{Line: 3}, file)
 		if typ != "Monolog\\Logger" {
 			t.Errorf("expected Monolog\\Logger, got %q", typ)
 		}
 	})
 
 	t.Run("nil file", func(t *testing.T) {
-		if r.ResolveVariableType("$x", nil, textpos.Position{}, nil) != "" {
+		if variableTypeNames(r, "$x", nil, textpos.Position{}, nil) != "" {
 			t.Error("nil file should return empty")
 		}
 	})
@@ -325,7 +325,7 @@ echo $providerClass;
 `
 		file := parser.ParseFile(source, token.Latest)
 		lines := SplitLines(source)
-		typ := r2.ResolveVariableType("$providerClass", lines, textpos.Position{Line: 3}, file)
+		typ := variableTypeNames(r2, "$providerClass", lines, textpos.Position{Line: 3}, file)
 		if typ != "string" {
 			t.Errorf("expected string, got %q", typ)
 		}
