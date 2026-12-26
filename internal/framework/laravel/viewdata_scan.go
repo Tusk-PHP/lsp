@@ -48,6 +48,7 @@ func parseViewFile(uri, source string, convention func(class string) string) php
 		}
 		s.compose(i)
 	}
+	s.viewProperties()
 	s.conventions()
 	return s.f
 }

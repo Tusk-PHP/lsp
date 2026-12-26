@@ -91,7 +91,8 @@ type templateViewFile struct {
 
 // ViewData indexes the data passed to each view: by PHP that renders it
 // (`view()`, `View::make()`, `response()->view()`, `Route::view()`, a
-// Mailable's `Content`, and their `->with()` calls), by `View::share()` and
+// Mailable's `Content`, and their `->with()` calls, or a class's `$view`
+// property), by `View::share()` and
 // view composers, and by the Blade views that include or extend it. It is
 // updated per file as files are indexed, so a request looks a view up and
 // never scans.

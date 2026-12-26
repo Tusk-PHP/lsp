@@ -63,3 +63,23 @@ Route::view('/', 'dashboard');
 		t.Fatalf("expected dashboard view URI, got %s", loc.URI)
 	}
 }
+
+// The view a Filament widget or page names in its $view property.
+func TestDefinitionOfAViewProperty(t *testing.T) {
+	root := laravelViewTestdataPath()
+	source := "<?php\nclass Stats {\n    protected string $view = 'pages::auth.login';\n    protected string $title = 'dashboard';\n    protected static string $view2 = 'dashboard';\n}\nclass Gone { protected string $view = 'no.such.view'; }\n"
+	for _, framework := range []string{"laravel", "none"} {
+		idx := symbols.NewIndex()
+		a := NewAnalyzer(idx, container.NewContainerAnalyzer(idx, root, framework))
+		a.SetViewResolver(frameworklaravel.NewViews(root))
+		for marker, want := range map[string]string{"auth.login": "/pages/auth/login.blade.php", "dashboard'": "", "such.view": ""} {
+			if framework == "none" {
+				want = ""
+			}
+			loc := a.FindDefinition("file:///Stats.php", source, positionOf(t, source, marker))
+			if (loc == nil) != (want == "") || loc != nil && !strings.HasSuffix(loc.URI, want) {
+				t.Errorf("%s, %s: got %+v, want %q", framework, marker, loc, want)
+			}
+		}
+	}
+}

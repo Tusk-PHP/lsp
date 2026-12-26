@@ -173,6 +173,13 @@ func (a *Analyzer) frameworkDefinition(r *resolve.Resolver, ctx *sourcectx.Curso
 			}
 		}
 	}
+	if a.framework == "laravel" && a.views != nil {
+		if name, ok := frameworklaravel.ViewNameProperty(ctx.File, ctx.Offset); ok {
+			if uri, ok := a.views.ViewURI(name); ok {
+				return &protocol.Location{URI: uri}
+			}
+		}
+	}
 	if a.container != nil {
 		if l := a.definitionForContainerArg(r, ctx, false); l != nil {
 			return l
