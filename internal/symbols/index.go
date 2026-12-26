@@ -1345,7 +1345,25 @@ func (idx *Index) appendTraitMembersLocked(members []*Symbol, traits []string, r
 		}
 	}
 	members = append(members, aliases...)
+	realMembersFirst(members[start:])
 	return members[:start+len(withoutAbstractsImplemented(members[start:]))]
+}
+
+// realMembersFirst puts the members of a class's traits that one of them
+// declares before those only a PHPDoc tag or a framework gives: callers take
+// the first of a name, and a tag only describes a member.
+func realMembersFirst(members []*Symbol) {
+	if slices.ContainsFunc(members, (*Symbol).IsVirtual) {
+		slices.SortStableFunc(members, func(a, b *Symbol) int {
+			switch {
+			case a.IsVirtual() == b.IsVirtual():
+				return 0
+			case b.IsVirtual():
+				return -1
+			}
+			return 1
+		})
+	}
 }
 
 func withoutAbstractsImplemented(members []*Symbol) []*Symbol {
