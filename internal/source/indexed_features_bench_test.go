@@ -1,6 +1,7 @@
 package sourcectx_test
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"testing"
@@ -50,7 +51,7 @@ func BenchmarkCursorFeature(b *testing.B) {
 			f.a.GetCodeActions(featureURI, source, protocol.CodeActionParams{TextDocument: protocol.TextDocumentIdentifier{URI: featureURI}, Range: protocol.Range{Start: pos, End: pos}})
 		}},
 		{"FileNamespace", func() { f.a.GetFileNamespace(featureURI, source) }},
-		{"MoveToNamespace", func() { f.a.MoveToNamespace(featureURI, source, "App\\Moved", nil, read) }},
+		{"MoveToNamespace", func() { f.a.MoveToNamespace(context.Background(), featureURI, source, "App\\Moved", nil, read) }},
 	} {
 		b.Run(feature.name, func(b *testing.B) {
 			b.ReportAllocs()

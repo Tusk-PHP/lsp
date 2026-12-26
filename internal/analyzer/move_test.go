@@ -25,6 +25,7 @@ class User {
 	a, reader := setupRenameAnalyzer(sources)
 
 	edit := a.MoveToNamespace(
+		t.Context(),
 		"file:///app/Models/User.php",
 		sources["file:///app/Models/User.php"],
 		"App\\Domain",
@@ -75,6 +76,7 @@ class UserController {
 	a, reader := setupRenameAnalyzer(sources)
 
 	edit := a.MoveToNamespace(
+		t.Context(),
 		"file:///app/Models/User.php",
 		sources["file:///app/Models/User.php"],
 		"App\\Domain",
@@ -124,6 +126,7 @@ class Service {
 	a, reader := setupRenameAnalyzer(sources)
 
 	edit := a.MoveToNamespace(
+		t.Context(),
 		"file:///app/Models/User.php",
 		sources["file:///app/Models/User.php"],
 		"App\\Domain",
@@ -185,6 +188,7 @@ class Service {
 	a, reader := setupRenameAnalyzer(sources)
 
 	edit := a.MoveToNamespace(
+		t.Context(),
 		"file:///app/Http/Controllers/CategoryController.php",
 		sources["file:///app/Http/Controllers/CategoryController.php"],
 		"App\\Http\\Controllers\\Api",
@@ -255,6 +259,7 @@ class User {}
 		{Namespace: "App", Path: "/project/app", IsVendor: false},
 	}
 	edit := a.MoveToNamespace(
+		t.Context(),
 		"file:///project/app/Models/User.php",
 		sources["file:///project/app/Models/User.php"],
 		"App\\Domain",
@@ -362,7 +367,7 @@ func TestMoveToNamespaceMovesTheFilesInterfaceEnumOrTrait(t *testing.T) {
 			}
 			a, reader := setupRenameAnalyzer(sources)
 
-			edit := a.MoveToNamespace(typeURI, sources[typeURI], `App\Payments`, nil, reader)
+			edit := a.MoveToNamespace(t.Context(), typeURI, sources[typeURI], `App\Payments`, nil, reader)
 			if edit == nil {
 				t.Fatal("expected a WorkspaceEdit")
 			}
@@ -386,7 +391,7 @@ func TestMoveToNamespaceNeedsANamespacedType(t *testing.T) {
 	for name, source := range cases {
 		t.Run(name, func(t *testing.T) {
 			a, reader := setupRenameAnalyzer(map[string]string{"file:///app/file.php": source})
-			if edit := a.MoveToNamespace("file:///app/file.php", source, `App\Domain`, nil, reader); edit != nil {
+			if edit := a.MoveToNamespace(t.Context(), "file:///app/file.php", source, `App\Domain`, nil, reader); edit != nil {
 				t.Errorf("expected no edit, got %+v", edit.Changes)
 			}
 		})
@@ -413,6 +418,7 @@ $c = \App\Http\Controllers\CategoryControllers::class;
 	a, reader := setupRenameAnalyzer(sources)
 
 	edit := a.MoveToNamespace(
+		t.Context(),
 		"file:///app/Http/Controllers/CategoryController.php",
 		sources["file:///app/Http/Controllers/CategoryController.php"],
 		`App\Http\Controllers\Api`,
@@ -450,7 +456,7 @@ func TestMoveToNamespaceReadsOtherFilesFromDiskWithoutAReader(t *testing.T) {
 	userURI, controllerURI := symbols.PathToURI(userPath), symbols.PathToURI(controllerPath)
 	a, _ := setupRenameAnalyzer(map[string]string{userURI: userSource, controllerURI: controllerSource, "file:///gone/Missing.php": "<?php\nclass Missing {}\n"})
 
-	edit := a.MoveToNamespace(userURI, userSource, `App\Domain`, nil, nil)
+	edit := a.MoveToNamespace(t.Context(), userURI, userSource, `App\Domain`, nil, nil)
 	if edit == nil {
 		t.Fatal("expected a WorkspaceEdit")
 	}

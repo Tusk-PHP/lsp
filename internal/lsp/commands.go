@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 
@@ -45,8 +46,18 @@ func (s *Server) handleExecuteCommand(msg *jsonRPCMessage) {
 		}
 		f := s.folderFor(uri)
 		autoload := composer.GetAutoloadPaths(f.root)
+		source := s.getDocument(uri)
 		p := s.positions()
-		s.sendResponse(msg.ID, p.workspaceEditOut(f.session.Analyzer().MoveToNamespace(uri, s.getDocument(uri), targetNS, autoload, s.movedClassReader(p))))
+		// It scans the project, as a rename does.
+		s.answerRename(msg, bladeRequest{folder: f, uri: uri, source: source, template: source}, p, func(ctx context.Context, read func(string) string) (*protocol.WorkspaceEdit, error) {
+			readClosed := s.movedClassReader(p)
+			return f.session.Analyzer().MoveToNamespace(ctx, uri, source, targetNS, autoload, func(uri string) string {
+				if text := read(uri); text != "" {
+					return text
+				}
+				return readClosed(uri)
+			}), nil
+		})
 	case protocol.CommandCreateObject:
 		dirURI, ok := s.commandURI(msg, params, 0)
 		if !ok {

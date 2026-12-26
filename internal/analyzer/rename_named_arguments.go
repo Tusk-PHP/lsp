@@ -2,11 +2,8 @@ package analyzer
 
 import (
 	"context"
-	"runtime"
 	"slices"
 	"strings"
-	"sync"
-	"sync/atomic"
 
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
@@ -164,35 +161,29 @@ type namedLabel struct{ label, colon uint32 }
 
 // namedArgumentLabels finds, in each file of uris, the tokens spelled label
 // and followed by a colon, with where that colon ends: the named arguments that may pass a
-// parameter of that name. Reading and lexing run on one worker per CPU, as
-// they do for references, and stop taking files once ctx is done.
+// parameter of that name. It stops taking files once ctx is done.
 func (a *Analyzer) namedArgumentLabels(ctx context.Context, uris []string, label string, read func(string) string) [][]namedLabel {
 	found := make([][]namedLabel, len(uris))
 	probe := &symbols.Symbol{Name: label}
-	next := atomic.Int64{}
-	var wg sync.WaitGroup
-	for range min(runtime.GOMAXPROCS(0), len(uris)) {
-		wg.Go(func() {
-			var buf []lexer.Token
-			for i := int(next.Add(1) - 1); i < len(uris) && ctx.Err() == nil; i = int(next.Add(1) - 1) {
-				src := read(uris[i])
-				if src == "" {
-					src = a.sourceOf(uris[i], probe, nil)
-				}
-				if !strings.Contains(src, label) {
-					continue
-				}
-				buf = lexer.AppendLexSource(buf[:0], src, token.Latest)
-				code := lexer.Significant(buf)
-				for j := 0; j+1 < len(code); j++ {
-					if code[j+1].Kind == token.Colon && code[j].Kind.IsSemiReserved() && code[j].Text(src) == label {
-						found[i] = append(found[i], namedLabel{label: code[j].Start, colon: code[j+1].End})
-					}
+	a.scanFiles(ctx, len(uris), func(next func() (int, bool)) {
+		var buf []lexer.Token
+		for i, ok := next(); ok; i, ok = next() {
+			src := read(uris[i])
+			if src == "" {
+				src = a.sourceOf(uris[i], probe, nil)
+			}
+			if !strings.Contains(src, label) {
+				continue
+			}
+			buf = lexer.AppendLexSource(buf[:0], src, token.Latest)
+			code := lexer.Significant(buf)
+			for j := 0; j+1 < len(code); j++ {
+				if code[j+1].Kind == token.Colon && code[j].Kind.IsSemiReserved() && code[j].Text(src) == label {
+					found[i] = append(found[i], namedLabel{label: code[j].Start, colon: code[j+1].End})
 				}
 			}
-		})
-	}
-	wg.Wait()
+		}
+	})
 	return found
 }
 

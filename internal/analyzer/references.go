@@ -2,11 +2,8 @@ package analyzer
 
 import (
 	"context"
-	"runtime"
 	"slices"
 	"strings"
-	"sync"
-	"sync/atomic"
 
 	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	"github.com/Tusk-PHP/lsp/internal/indexing"
@@ -275,40 +272,34 @@ type fileOccurrences struct {
 }
 
 // occurrencesInFiles finds target's occurrences in each file of uris. Each
-// file is read, filtered and checked on its own, so they run on one worker
-// per CPU, each with its own fork of r and lexing
-// into one buffer: most files the word filter lets through don't mention
-// target, and their tokens aren't kept. Once ctx is done the workers stop
-// taking files.
+// file is read, filtered and checked on its own, so they run on scanFiles'
+// workers, each with its own fork of r and lexing into one buffer: most files
+// the word filter lets through don't mention target, and their tokens aren't
+// kept. Once ctx is done it stops taking files.
 func (a *Analyzer) occurrencesInFiles(ctx context.Context, r *resolve.Resolver, uris []string, target referenceTarget, readDocument func(string) string) []fileOccurrences {
 	found := make([]fileOccurrences, len(uris))
-	next := atomic.Int64{}
-	var wg sync.WaitGroup
-	for range min(runtime.GOMAXPROCS(0), len(uris)) {
-		wg.Go(func() {
-			r := r.Fork()
-			var buf []lexer.Token
-			for i := int(next.Add(1) - 1); i < len(uris) && ctx.Err() == nil; i = int(next.Add(1) - 1) {
-				src := a.sourceOf(uris[i], target.sym, readDocument)
-				if !mayMention(src, target.sym) {
-					continue
-				}
-				src = indexedText(uris[i], src)
-				if target.livewire != nil && a.livewireViews.NamesItsMembers(uris[i]) {
-					found[i].uses = a.livewireViews.PHPUses(src, *target.livewire)
-				}
-				if buf = lexer.AppendLexSource(buf[:0], src, token.Latest); !mentionedIn(src, buf, target.sym) {
-					continue
-				}
-				doc := sourcectx.NewDocument(uris[i], src, a.index.GrammarOf(uris[i]))
-				// What a framework says about a file goes by where it is.
-				back := r.InFile(uris[i], src)
-				found[i].locs, found[i].source, found[i].doc = locationsIn(uris[i], a.occurrencesInDocument(r, target, doc, src)), src, doc
-				back()
+	a.scanFiles(ctx, len(uris), func(next func() (int, bool)) {
+		r := r.Fork()
+		var buf []lexer.Token
+		for i, ok := next(); ok; i, ok = next() {
+			src := a.sourceOf(uris[i], target.sym, readDocument)
+			if !mayMention(src, target.sym) {
+				continue
 			}
-		})
-	}
-	wg.Wait()
+			src = indexedText(uris[i], src)
+			if target.livewire != nil && a.livewireViews.NamesItsMembers(uris[i]) {
+				found[i].uses = a.livewireViews.PHPUses(src, *target.livewire)
+			}
+			if buf = lexer.AppendLexSource(buf[:0], src, token.Latest); !mentionedIn(src, buf, target.sym) {
+				continue
+			}
+			doc := sourcectx.NewDocument(uris[i], src, a.index.GrammarOf(uris[i]))
+			// What a framework says about a file goes by where it is.
+			back := r.InFile(uris[i], src)
+			found[i].locs, found[i].source, found[i].doc = locationsIn(uris[i], a.occurrencesInDocument(r, target, doc, src)), src, doc
+			back()
+		}
+	})
 	return found
 }
 

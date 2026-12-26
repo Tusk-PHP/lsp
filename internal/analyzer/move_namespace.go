@@ -48,8 +48,9 @@ func primaryTypeName(file *parser.FileNode) string {
 
 // MoveToNamespace moves the types of a file to a new namespace, updating the
 // namespace declaration and the references across the workspace, and
-// computing the file's new path from the PSR-4 autoload mappings.
-func (a *Analyzer) MoveToNamespace(uri, source, targetNS string, autoloadEntries []composer.AutoloadEntry, readDocument func(string) string) *protocol.WorkspaceEdit {
+// computing the file's new path from the PSR-4 autoload mappings. Once ctx is
+// done the workspace scan stops taking files, and the edit isn't complete.
+func (a *Analyzer) MoveToNamespace(ctx context.Context, uri, source, targetNS string, autoloadEntries []composer.AutoloadEntry, readDocument func(string) string) *protocol.WorkspaceEdit {
 	file := sourcectx.IndexedFile(a.index, uri, source)
 	if file == nil {
 		return nil
@@ -60,7 +61,7 @@ func (a *Analyzer) MoveToNamespace(uri, source, targetNS string, autoloadEntries
 	}
 	moves := newClassMoves()
 	moves.add(uri, fileClass{file.Namespace, typeName}, fileClass{targetNS, typeName}, classLikeNames(file))
-	edit := &protocol.WorkspaceEdit{Changes: a.moveClasses(context.Background(), moves, readDocument)}
+	edit := &protocol.WorkspaceEdit{Changes: a.moveClasses(ctx, moves, readDocument)}
 
 	newPath := composer.FQNToPath(targetNS+"\\"+typeName, autoloadEntries)
 	if newPath != "" {

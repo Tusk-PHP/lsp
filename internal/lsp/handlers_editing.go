@@ -182,7 +182,8 @@ func (s *Server) handleRename(msg *jsonRPCMessage) {
 	})
 }
 
-// answerRename answers a rename request with the edit rename returns. rename
+// answerRename answers a request to rename or move something with the edit
+// rename returns. rename
 // is given the open documents as they are now to read, and its edit is sent
 // only if every file it edits still has the text it was worked out from:
 // otherwise the client is told the content changed.

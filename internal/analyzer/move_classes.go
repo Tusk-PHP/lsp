@@ -4,11 +4,8 @@ import (
 	"cmp"
 	"context"
 	"maps"
-	"runtime"
 	"slices"
 	"strings"
-	"sync"
-	"sync/atomic"
 
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -89,8 +86,8 @@ func (m *classMoves) mentionedIn(source string) bool {
 
 // moveClasses returns the edits that give the moved classes their new names
 // in the files that declare them and wherever the project's files and
-// templates refer to them. Vendor files are never edited. Files are read on
-// one worker per CPU, which stop taking files once ctx is done.
+// templates refer to them. Vendor files are never edited. It stops taking
+// files once ctx is done.
 func (a *Analyzer) moveClasses(ctx context.Context, moves *classMoves, readDocument func(string) string) map[string][]protocol.TextEdit {
 	changes := make(map[string][]protocol.TextEdit)
 	if len(moves.files) == 0 {
@@ -102,20 +99,15 @@ func (a *Analyzer) moveClasses(ctx context.Context, moves *classMoves, readDocum
 	code := len(uris)
 	uris = append(uris, a.index.TemplateFileURIs()...)
 	found := make([][]protocol.TextEdit, len(uris))
-	next := atomic.Int64{}
-	var wg sync.WaitGroup
-	for range min(runtime.GOMAXPROCS(0), len(uris)) {
-		wg.Go(func() {
-			for i := int(next.Add(1) - 1); i < len(uris) && ctx.Err() == nil; i = int(next.Add(1) - 1) {
-				if i < code {
-					found[i] = a.moveClassesInFile(moves, uris[i], a.projectSource(uris[i], readDocument), nil)
-				} else {
-					found[i] = a.moveClassesInTemplate(moves, uris[i], readDocument)
-				}
+	a.scanFiles(ctx, len(uris), func(next func() (int, bool)) {
+		for i, ok := next(); ok; i, ok = next() {
+			if i < code {
+				found[i] = a.moveClassesInFile(moves, uris[i], a.projectSource(uris[i], readDocument), nil)
+			} else {
+				found[i] = a.moveClassesInTemplate(moves, uris[i], readDocument)
 			}
-		})
-	}
-	wg.Wait()
+		}
+	})
 	for i, edits := range found {
 		if len(edits) > 0 {
 			changes[uris[i]] = edits

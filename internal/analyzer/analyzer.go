@@ -32,16 +32,18 @@ type Analyzer struct {
 	twigTypes           *frameworksymfony.TwigTypes
 	livewireViews       *livewire.Views
 	viewPHP             func(uri, text string) *blade.Document
-	symfonyHandlers     *frameworksymfony.MessageHandlers
-	symfonyForms        *frameworksymfony.FormTypes
-	symfonyBundles      *frameworksymfony.BundleCatalog
-	shopwareConfig      *frameworkshopware.ConfigKeys
-	drupalHooks         *frameworkdrupal.Hooks
-	wordpressHooks      *frameworkwordpress.Hooks
-	wordpressThemes     *frameworkwordpress.Themes
-	wordpressAssets     *frameworkwordpress.Assets
-	drupalPlugins       *frameworkdrupal.Plugins
-	drupalRoutes        *frameworkdrupal.Routes
+	// scanning is held while the project's files are scanned (see scanFiles).
+	scanning        chan struct{}
+	symfonyHandlers *frameworksymfony.MessageHandlers
+	symfonyForms    *frameworksymfony.FormTypes
+	symfonyBundles  *frameworksymfony.BundleCatalog
+	shopwareConfig  *frameworkshopware.ConfigKeys
+	drupalHooks     *frameworkdrupal.Hooks
+	wordpressHooks  *frameworkwordpress.Hooks
+	wordpressThemes *frameworkwordpress.Themes
+	wordpressAssets *frameworkwordpress.Assets
+	drupalPlugins   *frameworkdrupal.Plugins
+	drupalRoutes    *frameworkdrupal.Routes
 	// clientCommands lists the commands the client handles itself, from the
 	// clientCommands initialization option. Code actions whose result only
 	// makes sense client-side (e.g. copying to the clipboard) are offered only
@@ -54,7 +56,7 @@ func NewAnalyzer(index *symbols.Index, ca *container.ContainerAnalyzer) *Analyze
 	if ca != nil {
 		framework = ca.Framework()
 	}
-	return &Analyzer{index: index, container: ca, engine: container.NewEngine(index, ca), framework: framework}
+	return &Analyzer{index: index, container: ca, engine: container.NewEngine(index, ca), framework: framework, scanning: make(chan struct{}, 1)}
 }
 
 func (a *Analyzer) SetTranslationResolver(resolver *frameworklaravel.TranslationResolver) {

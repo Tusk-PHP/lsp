@@ -1,6 +1,7 @@
 package sourcectx_test
 
 import (
+	"context"
 	"reflect"
 	"strconv"
 	"strings"
@@ -99,7 +100,7 @@ func (f features) documentAnswers(source string) []any {
 		f.a.GetDocumentSymbols(featureURI, source),
 		f.hints.GetInlayHints(featureURI, source, cfg),
 		f.a.GetFileNamespace(featureURI, source),
-		f.a.MoveToNamespace(featureURI, source, "App\\Moved", nil, read),
+		f.a.MoveToNamespace(context.Background(), featureURI, source, "App\\Moved", nil, read),
 	}
 }
 
