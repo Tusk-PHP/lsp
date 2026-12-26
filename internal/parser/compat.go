@@ -667,20 +667,11 @@ func docIdent(s string) (name, rest string) {
 }
 
 func parseDocTypeAlias(value string) DocTypeAlias {
-	value = strings.TrimSpace(value)
-	if value == "" {
+	name, typ := ReadDocTypeAlias(value)
+	if name == "" || typ == "" {
 		return DocTypeAlias{}
 	}
-
-	parts := strings.Fields(value)
-	if len(parts) < 2 {
-		return DocTypeAlias{}
-	}
-
-	alias := DocTypeAlias{Name: parts[0]}
-	alias.Type = strings.TrimSpace(value[len(parts[0]):])
-	alias.ParsedType = parseDocTypeExprPtr(alias.Type)
-	return alias
+	return DocTypeAlias{Name: name, Type: typ, ParsedType: parseDocTypeExprPtr(typ)}
 }
 
 func parseDocTypeExprPtr(raw string) *types.TypeExpr {

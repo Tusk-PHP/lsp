@@ -24,7 +24,7 @@ func indexTypeAliases(owner *Symbol, doc *parser.DocBlock, resolve func(string) 
 
 	for _, tag := range []string{"phpstan-type", "psalm-type"} {
 		for _, value := range doc.Tags[tag] {
-			name, typeExpr := parseTypeAliasTag(value)
+			name, typeExpr := parser.ReadDocTypeAlias(value)
 			if name == "" || typeExpr == "" {
 				continue
 			}
@@ -58,22 +58,6 @@ func ensureTypeAliasMap(owner *Symbol) {
 	if owner.TypeAliases() == nil {
 		owner.SetTypeAliases(make(map[string]TypeAlias))
 	}
-}
-
-func parseTypeAliasTag(value string) (name, typeExpr string) {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return "", ""
-	}
-
-	fields := strings.Fields(value)
-	if len(fields) < 2 {
-		return "", ""
-	}
-
-	name = fields[0]
-	typeExpr = strings.TrimSpace(value[len(name):])
-	return name, typeExpr
 }
 
 func parseImportedTypeAliasTag(value string, resolve func(string) string) (localName, importedName, fromFQN string) {

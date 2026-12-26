@@ -73,3 +73,34 @@ class Result {}
 		t.Errorf("Names = %q", got)
 	}
 }
+
+// PHPStan and Psalm take an alias with or without a `=` before its type.
+func TestTypeAliasWithAnEqualsSign(t *testing.T) {
+	idx := NewIndex()
+	idx.IndexFile("file:///aliases.php", `<?php
+namespace App;
+class User {}
+class Bot {}
+/**
+ * @phpstan-type Plain User|Bot
+ * @phpstan-type Spaced = User|Bot
+ * @phpstan-type Glued= User
+ * @psalm-type Tight=User|Bot
+ * @phpstan-type Shape = array{a: User, 'b=c': int}
+ * @phpstan-type Nothing =
+ */
+class Source {}
+`)
+	aliases := idx.Lookup(`App\Source`).TypeAliases()
+	for name, want := range map[string]string{
+		"Plain": `App\User|App\Bot`, "Spaced": `App\User|App\Bot`, "Glued": `App\User`, "Tight": `App\User|App\Bot`,
+		"Shape": `array{a: App\User, 'b=c': int}`,
+	} {
+		if got := aliases[name].Type; got != want {
+			t.Errorf("%s: got %q, want %q", name, got, want)
+		}
+	}
+	if got, ok := aliases["Nothing"]; ok {
+		t.Errorf("an alias of nothing is kept: %+v", got)
+	}
+}

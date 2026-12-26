@@ -118,7 +118,8 @@ func forEachDocTagType(base string, prio int, value string, fn func(start int, t
 		emitDocType(value, bound, types.ExtractDocTypeString, fn)
 		emitDocType(value, def, types.ExtractDocTypeString, fn)
 	case docLayoutTypeAlias:
-		emitDocType(value, docFieldEnd(value, docFieldStart(value, 0)), types.ExtractDocTypeString, fn)
+		_, start := docTypeAliasParts(value)
+		emitDocType(value, start, types.ExtractDocTypeString, fn)
 	case docLayoutImportType:
 		from := docFieldStart(value, docFieldEnd(value, docFieldStart(value, 0)))
 		if !strings.HasPrefix(value[from:], "from ") && !strings.HasPrefix(value[from:], "from\t") {
@@ -152,6 +153,28 @@ func docFieldStart(s string, i int) int {
 		i++
 	}
 	return i
+}
+
+// docTypeAliasParts returns the name a @phpstan-type declares and where its
+// type starts, after the `=` it may have.
+func docTypeAliasParts(value string) (name string, start int) {
+	from := docFieldStart(value, 0)
+	end := from
+	for end < len(value) && value[end] != ' ' && value[end] != '\t' && value[end] != '=' {
+		end++
+	}
+	start = docFieldStart(value, end)
+	if start < len(value) && value[start] == '=' {
+		start = docFieldStart(value, start+1)
+	}
+	return value[from:end], start
+}
+
+// ReadDocTypeAlias reads a @phpstan-type or @psalm-type tag's value: the name it
+// declares and the type it's for, with or without a `=` between them.
+func ReadDocTypeAlias(value string) (name, typ string) {
+	name, start := docTypeAliasParts(value)
+	return name, strings.TrimSpace(value[start:])
 }
 
 func docFieldEnd(s string, i int) int {
