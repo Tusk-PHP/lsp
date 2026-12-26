@@ -18,3 +18,4 @@
 * [PHP support](php-support.md)
 * [Command line](command-line.md)
 * [AI agents](ai-agents.md)
+* [Compatibility](compatibility.md)

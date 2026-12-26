@@ -246,7 +246,7 @@ This section is for internals, the team behind Tusk PHP who review, merge and re
 - **Open PRs and issues:** what is still planned. One that isn't ready by release time moves to the next milestone. A stack of PRs is one item and ships together, so its PRs share a milestone.
 - **Left out:** an open PR deliberately kept out of a release has its milestone removed, with a comment on the PR saying why.
 
-Choose the version from the changes, following [SemVer](https://semver.org/) while we're on `0.x`: a minor bump (`x.y.z` → `x.(y+1).0`) when anything is added or changes behaviour, a patch bump (`x.y.z` → `x.y.(z+1)`) for fixes only.
+Choose the version from the changes, following [SemVer](https://semver.org/) while we're on `0.x`: a minor bump (`x.y.z` → `x.(y+1).0`) when anything is added or changes behaviour, a patch bump (`x.y.z` → `x.y.(z+1)`) for fixes only. From 1.0.0 on, [Compatibility](docs/compatibility.md) says what a minor release can't break.
 
 **When you merge a PR:**
 
