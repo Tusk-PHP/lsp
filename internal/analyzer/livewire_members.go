@@ -216,7 +216,7 @@ func (a *Analyzer) LivewireMemberAt(uri, view string, pos protocol.Position) (Vi
 
 // PrepareMemberRename is PrepareRename on a member a view names.
 func (a *Analyzer) PrepareMemberRename(m ViewMember) *protocol.PrepareRenameResult {
-	if member, _ := a.writtenAs(m.Symbol); !a.referenceTargetOf(member).renamable() {
+	if member, _ := a.writtenAs(m.Symbol); !a.renamable(member) {
 		return nil
 	}
 	return &protocol.PrepareRenameResult{Range: m.Range, Placeholder: strings.TrimPrefix(m.Symbol.Name, "$")}

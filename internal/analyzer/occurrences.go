@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
+	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/scope"
@@ -48,7 +49,7 @@ func (t referenceTarget) renamable() bool {
 func (t referenceTarget) declarationsIn(uri string) []protocol.Range {
 	var decls []protocol.Range
 	for _, member := range t.family {
-		if member.URI == uri && !(t.livewire != nil && member.IsVirtual()) {
+		if member.URI == uri && hasPlace(member) && !(t.livewire != nil && member.IsVirtual()) {
 			decls = append(decls, member.Range)
 		}
 	}
@@ -61,7 +62,7 @@ func (t referenceTarget) declarations() []protocol.Location {
 		if t.livewire != nil && member.IsVirtual() {
 			continue // where the method it is the result of is
 		}
-		if member.URI != "" && !symbols.IsBuiltin(member) && member.AliasOf() == nil {
+		if member.URI != "" && hasPlace(member) && !symbols.IsBuiltin(member) && member.AliasOf() == nil {
 			locs = append(locs, protocol.Location{URI: member.URI, Range: member.Range})
 		}
 	}
@@ -77,7 +78,8 @@ func (a *Analyzer) occurrencesIn(r *resolve.Resolver, target referenceTarget, ur
 
 // mentions reports whether a token of source may name target: a name,
 // variable or method-name string spelled like it, in code or in the code an
-// interpolated string holds, or for a class-like a type in a doc comment.
+// interpolated string holds, in a doc comment for a class-like a type, and
+// for a member the tag that declares it.
 func mentions(source string, target *symbols.Symbol) bool {
 	return mentionedIn(source, lexer.LexSource(source, token.Latest), target)
 }
@@ -94,6 +96,12 @@ func mentionedIn(source string, tokens []lexer.Token, target *symbols.Symbol) bo
 			symbols.ForEachDocClassName(tok.Text(source), func(start, end int, written string) {
 				found = found || docNameSpelledLike(tok.Text(source), start, end, written, target.Name)
 			})
+		case tok.Kind == token.DocComment && target.Kind.IsMember():
+			for name := range parser.DocMemberNames(tok.Text(source)) {
+				if found = isDocMember(target, name); found {
+					break
+				}
+			}
 		}
 		return !found
 	})
@@ -212,5 +220,44 @@ func (a *Analyzer) occurrencesInDocument(r *resolve.Resolver, target referenceTa
 		ranges = append(ranges, rng)
 		return true
 	})
+	return append(ranges, target.tagsIn(doc.File())...)
+}
+
+// tagsIn are the names in the PHPDoc tags of file's classes that describe the
+// member: each one, as a property may have a tag to read it and one to write
+// it, and a member the class declares may have a tag too.
+func (t referenceTarget) tagsIn(file *parser.FileNode) []protocol.Range {
+	if file == nil || !t.sym.Kind.IsMember() {
+		return nil
+	}
+	var ranges []protocol.Range
+	add := func(class string, members []parser.DocMember) {
+		for _, m := range members {
+			if isDocMember(t.sym, m.Name) && slices.ContainsFunc(t.family, func(f *symbols.Symbol) bool { return token.EqualFold(f.ParentFQN, class) }) {
+				start := protocol.Position{Line: m.Line, Character: m.Col}
+				ranges = append(ranges, protocol.Range{Start: start, End: protocol.Position{Line: m.Line, Character: m.Col + len(m.Name)}})
+			}
+		}
+	}
+	for i := range file.Classes {
+		add(file.Classes[i].FullName, file.Classes[i].DocMembers)
+	}
+	for i := range file.Interfaces {
+		add(file.Interfaces[i].FullName, file.Interfaces[i].DocMembers)
+	}
+	for i := range file.Traits {
+		add(file.Traits[i].FullName, file.Traits[i].DocMembers)
+	}
 	return ranges
+}
+
+// isDocMember reports whether name, as a PHPDoc tag declares it, is sym's.
+func isDocMember(sym *symbols.Symbol, name string) bool {
+	switch sym.Kind {
+	case symbols.KindProperty:
+		return name == sym.Name
+	case symbols.KindMethod:
+		return token.EqualFold(name, sym.Name)
+	}
+	return false
 }

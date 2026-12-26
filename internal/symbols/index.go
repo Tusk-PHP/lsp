@@ -337,6 +337,7 @@ func (idx *Index) indexIDEHelperParsedLocked(uri, source string, file *parser.Fi
 						ParentFQN:  fqn,
 						Flags:      FlagVirtual,
 						DocComment: prop.Description,
+						Range:      docMemberRange(c.DocMembers, propName),
 					}
 					added = append(added, ps)
 				}
@@ -345,7 +346,7 @@ func (idx *Index) indexIDEHelperParsedLocked(uri, source string, file *parser.Fi
 						continue
 					}
 					seen[method.Name] = true
-					added = append(added, docMethodSymbol(fqn, uri, method, resolve, templates))
+					added = append(added, docMethodSymbol(fqn, uri, method, c.DocMembers, resolve, templates))
 				}
 				idx.republishLocked(existing, func(class *Symbol) {
 					class.SetTypeAliases(maps.Clone(class.TypeAliases()))
@@ -367,7 +368,7 @@ func (idx *Index) indexIDEHelperParsedLocked(uri, source string, file *parser.Fi
 			}
 			addProperties(uri, sym, c.Properties, resolve, uses)
 			addMethods(uri, sym, c.Methods, resolve, uses)
-			addVirtualMembers(uri, sym, resolve)
+			addVirtualMembers(uri, sym, c.DocMembers, resolve)
 			idx.addDeclarationLocked(uri, sym, SourceProject)
 		}
 	}
@@ -1014,7 +1015,7 @@ func indexAttributes(attrs []parser.AttributeDef, resolve func(string) string) [
 	return out
 }
 
-func docMethodSymbol(classFQN, uri string, method parser.DocMethod, resolve func(string) string, templates map[string]bool) *Symbol {
+func docMethodSymbol(classFQN, uri string, method parser.DocMethod, written []parser.DocMember, resolve func(string) string, templates map[string]bool) *Symbol {
 	sym := &Symbol{
 		Name:       method.Name,
 		FQN:        classFQN + "::" + method.Name,
@@ -1025,6 +1026,7 @@ func docMethodSymbol(classFQN, uri string, method parser.DocMethod, resolve func
 		ParentFQN:  classFQN,
 		Flags:      FlagVirtual | FlagIf(FlagStatic, method.IsStatic),
 		DocComment: method.Description,
+		Range:      docMemberRange(written, method.Name),
 	}
 	if len(method.Params) > 0 {
 		sym.Params = make([]ParamInfo, len(method.Params))
@@ -1296,6 +1298,14 @@ func (idx *Index) WarmSearchIndexes() {
 	defer idx.mu.Unlock()
 	idx.updateSortedNamesLocked()
 	idx.updateSortedFQNsLocked()
+}
+
+// IsIDEHelper reports whether uri is a file an IDE helper generated, which
+// describes classes declared elsewhere (see IndexIDEHelperFile).
+func (idx *Index) IsIDEHelper(uri string) bool {
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+	return idx.fileSource[uri].ideHelper
 }
 
 // GetFileSymbols returns the symbols uri declares, as a new slice.

@@ -153,6 +153,12 @@ func IsColumnProperty(m *symbols.Symbol) bool {
 	return !strings.HasSuffix(m.DocComment, RelationDocSuffix) && !IsAccessorProperty(m)
 }
 
+// IsAccessorOverColumn reports whether m is the property of an accessor named
+// like a column of the model's table.
+func IsAccessorOverColumn(m *symbols.Symbol) bool {
+	return IsAccessorProperty(m) && strings.HasSuffix(m.DocComment, AccessorColumnDocSuffix)
+}
+
 // IsAccessorProperty reports whether m is the property of a model's accessor.
 func IsAccessorProperty(m *symbols.Symbol) bool {
 	return m.Kind == symbols.KindProperty && m.IsVirtual() && strings.HasPrefix(m.DocComment, AccessorDocPrefix)

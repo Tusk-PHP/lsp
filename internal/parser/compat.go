@@ -176,6 +176,9 @@ type ClassNode struct {
 	EndLine     int
 	StartCol    int
 	DocComment  string
+	// DocMembers are the members the @property and @method tags of
+	// DocComment declare.
+	DocMembers []DocMember
 	// TraitUseDoc holds the docblocks above the class's trait `use`
 	// statements, where @use gives a trait its type arguments.
 	TraitUseDoc string
@@ -198,6 +201,9 @@ type InterfaceNode struct {
 	EndLine    int
 	StartCol   int
 	DocComment string
+	// DocMembers are the members the @property and @method tags of
+	// DocComment declare.
+	DocMembers []DocMember
 }
 
 type TraitNode struct {
@@ -213,6 +219,9 @@ type TraitNode struct {
 	EndLine    int
 	StartCol   int
 	DocComment string
+	// DocMembers are the members the @property and @method tags of
+	// DocComment declare.
+	DocMembers []DocMember
 	// TraitUseDoc holds the docblocks above the trait's own trait `use`
 	// statements.
 	TraitUseDoc string
@@ -537,24 +546,27 @@ func parseDocThrow(value string) DocThrow {
 
 // parseDocProperty parses "@property Type $name Description" into structured DocProperty.
 func parseDocProperty(value string, readOnly, writeOnly bool) DocProperty {
-	p := DocProperty{ReadOnly: readOnly, WriteOnly: writeOnly}
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return p
+	p, _ := readDocProperty(value)
+	p.ReadOnly, p.WriteOnly = readOnly, writeOnly
+	return p
+}
+
+// readDocProperty reads a @property tag's value, and where in it the
+// property's name starts, with its `$`.
+func readDocProperty(value string) (p DocProperty, nameAt int) {
+	value = strings.TrimRight(value, " \t\r\n")
+	rest := strings.TrimLeft(value, " \t\r\n")
+	if rest == "" {
+		return p, 0
 	}
-	// If value starts with $, there's no type
-	if strings.HasPrefix(value, "$") {
-		parts := strings.Fields(value)
-		p.Name = strings.TrimPrefix(parts[0], "$")
-		if len(parts) > 1 {
-			p.Description = strings.Join(parts[1:], " ")
-		}
-		return p
+	// If the value starts with $, there's no type
+	if rest[0] != '$' {
+		// Extract type (handles nested braces/angles)
+		p.Type, rest = types.ExtractDocTypeString(rest)
+		p.ParsedType = parseDocTypeExprPtr(p.Type)
 	}
-	// Extract type (handles nested braces/angles)
-	p.Type, value = types.ExtractDocTypeString(value)
-	p.ParsedType = parseDocTypeExprPtr(p.Type)
-	parts := strings.Fields(value)
+	nameAt = len(value) - len(rest)
+	parts := strings.Fields(rest)
 	idx := 0
 	if idx < len(parts) && strings.HasPrefix(parts[idx], "$") {
 		p.Name = strings.TrimPrefix(parts[idx], "$")
@@ -563,56 +575,59 @@ func parseDocProperty(value string, readOnly, writeOnly bool) DocProperty {
 	if idx < len(parts) {
 		p.Description = strings.Join(parts[idx:], " ")
 	}
-	return p
+	return p, nameAt
 }
 
 // parseDocMethod parses "@method ReturnType name(params) Description" or
 // "@method name(params) Description" into structured DocMethod.
 func parseDocMethod(value string) DocMethod {
-	return readDocMethod(value, nil)
+	m, _ := readDocMethod(value, nil)
+	return m
 }
 
-func readDocMethod(value string, typeAt func(start int)) DocMethod {
+// readDocMethod reads a @method tag's value, and where in it the method's name
+// starts. typeAt, when set, is called with where each type starts.
+func readDocMethod(value string, typeAt func(start int)) (m DocMethod, nameAt int) {
 	value = strings.TrimRight(value, " \t\r\n")
 	var at func(s string)
 	if typeAt != nil {
 		at = func(s string) { typeAt(len(value) - len(s)) }
 	}
-	m := DocMethod{}
 	rest := strings.TrimLeft(value, " \t\r\n")
+	startOf := func(s string) int { return len(value) - len(s) }
 	if r, ok := strings.CutPrefix(rest, "static "); ok {
 		m.IsStatic = true
 		rest = strings.TrimLeft(r, " \t")
 	}
 	if rest == "" {
-		return m
+		return m, 0
 	}
 
 	typ, afterType := types.ExtractDocTypeString(rest)
 	name, list, called := docMethodCall(rest)
 	if called && !types.IsCallableName(name) {
 		m.setCall(name, list, at)
-		return m
+		return m, startOf(rest)
 	}
 	if typedName, typedList, typedCall := docMethodCall(afterType); typedCall {
 		m.setReturnType(typ, rest, at)
 		m.setCall(typedName, typedList, at)
-		return m
+		return m, startOf(afterType)
 	}
 	if called {
 		m.setCall(name, list, at)
-		return m
+		return m, startOf(rest)
 	}
 	if typedName, description := docIdent(afterType); typedName != "" && (description == "" || description[0] == ' ' || description[0] == '\t') {
 		m.setReturnType(typ, rest, at)
 		m.Name = typedName
 		m.Description = strings.TrimSpace(description)
-		return m
+		return m, startOf(afterType)
 	}
 	if name, after := docIdent(rest); after == "" {
 		m.Name = name
 	}
-	return m
+	return m, startOf(rest)
 }
 
 func (m *DocMethod) setReturnType(typ, from string, at func(string)) {

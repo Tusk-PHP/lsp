@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/textpos"
 	"github.com/Tusk-PHP/parser/token"
 )
 
@@ -48,7 +49,7 @@ func classSymbol(uri string, c *parser.ClassNode) *Symbol {
 	addProperties(uri, sym, c.Properties, resolve, uses)
 	addMethods(uri, sym, c.Methods, resolve, uses)
 	addClassConstants(uri, sym, c.Constants, resolve, uses)
-	addVirtualMembers(uri, sym, resolve)
+	addVirtualMembers(uri, sym, c.DocMembers, resolve)
 	sym.SetSupertypes(append(sym.Supertypes(), traitUseSupertypes(c.TraitUseDoc, uses, resolve)...))
 	return sym
 }
@@ -61,7 +62,7 @@ func interfaceSymbol(uri string, iface *parser.InterfaceNode) *Symbol {
 	addProperties(uri, sym, iface.Properties, resolve, uses)
 	addMethods(uri, sym, iface.Methods, resolve, uses)
 	addClassConstants(uri, sym, iface.Constants, resolve, uses)
-	addVirtualMembers(uri, sym, resolve)
+	addVirtualMembers(uri, sym, iface.DocMembers, resolve)
 	return sym
 }
 
@@ -74,7 +75,7 @@ func traitSymbol(uri string, tr *parser.TraitNode) *Symbol {
 	addProperties(uri, sym, tr.Properties, resolve, uses)
 	addMethods(uri, sym, tr.Methods, resolve, uses)
 	addClassConstants(uri, sym, tr.Constants, resolve, uses)
-	addVirtualMembers(uri, sym, resolve)
+	addVirtualMembers(uri, sym, tr.DocMembers, resolve)
 	sym.SetSupertypes(append(sym.Supertypes(), traitUseSupertypes(tr.TraitUseDoc, uses, resolve)...))
 	return sym
 }
@@ -211,7 +212,9 @@ func addEnumMembers(uri string, enum *Symbol) {
 
 // addVirtualMembers parses @property/@method docblock tags on a class-level
 // symbol and injects them as virtual children so they appear in completion/hover.
-func addVirtualMembers(uri string, parent *Symbol, resolve func(string) string) {
+// written says where the file has the tags: the symbol's own comment is longer
+// than the file's where it names imported classes in full.
+func addVirtualMembers(uri string, parent *Symbol, written []parser.DocMember, resolve func(string) string) {
 	doc := parser.ParseDocBlock(parent.DocComment)
 	fqn := parent.FQN
 
@@ -235,10 +238,21 @@ func addVirtualMembers(uri string, parent *Symbol, resolve func(string) string) 
 			ParentFQN:  fqn,
 			Flags:      FlagVirtual,
 			DocComment: prop.Description,
+			Range:      docMemberRange(written, propName),
 		})
 	}
 
 	for _, method := range doc.Methods {
-		parent.Children = append(parent.Children, docMethodSymbol(fqn, uri, method, resolve, templates))
+		parent.Children = append(parent.Children, docMethodSymbol(fqn, uri, method, written, resolve, templates))
 	}
+}
+
+// docMemberRange is where the first tag that declares the member name has it.
+func docMemberRange(written []parser.DocMember, name string) textpos.Range {
+	for _, m := range written {
+		if m.Name == name {
+			return symRange(m.Line, m.Col, len(name))
+		}
+	}
+	return textpos.Range{}
 }

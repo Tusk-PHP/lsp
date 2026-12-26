@@ -179,7 +179,7 @@ func (a *Analyzer) declarationsAmong(locs []protocol.Location, sym *symbols.Symb
 		}
 		seen[loc.URI] = true
 		for _, declared := range a.index.GetFileSymbols(loc.URI) {
-			if token.EqualFold(declared.Name, sym.Name) && declared.AliasOf() == nil && target.is(declared) {
+			if token.EqualFold(declared.Name, sym.Name) && hasPlace(declared) && declared.AliasOf() == nil && target.is(declared) {
 				declarations = append(declarations, protocol.Location{URI: loc.URI, Range: declared.Range})
 			}
 		}

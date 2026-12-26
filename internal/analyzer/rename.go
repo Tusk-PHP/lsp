@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/scope"
@@ -47,7 +48,7 @@ func (a *Analyzer) PrepareRename(uri, source string, pos protocol.Position) *pro
 
 	sym := a.resolveSymbolAt(r, ctx.Name(), source)
 
-	if sym != nil && (!a.referenceTargetOf(sym).renamable() || a.namesAlias(ctx.Name(), sym)) {
+	if sym != nil && (!a.renamable(sym) || a.namesAlias(ctx.Name(), sym)) {
 		return nil
 	}
 
@@ -245,7 +246,7 @@ func (a *Analyzer) renameVariable(ctx context.Context, uri, source string, doc *
 // across the entire workspace by finding all occurrences and generating TextEdits.
 func (a *Analyzer) renameSymbol(ctx context.Context, r *resolve.Resolver, sym *symbols.Symbol, newName string, readDocument func(string) string, uri, source string) (*protocol.WorkspaceEdit, error) {
 	member, blocked := a.writtenAs(sym)
-	if !a.referenceTargetOf(member).renamable() {
+	if !a.renamable(member) {
 		return nil, nil
 	}
 	if blocked != "" {
@@ -258,8 +259,17 @@ func (a *Analyzer) renameSymbol(ctx context.Context, r *resolve.Resolver, sym *s
 		return nil, err
 	}
 	refs := a.findMemberOccurrences(ctx, r, sym, readDocument, uri, source)
+	members := []*symbols.Symbol{sym}
+	if other := frameworklaravel.ModelCounterpart(a.index, sym); other != nil {
+		if err := a.checkCounterpart(sym, other, newName, uri, source); err != nil {
+			return nil, err
+		}
+		refs.join(a.findMemberOccurrences(ctx, r, other, readDocument, uri, source))
+		members = append(members, other)
+	}
+	unnamed := a.unnamedIn(refs.Locations, members...)
 	// An alias keeps its name.
-	locs := slices.DeleteFunc(refs.Locations, func(loc protocol.Location) bool { return slices.Contains(refs.aliased, loc) })
+	locs := slices.DeleteFunc(refs.Locations, func(loc protocol.Location) bool { return slices.Contains(refs.aliased, loc) || unnamed(loc) })
 	if len(locs) == 0 {
 		return nil, nil
 	}
@@ -268,7 +278,7 @@ func (a *Analyzer) renameSymbol(ctx context.Context, r *resolve.Resolver, sym *s
 	}
 
 	// Determine the replacement text based on what each location represents
-	isProperty := sym.Kind == symbols.KindProperty
+	isProperty := slices.ContainsFunc(members, func(m *symbols.Symbol) bool { return m.Kind == symbols.KindProperty })
 	bareName := strings.TrimPrefix(sym.Name, "$")
 	newBare := strings.TrimPrefix(newName, "$")
 

@@ -34,14 +34,14 @@ func (a *Analyzer) FindDefinition(uri, source string, pos protocol.Position) *pr
 	return a.resolveDefinitionSymbol(a.engine.ResolverFor(uri, source), uri, source, pos).loc
 }
 
-// declaredInSource swaps a property that has no position of its own for the
-// method of the same name, if the class has one. An ide-helper
-// @property-read $tags in a class docblock declares an Eloquent relation's
-// property without saying where; tags() is what declares it in the code.
+// declaredInSource swaps a property that no code declares for the method of
+// the same name, if the class has one. An ide-helper @property-read $tags in a
+// class docblock only describes an Eloquent relation's property; tags() is
+// what declares it in the code.
 // Only go to definition does this: hover and types keep the property, whose
 // type is the one the access has.
 func declaredInSource(r *resolve.Resolver, owner resolve.ResolvedType, word string, member *symbols.Symbol) *symbols.Symbol {
-	if member.Kind != symbols.KindProperty || member.Range != (protocol.Range{}) {
+	if member.Kind != symbols.KindProperty || !member.IsVirtual() {
 		return member
 	}
 	if method := r.FindAccessedMember(owner.BaseFQN(), word, resolve.CallAccess); method != nil && method.Kind == symbols.KindMethod {

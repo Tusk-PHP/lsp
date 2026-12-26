@@ -660,6 +660,7 @@ func (b *fileNodeBuilder) class(c *ast.ClassDecl, conditional bool) ClassNode {
 		Conditional: conditional,
 		EndLine:     b.endLine(c.Span),
 		DocComment:  b.doc(c.Doc),
+		DocMembers:  b.docMembers(c.Doc),
 		TraitUseDoc: body.traitUseDoc,
 		TraitRules:  body.traitRules,
 	}
@@ -742,6 +743,7 @@ func (b *fileNodeBuilder) iface(i *ast.InterfaceDecl) InterfaceNode {
 		Constants:  body.constants,
 		EndLine:    b.endLine(i.Span),
 		DocComment: b.doc(i.Doc),
+		DocMembers: b.docMembers(i.Doc),
 	}
 	node.Name = b.text(i.Name)
 	node.FullName = b.qualify(node.Name)
@@ -760,6 +762,7 @@ func (b *fileNodeBuilder) trait(t *ast.TraitDecl) TraitNode {
 		Traits:      body.traits,
 		EndLine:     b.endLine(t.Span),
 		DocComment:  b.doc(t.Doc),
+		DocMembers:  b.docMembers(t.Doc),
 		TraitUseDoc: body.traitUseDoc,
 		TraitRules:  body.traitRules,
 	}
