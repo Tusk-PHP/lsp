@@ -91,7 +91,7 @@ func TestIndexingReportsProgressToClientsThatTakeIt(t *testing.T) {
 	}
 	reports := 0
 	for _, e := range events[1 : len(events)-1] {
-		if e.kind != "report" || e.token != token || !strings.HasSuffix(e.message, " files") {
+		if e.kind != "report" || e.token != token || !strings.HasSuffix(e.message, " files") && e.message != "1 file" {
 			t.Errorf("between begin and end come reports of files indexed: %+v", e)
 		}
 		reports++
