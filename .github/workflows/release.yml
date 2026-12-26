@@ -16,8 +16,17 @@ jobs:
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
+  # The full corpus, fuzzing, the field baselines and the reference apps' pass
+  # marks, on the commit being released.
+  conformance:
+    uses: ./.github/workflows/conformance.yml
+    permissions:
+      contents: read
+    with:
+      full: true
+
   release:
-    needs: test
+    needs: [test, conformance]
     runs-on: ubuntu-latest
 
     steps:
@@ -40,6 +49,9 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          # The jobs before this one run code from the reference apps: what is
+          # published is never built from a cache they could write.
+          cache: false
 
       - name: Get release info
         id: query-release-info

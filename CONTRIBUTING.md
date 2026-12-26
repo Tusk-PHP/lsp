@@ -170,7 +170,7 @@ Contributions written with AI tools are welcome, and so are those written by han
 ### Review
 
 - Pull requests land on `main` as a fast-forward: each commit keeps its hash, so a stacked pull request stays on top of `main` once the one below it lands.
-- **What CI runs.** Every pull request runs the tests, except one that changes only Markdown outside `docs/`, images, `LICENSE` or `CODEOWNERS`. The conformance corpus, the field baselines and the reference-app benchmark are heavy, so they run only when a maintainer adds the `conformance` label: for changes to the parser, index, providers, diagnostics, typing, the benchmark or its workspaces. Once labelled, they run again on every push. They can also be started by hand from the Actions tab (**Conformance › Run workflow**, on any branch), and they run on `main` every night, with the full corpus and fuzzing.
+- **What CI runs.** Every pull request runs the tests, except one that changes only Markdown outside `docs/`, images, `LICENSE` or `CODEOWNERS`. The conformance corpus, the field baselines and the reference-app benchmark are heavy, so they run only when a maintainer adds the `conformance` label: for changes to the parser, index, providers, diagnostics, typing, the benchmark or its workspaces. Once labelled, they run again on every push. They can also be started by hand from the Actions tab (**Conformance › Run workflow**, on any branch), and they run on `main` every night and on every release, with the full corpus and fuzzing.
 - Changes to the paths in [`.github/CODEOWNERS`](.github/CODEOWNERS) need the core maintainer's review: the project principles and ARCHITECTURE.md, CI and release workflows, dependencies, build scripts and the field baselines.
 - Architecture decisions are the core maintainer's. Expect questions on a pull request that adds packages or changes core code without an issue that agreed the approach.
 
@@ -227,8 +227,9 @@ Start a [discussion](https://github.com/Tusk-PHP/lsp/discussions) for an idea yo
 Releases are automated via GitHub Actions. Pushing a semver tag `x.y.z`, without a `v` prefix, triggers:
 
 1. Full test suite
-2. Cross-platform binary builds
-3. GitHub Release with the binaries, `checksums.txt`, and changelog notes
+2. The full conformance corpus with fuzzing, the field baselines and the reference apps' pass marks, on the tagged commit. Nothing is published unless they and the tests pass
+3. Cross-platform binary builds
+4. GitHub Release with the binaries, `checksums.txt`, and changelog notes
 
 The editor extensions release independently from their own repos ([`Tusk-PHP/vscode`](https://github.com/Tusk-PHP/vscode), [`Tusk-PHP/zed`](https://github.com/Tusk-PHP/zed)), each pinning a known-good LSP version.
 
