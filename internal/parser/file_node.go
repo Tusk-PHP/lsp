@@ -53,6 +53,10 @@ type fileNodeBuilder struct {
 	fileHash   string
 	ns         *NamespaceNode
 	classDecls []*ast.ClassDecl
+	// definers are the methods of the class being read that define the
+	// constant they are given, by name in lower case.
+	definers  map[string]definer
+	mayDefine *bool
 }
 
 func FileNodeOf(src string, tree *ast.File) *FileNode {
@@ -168,6 +172,7 @@ func (b *fileNodeBuilder) visit(n ast.Node, scope declScope) {
 			b.classDecls = append(b.classDecls, n)
 		}
 		scope = scopeClass
+		defer b.enterClass(n.Members)()
 	case *ast.InterfaceDecl:
 		if scope.declaresClasses() && n.Name != nil {
 			b.file.Interfaces = append(b.file.Interfaces, b.iface(n))
@@ -178,6 +183,7 @@ func (b *fileNodeBuilder) visit(n ast.Node, scope declScope) {
 			b.file.Traits = append(b.file.Traits, b.trait(n))
 		}
 		scope = scopeClass
+		defer b.enterClass(n.Members)()
 	case *ast.EnumDecl:
 		if scope.declaresClasses() && n.Name != nil {
 			b.file.Enums = append(b.file.Enums, b.enum(n))
@@ -187,18 +193,28 @@ func (b *fileNodeBuilder) visit(n ast.Node, scope declScope) {
 		if n.Anonymous != nil {
 			b.file.AnonymousClasses = append(b.file.AnonymousClasses, b.anonymousClass(n.Anonymous))
 			args := n.Anonymous.Args
+			if args != nil {
+				b.visit(args, scope) // in the class around it
+			}
+			defer b.enterClass(n.Anonymous.Members)()
 			ast.Children(n.Anonymous, func(c ast.Node) {
-				if args != nil && c == ast.Node(args) {
-					b.visit(c, scope)
-					return
+				if args == nil || c != ast.Node(args) {
+					b.visit(c, scopeClass)
 				}
-				b.visit(c, scopeClass)
 			})
 			return
 		}
 	case *ast.Closure, *ast.ArrowFunction:
 		if scope != scopeClass {
 			scope = scopeFunction
+		}
+	case *ast.MethodCall:
+		if define, ok := b.definedBy(n); ok {
+			b.file.Defines = append(b.file.Defines, define)
+		}
+	case *ast.StaticCall:
+		if define, ok := b.definedBy(n); ok {
+			b.file.Defines = append(b.file.Defines, define)
 		}
 	case *ast.Call:
 		switch callee := b.globalCallee(n); {
@@ -259,7 +275,10 @@ func (b *fileNodeBuilder) globalConstants(c *ast.Const) {
 }
 
 func (b *fileNodeBuilder) define(call *ast.Call) (ConstantNode, bool) {
-	nameArg, valueArg := b.argument(call.Args, 0, "constant_name"), b.argument(call.Args, 1, "value")
+	return b.defined(b.argument(call.Args, 0, "constant_name"), b.argument(call.Args, 1, "value"))
+}
+
+func (b *fileNodeBuilder) defined(nameArg, valueArg ast.Expr) (ConstantNode, bool) {
 	lit, ok := nameArg.(*ast.Literal)
 	if !ok || lit.Kind != token.ConstantString || valueArg == nil {
 		return ConstantNode{}, false
