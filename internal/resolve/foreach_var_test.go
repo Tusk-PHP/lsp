@@ -84,3 +84,54 @@ function run(Bag $bag, Old $old, Typed $typed, array $items) {
 		}
 	}
 }
+
+// A template bounded by what its own class gives, or by another that is
+// bounded by it, has no end to follow.
+func TestIterableTemplatesBoundedByThemselves(t *testing.T) {
+	src := `<?php
+/** @template T of value-of<Loop>
+ * @implements \IteratorAggregate<int, T> */
+class Loop implements \IteratorAggregate {}
+class Child extends Loop {}
+/** @template T of value-of<Pong>
+ * @implements \IteratorAggregate<int, T> */
+class Ping implements \IteratorAggregate {}
+/** @template T of key-of<Ping>
+ * @implements \IteratorAggregate<T, int> */
+class Pong implements \IteratorAggregate {}
+/** @template T = value-of<Byname>
+ * @implements \IteratorAggregate<int, T> */
+class Byname implements \IteratorAggregate {}
+/** @template T of value-of<Kid>
+ * @implements \IteratorAggregate<int, T> */
+class Bounded implements \IteratorAggregate {}
+class Kid extends Bounded {}
+/** @template T = value-of<Heir>
+ * @implements \IteratorAggregate<int, T> */
+class Defaulted implements \IteratorAggregate {}
+class Heir extends Defaulted {}
+function run(Loop $loop, Child $child, Ping $ping, Pong $pong, Byname $byname, Bounded $bounded, Kid $kid, Defaulted $defaulted, Heir $heir) {
+    foreach ($loop as $a) { $a; }
+    foreach ($child as $b) { $b; }
+    foreach ($ping as $c) { $c; }
+    foreach ($pong as $d) { $d; }
+    foreach ($byname as $e) { $e; }
+    foreach ($bounded as $f) { $f; }
+    foreach ($kid as $g) { $g; }
+    foreach ($defaulted as $h) { $h; }
+    foreach ($heir as $i) { $i; }
+}
+`
+	idx := symbols.NewIndex()
+	idx.RegisterBuiltins()
+	idx.IndexFile("file:///a.php", src)
+	file := parser.ParseFile(src, token.Latest)
+	r := NewEngine(idx).Resolver()
+	for _, marker := range []string{"$a;", "$b;", "$c;", "$d;", "$e;", "$f;", "$g;", "$h;", "$i;"} {
+		i := strings.Index(src, marker)
+		pos := textpos.Position{Line: strings.Count(src[:i], "\n"), Character: i - strings.LastIndex(src[:i], "\n") - 1}
+		if got := r.ResolveVariableTypeTyped(marker[:2], r.Lines(src), pos, file).FullString(); strings.Contains(got, "T") {
+			t.Errorf("%s is %q, a template's name", marker, got)
+		}
+	}
+}

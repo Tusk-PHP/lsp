@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"cmp"
 	"github.com/Tusk-PHP/parser/token"
 	"strings"
 
@@ -473,11 +474,8 @@ func (r *Resolver) fillUnbound(subst map[string]ResolvedType, tmpls []symbols.Te
 			subst = make(map[string]ResolvedType, len(tmpls))
 		}
 		fallback := ResolvedType{FQN: "mixed"}
-		switch {
-		case t.Default != "":
-			fallback = r.applyEnv(r.parseType(t.Default), typeEnv{subst: subst, owner: owner, file: file})
-		case t.Bound != "":
-			fallback = r.applyEnv(r.parseType(t.Bound), typeEnv{subst: subst, owner: owner, file: file})
+		if declared := cmp.Or(t.Default, t.Bound); declared != "" {
+			fallback = r.templateFallback(declared, t.Name, typeEnv{subst: subst, owner: owner, file: file})
 		}
 		subst[t.Name] = fallback
 	}

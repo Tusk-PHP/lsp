@@ -23,9 +23,21 @@ func (r *Resolver) withDefaults(subst map[string]ResolvedType, tmpls []symbols.T
 		if _, ok := subst[t.Name]; ok {
 			continue
 		}
-		subst[t.Name] = r.applyEnv(r.parseType(fallback), typeEnv{subst: subst, owner: owner})
+		subst[t.Name] = r.templateFallback(fallback, t.Name, typeEnv{subst: subst, owner: owner})
 	}
 	return subst
+}
+
+// templateFallback is the type that declared, the default or the bound of the
+// template name of env.owner, gives it. One that leads back to itself, as
+// `T of value-of<Child>` on a class that Child extends, ends in mixed.
+func (r *Resolver) templateFallback(declared, name string, env typeEnv) ResolvedType {
+	exit, ok := r.enterResolution("template|" + env.owner + "|" + name)
+	if !ok {
+		return ResolvedType{FQN: "mixed"}
+	}
+	defer exit()
+	return r.applyEnv(r.parseType(declared), env)
 }
 
 // templateTypeOf works out template-type<T, Class, 'Name'>: the type T
