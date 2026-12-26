@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -70,8 +71,7 @@ type Client struct {
 	stderrMu sync.Mutex
 	stderr   bytes.Buffer
 
-	exited  chan struct{}
-	exitErr error
+	exited chan struct{}
 }
 
 // StartClient spawns the server and begins reading its stdout.
@@ -95,10 +95,6 @@ func StartClient(argv []string, dir string, env []string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		return nil, err
-	}
 	c := &Client{
 		cmd:     cmd,
 		stdin:   stdin,
@@ -107,37 +103,36 @@ func StartClient(argv []string, dir string, env []string) (*Client, error) {
 		diags:   make(map[string]diagEntry),
 		exited:  make(chan struct{}),
 	}
+	// A writer rather than StderrPipe, which Wait closes with the server's last
+	// words still in it. A process the server left behind may hold the pipe open,
+	// so Wait only waits this long for the rest.
+	cmd.Stderr = (*stderrWriter)(c)
+	cmd.WaitDelay = 2 * time.Second
 	err = cmd.Start()
 	_ = stdinR.Close() // the child has its own copy
 	if err != nil {
 		_ = stdin.Close()
 		return nil, err
 	}
-	go c.drainStderr(stderr)
 	go c.readLoop(stdout)
 	go func() {
-		c.exitErr = cmd.Wait()
+		_ = cmd.Wait() // exitError says how it ended
 		close(c.exited)
 	}()
 	return c, nil
 }
 
-func (c *Client) drainStderr(r io.Reader) {
-	buf := make([]byte, 8192)
-	for {
-		n, err := r.Read(buf)
-		if n > 0 {
-			c.stderrMu.Lock()
-			// Keep the tail bounded; stderr is only used for failure diagnosis.
-			if c.stderr.Len() < 1<<20 {
-				c.stderr.Write(buf[:n])
-			}
-			c.stderrMu.Unlock()
-		}
-		if err != nil {
-			return
-		}
+// stderrWriter collects what the server writes to stderr.
+type stderrWriter Client
+
+func (w *stderrWriter) Write(p []byte) (int, error) {
+	w.stderrMu.Lock()
+	defer w.stderrMu.Unlock()
+	// Keep it bounded; stderr is only used for failure diagnosis.
+	if w.stderr.Len() < 1<<20 {
+		w.stderr.Write(p)
 	}
+	return len(p), nil
 }
 
 // Stderr returns whatever the server wrote to stderr so far.
@@ -328,6 +323,15 @@ func (c *Client) Call(ctx context.Context, method string, params interface{}) (j
 		c.mu.Lock()
 		delete(c.pending, id)
 		c.mu.Unlock()
+		if errors.Is(err, syscall.EPIPE) {
+			// The server has closed its input, most likely by exiting: how it
+			// ended says more than the failed write.
+			select {
+			case <-c.exited:
+				return nil, c.exitError()
+			case <-time.After(exitGrace):
+			}
+		}
 		return nil, err
 	}
 	select {
@@ -337,7 +341,7 @@ func (c *Client) Call(ctx context.Context, method string, params interface{}) (j
 		c.mu.Unlock()
 		return nil, ctx.Err()
 	case <-c.exited:
-		return nil, fmt.Errorf("server exited: %v", c.exitErr)
+		return nil, c.exitError()
 	case resp := <-ch:
 		if resp.Error != nil {
 			return nil, resp.Error
@@ -347,6 +351,14 @@ func (c *Client) Call(ctx context.Context, method string, params interface{}) (j
 		}
 		return resp.Result, nil
 	}
+}
+
+// exitGrace is how long a server whose input is closed gets to be gone.
+var exitGrace = 3 * time.Second
+
+// exitError says how the server ended. Only call it once exited is closed.
+func (c *Client) exitError() error {
+	return fmt.Errorf("server exited: %s", c.cmd.ProcessState)
 }
 
 // Notify sends a notification (no response expected).
