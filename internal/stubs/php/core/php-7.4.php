@@ -2,6 +2,16 @@
 
 function array_reverse(array $array, bool $preserve_keys = false): array {}
 
+/**
+ * @template TKey of array-key
+ * @template TValue
+ * @template TReturn
+ * @param (callable(TValue): TReturn)|null $callback
+ * @param array<TKey, TValue> $array
+ * @return ($callback is null ? array : array<TKey, TReturn>)
+ */
+function array_map(?callable $callback, array $array, array ...$arrays): array {}
+
 function var_export(mixed $value, bool $return = false): string {}
 
 function implode(string $separator, array $array): string {}

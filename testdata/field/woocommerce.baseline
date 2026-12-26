@@ -318,6 +318,7 @@ wp-content/plugins/woocommerce/src/Blocks/BlockTypes/MiniCart.php	unused-import	
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/MiniCartProductsTableBlock.php	unused-variable	Variable $remove_item_label is assigned but never read
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/NextPreviousButtons.php	unused-import	Unused import 'Automattic\WooCommerce\Blocks\Utils\ProductGalleryUtils'
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/OrderConfirmation/CreateAccount.php	unused-import	Unused import 'Automattic\WooCommerce\Admin\Features\Features'
+wp-content/plugins/woocommerce/src/Blocks/BlockTypes/ProductCollection/HandlerRegistry.php	unknown-member	Unknown member 'get_product_id' on 'WC_Order_Item'
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/ProductCollection/Utils.php	unused-import	Unused import 'Automattic\WooCommerce\Blocks\Utils\CartCheckoutUtils'
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/ProductStockIndicator.php	unknown-class	Unknown class 'WC_Product'
 wp-content/plugins/woocommerce/src/Blocks/BlockTypes/ProductStockIndicator.php	unused-variable	Variable $watch_attribute is assigned but never read

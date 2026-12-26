@@ -1,13 +1,14 @@
 package resolve
 
 import (
-	"github.com/Tusk-PHP/parser/token"
+	"maps"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 	"github.com/Tusk-PHP/parser/ast"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // CallArg is one argument of a call as written: `$user`, or `name: $user`
@@ -119,7 +120,8 @@ func templateNames(groups []templateGroup) map[string]bool {
 // settles each binding against its template's bound. Class templates already
 // known from the receiver (in fixed) are substituted into the parameter types
 // first, so a closure passed to map(callable(TValue)) sees the collection's
-// value type.
+// value type. Callbacks come last, typed by what the other arguments bind:
+// array_map(callable(TValue), array<TKey, TValue>) takes its callback first.
 func (r *Resolver) bindCallTemplates(params []paramPattern, call *CallSite, fixed map[string]ResolvedType, owner string, file *parser.FileNode, groups ...templateGroup) map[string]ResolvedType {
 	names := templateNames(groups)
 	bound := make(map[string]ResolvedType, len(names))
@@ -144,22 +146,23 @@ func (r *Resolver) bindCallTemplates(params []paramPattern, call *CallSite, fixe
 			params[i].pattern = r.applyEnv(params[i].pattern, typeEnv{subst: keep, owner: owner, file: file})
 		}
 	}
-	for i, p := range params {
-		if p.pattern.IsEmpty() {
-			continue
-		}
+	bind := func(i int, p paramPattern, callback bool) {
 		if len(byParam[i]) == 0 {
 			// Not passed: a template only this parameter names takes the type
 			// of its default value, as `$default = null` makes it null.
 			if !p.def.IsEmpty() && !p.variadic {
 				r.bindTemplates(p.pattern, p.def, names, bound, 0)
 			}
-			continue
+			return
 		}
 		if call.ArgType == nil {
-			continue
+			return
 		}
-		expected := r.applyEnv(p.pattern, typeEnv{subst: fixed, owner: owner, file: file})
+		subst := fixed
+		if callback {
+			subst = r.callbackSubst(fixed, bound, groups, file)
+		}
+		expected := r.applyEnv(p.pattern, typeEnv{subst: subst, owner: owner, file: file})
 		for _, a := range byParam[i] {
 			actual := call.ArgType(a, &expected)
 			if actual.IsEmpty() && !actual.Nullable {
@@ -173,10 +176,31 @@ func (r *Resolver) bindCallTemplates(params []paramPattern, call *CallSite, fixe
 			r.bindTemplates(p.pattern, actual, names, bound, 0)
 		}
 	}
+	for _, callback := range [...]bool{false, true} {
+		for i, p := range params {
+			if !p.pattern.IsEmpty() && callback == (callableSignature(p.pattern) != nil) {
+				bind(i, p, callback)
+			}
+		}
+	}
 	for _, g := range groups {
 		r.settleBindings(bound, g.tmpls, g.owner, file)
 	}
 	return bound
+}
+
+// callbackSubst is what the templates of a call stand for in the type of a
+// callback passed to it: what the receiver fixes and the arguments bound so
+// far, and for one that nothing binds yet its default or its bound.
+func (r *Resolver) callbackSubst(fixed, bound map[string]ResolvedType, groups []templateGroup, file *parser.FileNode) map[string]ResolvedType {
+	subst := make(map[string]ResolvedType, len(fixed)+len(bound))
+	maps.Copy(subst, bound)
+	maps.Copy(subst, fixed)
+	for _, g := range groups {
+		r.settleBindings(subst, g.tmpls, g.owner, file)
+		subst = r.fillUnbound(subst, g.tmpls, g.owner, file)
+	}
+	return subst
 }
 
 // settleBindings checks what the arguments bound each template to against

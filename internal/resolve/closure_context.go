@@ -19,18 +19,20 @@ import (
 
 // closureCallSite is the call a closure is an argument of.
 type closureCallSite struct {
-	tree       *syntaxTree
-	call       ast.Expr
-	receiver   ast.Expr   // what's before -> or ::
-	op         string     // "->", "::", "new" or "" for a function call
-	name       string     // the method, function or class called
-	argIndex   int        // which positional argument the closure is
-	argName    string     // the parameter a named argument is for
-	args       []*ast.Arg // all the call's arguments
-	arg        *ast.Arg   // the one that is the closure
-	argsBefore []CallArg
-	at         textpos.Position
-	static     bool // it's a static closure
+	tree     *syntaxTree
+	call     ast.Expr
+	receiver ast.Expr   // what's before -> or ::
+	op       string     // "->", "::", "new" or "" for a function call
+	name     string     // the method, function or class called
+	argIndex int        // which positional argument the closure is
+	argName  string     // the parameter a named argument is for
+	args     []*ast.Arg // all the call's arguments
+	arg      *ast.Arg   // the one that is the closure
+	// others are the call's arguments with no expression for the closure, nor
+	// for the closures after it, which it may help to type.
+	others []CallArg
+	at     textpos.Position
+	static bool // it's a static closure
 }
 
 func (r *Resolver) closureCall(lines []string, file *parser.FileNode, start textpos.Position) (closureCallSite, bool) {
@@ -61,7 +63,7 @@ func (r *Resolver) closureCall(lines []string, file *parser.FileNode, start text
 	}
 	k := slices.Index(list.Args, arg)
 	line, col := t.lines.Position(list.Start)
-	site := closureCallSite{tree: t, static: static, argIndex: k, args: list.Args, arg: arg, argsBefore: t.callArgList(&ast.ArgList{Args: list.Args[:k]}), at: textpos.Position{Line: line, Character: col}}
+	site := closureCallSite{tree: t, static: static, argIndex: k, args: list.Args, arg: arg, others: t.argsBesidesClosure(list, k), at: textpos.Position{Line: line, Character: col}}
 	if arg.Name != nil {
 		site.argName = t.text(arg.Name)
 	}
@@ -87,6 +89,19 @@ func (r *Resolver) closureCall(lines []string, file *parser.FileNode, start text
 		return unpassed, false
 	}
 	return site, true
+}
+
+// argsBesidesClosure are the arguments in list, without the expression of the
+// closure at index k and of any closure after it.
+func (t *syntaxTree) argsBesidesClosure(list *ast.ArgList, k int) []CallArg {
+	args := t.callArgList(list)
+	for i := k; i < len(args); i++ {
+		switch args[i].node.(type) {
+		case *ast.Closure, *ast.ArrowFunction:
+			args[i].node = nil
+		}
+	}
+	return args
 }
 
 // calleeForClosure works out the method, function or constructor a closure
@@ -238,9 +253,9 @@ func (r *Resolver) computeClosureExpectations(closure *scope.Scope, lines []stri
 		staticFQN := r.ReceiverFor(receiver, member)
 		subst = r.classSubst(member.ParentFQN, staticFQN, receiver.Params)
 	}
-	if len(member.Templates()) > 0 && len(site.argsBefore) > 0 {
+	if len(member.Templates()) > 0 && len(site.others) > 1 {
 		ctx := ExprContext{Lines: lines, Pos: site.at, File: file}
-		bound := r.bindCallTemplates(append([]paramPattern(nil), params...), r.callSite(site.argsBefore, ctx), subst, owner, file, templateGroup{member.Templates(), owner})
+		bound := r.bindCallTemplates(append([]paramPattern(nil), params...), r.callSite(site.others, ctx), subst, owner, file, templateGroup{member.Templates(), owner})
 		if subst == nil {
 			subst = make(map[string]ResolvedType, len(bound))
 		}

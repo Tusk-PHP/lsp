@@ -35,6 +35,8 @@ func TestBuiltinFunctionsCarryPHPDocTypesByVersion(t *testing.T) {
 		{"8.1", "str_split", "non-empty-list<string>", map[string]string{"$length": "positive-int"}},
 		{"8.2", "str_split", "list<string>", map[string]string{"$length": "positive-int"}},
 		{"8.0", "strcmp", "", nil},
+		{"7.4", "array_map", "($callback is null ? array : array<TKey, TReturn>)", map[string]string{"$callback": "(callable(TValue): TReturn)|null", "$array": "array<TKey, TValue>"}},
+		{"8.6", "array_map", "($callback is null ? array : array<TKey, TReturn>)", map[string]string{"$callback": "(callable(TValue): TReturn)|null", "$array": "array<TKey, TValue>"}},
 	}
 	for _, c := range cases {
 		doc := builtinDocFor(t, c.version, c.name)
