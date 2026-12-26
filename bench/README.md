@@ -81,7 +81,8 @@ not cold start.
 **Correctness.** Each case asserts what the answer must contain, loosely enough
 that formatting differences do not matter:
 
-- *hover* / *signatureHelp* — the flattened text must contain given substrings
+- *hover* / *signatureHelp* — the flattened text must contain given substrings,
+  or one of several where answers are as right as each other (`containsAny`)
 - *definition* / *typeDefinition* / *implementation* — some returned target must
   be in the expected file, on a line containing the expected declaration
   (±2 lines, because servers disagree about whether a definition points at the

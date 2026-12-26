@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -251,6 +252,9 @@ func (s *session) grade(c Case, raw json.RawMessage, res *CaseResult, src string
 			if !strings.Contains(text, want) {
 				missing = append(missing, want)
 			}
+		}
+		if any := c.Expect.ContainsAny; len(any) > 0 && !slices.ContainsFunc(any, func(want string) bool { return strings.Contains(text, want) }) {
+			missing = append(missing, strings.Join(any, " or "))
 		}
 		for _, no := range c.Expect.NotContains {
 			if strings.Contains(text, no) {

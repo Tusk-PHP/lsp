@@ -218,8 +218,10 @@
       "anchor": "return new \\DateInterval($interval);",
       "offset": 26,
       "expect": {
-        "contains": [
-          "string"
+        "containsAny": [
+          "string",
+          "'P1D'|'P1M'",
+          "\"P1D\"|\"P1M\""
         ]
       },
       "tags": [

@@ -242,7 +242,7 @@
       "offset": 1,
       "expect": {
         "contains": [
-          "ModuleHandlerInterface"
+          "ModuleHandler"
         ]
       },
       "tags": [

@@ -31,7 +31,7 @@
       "maxP95Ms": { "completion": 50, "hover": 50, "definition": 50, "signatureHelp": 50, "references": 1000 }
     },
     "drupal": {
-      "minPass": 20,
+      "minPass": 21,
       "maxReadyMs": 5000,
       "maxPeakRssMB": 450,
       "maxSettledRssMB": 400,

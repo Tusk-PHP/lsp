@@ -130,6 +130,7 @@ type Case struct {
 type Expect struct {
 	Contains    []string `json:"contains"`    // hover, signatureHelp
 	NotContains []string `json:"notContains"` // hover, signatureHelp
+	ContainsAny []string `json:"containsAny"` // hover, signatureHelp: one of them, for answers that are as right as each other
 
 	TargetFile   string `json:"targetFile"`   // definition-family: path suffix
 	TargetSymbol string `json:"targetSymbol"` // text expected on the target line
