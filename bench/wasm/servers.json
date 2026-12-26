@@ -1,0 +1,16 @@
+[
+  {
+    "id": "tusk-wasm",
+    "name": "Tusk PHP (WebAssembly)",
+    "homepage": "https://github.com/Tusk-PHP/lsp",
+    "license": "MIT",
+    "cmd": ["node", "--no-warnings", "{{bench}}/wasm/run.mjs", "{{root}}/build/tusk-php.wasm", "{{workspace}}", "--stdio"],
+    "versionCmd": ["node", "--no-warnings", "{{bench}}/wasm/run.mjs", "{{root}}/build/tusk-php.wasm", "{{root}}", "--version"],
+    "readyTimeoutSec": 90,
+    "initializationOptions": {
+      "phpstanEnabled": false,
+      "pintEnabled": false
+    },
+    "notes": "The build vscode.dev runs, held to the 512 MB the VS Code extension gives it (run.mjs). CI only (see .github/workflows/test.yml): running it without a memory limit has exhausted a machine before."
+  }
+]

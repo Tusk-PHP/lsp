@@ -1,0 +1,7 @@
+{
+  "server": "tusk-wasm",
+  "comment": "The WebAssembly build has to start, answer and stop within its memory limit. It's a smoke test: speed isn't checked, only that nothing hangs. The peak includes Node itself, which compiles the module.",
+  "workspaces": {
+    "symfony": { "minPass": 11, "maxReadyMs": 90000, "maxPeakRssMB": 400 }
+  }
+}

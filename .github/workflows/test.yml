@@ -33,9 +33,11 @@ permissions:
 
 jobs:
   wasm:
-    # Compile only: the web build is never run in CI, since running it has
-    # exhausted a machine's memory before.
+    # Running the web build without limits has exhausted a machine's memory
+    # before, so it runs here only, with the 512 MB the VS Code extension gives
+    # it (bench/wasm/run.mjs), in a job that is stopped early.
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -55,6 +57,32 @@ jobs:
 
       - name: Build the WASM binary
         run: make wasm
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Install the Symfony fixture
+        run: composer install --working-dir testdata/symfony --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
+
+      # Not 22, whose WASI crashes Node itself (a segmentation fault) while the
+      # server indexes.
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # Opens a file, completes, hovers, goes to definitions and shuts down.
+      - name: Run the WASM binary on a small project
+        timeout-minutes: 5
+        run: go run ./bench/lspbench -servers-file bench/wasm/servers.json -servers tusk-wasm -workspaces symfony -repeat 1 -v -passmarks bench/wasm/passmarks.json
+
+      - name: Show the end of the server's log
+        if: failure()
+        run: jq -r '.runs[] | .error // empty, .stderrTail // empty' bench/results/*/results.json
 
   test:
     runs-on: ubuntu-latest
