@@ -219,7 +219,7 @@ func (rt ResolvedType) FullString() string {
 			if i > 0 {
 				sb.WriteString(", ")
 			}
-			sb.WriteString(p.String())
+			sb.WriteString(p.FullString())
 		}
 		sb.WriteByte('>')
 	}

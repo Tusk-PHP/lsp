@@ -121,7 +121,7 @@ func shapeString(fqn, previous string, fields []ShapeEntry) string {
 			}
 			sb.WriteString(": ")
 		}
-		sb.WriteString(f.Type.String())
+		sb.WriteString(f.Type.FullString())
 	}
 	sb.WriteByte('}')
 	return sb.String()
