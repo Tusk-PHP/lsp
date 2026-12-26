@@ -114,16 +114,6 @@ func (r *Resolver) resolveVariableTypeTypedBase(varName string, lines []string, 
 		break
 	}
 
-	// The declaration of a property, unless a local variable has its name.
-	if !vs.isLocal && !vs.inClosure {
-		for _, cls := range file.Classes {
-			for _, prop := range cls.Properties {
-				if "$"+prop.Name == varName && prop.Type.Name != "" {
-					return r.resolveDocType(prop.Type.Name, file)
-				}
-			}
-		}
-	}
 	if rt := r.assignedLiteral(varPrefix, tree, lines, pos, vs); !rt.IsEmpty() {
 		return rt
 	}

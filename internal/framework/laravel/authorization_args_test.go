@@ -92,3 +92,23 @@ func TestAbilityOfPrefersTheCheckedModelsPolicy(t *testing.T) {
 		t.Error("an ability checked without a model is still found")
 	}
 }
+
+// No one policy is for an expression that may be one of several models.
+func TestModelClassOfAnExpression(t *testing.T) {
+	src := "<?php\nnamespace App;\nclass Post {}\nclass Page {}\nfunction f(Post $post, ?Page $page, Post|Page $either, string $name) {\n    g($post, $page, $either, $name, Post::class);\n}\n"
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///app/f.php", src)
+	file := parser.ParseFile(src, token.Latest)
+	var args []*ast.Arg
+	ast.Walk(file.Tree, func(n ast.Node) bool {
+		if call, ok := n.(*ast.Call); ok {
+			args = call.Args.Args
+		}
+		return true
+	})
+	for i, want := range []string{`App\Post`, `App\Page`, "", "string", `App\Post`} {
+		if got := ModelClass(resolve.NewResolver(idx), file, args[i].Value); got != want {
+			t.Errorf("%s: got %q, want %q", args[i].Value.Bounds().Text(src), got, want)
+		}
+	}
+}
