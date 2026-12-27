@@ -29,7 +29,7 @@ import (
 )
 
 var (
-	version    = "0.25.0"
+	version    = "1.0.0"
 	showVer    = flag.Bool("version", false, "Print version and exit")
 	logFile    = flag.String("log", "", "Log file path (default: stderr)")
 	transport  = flag.String("transport", "stdio", "Transport: stdio")

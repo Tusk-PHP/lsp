@@ -11,10 +11,9 @@ that package; read it before changing the package.
 
 ## What this is
 
-Tusk PHP is a PHP language server written in Go, with deep Laravel and Symfony
-awareness; WordPress and Magento 2 support are in progress (see the
-[1.0.0 milestone](https://github.com/Tusk-PHP/lsp/milestone/9)). One binary, `tusk-php`,
-serves:
+Tusk PHP is a PHP language server written in Go that knows the frameworks PHP
+projects use: Laravel, Livewire, Symfony, WordPress, Magento 2, Drupal and
+Shopware. One binary, `tusk-php`, serves:
 
 - the Language Server Protocol over stdio (the default),
 - an MCP server for AI agents (`tusk-php mcp`),

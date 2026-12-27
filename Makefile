@@ -1,6 +1,6 @@
 .PHONY: build install test clean dev cross-build wasm vendor-hash conformance conformance-pr bench bench-install bench-self field-run field-baseline field-baseline-update patch-coverage filament-workspace reference-apps bench-reference
 
-VERSION ?= 0.25.0
+VERSION ?= 1.0.0
 BINARY  := tusk-php
 LDFLAGS := -ldflags="-s -w -X main.version=$(VERSION)"
 

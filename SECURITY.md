@@ -10,4 +10,4 @@ Include what you can: the affected version, how to reproduce it, and what an att
 
 ## Supported versions
 
-Fixes go into the latest release. Tusk PHP is on `0.x`, so older versions don't receive backported fixes; update to the latest release.
+Fixes go into the latest release. Older versions don't receive backported fixes, so update to the latest one: within 1.x, [what you rely on keeps working](docs/compatibility.md).
