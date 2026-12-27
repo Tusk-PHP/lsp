@@ -2,6 +2,7 @@ package symbols
 
 import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/types"
 	"github.com/Tusk-PHP/parser/token"
 )
 
@@ -97,7 +98,7 @@ type symbolMore struct {
 	Extends    string
 	BackedType string
 	Value      string
-	ValueType  string
+	ValueType  *types.Shared
 	Implements []string
 	Traits     []string
 	Templates  []TemplateParam
@@ -124,7 +125,7 @@ func moreOf(m symbolMore) *symbolMore {
 }
 
 func (m *symbolMore) empty() bool {
-	return m.Extends == "" && m.BackedType == "" && m.Value == "" && m.ValueType == "" &&
+	return m.Extends == "" && m.BackedType == "" && m.Value == "" && m.ValueType == nil &&
 		m.Implements == nil && m.Traits == nil && m.Templates == nil && m.Supertypes == nil &&
 		m.Hooks == nil && m.Attributes == nil && m.AliasOf == nil && m.TypeAliases == nil && m.Forward == nil && m.traitRules == nil
 }
@@ -156,7 +157,7 @@ func (s *Symbol) BackedType() string { return s.get().BackedType }
 func (s *Symbol) Value() string { return s.get().Value }
 
 // ValueType is the type of a constant's value, where it can be told.
-func (s *Symbol) ValueType() string { return s.get().ValueType }
+func (s *Symbol) ValueType() *types.Shared { return s.get().ValueType }
 
 // Implements are the interfaces a class-like implements (or an interface
 // extends).
@@ -193,7 +194,6 @@ func (s *Symbol) traitRules() *traitRules { return s.get().traitRules }
 func (s *Symbol) SetExtends(v string)    { s.set(func(m *symbolMore) { m.Extends = v }) }
 func (s *Symbol) SetBackedType(v string) { s.set(func(m *symbolMore) { m.BackedType = v }) }
 func (s *Symbol) SetValue(v string)      { s.set(func(m *symbolMore) { m.Value = v }) }
-func (s *Symbol) SetValueType(v string)  { s.set(func(m *symbolMore) { m.ValueType = v }) }
 func (s *Symbol) SetImplements(v []string) {
 	s.set(func(m *symbolMore) { m.Implements = v })
 }

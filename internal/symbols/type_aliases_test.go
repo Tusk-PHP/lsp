@@ -28,8 +28,8 @@ class Consumer {}
 	if !ok {
 		t.Fatal("expected Payload alias on App\\Source")
 	}
-	if payload.Type != "array{id: int, user: App\\User}" {
-		t.Fatalf("unexpected payload alias type %q", payload.Type)
+	if payload.Type.Text() != "array{id: int, user: App\\User}" {
+		t.Fatalf("unexpected payload alias type %q", payload.Type.Text())
 	}
 
 	consumer := idx.Lookup("App\\Consumer")
@@ -66,10 +66,10 @@ namespace App;
 class Result {}
 `)
 	aliases := idx.Lookup(`App\Result`).TypeAliases()
-	if got := aliases["TItem"].Type; got != `template-type<TCollection, App\Collection, 'TItem'>` {
+	if got := aliases["TItem"].Type.Text(); got != `template-type<TCollection, App\Collection, 'TItem'>` {
 		t.Errorf("TItem = %q", got)
 	}
-	if got := aliases["Names"].Type; got != `non-empty-list<class-string<App\Collection>>` {
+	if got := aliases["Names"].Type.Text(); got != `non-empty-list<class-string<App\Collection>>` {
 		t.Errorf("Names = %q", got)
 	}
 }
@@ -94,13 +94,54 @@ class Source {}
 	aliases := idx.Lookup(`App\Source`).TypeAliases()
 	for name, want := range map[string]string{
 		"Plain": `App\User|App\Bot`, "Spaced": `App\User|App\Bot`, "Glued": `App\User`, "Tight": `App\User|App\Bot`,
-		"Shape": `array{a: App\User, 'b=c': int}`,
+		"Shape": `array{a: App\User, b=c: int}`,
 	} {
-		if got := aliases[name].Type; got != want {
+		if got := aliases[name].Type.Text(); got != want {
 			t.Errorf("%s: got %q, want %q", name, got, want)
 		}
 	}
 	if got, ok := aliases["Nothing"]; ok {
 		t.Errorf("an alias of nothing is kept: %+v", got)
+	}
+}
+
+// An alias may name another alias of its class, which isn't a class of its
+// namespace; a class import wins over neither.
+func TestTypeAliasNamesOtherAliases(t *testing.T) {
+	idx := NewIndex()
+	idx.IndexFile("file:///a.php", `<?php
+namespace App;
+
+use Lib\Box;
+
+/**
+ * @template T
+ * @phpstan-type Pair array{first: Item, Item?: Imported, rest: list<Pair>}
+ * @phpstan-type Item Box|Local|T
+ * @phpstan-type Pick ($kind is 'Item' ? Item : Box::FIRST)
+ * @phpstan-type Range int<0, max>
+ * @phpstan-import-type Imported from Source
+ */
+class Holder {}
+`)
+	aliases := idx.Lookup(`App\Holder`).TypeAliases()
+	for name, want := range map[string]string{
+		"Pair":  `array{first: Item, Item?: Imported, rest: list<Pair>}`,
+		"Item":  `Lib\Box|App\Local|T`,
+		"Pick":  `($kind is 'Item' ? Item : Lib\Box::FIRST)`,
+		"Range": `int<0, max>`,
+	} {
+		if got := aliases[name].Type.Expr().CompactString(); got != want {
+			t.Errorf("%s is %s, want %s", name, got, want)
+		}
+	}
+}
+
+func TestSupertypeArgumentsAreSharedTypes(t *testing.T) {
+	idx := NewIndex()
+	idx.IndexFile("file:///a.php", "<?php\nnamespace App;\nuse Lib\\{Base, Box};\n/** @extends Base<int, Box|null> */\nclass Shelf extends Base {}\n")
+	got := idx.Lookup(`App\Shelf`).Supertypes()
+	if len(got) != 1 || got[0].FQN != `Lib\Base` || len(got[0].Args) != 2 || got[0].Args[0].Text() != "int" || got[0].Args[1].Text() != `Lib\Box|null` {
+		t.Errorf("supertypes are %+v", got)
 	}
 }

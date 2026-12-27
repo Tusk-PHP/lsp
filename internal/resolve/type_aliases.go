@@ -13,24 +13,34 @@ import (
 // or imported with @phpstan-type and @phpstan-import-type, with the types they
 // stand for.
 func (r *Resolver) expandTypeAliases(rt ResolvedType, owner string) ResolvedType {
-	return r.expandAliasesSeen(rt, owner, nil)
+	e := aliasExpansion{r: r, left: maxAliasesExpanded}
+	return e.expand(rt, owner, nil)
+}
+
+// maxAliasesExpanded bounds the aliases one type is expanded through: aliases
+// that each use another twice would double at every step. The rest stay names.
+const maxAliasesExpanded = 512
+
+type aliasExpansion struct {
+	r    *Resolver
+	left int
 }
 
 // aliasKey is an alias being expanded: one that names itself stays a name.
 type aliasKey struct{ owner, name string }
 
-func (r *Resolver) expandAliasesSeen(rt ResolvedType, owner string, seen []aliasKey) ResolvedType {
-	if owner == "" || r.Index == nil {
+func (e *aliasExpansion) expand(rt ResolvedType, owner string, seen []aliasKey) ResolvedType {
+	if owner == "" || e.r.Index == nil {
 		return rt
 	}
-	if sym := r.Index.Lookup(owner); sym == nil || len(sym.TypeAliases()) == 0 {
+	if sym := e.r.Index.Lookup(owner); sym == nil || len(sym.TypeAliases()) == 0 {
 		return rt
 	}
 	return rt.transform(func(t ResolvedType) ResolvedType {
 		if !t.isPlainName() || t.Qualified || strings.Contains(t.FQN, "\\") || symbols.IsPHPBuiltinType(t.FQN) {
 			return t
 		}
-		out, ok := r.aliasedType(aliasKey{owner, t.FQN}, seen)
+		out, ok := e.aliased(aliasKey{owner, t.FQN}, seen)
 		if !ok {
 			return t
 		}
@@ -47,21 +57,21 @@ func (rt ResolvedType) isPlainName() bool {
 	return rt.FQN != "" && rt.Literal == "" && len(rt.Params) == 0 && rt.Callable == nil && rt.Shape == ""
 }
 
-// aliasedType is the type an alias stands for, with the aliases in it
-// expanded too.
-func (r *Resolver) aliasedType(key aliasKey, seen []aliasKey) (ResolvedType, bool) {
-	if slices.Contains(seen, key) {
+// aliased is the type an alias stands for, with the aliases in it expanded too.
+func (e *aliasExpansion) aliased(key aliasKey, seen []aliasKey) (ResolvedType, bool) {
+	if e.left == 0 || slices.Contains(seen, key) {
 		return ResolvedType{}, false
 	}
-	alias, ok := r.Index.LookupTypeAlias(key.owner, key.name)
+	alias, ok := e.r.Index.LookupTypeAlias(key.owner, key.name)
 	if !ok {
 		return ResolvedType{}, false
 	}
+	e.left--
 	seen = append(seen[:len(seen):len(seen)], key)
 	if alias.Import != nil {
-		return r.aliasedType(aliasKey{alias.Import.FromFQN, alias.Import.ImportedAs}, seen)
+		return e.aliased(aliasKey{alias.Import.FromFQN, alias.Import.ImportedAs}, seen)
 	}
-	return r.expandAliasesSeen(r.parseType(alias.Type), key.owner, seen), true
+	return e.expand(e.r.readShared(alias.Type), key.owner, seen), true
 }
 
 func ownerScopeFQN(member *symbols.Symbol, pos textpos.Position, file *parser.FileNode) string {

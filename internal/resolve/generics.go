@@ -115,7 +115,7 @@ func shapeString(fqn, previous string, fields []ShapeEntry) string {
 			sb.WriteString(", ")
 		}
 		if f.Key != "" {
-			sb.WriteString(f.Key)
+			sb.WriteString(types.ShapeKey(f.Key))
 			if f.Optional {
 				sb.WriteByte('?')
 			}
@@ -403,13 +403,8 @@ func (r *Resolver) ancestorArgs(classFQN string, args []ResolvedType, ancestor s
 			}
 			parentArgs = make([]ResolvedType, len(st.Args))
 			env := typeEnv{subst: own, owner: classFQN}
-			aliases := len(sym.TypeAliases()) > 0
-			for i, raw := range st.Args {
-				arg := r.parseType(raw)
-				if aliases {
-					arg = r.expandTypeAliases(arg, classFQN)
-				}
-				parentArgs[i] = r.applyEnv(arg, env)
+			for i, written := range st.Args {
+				parentArgs[i] = r.applyEnv(r.expandTypeAliases(r.readShared(written), classFQN), env)
 			}
 			break
 		}
@@ -475,7 +470,7 @@ func (r *Resolver) fillUnbound(subst map[string]ResolvedType, tmpls []symbols.Te
 			subst = make(map[string]ResolvedType, len(tmpls))
 		}
 		fallback := ResolvedType{FQN: "mixed"}
-		if declared := cmp.Or(t.Default, t.Bound); declared != "" {
+		if declared := cmp.Or(t.Default, t.Bound); declared != nil {
 			fallback = r.templateFallback(declared, t.Name, typeEnv{subst: subst, owner: owner, file: file})
 		}
 		subst[t.Name] = fallback

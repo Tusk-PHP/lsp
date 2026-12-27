@@ -94,8 +94,8 @@ func (s *Symbol) Attribute(fqn string) *Attribute {
 // function: @template T of Model = User.
 type TemplateParam struct {
 	Name    string
-	Bound   string
-	Default string
+	Bound   *types.Shared
+	Default *types.Shared
 }
 
 // Supertype is a parent class, interface or trait together with the type
@@ -105,14 +105,14 @@ type TemplateParam struct {
 // qualified; they may name the class's own templates.
 type Supertype struct {
 	FQN  string
-	Args []string
+	Args []*types.Shared
 }
 
 // TypeAlias represents a structured PHPDoc alias declared on a symbol owner.
-// Imported aliases keep Import populated and Type empty until resolved lazily.
+// Imported aliases keep Import populated and Type nil until resolved lazily.
 type TypeAlias struct {
 	Name   string
-	Type   string
+	Type   *types.Shared
 	Import *ImportedTypeAlias
 }
 
@@ -126,7 +126,7 @@ type ParamInfo struct {
 	Name         string
 	Type         *types.Shared
 	DefaultValue string
-	DefaultType  string
+	DefaultType  *types.Shared
 	IsVariadic   bool
 	IsReference  bool
 }
@@ -334,7 +334,7 @@ func (idx *Index) indexIDEHelperParsedLocked(uri, source string, file *parser.Fi
 						Kind:       KindProperty,
 						URI:        uri,
 						Visibility: VisibilityPublic,
-						Type:       types.Share(resolveDocTypeString(prop.Type, resolve, templates)),
+						Type:       resolveDocType(prop.Type, resolve, templates),
 						ParentFQN:  fqn,
 						Flags:      FlagVirtual,
 						DocComment: prop.Description,
@@ -1023,7 +1023,7 @@ func docMethodSymbol(classFQN, uri string, method parser.DocMethod, written []pa
 		Kind:       KindMethod,
 		URI:        uri,
 		Visibility: VisibilityPublic,
-		ReturnType: types.Share(resolveDocTypeString(method.ReturnType, resolve, templates)),
+		ReturnType: resolveDocType(method.ReturnType, resolve, templates),
 		ParentFQN:  classFQN,
 		Flags:      FlagVirtual | FlagIf(FlagStatic, method.IsStatic),
 		DocComment: method.Description,
@@ -1034,7 +1034,7 @@ func docMethodSymbol(classFQN, uri string, method parser.DocMethod, written []pa
 		for i, p := range method.Params {
 			sym.Params[i] = ParamInfo{
 				Name:         p.Name,
-				Type:         types.Share(resolveDocTypeString(p.Type, resolve, templates)),
+				Type:         resolveDocType(p.Type, resolve, templates),
 				DefaultValue: p.Default,
 				IsVariadic:   p.IsVariadic,
 				IsReference:  p.IsReference,

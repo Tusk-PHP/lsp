@@ -10,30 +10,11 @@ func indexTypeAliases(owner *Symbol, doc *parser.DocBlock, resolve func(string) 
 	if owner == nil {
 		return
 	}
-	// The class's templates stay names: an alias may stand for a type made
-	// from them, as template-type<TCollection, …> does.
-	if templates := templateNames(templateParams(doc, resolve)); templates != nil {
-		outer := resolve
-		resolve = func(name string) string {
-			if templates[name] {
-				return name
-			}
-			return outer(name)
-		}
-	}
-
-	for _, tag := range []string{"phpstan-type", "psalm-type"} {
-		for _, value := range doc.Tags[tag] {
-			name, typeExpr := parser.ReadDocTypeAlias(value)
-			if name == "" || typeExpr == "" {
-				continue
-			}
-			ensureTypeAliasMap(owner)
-			owner.TypeAliases()[name] = TypeAlias{
-				Name: name,
-				Type: resolveDocAliasType(typeExpr, resolve),
-			}
-		}
+	// The class's templates and its other aliases stay names: an alias may
+	// stand for a type made from them, as template-type<TCollection, …> does.
+	local := templateNames(templateParams(doc, resolve))
+	if local == nil {
+		local = make(map[string]bool)
 	}
 
 	for _, tag := range []string{"phpstan-import-type", "psalm-import-type"} {
@@ -42,6 +23,7 @@ func indexTypeAliases(owner *Symbol, doc *parser.DocBlock, resolve func(string) 
 			if localName == "" || importedName == "" || fromFQN == "" {
 				continue
 			}
+			local[localName] = true
 			ensureTypeAliasMap(owner)
 			owner.TypeAliases()[localName] = TypeAlias{
 				Name: localName,
@@ -51,6 +33,20 @@ func indexTypeAliases(owner *Symbol, doc *parser.DocBlock, resolve func(string) 
 				},
 			}
 		}
+	}
+
+	var declared [][2]string
+	for _, tag := range []string{"phpstan-type", "psalm-type"} {
+		for _, value := range doc.Tags[tag] {
+			if name, typ := parser.ReadDocTypeAlias(value); name != "" && typ != "" {
+				declared = append(declared, [2]string{name, typ})
+				local[name] = true
+			}
+		}
+	}
+	for _, d := range declared {
+		ensureTypeAliasMap(owner)
+		owner.TypeAliases()[d[0]] = TypeAlias{Name: d[0], Type: resolveDocType(d[1], resolve, local)}
 	}
 }
 
@@ -91,90 +87,4 @@ func parseImportedTypeAliasTag(value string, resolve func(string) string) (local
 	}
 
 	return localName, importedName, fromFQN
-}
-
-func resolveDocAliasType(raw string, resolve func(string) string) string {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return ""
-	}
-
-	var out strings.Builder
-	tokenStart := -1
-	flush := func(end int) {
-		if tokenStart < 0 {
-			return
-		}
-		token := raw[tokenStart:end]
-		if isShapeKey(raw, tokenStart, end) {
-			out.WriteString(token)
-		} else {
-			out.WriteString(resolveAliasToken(token, resolve))
-		}
-		tokenStart = -1
-	}
-	inString := byte(0)
-
-	for i := 0; i < len(raw); i++ {
-		ch := raw[i]
-		if inString != 0 {
-			flush(i)
-			out.WriteByte(ch)
-			if ch == inString && (i == 0 || raw[i-1] != '\\') {
-				inString = 0
-			}
-			continue
-		}
-		if ch == '\'' || ch == '"' {
-			flush(i)
-			inString = ch
-			out.WriteByte(ch)
-			continue
-		}
-		if isAliasTokenChar(ch) || ch == '-' && tokenStart >= 0 {
-			if tokenStart < 0 {
-				tokenStart = i
-			}
-			continue
-		}
-		flush(i)
-		out.WriteByte(ch)
-	}
-	flush(len(raw))
-
-	return out.String()
-}
-
-func isShapeKey(raw string, start, end int) bool {
-	next := end
-	for next < len(raw) && (raw[next] == ' ' || raw[next] == '\t') {
-		next++
-	}
-	if next < len(raw) && raw[next] == '?' {
-		next++
-		for next < len(raw) && (raw[next] == ' ' || raw[next] == '\t') {
-			next++
-		}
-	}
-	return next < len(raw) && raw[next] == ':'
-}
-
-func resolveAliasToken(token string, resolve func(string) string) string {
-	if token == "" {
-		return ""
-	}
-	if isPseudoTypeName(token) || token == "self" || token == "static" || token == "$this" {
-		return token
-	}
-	if strings.HasPrefix(token, "$") {
-		return token
-	}
-	return resolve(token)
-}
-
-func isAliasTokenChar(ch byte) bool {
-	return ch == '\\' || ch == '_' || ch == '$' ||
-		(ch >= 'a' && ch <= 'z') ||
-		(ch >= 'A' && ch <= 'Z') ||
-		(ch >= '0' && ch <= '9')
 }

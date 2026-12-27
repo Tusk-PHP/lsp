@@ -20,7 +20,7 @@ func TestOptionalExtensionSymbols(t *testing.T) {
 	}{
 		{"imagick", "Imagick", "readImage", []ParamInfo{{Name: "$filename", Type: types.Share("string")}}, "bool"},
 		{"redis", "Redis", "get", []ParamInfo{{Name: "$key", Type: types.Share("string")}}, "mixed"},
-		{"memcached", "Memcached", "set", []ParamInfo{{Name: "$key", Type: types.Share("string")}, {Name: "$value", Type: types.Share("mixed")}, {Name: "$expiration", Type: types.Share("int"), DefaultValue: "0", DefaultType: "0"}}, "bool"},
+		{"memcached", "Memcached", "set", []ParamInfo{{Name: "$key", Type: types.Share("string")}, {Name: "$value", Type: types.Share("mixed")}, {Name: "$expiration", Type: types.Share("int"), DefaultValue: "0", DefaultType: types.Share("0")}}, "bool"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.extension, func(t *testing.T) {

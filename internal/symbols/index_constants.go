@@ -9,7 +9,7 @@ import (
 func constantSymbol(uri, fqn, owner string, co *parser.ConstantNode, resolve func(string) string, uses []parser.UseNode) *Symbol {
 	return &Symbol{Name: co.Name, FQN: fqn, Kind: KindConstant, URI: uri, ParentFQN: owner,
 		Type: types.Share(resolve(co.Type.Name)), Visibility: VisibilityOf(co.Visibility),
-		more:       moreOf(symbolMore{Value: co.Value, ValueType: co.ValueType, Attributes: indexAttributes(co.Attributes, resolve)}),
+		more:       moreOf(symbolMore{Value: co.Value, ValueType: types.Share(co.ValueType), Attributes: indexAttributes(co.Attributes, resolve)}),
 		DocComment: qualifyDocTypes(co.DocComment, uses),
 		Range:      symRange(co.StartLine, co.StartCol, len(co.Name))}
 }

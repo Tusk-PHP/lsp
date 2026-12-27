@@ -25,7 +25,7 @@ class Repository {}
 	if sym.Templates()[0].Name != "TUser" {
 		t.Fatalf("unexpected template name %q", sym.Templates()[0].Name)
 	}
-	if sym.Templates()[0].Bound != "App\\User" {
-		t.Fatalf("unexpected template bound %q", sym.Templates()[0].Bound)
+	if sym.Templates()[0].Bound.Text() != "App\\User" {
+		t.Fatalf("unexpected template bound %q", sym.Templates()[0].Bound.Text())
 	}
 }

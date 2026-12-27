@@ -1,7 +1,10 @@
 package resolve
 
 import (
+	"fmt"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
@@ -63,5 +66,26 @@ class Holder {
 		if got := r.declaredType(idx.Lookup(`App\Holder::` + method)).FullString(); got != want {
 			t.Errorf("%s() gives %s, want %s", method, got, want)
 		}
+	}
+}
+
+// Aliases that each use the one before twice would double at every step.
+func TestExpandingAliasesOfAliasesIsBounded(t *testing.T) {
+	var tags strings.Builder
+	for i := range 40 {
+		fmt.Fprintf(&tags, " * @phpstan-type A%d array{l: A%d, r: A%d}\n", i+1, i, i)
+	}
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///a.php", "<?php\n/**\n * @phpstan-type A0 int\n"+tags.String()+" */\nclass Holder {\n    /** @return A40 */\n    function deep() {}\n    /** @return A3 */\n    function some() {}\n}\n")
+	r := NewResolver(idx)
+	start := time.Now()
+	if got := r.declaredType(idx.Lookup("Holder::deep")).FullString(); !strings.HasPrefix(got, "array{l: array{") || len(got) > 1<<20 {
+		t.Errorf("expands to %d bytes", len(got))
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("took %v", d)
+	}
+	if got := r.declaredType(idx.Lookup("Holder::some")).FullString(); strings.Contains(got, "A") {
+		t.Errorf("an ordinary alias isn't expanded in full: %s", got)
 	}
 }

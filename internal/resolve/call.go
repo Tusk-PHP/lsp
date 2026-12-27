@@ -8,6 +8,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/lsp/internal/types"
 	"github.com/Tusk-PHP/parser/ast"
 	"github.com/Tusk-PHP/parser/token"
 )
@@ -212,8 +213,8 @@ func (r *Resolver) settleBindings(bound map[string]ResolvedType, tmpls []symbols
 			continue
 		}
 		var b ResolvedType
-		if t.Bound != "" {
-			b = r.applyEnv(r.parseType(t.Bound), typeEnv{owner: owner, file: file})
+		if t.Bound != nil {
+			b = r.applyEnv(r.readShared(t.Bound), typeEnv{owner: owner, file: file})
 			if r.typeMatches(v, b) == matchNo {
 				delete(bound, t.Name)
 				continue
@@ -656,11 +657,11 @@ func isDecimal(lit string) bool {
 	return true
 }
 
-func (r *Resolver) indexedValueType(raw string) ResolvedType {
-	if raw == "null" {
+func (r *Resolver) indexedValueType(t *types.Shared) ResolvedType {
+	if t.Text() == "null" {
 		return ResolvedType{FQN: "null"}
 	}
-	return r.parseType(raw)
+	return r.readShared(t)
 }
 
 var positionZero = textpos.Position{}

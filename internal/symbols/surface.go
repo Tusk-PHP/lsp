@@ -43,24 +43,27 @@ func writeSurface(w *surfaceWriter, sym *Symbol) {
 	w.str(sym.FQN, sym.Name, sym.ParentFQN, sym.Type.Text(), sym.ReturnType.Text(), sym.DocComment)
 	w.num(uint64(sym.Kind), uint64(sym.Visibility), uint64(sym.SetVisibility), uint64(sym.Flags), uint64(len(sym.Params)))
 	for _, p := range sym.Params {
-		w.str(p.Name, p.Type.Text(), p.DefaultValue, p.DefaultType)
+		w.str(p.Name, p.Type.Text(), p.DefaultValue, p.DefaultType.Text())
 		w.flag(p.IsVariadic, p.IsReference)
 	}
 	if sym.more == nil {
 		return
 	}
 	m := sym.more
-	w.str(m.Extends, m.BackedType, m.Value, m.ValueType)
+	w.str(m.Extends, m.BackedType, m.Value, m.ValueType.Text())
 	w.list(m.Implements)
 	w.list(m.Traits)
 	w.num(uint64(len(m.Templates)))
 	for _, t := range m.Templates {
-		w.str(t.Name, t.Bound, t.Default)
+		w.str(t.Name, t.Bound.Text(), t.Default.Text())
 	}
 	w.num(uint64(len(m.Supertypes)))
 	for _, s := range m.Supertypes {
 		w.str(s.FQN)
-		w.list(s.Args)
+		w.num(uint64(len(s.Args)))
+		for _, arg := range s.Args {
+			w.str(arg.Text())
+		}
 	}
 	w.num(uint64(len(m.Hooks)))
 	for _, hook := range m.Hooks {
@@ -81,7 +84,7 @@ func writeSurface(w *surfaceWriter, sym *Symbol) {
 	slices.Sort(names)
 	for _, name := range names {
 		alias := m.TypeAliases[name]
-		w.str(name, alias.Name, alias.Type)
+		w.str(name, alias.Name, alias.Type.Text())
 		if alias.Import != nil {
 			w.str(alias.Import.FromFQN, alias.Import.ImportedAs)
 		}

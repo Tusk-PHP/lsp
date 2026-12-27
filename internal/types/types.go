@@ -197,7 +197,7 @@ func (expr TypeExpr) render(style renderStyle) string {
 		out = trimLeadingSlash(expr.Name)
 		var parts []string
 		for _, field := range expr.ShapeFields {
-			key := field.Key
+			key := ShapeKey(field.Key)
 			if key != "" {
 				if field.Optional {
 					key += "?"
@@ -255,6 +255,25 @@ func (expr TypeExpr) render(style renderStyle) string {
 	return out
 }
 
+// ShapeKey writes the key of a shape's field, in quotes when it holds what
+// would end it or start a type: 'a:b' in array{'a:b': int}.
+func ShapeKey(key string) string {
+	if !strings.ContainsAny(key, `:,?'"{}<>()`) || isConstantKey(key) {
+		return key
+	}
+	if strings.Contains(key, "'") {
+		return `"` + key + `"`
+	}
+	return "'" + key + "'"
+}
+
+// isConstantKey reports whether key is a class constant, as in
+// array{Foo::BAR: int}.
+func isConstantKey(key string) bool {
+	class, name, ok := strings.Cut(key, "::")
+	return ok && class != "" && name != "" && !strings.ContainsAny(class+name, `:,?'"{}<>()`)
+}
+
 // ParseArrayShape extracts shape fields from a PHPStan array shape type string.
 // Input: "array{name: string, age: int, address?: string}"
 // Returns the fields, or nil if the type is not a shape.
@@ -307,80 +326,38 @@ func FieldsAt(fields []ShapeField, path []string) []ShapeField {
 }
 
 // parseShapeFields splits "name: string, age?: int" into fields,
-// respecting nested braces, angle brackets, and parentheses.
+// respecting nested braces, angle brackets, parentheses and quotes.
 func parseShapeFields(inner string) []ShapeField {
 	var fields []ShapeField
-	depth := 0 // tracks {, <, (
-	start := 0
-
-	for i := 0; i < len(inner); i++ {
-		switch inner[i] {
-		case '{', '<', '(':
-			depth++
-		case '}', '>', ')':
-			depth--
-		case ',':
-			if depth == 0 {
-				if f := parseOneField(inner[start:i]); f != nil {
-					fields = append(fields, *f)
-				}
-				start = i + 1
-			}
+	for _, part := range splitTopLevelByComma(inner) {
+		if part = trim(part); part == "" {
+			continue
 		}
-	}
-	// Last field
-	if start < len(inner) {
-		if f := parseOneField(inner[start:]); f != nil {
-			fields = append(fields, *f)
+		key, typ, ok := splitShapeField(part)
+		if !ok {
+			// A positional field, such as string in array{string, int}.
+			fields = append(fields, ShapeField{Type: part})
+			continue
 		}
+		f := ShapeField{Type: trim(typ)}
+		f.Key, f.Optional = readShapeKey(key)
+		fields = append(fields, f)
 	}
 	return fields
 }
 
-// parseOneField parses "name: string" or "age?: int" into a ShapeField.
-func parseOneField(s string) *ShapeField {
-	s = trim(s)
-	if s == "" {
-		return nil
-	}
-
-	// Find the colon separator (respecting nested types)
-	colonIdx := -1
-	depth := 0
-	for i := 0; i < len(s); i++ {
-		switch s[i] {
-		case '{', '<', '(':
-			depth++
-		case '}', '>', ')':
-			depth--
-		case ':':
-			if depth == 0 {
-				colonIdx = i
-				goto found
-			}
-		}
-	}
-found:
-	if colonIdx < 0 {
-		// Positional field (no key name), e.g. "string" in array{string, int}
-		return &ShapeField{Type: trim(s)}
-	}
-
-	key := trim(s[:colonIdx])
-	typ := trim(s[colonIdx+1:])
-
-	optional := false
-	if len(key) > 0 && key[len(key)-1] == '?' {
+// readShapeKey reads a key as a shape writes it: its name without quotes, and
+// whether a ? after it makes the field optional.
+func readShapeKey(key string) (name string, optional bool) {
+	name = trim(key)
+	if strings.HasSuffix(name, "?") {
 		optional = true
-		key = key[:len(key)-1]
+		name = trim(strings.TrimSuffix(name, "?"))
 	}
-
-	// Strip quotes from key if present: 'key-name' or "key-name"
-	if len(key) >= 2 && (key[0] == '\'' || key[0] == '"') && key[len(key)-1] == key[0] {
-		key = key[1 : len(key)-1]
+	if len(name) >= 2 && (name[0] == '\'' || name[0] == '"') && name[len(name)-1] == name[0] {
+		name = name[1 : len(name)-1]
 	}
-
-	return &ShapeField{Key: key, Type: typ, Optional: optional}
+	return name, optional
 }
 
 // IsIntShapeKey reports whether a shape key is an integer key: a decimal
@@ -819,15 +796,7 @@ func parseShapeExprFields(inner string) []ShapeExprField {
 			fields = append(fields, ShapeExprField{Type: parseTypeExpr(part)})
 			continue
 		}
-		optional := false
-		key = trim(key)
-		if strings.HasSuffix(key, "?") {
-			optional = true
-			key = trim(strings.TrimSuffix(key, "?"))
-		}
-		if len(key) >= 2 && (key[0] == '\'' || key[0] == '"') && key[len(key)-1] == key[0] {
-			key = key[1 : len(key)-1]
-		}
+		key, optional := readShapeKey(key)
 		fields = append(fields, ShapeExprField{
 			Key:      key,
 			Optional: optional,
@@ -856,6 +825,10 @@ func splitShapeField(part string) (string, string, bool) {
 		case '}', '>', ')':
 			depth--
 		case ':':
+			if strings.HasPrefix(part[i:], "::") {
+				i++
+				continue
+			}
 			if depth == 0 {
 				return part[:i], part[i+1:], true
 			}

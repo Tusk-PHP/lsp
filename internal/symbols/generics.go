@@ -34,8 +34,8 @@ func templateParams(doc *parser.DocBlock, resolve func(string) string) []Templat
 		}
 		out = append(out, TemplateParam{
 			Name:    tmpl.Name,
-			Bound:   resolveDocTypeString(tmpl.Bound, resolve, names),
-			Default: resolveDocTypeString(tmpl.Default, resolve, names),
+			Bound:   resolveDocType(tmpl.Bound, resolve, names),
+			Default: resolveDocType(tmpl.Default, resolve, names),
 		})
 	}
 	return out
@@ -50,15 +50,15 @@ func supertypes(doc *parser.DocBlock, resolve func(string) string) []Supertype {
 	var out []Supertype
 	for _, group := range [][]string{doc.Extends, doc.Implements, doc.Uses} {
 		for _, raw := range group {
-			expr := types.ParseTypeExpr(raw)
+			expr := types.Share(raw).Expr()
 			if expr.Kind != types.TypeKindGeneric || expr.Name == "" {
 				continue
 			}
 			// The parsed name loses its leading backslash; resolve what was written.
 			name := strings.TrimSpace(raw[:strings.IndexByte(raw, '<')])
-			st := Supertype{FQN: resolve(name), Args: make([]string, len(expr.Params))}
+			st := Supertype{FQN: resolve(name), Args: make([]*types.Shared, len(expr.Params))}
 			for i, p := range expr.Params {
-				st.Args[i] = p.String()
+				st.Args[i] = types.Share(p.CompactString())
 			}
 			out = append(out, st)
 		}
@@ -66,29 +66,22 @@ func supertypes(doc *parser.DocBlock, resolve func(string) string) []Supertype {
 	return out
 }
 
-// resolveDocTypeString resolves a PHPDoc type for storage: each class name in
-// it is resolved with the file's imports and namespace, part by part, while
-// keywords, pseudo-types and template names stay as they are. A type with
-// nothing to resolve is kept as written.
-func resolveDocTypeString(t string, resolve func(string) string, templates map[string]bool) string {
-	t = strings.TrimSpace(t)
-	if t == "" {
-		return t
-	}
-	rename := func(name string) string {
-		if templates[name] || isPseudoTypeName(name) {
+// resolveDocType resolves a PHPDoc type for storage: each class name in it is
+// resolved with the file's imports and namespace, part by part, while
+// keywords, pseudo-types and the names in local (templates and type aliases)
+// stay as they are. A type with nothing to resolve is kept as written.
+func resolveDocType(t string, resolve func(string) string, local map[string]bool) *types.Shared {
+	written := types.Share(strings.TrimSpace(t))
+	expr, changed := types.MapClassNames(*written.Expr(), func(name string) string {
+		if local[name] || isPseudoTypeName(name) {
 			return name
 		}
 		return resolve(name)
-	}
-	if !strings.ContainsAny(t, "<>{}()[]|&?,:$ '\"") {
-		return rename(t)
-	}
-	expr, changed := types.MapClassNames(types.ParseTypeExpr(t), rename)
+	})
 	if !changed {
-		return t
+		return written
 	}
-	return expr.CompactString()
+	return types.Share(expr.CompactString())
 }
 
 func templateNames(params []TemplateParam) map[string]bool {

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 // withDefaults binds the templates of owner that subst leaves unbound to
@@ -17,7 +18,7 @@ import (
 func (r *Resolver) withDefaults(subst map[string]ResolvedType, tmpls []symbols.TemplateParam, owner string) map[string]ResolvedType {
 	for _, t := range tmpls {
 		fallback := cmp.Or(t.Default, t.Bound)
-		if fallback == "" {
+		if fallback == nil {
 			continue
 		}
 		if _, ok := subst[t.Name]; ok {
@@ -31,13 +32,13 @@ func (r *Resolver) withDefaults(subst map[string]ResolvedType, tmpls []symbols.T
 // templateFallback is the type that declared, the default or the bound of the
 // template name of env.owner, gives it. One that leads back to itself, as
 // `T of value-of<Child>` on a class that Child extends, ends in mixed.
-func (r *Resolver) templateFallback(declared, name string, env typeEnv) ResolvedType {
+func (r *Resolver) templateFallback(declared *types.Shared, name string, env typeEnv) ResolvedType {
 	exit, ok := r.enterResolution("template|" + env.owner + "|" + name)
 	if !ok {
 		return ResolvedType{FQN: "mixed"}
 	}
 	defer exit()
-	return r.applyEnv(r.parseType(declared), env)
+	return r.applyEnv(r.readShared(declared), env)
 }
 
 // templateTypeOf works out template-type<T, Class, 'Name'>: the type T
@@ -67,8 +68,8 @@ func (r *Resolver) templateTypeOf(t ResolvedType, env typeEnv) ResolvedType {
 			}
 		}
 	}
-	if bound := tmpls[at].Bound; bound != "" {
-		return r.applyEnv(r.parseType(bound), typeEnv{owner: class})
+	if bound := tmpls[at].Bound; bound != nil {
+		return r.applyEnv(r.readShared(bound), typeEnv{owner: class})
 	}
 	return t
 }

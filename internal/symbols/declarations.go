@@ -119,7 +119,7 @@ func paramInfos(params []parser.ParamNode, resolve func(string) string) []ParamI
 	}
 	out := make([]ParamInfo, len(params))
 	for i, p := range params {
-		out[i] = ParamInfo{Name: p.Name, Type: types.Share(resolve(p.Type.Name)), DefaultValue: p.DefaultValue, DefaultType: p.DefaultType, IsVariadic: p.IsVariadic, IsReference: p.IsReference}
+		out[i] = ParamInfo{Name: p.Name, Type: types.Share(resolve(p.Type.Name)), DefaultValue: p.DefaultValue, DefaultType: types.Share(p.DefaultType), IsVariadic: p.IsVariadic, IsReference: p.IsReference}
 	}
 	return out
 }
@@ -235,7 +235,7 @@ func addVirtualMembers(uri string, parent *Symbol, written []parser.DocMember, r
 			Kind:       KindProperty,
 			URI:        uri,
 			Visibility: VisibilityPublic,
-			Type:       types.Share(resolveDocTypeString(prop.Type, resolve, templates)),
+			Type:       resolveDocType(prop.Type, resolve, templates),
 			ParentFQN:  fqn,
 			Flags:      FlagVirtual,
 			DocComment: prop.Description,

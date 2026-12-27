@@ -365,7 +365,7 @@ func TestLoadingAnAliasLoadsItsClass(t *testing.T) {
 
 func TestTypeAliasesThroughAClassAlias(t *testing.T) {
 	idx := aliasIndex("/** @phpstan-type Row array<string> */\nclass Table {}", `class_alias('Table', 'OldTable');`)
-	if alias, ok := idx.LookupTypeAlias("OldTable", "Row"); !ok || alias.Type != "array<string>" {
+	if alias, ok := idx.LookupTypeAlias("OldTable", "Row"); !ok || alias.Type.Text() != "array<string>" {
 		t.Errorf("LookupTypeAlias = %+v, %v", alias, ok)
 	}
 	if got := idx.TraitsOf("OldTable"); len(got) != 0 {
