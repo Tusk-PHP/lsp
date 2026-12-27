@@ -9,6 +9,7 @@ import (
 
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/ast"
@@ -99,11 +100,11 @@ func newValidationRuleCheck(t testing.TB, providerExtra string, files map[string
 	check := validationRuleCheck{index: idx, extensions: ext, src: new(string)}
 	check.rule = &UnknownValidationRuleRule{
 		Rules: frameworklaravel.NewValidationRules(idx, ext, nil, read),
-		TypeResolver: func(file *parser.FileNode, e ast.Expr) string {
+		TypeResolver: func(file *parser.FileNode, e ast.Expr) resolve.ResolvedType {
 			if e != nil && e.Bounds().Text(*check.src) == "$request" {
-				return `\Illuminate\Http\Request`
+				return resolve.ParseGenericType(`\Illuminate\Http\Request`)
 			}
-			return ""
+			return resolve.ResolvedType{}
 		},
 	}
 	return check

@@ -303,14 +303,12 @@ type ParseError struct {
 
 type DocParam struct {
 	Type        string
-	ParsedType  *types.TypeExpr
 	Name        string
 	Description string
 }
 
 type DocReturn struct {
 	Type        string
-	ParsedType  *types.TypeExpr
 	Description string
 }
 
@@ -321,7 +319,6 @@ type DocThrow struct {
 
 type DocProperty struct {
 	Type        string
-	ParsedType  *types.TypeExpr
 	Name        string
 	Description string
 	ReadOnly    bool
@@ -330,7 +327,6 @@ type DocProperty struct {
 
 type DocMethod struct {
 	ReturnType  string
-	ParsedType  *types.TypeExpr
 	Name        string
 	Params      []DocMethodParam
 	Description string
@@ -347,16 +343,14 @@ type DocMethodParam struct {
 
 // DocTemplate represents a @template tag: @template T of SomeClass
 type DocTemplate struct {
-	Name        string // e.g., "T", "TModel"
-	Bound       string // e.g., "SomeClass" (from "of SomeClass"), or "" if unbounded
-	ParsedBound *types.TypeExpr
-	Default     string // e.g., "string" (from "= string"), or "" without a default
+	Name    string // e.g., "T", "TModel"
+	Bound   string // e.g., "SomeClass" (from "of SomeClass"), or "" if unbounded
+	Default string // e.g., "string" (from "= string"), or "" without a default
 }
 
 type DocTypeAlias struct {
-	Name       string
-	Type       string
-	ParsedType *types.TypeExpr
+	Name string
+	Type string
 }
 
 type DocImportedTypeAlias struct {
@@ -462,7 +456,6 @@ func parseDocParam(value string) DocParam {
 	}
 	// Extract type (handles nested braces/angles)
 	p.Type, value = types.ExtractDocTypeString(value)
-	p.ParsedType = parseDocTypeExprPtr(p.Type)
 	parts := strings.Fields(value)
 	idx := 0
 	if idx < len(parts) && strings.HasPrefix(parts[idx], "$") {
@@ -492,12 +485,10 @@ func parseDocVar(value string) DocParam {
 	if !startsDocType(typ) || !(strings.ContainsAny(typ, "\\|&?<[{(") || description == "" && isDocWord(typ)) {
 		return parseDocParam(value)
 	}
-	p := DocParam{Name: name, Type: typ, Description: description}
-	p.ParsedType = parseDocTypeExprPtr(typ)
-	if p.ParsedType == nil {
+	if types.Share(typ).Expr().IsEmpty() {
 		return parseDocParam(value)
 	}
-	return p
+	return DocParam{Name: name, Type: typ, Description: description}
 }
 
 // startsDocType reports whether s starts the way a type does: with a name, a
@@ -527,7 +518,6 @@ func isDocWord(s string) bool {
 func parseDocReturn(value string) DocReturn {
 	r := DocReturn{}
 	r.Type, r.Description = types.ExtractDocTypeString(value)
-	r.ParsedType = parseDocTypeExprPtr(r.Type)
 	return r
 }
 
@@ -563,7 +553,6 @@ func readDocProperty(value string) (p DocProperty, nameAt int) {
 	if rest[0] != '$' {
 		// Extract type (handles nested braces/angles)
 		p.Type, rest = types.ExtractDocTypeString(rest)
-		p.ParsedType = parseDocTypeExprPtr(p.Type)
 	}
 	nameAt = len(value) - len(rest)
 	parts := strings.Fields(rest)
@@ -632,7 +621,6 @@ func readDocMethod(value string, typeAt func(start int)) (m DocMethod, nameAt in
 
 func (m *DocMethod) setReturnType(typ, from string, at func(string)) {
 	m.ReturnType = typ
-	m.ParsedType = parseDocTypeExprPtr(typ)
 	if at != nil {
 		at(from)
 	}
@@ -671,15 +659,7 @@ func parseDocTypeAlias(value string) DocTypeAlias {
 	if name == "" || typ == "" {
 		return DocTypeAlias{}
 	}
-	return DocTypeAlias{Name: name, Type: typ, ParsedType: parseDocTypeExprPtr(typ)}
-}
-
-func parseDocTypeExprPtr(raw string) *types.TypeExpr {
-	expr := types.ParseTypeExpr(raw)
-	if expr.String() == "" {
-		return nil
-	}
-	return &expr
+	return DocTypeAlias{Name: name, Type: typ}
 }
 
 func parseDocImportedTypeAlias(value string) DocImportedTypeAlias {

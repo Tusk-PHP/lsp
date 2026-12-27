@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Tusk-PHP/lsp/internal/types"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 )
 
 func TestVendorConfigsAreFoundInTheConfiguredVendorDir(t *testing.T) {
@@ -24,7 +24,7 @@ func TestVendorConfigsAreFoundInTheConfiguredVendorDir(t *testing.T) {
 		}
 	}
 	files := NewFrameworkArrayResolver(idx, dir, "laravel").ListConfigFiles()
-	if !slices.ContainsFunc(files, func(f types.ShapeField) bool { return f.Key == "sanctum" }) {
+	if !slices.ContainsFunc(files, func(f resolve.ShapeEntry) bool { return f.Key == "sanctum" }) {
 		t.Errorf("config files = %v, want the package's sanctum among them", files)
 	}
 }

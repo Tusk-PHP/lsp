@@ -1,6 +1,10 @@
 package parser
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Tusk-PHP/lsp/internal/types"
+)
 
 // @var takes its type before or after the name. After it, as Magento templates
 // and PhpStorm write it, the word is the type only when it can be nothing else,
@@ -35,8 +39,8 @@ func TestDocVarNameFirst(t *testing.T) {
 			if v.Name != c.name || v.Type != c.typ || v.Description != c.description {
 				t.Errorf("got name %q type %q description %q, want %q %q %q", v.Name, v.Type, v.Description, c.name, c.typ, c.description)
 			}
-			if (v.ParsedType != nil) != (c.typ != "") {
-				t.Errorf("parsed type %v for type %q", v.ParsedType, c.typ)
+			if types.Share(v.Type).Expr().IsEmpty() != (c.typ == "") {
+				t.Errorf("parsed %q for type %q", v.Type, c.typ)
 			}
 		})
 	}

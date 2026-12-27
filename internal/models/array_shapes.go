@@ -10,9 +10,9 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/composer"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/phparray"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
-	"github.com/Tusk-PHP/lsp/internal/types"
 	phpparser "github.com/Tusk-PHP/parser/parser"
 )
 
@@ -34,7 +34,7 @@ func NewFrameworkArrayResolver(index *symbols.Index, rootPath, framework string)
 
 // ResolveMethodReturnKeys resolves array keys for $var->method() based on the
 // class type and method name.
-func (r *FrameworkArrayResolver) ResolveMethodReturnKeys(classFQN, methodName string) []types.ShapeField {
+func (r *FrameworkArrayResolver) ResolveMethodReturnKeys(classFQN, methodName string) []resolve.ShapeEntry {
 	switch r.framework {
 	case "laravel":
 		return r.resolveLaravelMethodKeys(classFQN, methodName)
@@ -42,7 +42,7 @@ func (r *FrameworkArrayResolver) ResolveMethodReturnKeys(classFQN, methodName st
 	return nil
 }
 
-func (r *FrameworkArrayResolver) ConfigKeys(path string) []types.ShapeField {
+func (r *FrameworkArrayResolver) ConfigKeys(path string) []resolve.ShapeEntry {
 	if path == "" {
 		return r.ListConfigFiles()
 	}
@@ -51,14 +51,14 @@ func (r *FrameworkArrayResolver) ConfigKeys(path string) []types.ShapeField {
 	if rest == "" {
 		return fields
 	}
-	return types.FieldsAt(fields, strings.Split(rest, "."))
+	return resolve.FieldsAt(fields, strings.Split(rest, "."))
 }
 
 // ListConfigFiles returns all available config file names as shape fields,
 // including vendor package configs that haven't been published yet.
-func (r *FrameworkArrayResolver) ListConfigFiles() []types.ShapeField {
+func (r *FrameworkArrayResolver) ListConfigFiles() []resolve.ShapeEntry {
 	seen := make(map[string]bool)
-	var fields []types.ShapeField
+	var fields []resolve.ShapeEntry
 
 	// 1. Project configs (highest priority)
 	configDir := filepath.Join(r.rootPath, "config")
@@ -69,7 +69,7 @@ func (r *FrameworkArrayResolver) ListConfigFiles() []types.ShapeField {
 			}
 			name := strings.TrimSuffix(entry.Name(), ".php")
 			seen[name] = true
-			fields = append(fields, types.ShapeField{Key: name, Type: "array"})
+			fields = append(fields, resolve.ShapeEntry{Key: name, Type: resolve.ResolvedType{FQN: "array"}})
 		}
 	}
 
@@ -77,7 +77,7 @@ func (r *FrameworkArrayResolver) ListConfigFiles() []types.ShapeField {
 	for key := range r.vendorConfigs() {
 		if !seen[key] {
 			seen[key] = true
-			fields = append(fields, types.ShapeField{Key: key, Type: "array"})
+			fields = append(fields, resolve.ShapeEntry{Key: key, Type: resolve.ResolvedType{FQN: "array"}})
 		}
 	}
 
@@ -86,7 +86,7 @@ func (r *FrameworkArrayResolver) ListConfigFiles() []types.ShapeField {
 
 // ParseConfigFile parses a config file and returns its top-level shape fields.
 // Checks the project's config/ directory first, then falls back to vendor configs.
-func (r *FrameworkArrayResolver) ParseConfigFile(name string) []types.ShapeField {
+func (r *FrameworkArrayResolver) ParseConfigFile(name string) []resolve.ShapeEntry {
 	// 1. Try project config
 	configPath := filepath.Join(r.rootPath, "config", name+".php")
 	if fields, read := parseConfigFileAt(configPath); read {
@@ -104,7 +104,7 @@ func (r *FrameworkArrayResolver) ParseConfigFile(name string) []types.ShapeField
 
 // parseConfigFileAt parses a single PHP config file that returns an array,
 // and reports whether the file could be read.
-func parseConfigFileAt(configPath string) ([]types.ShapeField, bool) {
+func parseConfigFileAt(configPath string) ([]resolve.ShapeEntry, bool) {
 	source, err := textpos.ReadText(configPath)
 	if err != nil {
 		return nil, false
@@ -116,14 +116,14 @@ func parseConfigFileAt(configPath string) ([]types.ShapeField, bool) {
 		if strings.HasPrefix(trimmed, "return ") || strings.HasPrefix(trimmed, "return[") {
 			arrayText := phparray.CollectReturnArray(lines, i)
 			if arrayText != "" {
-				return phparray.ParseLiteralToShape(arrayText), true
+				return resolve.ShapeEntries(phparray.ParseLiteralToShape(arrayText)), true
 			}
 		}
 	}
 	return nil, true
 }
 
-func (r *FrameworkArrayResolver) resolveLaravelMethodKeys(classFQN, methodName string) []types.ShapeField {
+func (r *FrameworkArrayResolver) resolveLaravelMethodKeys(classFQN, methodName string) []resolve.ShapeEntry {
 	// $request->validated() → keys from FormRequest rules()
 	if methodName == "validated" || methodName == "safe" {
 		return r.resolveFormRequestKeys(classFQN)
@@ -137,7 +137,7 @@ func (r *FrameworkArrayResolver) resolveLaravelMethodKeys(classFQN, methodName s
 	return nil
 }
 
-func (r *FrameworkArrayResolver) resolveFormRequestKeys(classFQN string) []types.ShapeField {
+func (r *FrameworkArrayResolver) resolveFormRequestKeys(classFQN string) []resolve.ShapeEntry {
 	// The form request class should have a rules() method returning an array
 	// where keys are the field names
 	members := r.index.GetClassMembers(classFQN)
@@ -153,12 +153,12 @@ func (r *FrameworkArrayResolver) resolveFormRequestKeys(classFQN string) []types
 	return nil
 }
 
-func (r *FrameworkArrayResolver) resolveModelToArrayKeys(classFQN string) []types.ShapeField {
+func (r *FrameworkArrayResolver) resolveModelToArrayKeys(classFQN string) []resolve.ShapeEntry {
 	sym := r.index.Lookup(classFQN)
 	if sym == nil {
 		return nil
 	}
-	var fields []types.ShapeField
+	var fields []resolve.ShapeEntry
 	seen := make(map[string]bool)
 
 	// Collect all properties (including inherited)
@@ -171,11 +171,11 @@ func (r *FrameworkArrayResolver) resolveModelToArrayKeys(classFQN string) []type
 			continue
 		}
 		seen[name] = true
-		typ := member.Type.Text()
-		if typ == "" {
-			typ = "mixed"
+		typ := resolve.TypeOf(member.Type)
+		if member.Type == nil {
+			typ = resolve.ResolvedType{FQN: "mixed"}
 		}
-		fields = append(fields, types.ShapeField{Key: name, Type: typ})
+		fields = append(fields, resolve.ShapeEntry{Key: name, Type: typ})
 	}
 	return fields
 }
@@ -384,7 +384,7 @@ func stripQuotes(s string) string {
 
 // extractRulesKeys parses a FormRequest class source and extracts field names
 // from the rules() method's return array.
-func extractRulesKeys(source string, grammars phpparser.GrammarRange) []types.ShapeField {
+func extractRulesKeys(source string, grammars phpparser.GrammarRange) []resolve.ShapeEntry {
 	file := parser.ParseFileIn(source, grammars)
 	if file == nil {
 		return nil
@@ -419,11 +419,11 @@ func extractRulesKeys(source string, grammars phpparser.GrammarRange) []types.Sh
 					if arrayText != "" {
 						// For rules, keys are validation field names, types are rule strings
 						raw := phparray.ParseLiteralToShape(arrayText)
-						var fields []types.ShapeField
+						var fields []resolve.ShapeEntry
 						for _, f := range raw {
-							fields = append(fields, types.ShapeField{
+							fields = append(fields, resolve.ShapeEntry{
 								Key:  f.Key,
-								Type: "mixed",
+								Type: resolve.ResolvedType{FQN: "mixed"},
 							})
 						}
 						return fields

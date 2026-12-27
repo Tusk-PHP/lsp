@@ -136,3 +136,20 @@ config('nonexistent');
 		t.Error("should not show config hover for non-existent config key")
 	}
 }
+
+func TestHoverConfigSummaryStopsAfterSixKeys(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "config"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config", "wide.php"), []byte("<?php\nreturn ['all' => ['a' => 1, 'b' => 2, 'c' => 3, 'd' => 4, 'e' => 5, 'f' => 6, 'g' => 7]];\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	idx := symbols.NewIndex()
+	p := NewProvider(idx, nil, "laravel")
+	p.SetArrayResolver(models.NewFrameworkArrayResolver(idx, dir, "laravel"))
+	hover := p.GetHover("file:///test.php", "<?php\nconfig('wide.all');\n", protocol.Position{Line: 1, Character: 14})
+	if hover == nil || !strings.Contains(hover.Contents.Value, "wide.all: array{a, b, c, d, e, f, ...}") {
+		t.Errorf("hover is %+v", hover)
+	}
+}

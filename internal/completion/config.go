@@ -5,7 +5,6 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
-	"github.com/Tusk-PHP/lsp/internal/types"
 	"github.com/Tusk-PHP/parser/ast"
 )
 
@@ -41,23 +40,21 @@ func (p *Provider) completeConfigKeys(configPath, partial, quote string) []proto
 			continue
 		}
 
-		isNested := strings.HasPrefix(k.Type, "array{") || k.Type == "array"
-		detail := k.Type
-		if isNested && strings.HasPrefix(k.Type, "array{") {
-			inner := types.ParseArrayShape(k.Type)
-			if len(inner) > 0 {
-				var names []string
-				for _, f := range inner {
-					if f.Key != "" {
-						names = append(names, f.Key)
-					}
-					if len(names) >= 4 {
-						names = append(names, "...")
-						break
-					}
+		inner := k.Type.ShapeFields()
+		isNested := len(inner) > 0 || k.Type.FQN == "array"
+		detail := k.Type.Text()
+		if len(inner) > 0 {
+			var names []string
+			for _, f := range inner {
+				if f.Key != "" {
+					names = append(names, f.Key)
 				}
-				detail = "{" + strings.Join(names, ", ") + "}"
+				if len(names) >= 4 {
+					names = append(names, "...")
+					break
+				}
 			}
+			detail = "{" + strings.Join(names, ", ") + "}"
 		}
 
 		insertText := k.Key

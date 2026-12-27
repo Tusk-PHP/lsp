@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tusk-PHP/lsp/internal/types"
 	"github.com/Tusk-PHP/parser/ast"
 	"github.com/Tusk-PHP/parser/token"
 )
@@ -68,12 +69,9 @@ func (b *fileNodeBuilder) typeAllows(t ast.Type, names ...string) bool {
 	if t == nil {
 		return true
 	}
-	for part := range strings.SplitSeq(strings.TrimPrefix(b.typeText(t), "?"), "|") {
-		if slices.Contains(names, token.FoldName(part)) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(types.Share(b.typeText(t)).Expr().UnionMembers(), func(part types.TypeExpr) bool {
+		return slices.Contains(names, token.FoldName(part.Name))
+	})
 }
 
 func (b *fileNodeBuilder) forwardDefault(f *ParamForward, def ast.Expr) {

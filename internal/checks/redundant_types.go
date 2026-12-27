@@ -152,7 +152,7 @@ func isNullable(typ string) bool {
 	if typ == "" || typ == "mixed" || typ == "null" {
 		return true
 	}
-	expr := types.ParseTypeExpr(typ)
+	expr := types.Share(typ).Expr()
 	if expr.Nullable {
 		return true
 	}
@@ -209,7 +209,7 @@ func checkUnionType(typeStr string, line int, index *symbols.Index) []Finding {
 	if index == nil || !strings.Contains(typeStr, "|") {
 		return nil
 	}
-	members := types.ParseTypeExpr(typeStr).UnionMembers()
+	members := types.Share(typeStr).Expr().UnionMembers()
 	names := make(map[string]bool, len(members))
 	for _, member := range members {
 		names[token.FoldName(writtenMember(member))] = true

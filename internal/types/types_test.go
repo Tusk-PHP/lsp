@@ -2,103 +2,6 @@ package types
 
 import "testing"
 
-func TestParseArrayShapeBasic(t *testing.T) {
-	fields := ParseArrayShape("array{name: string, age: int}")
-	if len(fields) != 2 {
-		t.Fatalf("expected 2 fields, got %d", len(fields))
-	}
-	if fields[0].Key != "name" || fields[0].Type != "string" {
-		t.Errorf("field 0: got %+v", fields[0])
-	}
-	if fields[1].Key != "age" || fields[1].Type != "int" {
-		t.Errorf("field 1: got %+v", fields[1])
-	}
-}
-
-func TestParseArrayShapeOptional(t *testing.T) {
-	fields := ParseArrayShape("array{name: string, address?: string}")
-	if len(fields) != 2 {
-		t.Fatalf("expected 2 fields, got %d", len(fields))
-	}
-	if fields[0].Optional {
-		t.Error("name should not be optional")
-	}
-	if !fields[1].Optional || fields[1].Key != "address" {
-		t.Errorf("address should be optional, got %+v", fields[1])
-	}
-}
-
-func TestParseArrayShapeNested(t *testing.T) {
-	fields := ParseArrayShape("array{user: array{name: string, age: int}, count: int}")
-	if len(fields) != 2 {
-		t.Fatalf("expected 2 fields, got %d", len(fields))
-	}
-	if fields[0].Type != "array{name: string, age: int}" {
-		t.Errorf("unexpected nested field: %+v", fields[0])
-	}
-}
-
-func TestParseArrayShapeInUnion(t *testing.T) {
-	fields := ParseArrayShape("string|array{key: int}|null")
-	if len(fields) != 1 {
-		t.Fatalf("expected 1 field, got %d", len(fields))
-	}
-	if fields[0].Key != "key" || fields[0].Type != "int" {
-		t.Errorf("got %+v", fields[0])
-	}
-}
-
-func TestParseArrayShapeQuotedKeys(t *testing.T) {
-	fields := ParseArrayShape("array{'content-type': string, 'x-api-key': string}")
-	if len(fields) != 2 {
-		t.Fatalf("expected 2 fields, got %d", len(fields))
-	}
-	if fields[0].Key != "content-type" {
-		t.Errorf("expected unquoted key, got %q", fields[0].Key)
-	}
-}
-
-func TestParseTypeStructured(t *testing.T) {
-	tests := []struct {
-		name  string
-		input string
-		kind  TypeKind
-		out   string
-	}{
-		{"union", "Foo|Bar|null", TypeKindUnion, "Foo | Bar | null"},
-		{"intersection", "Foo&Bar", TypeKindIntersection, "Foo & Bar"},
-		{"generic", "Collection<int, User>", TypeKindGeneric, "Collection<int, User>"},
-		{"array suffix", "User[]", TypeKindArray, "User[]"},
-		{"callable", "callable(string, int): bool", TypeKindCallable, "callable(string, int): bool"},
-		{"generic callable", "callable<T of array<int, User>, U>(T, U): T", TypeKindCallable, "callable<T of array<int, User>, U>(T, U): T"},
-		{"bare callable", "callable", TypeKindCallable, "callable"},
-		{"callable with a quoted bracket", "callable('a)', \"b>\"): void", TypeKindCallable, "callable('a)', \"b>\"): void"},
-		{"generic callable with a quoted bracket", "callable<T of 'a>'>(T): T", TypeKindCallable, "callable<T of 'a>'>(T): T"},
-		{"generic closure followed by text", "Closure<T>x", TypeKindNamed, "Closure<T>x"},
-		{"unclosed callable", "callable(int", TypeKindNamed, "callable(int"},
-		{"generic closure without a signature", "Closure<T>", TypeKindGeneric, "Closure<T>"},
-		{"unclosed generic closure", "\\Closure<T(T): T", TypeKindNamed, "Closure<T(T): T"},
-		{"literal", "'ok'", TypeKindLiteral, "'ok'"},
-		{"conditional", "($input is class-string<T> ? T : object)", TypeKindConditional, "($input is class-string<T> ? T : object)"},
-		{"object shape", "object{name: string, age?: int}", TypeKindShape, "object{name: string, age?: int}"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			parsed := Parse(tt.input)
-			if parsed == nil {
-				t.Fatal("expected parsed type")
-			}
-			if parsed.Kind != tt.kind {
-				t.Fatalf("kind = %v, want %v", parsed.Kind, tt.kind)
-			}
-			if got := parsed.String(); got != tt.out {
-				t.Fatalf("String() = %q, want %q", got, tt.out)
-			}
-		})
-	}
-}
-
 func TestParseTypeCallSiteVariance(t *testing.T) {
 	tests := []struct {
 		input    string
@@ -126,28 +29,6 @@ func TestParseTypeCallSiteVariance(t *testing.T) {
 	}
 	if got, want := ParseTypeExpr("Box<covariant Animal, contravariant ?Food>").String(), "Box<covariant Animal, contravariant ?Food>"; got != want {
 		t.Errorf("String() = %q, want %q", got, want)
-	}
-}
-
-func TestExpandAliasesKeepsVariance(t *testing.T) {
-	aliases := map[string]*Type{"Pet": Parse("Cat|Dog")}
-	if got, want := ExpandAliases(Parse("Box<covariant Pet>"), aliases).String(), "Box<covariant Cat | Dog>"; got != want {
-		t.Errorf("ExpandAliases() = %q, want %q", got, want)
-	}
-}
-
-func TestExpandAliases(t *testing.T) {
-	aliases := map[string]*Type{
-		"Payload": Parse("array{id: int, user: User}"),
-		"Result":  Parse("Payload|false"),
-	}
-
-	expanded := ExpandAliases(Parse("Result"), aliases)
-	if expanded == nil {
-		t.Fatal("expected expanded type")
-	}
-	if got := expanded.String(); got != "array{id: int, user: User} | false" {
-		t.Fatalf("String() = %q", got)
 	}
 }
 
@@ -298,47 +179,32 @@ func TestIsCallableName(t *testing.T) {
 	}
 }
 
-func TestFieldsAt(t *testing.T) {
-	fields := ParseArrayShape("array{db: array{host: string, port?: int}, name: string}")
-	if got := FieldsAt(fields, nil); len(got) != 2 {
-		t.Errorf("no path: got %v", got)
-	}
-	if got := FieldsAt(fields, []string{"db"}); len(got) != 2 || got[0].Key != "host" || !got[1].Optional {
-		t.Errorf("db: got %v", got)
-	}
-	if got := FieldsAt(fields, []string{"missing"}); got != nil {
-		t.Errorf("a missing key: got %v", got)
-	}
-	if got := FieldsAt(fields, []string{"name", "x"}); got != nil {
-		t.Errorf("a key of a string: got %v", got)
-	}
-}
-
-func TestMapNames(t *testing.T) {
+func TestMapClassNamesReachesArgumentsAndItems(t *testing.T) {
 	expr := ParseTypeExpr(`?Collection<int, \App\Money|Money[]>`)
-	got := expr.MapNames(func(name string) string {
+	mapped, _ := MapClassNames(expr, func(name string) string {
 		if name == "int" {
 			return name
 		}
 		return "[" + name + "]"
-	}).String()
+	})
+	got := mapped.String()
 	if want := `?[Collection]<int, [\App\Money] | [Money][]>`; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 	if expr.Name != "Collection" {
-		t.Errorf("MapNames modified its receiver: %q", expr.Name)
+		t.Errorf("MapClassNames modified the type it was given: %q", expr.Name)
 	}
 }
 
-func TestMapNamesReachesShapesCallablesAndConditionals(t *testing.T) {
+func TestMapClassNamesReachesShapesCallablesAndConditionals(t *testing.T) {
 	mark := func(name string) string { return "[" + name + "]" }
 	for _, tc := range []struct{ written, want string }{
 		{`array{total: Money, items?: list<Item>}`, `array{total: [Money], items?: [list]<[Item]>}`},
 		{`Closure(Money): Item`, `Closure([Money]): [Item]`},
 		{`($value is Money ? Item : Other)`, `($value is [Money] ? [Item] : [Other])`},
 	} {
-		if got := ParseTypeExpr(tc.written).MapNames(mark).String(); got != tc.want {
-			t.Errorf("MapNames(%s) = %q, want %q", tc.written, got, tc.want)
+		if got, _ := MapClassNames(ParseTypeExpr(tc.written), mark); got.String() != tc.want {
+			t.Errorf("MapClassNames(%s) = %q, want %q", tc.written, got.String(), tc.want)
 		}
 	}
 }
@@ -354,5 +220,44 @@ func TestIsEmptyIsRenderingNothing(t *testing.T) {
 		if expr.IsEmpty() != (expr.String() == "") {
 			t.Errorf("%#v renders %q, IsEmpty is %v", expr, expr.String(), expr.IsEmpty())
 		}
+	}
+}
+
+func TestParseTypeStructured(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		kind  TypeKind
+		out   string
+	}{
+		{"union", "Foo|Bar|null", TypeKindUnion, "Foo | Bar | null"},
+		{"intersection", "Foo&Bar", TypeKindIntersection, "Foo & Bar"},
+		{"generic", "Collection<int, User>", TypeKindGeneric, "Collection<int, User>"},
+		{"array suffix", "User[]", TypeKindArray, "User[]"},
+		{"callable", "callable(string, int): bool", TypeKindCallable, "callable(string, int): bool"},
+		{"generic callable", "callable<T of array<int, User>, U>(T, U): T", TypeKindCallable, "callable<T of array<int, User>, U>(T, U): T"},
+		{"bare callable", "callable", TypeKindCallable, "callable"},
+		{"callable with a quoted bracket", "callable('a)', \"b>\"): void", TypeKindCallable, "callable('a)', \"b>\"): void"},
+		{"generic callable with a quoted bracket", "callable<T of 'a>'>(T): T", TypeKindCallable, "callable<T of 'a>'>(T): T"},
+		{"generic closure followed by text", "Closure<T>x", TypeKindNamed, "Closure<T>x"},
+		{"unclosed callable", "callable(int", TypeKindNamed, "callable(int"},
+		{"generic closure without a signature", "Closure<T>", TypeKindGeneric, "Closure<T>"},
+		{"unclosed generic closure", "\\Closure<T(T): T", TypeKindNamed, "Closure<T(T): T"},
+		{"literal", "'ok'", TypeKindLiteral, "'ok'"},
+		{"conditional", "($input is class-string<T> ? T : object)", TypeKindConditional, "($input is class-string<T> ? T : object)"},
+		{"negated conditional", "($x is not list<int> ? A : B)", TypeKindConditional, "($x is not list<int> ? A : B)"},
+		{"object shape", "object{name: string, age?: int}", TypeKindShape, "object{name: string, age?: int}"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			parsed := ParseTypeExpr(tt.input)
+			if parsed.Kind != tt.kind {
+				t.Fatalf("kind = %v, want %v", parsed.Kind, tt.kind)
+			}
+			if got := parsed.String(); got != tt.out {
+				t.Fatalf("String() = %q, want %q", got, tt.out)
+			}
+		})
 	}
 }

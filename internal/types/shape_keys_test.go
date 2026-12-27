@@ -26,14 +26,5 @@ func TestShapeKeysSurviveRendering(t *testing.T) {
 		if again := ParseTypeExpr(got); !reflect.DeepEqual(again, expr) {
 			t.Errorf("%s reads back as %+v, want %+v", got, again.ShapeFields, expr.ShapeFields)
 		}
-		if expr.Name != "array" {
-			continue
-		}
-		fields := ParseArrayShape(raw)
-		for i, f := range fields {
-			if f.Key != expr.ShapeFields[i].Key || f.Optional != expr.ShapeFields[i].Optional {
-				t.Errorf("%s: field %d is %+v, want %+v", raw, i, f, expr.ShapeFields[i])
-			}
-		}
 	}
 }

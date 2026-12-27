@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/ast"
 	"github.com/Tusk-PHP/parser/token"
@@ -305,7 +306,7 @@ class Service {
 function standalone(Clock $clock) { return $clock?->now(); }
 `
 	file := parser.ParseFile(source, token.Latest)
-	checker := &RedundantNullsafeRule{TypeResolver: func(*parser.FileNode, ast.Expr) string { return "" }}
+	checker := &RedundantNullsafeRule{TypeResolver: func(*parser.FileNode, ast.Expr) resolve.ResolvedType { return resolve.ResolvedType{} }}
 	findings := checker.Check(file, source, nil)
 	var got []string
 	for _, f := range findings {

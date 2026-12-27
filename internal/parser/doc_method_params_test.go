@@ -102,8 +102,8 @@ func TestParseDocMethodReturnTypes(t *testing.T) {
 			if m.ReturnType != tt.returnType || m.Name != tt.name || m.Description != tt.description || m.IsStatic != tt.static || !slices.Equal(m.Params, tt.params) {
 				t.Fatalf("parseDocMethod(%q) = %+v", tt.method, m)
 			}
-			if (m.ParsedType != nil) != (tt.returnType != "") {
-				t.Fatalf("parsed type = %+v for return type %q", m.ParsedType, tt.returnType)
+			if m.ReturnType != tt.returnType {
+				t.Fatalf("return type = %q, want %q", m.ReturnType, tt.returnType)
 			}
 		})
 	}

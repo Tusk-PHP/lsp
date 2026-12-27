@@ -127,7 +127,7 @@ func TestLivewireViewOfAComponentWithoutPropertiesAndOfASingleFileComponent(t *t
 }
 
 func TestBladeVarsLeavesOutAVariableNamedThis(t *testing.T) {
-	in := TypedInputs{Vars: []TypedVar{{Name: "this", Type: "int"}, {Name: "a", Type: "string"}}}
+	in := TypedInputs{Vars: []TypedVar{{Name: "this", Type: resolve.ResolvedType{FQN: "int"}}, {Name: "a", Type: resolve.ResolvedType{FQN: "string"}}}}
 	if got := in.BladeVars(); len(got) != 1 || got[0].Name != "a" {
 		t.Errorf("BladeVars: %v", got)
 	}
@@ -267,7 +267,7 @@ new class extends Livewire\Component {
 <input type="file" wire:model="size"><flux:input type="file" wire:model="avatar" />`,
 	}), "resources/views/x.blade.php")
 	for name, want := range map[string]string{
-		"photo": file + "|null", "photos": "array<int, " + file + ">", "docs": "array<int, " + file + ">", "path": "null|string", "title": "", "avatar": file + "|null", "size": "",
+		"photo": "?" + file, "photos": "array<int, " + file + ">", "docs": "array<int, " + file + ">", "path": "?string", "title": "", "avatar": "?" + file, "size": "",
 	} {
 		if got := typeOf(in, name); got != want {
 			t.Errorf("$%s is %q, want %q", name, got, want)
@@ -306,6 +306,26 @@ func TestPaginationViewsAreTyped(t *testing.T) {
 		}
 		if len(in.Vars) > 0 && !strings.HasPrefix(in.Vars[0].Sites[0].URI, "file:///app/vendor/laravel/") {
 			t.Errorf("%s is given from %+v", view, in.Vars[0].Sites)
+		}
+	}
+}
+
+// A component's public methods are closures in its view, and a variable a view
+// passes on keeps the type it was given.
+func TestVariablesPassedOnByAViewKeepTheirType(t *testing.T) {
+	files := map[string]string{
+		"vendor/laravel/Component.php":              "<?php\nnamespace Illuminate\\View;\nabstract class Component {}\n",
+		"app/View/Components/Card.php":              "<?php\nnamespace App\\View\\Components;\nclass Card extends \\Illuminate\\View\\Component {\n    public ?int $count;\n    public function isWide(): bool { return true; }\n    public function render() { return view('components.card'); }\n}\n",
+		"resources/views/components/card.blade.php": "@include('partials.row', ['total' => $count, 'other' => $missing, 'sum' => $count + 1])",
+		"resources/views/partials/row.blade.php":    "{{ $total }}",
+	}
+	if got := typeOf(typedView(files, "resources/views/components/card.blade.php"), "isWide"); got != "Closure" {
+		t.Errorf("$isWide is %q", got)
+	}
+	in := typedView(files, "resources/views/partials/row.blade.php")
+	for name, want := range map[string]string{"total": "?int", "other": "", "sum": ""} {
+		if got := typeOf(in, name); got != want {
+			t.Errorf("$%s is %q, want %q", name, got, want)
 		}
 	}
 }

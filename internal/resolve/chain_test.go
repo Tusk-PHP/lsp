@@ -198,7 +198,7 @@ func TestDiagnosticType(t *testing.T) {
 		if node == nil {
 			t.Fatalf("no node spans %q", expr)
 		}
-		if got := e.DiagnosticType(file, node); got != want {
+		if got := e.DiagnosticType(file, node).FullString(); got != want {
 			t.Errorf("DiagnosticType(%q) = %q, want %q", expr, got, want)
 		}
 	}

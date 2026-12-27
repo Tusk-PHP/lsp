@@ -103,8 +103,8 @@ func withViewVarCompletions(items []protocol.CompletionItem, vars []frameworklar
 	for i := range items {
 		if v, ok := passed[items[i].Label]; ok {
 			items[i].SortText = "!" + items[i].Label
-			if v.Type != "" {
-				items[i].Detail = v.Type
+			if t := v.Type.Text(); t != "" {
+				items[i].Detail = t
 			}
 			seen[items[i].Label] = true
 		}
@@ -115,7 +115,7 @@ func withViewVarCompletions(items []protocol.CompletionItem, vars []frameworklar
 			continue
 		}
 		seen[label] = true
-		detail := v.Type
+		detail := v.Type.Text()
 		if detail == "" {
 			detail = "passed to the view"
 		}
@@ -137,7 +137,7 @@ func (f *folder) viewVarHover(h *protocol.Hover, vars []frameworklaravel.TypedVa
 		}
 		var b strings.Builder
 		if h == nil {
-			t := v.Type
+			t := v.Type.Text()
 			if t == "" {
 				t = "mixed"
 			}

@@ -567,7 +567,7 @@ func (a *Analyzer) FindTypeDefinition(uri, source string, pos protocol.Position)
 }
 
 func (a *Analyzer) locationsForMemberType(r *resolve.Resolver, member *symbols.Symbol, file *parser.FileNode) []protocol.Location {
-	return a.locationsForType(r, resolve.ParseGenericType(r.MemberType(member, file)), file)
+	return a.locationsForType(r, resolve.ResolvedType{FQN: r.MemberType(member, file)}, file)
 }
 
 // locationsForType is where the first class of a type is declared: a union's

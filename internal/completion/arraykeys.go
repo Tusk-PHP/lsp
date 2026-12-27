@@ -6,12 +6,11 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
-	"github.com/Tusk-PHP/lsp/internal/types"
 	"github.com/Tusk-PHP/parser/ast"
 )
 
 func (p *Provider) completeArrayKeys(r *resolve.Resolver, file *parser.FileNode, dim ast.StringDim) []protocol.CompletionItem {
-	keys := types.FieldsAt(p.arrayResolver.Keys(r, file, dim.Base), dim.Keys)
+	keys := resolve.FieldsAt(p.arrayResolver.Keys(r, file, dim.Base), dim.Keys)
 	if len(keys) == 0 {
 		return nil
 	}
@@ -30,7 +29,7 @@ func (p *Provider) completeArrayKeys(r *resolve.Resolver, file *parser.FileNode,
 		if lpartial != "" && !strings.HasPrefix(strings.ToLower(k.Key), lpartial) { // not a PHP name
 			continue
 		}
-		detail := k.Type
+		detail := k.Type.Text()
 		if k.Optional {
 			detail += " (optional)"
 		}

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/types"
 )
@@ -67,14 +68,14 @@ func TestUploadType(t *testing.T) {
 		several bool
 		want    string
 	}{
-		{symbols.Symbol{}, "", false, uploadedFile + "|null"},
+		{symbols.Symbol{}, "", false, "?" + uploadedFile},
 		{symbols.Symbol{}, "", true, "array<int, " + uploadedFile + ">"},
 		{symbols.Symbol{Type: types.Share("array")}, "array", true, "array<int, " + uploadedFile + ">"},
 		{symbols.Symbol{Type: types.Share("array")}, "array", false, "array"},
 		{symbols.Symbol{Type: types.Share("?string")}, "?string", false, "?string"},
 		{symbols.Symbol{DocComment: "/** @var Photo */"}, "", false, ""},
 	} {
-		if got := UploadType(&tt.m, tt.typ, tt.several); got != tt.want {
+		if got := UploadType(&tt.m, resolve.ParseGenericType(tt.typ), tt.several).Text(); got != tt.want {
 			t.Errorf("%+v: %q, want %q", tt, got, tt.want)
 		}
 	}

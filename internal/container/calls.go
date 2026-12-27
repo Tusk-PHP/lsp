@@ -1,12 +1,14 @@
 package container
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/Tusk-PHP/lsp/internal/framework/drupal"
 	"github.com/Tusk-PHP/lsp/internal/framework/pest"
 	"github.com/Tusk-PHP/lsp/internal/framework/wordpress"
+	"github.com/Tusk-PHP/lsp/internal/types"
 	"github.com/Tusk-PHP/parser/token"
-	"slices"
-	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel"
@@ -135,7 +137,7 @@ func (ca *ContainerAnalyzer) ForwardedType(owner resolve.ResolvedType, name, id 
 func bindingType(binding *ServiceBinding) resolve.ResolvedType {
 	rt := resolve.ResolvedType{FQN: binding.Concrete}
 	for _, arg := range binding.TypeArgs {
-		rt.Params = append(rt.Params, resolve.ParseGenericType(arg))
+		rt.Params = append(rt.Params, resolve.TypeOf(types.Share(arg)))
 	}
 	return rt
 }

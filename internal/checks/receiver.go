@@ -2,13 +2,14 @@ package checks
 
 import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/ast"
 )
 
-// TypeResolver gives the type of an expression node of file, written as the
-// class names it can be ("" when it can't be worked out).
-type TypeResolver func(file *parser.FileNode, e ast.Expr) string
+// TypeResolver gives the type of an expression node of file, empty when it
+// can't be worked out.
+type TypeResolver func(file *parser.FileNode, e ast.Expr) resolve.ResolvedType
 
 type receiver struct {
 	node   ast.Expr

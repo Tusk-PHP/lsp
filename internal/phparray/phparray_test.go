@@ -11,10 +11,10 @@ func TestParseLiteralToShape(t *testing.T) {
 		if len(fields) != 2 {
 			t.Fatalf("expected 2 fields, got %d", len(fields))
 		}
-		if fields[0].Key != "name" || fields[0].Type != "string" {
+		if fields[0].Key != "name" || fields[0].Type.String() != "string" {
 			t.Errorf("field[0] = %+v", fields[0])
 		}
-		if fields[1].Key != "age" || fields[1].Type != "int" {
+		if fields[1].Key != "age" || fields[1].Type.String() != "int" {
 			t.Errorf("field[1] = %+v", fields[1])
 		}
 	})
@@ -24,7 +24,7 @@ func TestParseLiteralToShape(t *testing.T) {
 		if len(fields) != 1 {
 			t.Fatalf("expected 1 field, got %d", len(fields))
 		}
-		if fields[0].Key != "db" || !strings.HasPrefix(fields[0].Type, "array{") {
+		if fields[0].Key != "db" || !strings.HasPrefix(fields[0].Type.String(), "array{") {
 			t.Errorf("field = %+v", fields[0])
 		}
 	})
@@ -72,28 +72,28 @@ func TestParseLiteralEntries(t *testing.T) {
 func TestParseLiteralEntry(t *testing.T) {
 	t.Run("string key and value", func(t *testing.T) {
 		f := ParseLiteralEntry("'name' => 'John'")
-		if f == nil || f.Key != "name" || f.Type != "string" {
+		if f == nil || f.Key != "name" || f.Type.String() != "string" {
 			t.Errorf("got %+v", f)
 		}
 	})
 
 	t.Run("int value", func(t *testing.T) {
 		f := ParseLiteralEntry("'count' => 42")
-		if f == nil || f.Key != "count" || f.Type != "int" {
+		if f == nil || f.Key != "count" || f.Type.String() != "int" {
 			t.Errorf("got %+v", f)
 		}
 	})
 
 	t.Run("bool value", func(t *testing.T) {
 		f := ParseLiteralEntry("'active' => true")
-		if f == nil || f.Key != "active" || f.Type != "bool" {
+		if f == nil || f.Key != "active" || f.Type.String() != "bool" {
 			t.Errorf("got %+v", f)
 		}
 	})
 
 	t.Run("null value", func(t *testing.T) {
 		f := ParseLiteralEntry("'data' => null")
-		if f == nil || f.Key != "data" || f.Type != "null" {
+		if f == nil || f.Key != "data" || f.Type.String() != "null" {
 			t.Errorf("got %+v", f)
 		}
 	})
@@ -140,7 +140,7 @@ func TestInferValueType(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			if got := InferValueType(tt.input); got != tt.want {
+			if got := InferValueType(tt.input).String(); got != tt.want {
 				t.Errorf("InferValueType(%q) = %q, want %q", tt.input, got, tt.want)
 			}
 		})

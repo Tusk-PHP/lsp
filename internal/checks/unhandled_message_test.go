@@ -6,6 +6,7 @@ import (
 
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/ast"
@@ -61,11 +62,11 @@ func unhandledFindings(t *testing.T, extra string, config fakeMessengerConfig, b
 	r := &UnhandledMessageRule{
 		Handlers: frameworksymfony.DiscoverMessageHandlers(idx),
 		Config:   config,
-		TypeResolver: func(file *parser.FileNode, e ast.Expr) string {
+		TypeResolver: func(file *parser.FileNode, e ast.Expr) resolve.ResolvedType {
 			if e != nil && e.Bounds().Text(src) == "$bus" {
-				return `\Symfony\Component\Messenger\MessageBusInterface`
+				return resolve.ParseGenericType(`\Symfony\Component\Messenger\MessageBusInterface`)
 			}
-			return ""
+			return resolve.ResolvedType{}
 		},
 	}
 	lines := strings.Split(src, "\n")

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/ast"
 	"github.com/Tusk-PHP/parser/token"
@@ -307,7 +308,7 @@ func TestUnknownMemberBuiltinWithoutMembersIsNotFlagged(t *testing.T) {
 	idx := symbols.NewIndex()
 	idx.RegisterBuiltins()
 	source := "<?php\nnamespace App;\n$v->open();\n"
-	checker := &UnknownMemberRule{TypeResolver: func(*parser.FileNode, ast.Expr) string { return "ZipArchive" }}
+	checker := &UnknownMemberRule{TypeResolver: func(*parser.FileNode, ast.Expr) resolve.ResolvedType { return resolve.ParseGenericType("ZipArchive") }}
 	if sym := idx.Lookup("ZipArchive"); sym == nil || len(sym.Children) != 0 {
 		t.Skip("ZipArchive now has its members listed")
 	}

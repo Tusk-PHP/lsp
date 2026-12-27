@@ -1,8 +1,8 @@
 package laravel
 
 import (
+	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 
@@ -22,7 +22,7 @@ import (
 // place passes.
 type TypedVar struct {
 	Name  string
-	Type  string
+	Type  resolve.ResolvedType
 	Sites []ViewVar
 }
 
@@ -115,7 +115,7 @@ func (t *ViewTypes) of(uri string, st *typingState) TypedInputs {
 			this = class
 			continue
 		}
-		if !t.addClassVars(collector, class, st) {
+		if !t.addClassVars(collector, class) {
 			complete = false
 		}
 	}
@@ -131,7 +131,7 @@ func (t *ViewTypes) of(uri string, st *typingState) TypedInputs {
 	if this != "" {
 		// A Livewire view gets the component's public properties, and
 		// data Livewire adds that the server doesn't follow.
-		t.addLivewireVars(collector, uri, this, st)
+		t.addLivewireVars(collector, uri, this)
 		t.addWithData(collector, uri, this, st)
 		only = only || t.Data.RenderedOnlyBy(view, this)
 		complete = false
@@ -171,33 +171,34 @@ func (t *ViewTypes) viewURI(view string) (string, bool) {
 
 // varCollector merges the places a variable is passed, and their types.
 type varCollector struct {
-	byName map[string]*TypedVar
-	types  map[string]map[string]bool
+	byName map[string]*collectedVar
 	order  []string
 }
 
-func newVarCollector() *varCollector {
-	return &varCollector{byName: map[string]*TypedVar{}, types: map[string]map[string]bool{}}
+type collectedVar struct {
+	TypedVar
+	parts    map[string]resolve.ResolvedType // by what they're written as
+	nullable bool
 }
 
-func (c *varCollector) add(site ViewVar, typ string) {
+func newVarCollector() *varCollector {
+	return &varCollector{byName: map[string]*collectedVar{}}
+}
+
+func (c *varCollector) add(site ViewVar, typ resolve.ResolvedType) {
 	v, ok := c.byName[site.Name]
 	if !ok {
-		v = &TypedVar{Name: site.Name}
+		v = &collectedVar{TypedVar: TypedVar{Name: site.Name}, parts: map[string]resolve.ResolvedType{}}
 		c.byName[site.Name] = v
 		c.order = append(c.order, site.Name)
-		c.types[site.Name] = map[string]bool{}
 	}
 	v.Sites = append(v.Sites, site)
-	expr := types.ParseTypeExpr(typ)
-	for _, member := range expr.UnionMembers() {
-		if part := member.String(); part != "" && part != "mixed" {
-			c.types[site.Name][part] = true
+	for _, part := range typ.Parts() {
+		if part.FQN != "mixed" {
+			v.parts[part.FullString()] = part
 		}
 	}
-	if expr.Nullable {
-		c.types[site.Name]["null"] = true
-	}
+	v.nullable = v.nullable || typ.Nullable
 }
 
 // first runs add and moves the variables it adds before
@@ -218,13 +219,12 @@ func (c *varCollector) vars() []TypedVar {
 	out := make([]TypedVar, 0, len(c.order))
 	for _, name := range c.order {
 		v := c.byName[name]
-		parts := make([]string, 0, len(c.types[name]))
-		for t := range c.types[name] {
-			parts = append(parts, t)
+		parts := make([]resolve.ResolvedType, 0, len(v.parts))
+		for _, written := range slices.Sorted(maps.Keys(v.parts)) {
+			parts = append(parts, v.parts[written])
 		}
-		sort.Strings(parts)
-		v.Type = strings.Join(parts, "|")
-		out = append(out, *v)
+		v.Type = resolve.MakeUnion(parts, v.nullable)
+		out = append(out, v.TypedVar)
 	}
 	return out
 }
@@ -236,7 +236,7 @@ var viewDataBases = []string{`Illuminate\View\Component`, `Illuminate\Mail\Maila
 // addClassVars adds the public properties a component or a Mailable passes
 // to its view, and a component's public methods. It reports false when the
 // class can't be read, so its view's data isn't known in full.
-func (t *ViewTypes) addClassVars(c *varCollector, class string, st *typingState) bool {
+func (t *ViewTypes) addClassVars(c *varCollector, class string) bool {
 	if t.Index == nil {
 		return false
 	}
@@ -264,7 +264,7 @@ func (t *ViewTypes) addClassVars(c *varCollector, class string, st *typingState)
 		switch m.Kind {
 		case symbols.KindProperty:
 			site.Name = strings.TrimPrefix(m.Name, "$")
-			c.add(site, t.qualify(m.Type.Text(), m.URI, st))
+			c.add(site, resolve.TypeOf(m.Type))
 		case symbols.KindMethod:
 			if token.EqualFold(m.Name, "__get") {
 				return false
@@ -273,7 +273,7 @@ func (t *ViewTypes) addClassVars(c *varCollector, class string, st *typingState)
 				continue
 			}
 			site.Name = m.Name
-			c.add(site, "Closure")
+			c.add(site, resolve.ResolvedType{FQN: "Closure"})
 		}
 	}
 	return true
@@ -281,7 +281,7 @@ func (t *ViewTypes) addClassVars(c *varCollector, class string, st *typingState)
 
 // addLivewireVars adds the public properties of a Livewire component, the
 // variables of its view, first. One the view uploads files to holds them.
-func (t *ViewTypes) addLivewireVars(c *varCollector, uri, class string, st *typingState) {
+func (t *ViewTypes) addLivewireVars(c *varCollector, uri, class string) {
 	uploads := t.Data.uploadsOf(uri)
 	var props []*symbols.Symbol
 	for _, m := range t.Index.GetClassMembers(class) {
@@ -292,7 +292,7 @@ func (t *ViewTypes) addLivewireVars(c *varCollector, uri, class string, st *typi
 	c.first(func() {
 		for _, m := range props {
 			site := ViewVar{Name: strings.TrimPrefix(m.Name, "$"), URI: m.URI, Line: m.Range.Start.Line, Col: m.Range.Start.Character, EndCol: m.Range.End.Character}
-			typ := t.qualify(m.Type.Text(), m.URI, st)
+			typ := resolve.TypeOf(m.Type)
 			if several, ok := uploads[site.Name]; ok {
 				typ = livewire.UploadType(m, typ, several)
 			}
@@ -344,82 +344,12 @@ func (t *ViewTypes) addPaginator(c *varCollector, view string) {
 			continue
 		}
 		site := ViewVar{Name: "paginator", URI: render.URI, Line: render.Range.Start.Line, Col: render.Range.Start.Character, EndCol: render.Range.End.Character}
-		c.add(site, class)
+		c.add(site, resolve.ResolvedType{FQN: class})
 		if !simple {
 			site.Name = "elements"
-			c.add(site, "array")
+			c.add(site, resolve.ResolvedType{FQN: "array"})
 		}
 	}
-}
-
-// scalarTypes are the type names that aren't classes.
-var scalarTypes = map[string]bool{
-	"int": true, "integer": true, "float": true, "string": true, "bool": true, "boolean": true, "array": true,
-	"object": true, "mixed": true, "null": true, "void": true, "callable": true, "iterable": true, "false": true,
-	"true": true, "never": true, "self": true, "static": true, "parent": true, "resource": true,
-}
-
-// qualify resolves the class names in a type as written in a file, such as
-// a property's `Order`, against the file's namespace and imports.
-func (t *ViewTypes) qualify(typ, uri string, st *typingState) string {
-	if typ == "" {
-		return ""
-	}
-	f, ok := st.files[uri]
-	if !ok {
-		f.source = t.source(uri)
-		if f.source != "" {
-			f.file = parser.ParseFileIn(f.source, t.Index.GrammarOf(uri))
-		}
-		st.files[uri] = f
-	}
-	if f.file == nil {
-		return typ
-	}
-	expr := types.ParseTypeExpr(typ)
-	members := expr.UnionMembers()
-	parts := make([]string, 0, len(members)+1)
-	for _, member := range members {
-		parts = append(parts, qualifyMember(member, f.file))
-	}
-	if expr.Nullable {
-		parts = append(parts, "null")
-	}
-	return strings.Join(parts, "|")
-}
-
-func qualifyMember(member types.TypeExpr, file *parser.FileNode) string {
-	switch {
-	case member.Kind == types.TypeKindIntersection:
-		parts := make([]string, len(member.Types))
-		for i, part := range member.Types {
-			parts[i] = qualifyMember(part, file)
-		}
-		return "(" + strings.Join(parts, "&") + ")"
-	case member.Kind == types.TypeKindNamed && !scalarTypes[token.FoldName(member.Name)]:
-		return qualifyName(member.Name, file)
-	}
-	return member.String()
-}
-
-func qualifyName(name string, file *parser.FileNode) string {
-	if strings.HasPrefix(name, `\`) {
-		return name[1:]
-	}
-	first, rest, _ := strings.Cut(name, `\`)
-	for _, u := range file.Uses {
-		if token.EqualFold(u.Alias, first) {
-			resolved := u.FullName
-			if rest != "" {
-				resolved += `\` + rest
-			}
-			return resolved
-		}
-	}
-	if rest == "" && file.Namespace != "" {
-		return file.Namespace + `\` + name
-	}
-	return name
 }
 
 // componentOwnMethods are the methods a component has that aren't passed to
@@ -430,8 +360,12 @@ var componentOwnMethods = map[string]bool{
 	"forgetcomponentsresolver": true, "resolvecomponentsusing": true,
 }
 
-// literalType types a literal expression, or returns "".
-func literalType(expr string) string {
+// literalType types a literal expression, or returns the empty type.
+func literalType(expr string) resolve.ResolvedType {
+	return resolve.TypeOf(types.Share(literalTypeName(expr)))
+}
+
+func literalTypeName(expr string) string {
 	if strings.TrimSpace(expr) == "" {
 		return ""
 	}
@@ -484,26 +418,20 @@ func literalExprType(e ast.Expr, src string) string {
 	return ""
 }
 
-// viewVarType writes a type as a view variable's is kept: the names of its
-// parts, without type arguments.
-func viewVarType(rt resolve.ResolvedType) string {
-	parts := rt.Parts()
-	names := make([]string, 0, len(parts)+1)
-	for _, part := range parts {
-		if !slices.Contains(names, part.FQN) {
-			names = append(names, part.FQN)
-		}
+// viewVarType is a type as a view variable's is kept: the names of its parts,
+// without type arguments.
+func viewVarType(rt resolve.ResolvedType) resolve.ResolvedType {
+	parts := slices.Clone(rt.Parts())
+	for i, part := range parts {
+		parts[i] = resolve.ResolvedType{FQN: part.FQN}
 	}
-	if len(rt.Union) > 0 && rt.Nullable {
-		names = append(names, "null")
-	}
-	return strings.Join(names, "|")
+	return resolve.MakeUnion(parts, len(rt.Union) > 0 && rt.Nullable)
 }
 
 // siteType types the expression passed at one place.
-func (t *ViewTypes) siteType(site ViewVar, st *typingState) string {
+func (t *ViewTypes) siteType(site ViewVar, st *typingState) resolve.ResolvedType {
 	expr := strings.TrimSpace(site.Expr)
-	if typ := literalType(expr); typ != "" || expr == "" {
+	if typ := literalType(expr); !typ.IsEmpty() || typ.Nullable || expr == "" {
 		return typ
 	}
 	if site.FromTemplate {
@@ -516,10 +444,10 @@ func (t *ViewTypes) siteType(site ViewVar, st *typingState) string {
 				}
 			}
 		}
-		return ""
+		return resolve.ResolvedType{}
 	}
 	if t.Resolver == nil {
-		return ""
+		return resolve.ResolvedType{}
 	}
 	f, ok := st.files[site.URI]
 	if !ok {
@@ -531,18 +459,18 @@ func (t *ViewTypes) siteType(site ViewVar, st *typingState) string {
 		st.files[site.URI] = f
 	}
 	if f.source == "" {
-		return ""
+		return resolve.ResolvedType{}
 	}
 	start, ok := f.lines.Offset(site.ExprLine, site.ExprCol, len(f.source))
 	if !ok {
-		return ""
+		return resolve.ResolvedType{}
 	}
 	r := t.Resolver()
 	if e := ast.ExprSpanning(f.file.Tree, ast.Span{Start: start, End: start + uint32(len(expr))}); e != nil {
 		return viewVarType(r.NodeType(f.file, e))
 	}
 	if !strings.HasPrefix(expr, "$") || !isVarName(expr[1:]) {
-		return ""
+		return resolve.ResolvedType{}
 	}
 	pos := textpos.Position{Line: site.ExprLine, Character: site.ExprCol}
 	return viewVarType(r.ResolveVariableTypeTyped(expr, r.Lines(f.source), pos, f.file))
@@ -595,7 +523,7 @@ func (in TypedInputs) BladeVars() []blade.Var {
 	}
 	for _, v := range in.Vars {
 		if v.Name != "this" {
-			out = append(out, blade.Var{Name: v.Name, Type: v.Type})
+			out = append(out, blade.Var{Name: v.Name, Type: v.Type.Text()})
 		}
 	}
 	return out

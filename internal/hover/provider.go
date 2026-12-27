@@ -1,12 +1,12 @@
 package hover
 
 import (
-	"cmp"
 	"fmt"
-	"github.com/Tusk-PHP/parser/token"
 	"slices"
 	"strings"
 	"sync/atomic"
+
+	"github.com/Tusk-PHP/parser/token"
 
 	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/container"
@@ -226,7 +226,7 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 					typed := *sym
 					typed.Type = types.Share(rt.String())
 					if narrowed {
-						typed.Type = types.Share(cmp.Or(rt.FullString(), "null"))
+						typed.Type = types.Share(rt.Text())
 					}
 					content = p.formatHover(&typed)
 				}
@@ -512,14 +512,14 @@ func (p *Provider) getEffectiveDocBlock(sym *symbols.Symbol) *parser.DocBlock {
 }
 
 func (p *Provider) hoverArrayKey(r *resolve.Resolver, file *parser.FileNode, base ast.Expr, path []string, key string) *protocol.Hover {
-	for _, f := range types.FieldsAt(p.arrayResolver.Keys(r, file, base), path) {
+	for _, f := range resolve.FieldsAt(p.arrayResolver.Keys(r, file, base), path) {
 		if f.Key != key {
 			continue
 		}
 		var sb strings.Builder
 		sb.WriteString("```php\n(array key) ")
-		if f.Type != "" {
-			sb.WriteString(f.Type)
+		if t := f.Type.Text(); t != "" {
+			sb.WriteString(t)
 			sb.WriteByte(' ')
 		}
 		sb.WriteString("$" + key)
@@ -609,7 +609,7 @@ func (p *Provider) hoverConfigKey(line string, character int) *protocol.Hover {
 	}
 
 	// Drill through dot segments to find the target
-	var targetField *types.ShapeField
+	var targetField *resolve.ShapeEntry
 	for _, segment := range parts[1:] {
 		found := false
 		for i := range keys {
@@ -623,8 +623,7 @@ func (p *Provider) hoverConfigKey(line string, character int) *protocol.Hover {
 			return nil
 		}
 		// If there are more segments, drill into the nested shape
-		nested := types.ParseArrayShape(targetField.Type)
-		if nested != nil {
+		if nested := targetField.Type.ShapeFields(); nested != nil {
 			keys = nested
 		}
 	}
@@ -634,23 +633,20 @@ func (p *Provider) hoverConfigKey(line string, character int) *protocol.Hover {
 	}
 
 	// Show the resolved type
-	detail := targetField.Type
-	if strings.HasPrefix(detail, "array{") {
+	detail := targetField.Type.Text()
+	if inner := targetField.Type.ShapeFields(); len(inner) > 0 {
 		// Summarize nested keys
-		inner := types.ParseArrayShape(detail)
-		if len(inner) > 0 {
-			var names []string
-			for _, f := range inner {
-				if f.Key != "" {
-					names = append(names, f.Key)
-				}
-				if len(names) >= 6 {
-					names = append(names, "...")
-					break
-				}
+		var names []string
+		for _, f := range inner {
+			if f.Key != "" {
+				names = append(names, f.Key)
 			}
-			detail = "array{" + strings.Join(names, ", ") + "}"
+			if len(names) >= 6 {
+				names = append(names, "...")
+				break
+			}
 		}
+		detail = "array{" + strings.Join(names, ", ") + "}"
 	}
 
 	return &protocol.Hover{Contents: protocol.MarkupContent{

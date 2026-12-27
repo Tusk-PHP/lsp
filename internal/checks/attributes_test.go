@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/ast"
 	"github.com/Tusk-PHP/parser/token"
@@ -37,13 +38,13 @@ class Svc {
 
 // typeOf types the receivers the test source uses, as the server's
 // resolver would.
-func typeOf(file *parser.FileNode, e ast.Expr) string {
+func typeOf(file *parser.FileNode, e ast.Expr) resolve.ResolvedType {
 	expr := e.Bounds().Text(file.Source)
 	switch strings.TrimSpace(expr) {
 	case "$svc", "$svc->self()", "(new Svc())", "new Svc()":
-		return "Lib\\Svc"
+		return resolve.ParseGenericType("Lib\\Svc")
 	}
-	return ""
+	return resolve.ResolvedType{}
 }
 
 func attributeFindings(t *testing.T, src string) []string {

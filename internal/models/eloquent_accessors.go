@@ -38,12 +38,13 @@ func (m modelSource) attributeType(method parser.MethodNode, decl *ast.Method) s
 // qualifiedType parses a type written in the model's file, with each class
 // name in it resolved through the file's imports and namespace.
 func (m modelSource) qualifiedType(written string) types.TypeExpr {
-	return types.ParseTypeExpr(written).MapNames(func(name string) string {
+	expr, _ := types.MapClassNames(*types.Share(written).Expr(), func(name string) string {
 		if resolve.IsBuiltinTypeName(name) {
 			return name
 		}
 		return m.resolve(name)
 	})
+	return expr
 }
 
 // attributeGetter is the return type declared by the get closure decl's

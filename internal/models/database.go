@@ -345,7 +345,7 @@ func ifNullable(phpType string, nullable bool) string {
 
 // nullableType is phpType or null.
 func nullableType(phpType string) string {
-	rt := resolve.ParseGenericType(phpType)
+	rt := resolve.TypeOf(types.Share(phpType))
 	if rt.IsEmpty() || rt.Nullable || rt.FQN == "mixed" || rt.FQN == "null" {
 		return phpType
 	}

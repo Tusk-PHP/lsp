@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Tusk-PHP/lsp/internal/types"
+
 	"github.com/Tusk-PHP/parser/token"
 )
 
@@ -665,7 +667,7 @@ func TestParseDocBlockMethodWithoutParentheses(t *testing.T) {
 	if len(doc.Methods) != 2 {
 		t.Fatalf("expected 2 methods, got %d", len(doc.Methods))
 	}
-	if m := doc.Methods[0]; m.ReturnType != "Collection" || m.Name != "getCollection" || m.Description != "the items" || m.ParsedType == nil {
+	if m := doc.Methods[0]; m.ReturnType != "Collection" || m.Name != "getCollection" || m.Description != "the items" {
 		t.Errorf("unexpected method 0: %+v", m)
 	}
 	if m := doc.Methods[1]; m.ReturnType != "" || m.Name != "getName" {
@@ -714,8 +716,8 @@ func TestParseDocBlockStructuredTypeAliases(t *testing.T) {
 	if doc.TypeAliases[0].Name != "Payload" {
 		t.Fatalf("unexpected alias name %q", doc.TypeAliases[0].Name)
 	}
-	if doc.TypeAliases[0].ParsedType == nil || doc.TypeAliases[0].ParsedType.String() != "array{id: int, name: string}" {
-		t.Fatalf("unexpected alias type %+v", doc.TypeAliases[0].ParsedType)
+	if types.RenderTypeExpr(doc.TypeAliases[0].Type) != "array{id: int, name: string}" {
+		t.Fatalf("unexpected alias type %+v", doc.TypeAliases[0].Type)
 	}
 	if len(doc.ImportedTypes) != 1 {
 		t.Fatalf("expected 1 imported alias, got %d", len(doc.ImportedTypes))
@@ -723,11 +725,11 @@ func TestParseDocBlockStructuredTypeAliases(t *testing.T) {
 	if doc.ImportedTypes[0].Alias != "ImportedPayload" || doc.ImportedTypes[0].From != "External\\Message" {
 		t.Fatalf("unexpected imported alias %+v", doc.ImportedTypes[0])
 	}
-	if doc.Params[0].ParsedType == nil || doc.Params[0].ParsedType.String() != "Payload" {
-		t.Fatalf("unexpected parsed param %+v", doc.Params[0].ParsedType)
+	if types.RenderTypeExpr(doc.Params[0].Type) != "Payload" {
+		t.Fatalf("unexpected parsed param %+v", doc.Params[0].Type)
 	}
-	if doc.Return.ParsedType == nil || doc.Return.ParsedType.String() != "($payload is array{id: int} ? Payload : ImportedPayload)" {
-		t.Fatalf("unexpected parsed return %+v", doc.Return.ParsedType)
+	if types.RenderTypeExpr(doc.Return.Type) != "($payload is array{id: int} ? Payload : ImportedPayload)" {
+		t.Fatalf("unexpected parsed return %+v", doc.Return.Type)
 	}
 }
 

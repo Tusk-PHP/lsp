@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Tusk-PHP/lsp/internal/types"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 )
 
 func configKeys(r *FrameworkArrayResolver) []string {
@@ -31,7 +31,7 @@ func TestVendorConfigFallsBackOnceTheProjectCopyIsDeleted(t *testing.T) {
 	if keys := configKeys(r); !slices.Contains(keys, "app") {
 		t.Fatalf("config files are listed: %v", keys)
 	}
-	if fields := r.ParseConfigFile("app"); slices.ContainsFunc(fields, func(f types.ShapeField) bool { return f.Key == "vendor_key" }) {
+	if fields := r.ParseConfigFile("app"); slices.ContainsFunc(fields, func(f resolve.ShapeEntry) bool { return f.Key == "vendor_key" }) {
 		t.Fatalf("the project's config/app.php wins over the package's: %v", fields)
 	}
 
@@ -39,7 +39,7 @@ func TestVendorConfigFallsBackOnceTheProjectCopyIsDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	fields := r.ParseConfigFile("app")
-	if !slices.ContainsFunc(fields, func(f types.ShapeField) bool { return f.Key == "vendor_key" }) {
+	if !slices.ContainsFunc(fields, func(f resolve.ShapeEntry) bool { return f.Key == "vendor_key" }) {
 		t.Fatalf("with the project copy gone, the package's config is read: %v", fields)
 	}
 }

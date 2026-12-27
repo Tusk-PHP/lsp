@@ -479,3 +479,17 @@ func TestCompletionAndContainerAgreeOnConfigCalls(t *testing.T) {
 		})
 	}
 }
+
+func TestCompleteConfigSummaryStopsAfterFourKeys(t *testing.T) {
+	p, dir := setupConfigProvider(t)
+	if err := os.WriteFile(filepath.Join(dir, "config", "wide.php"), []byte("<?php\nreturn ['all' => ['a' => 1, 'b' => 2, 'c' => null, 'd' => 4, 'e' => 5], 'none' => null];\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	details := map[string]string{}
+	for _, item := range p.GetCompletions("file:///test.php", "<?php\nconfig('wide.\n", protocol.Position{Line: 1, Character: 13}) {
+		details[item.Label] = item.Detail
+	}
+	if details["all"] != "{a, b, c, d, ...}" || details["none"] != "null" {
+		t.Errorf("details are %q", details)
+	}
+}

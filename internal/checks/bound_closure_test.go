@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/ast"
 	"github.com/Tusk-PHP/parser/token"
@@ -26,11 +27,11 @@ class Suite {
     }
 }
 `
-	rule := &UnknownMemberRule{TypeResolver: func(_ *parser.FileNode, e ast.Expr) string {
+	rule := &UnknownMemberRule{TypeResolver: func(_ *parser.FileNode, e ast.Expr) resolve.ResolvedType {
 		if e.Bounds().Text(src) == "$response" {
-			return "Response"
+			return resolve.ParseGenericType("Response")
 		}
-		return "TestCase"
+		return resolve.ParseGenericType("TestCase")
 	}}
 	var lines []int
 	for _, f := range rule.Check(parser.ParseFile(src, token.Latest), src, idx) {

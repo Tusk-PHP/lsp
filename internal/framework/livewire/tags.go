@@ -9,6 +9,8 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
+	"github.com/Tusk-PHP/parser/token"
 )
 
 // Another component is rendered by its tag, `<livewire:counter :count="1" />`,
@@ -125,14 +127,13 @@ func (v *Views) completeParameter(p *place) (Completions, bool) {
 
 // takesText reports whether a parameter is given as plain text. Anything else
 // is PHP, and its attribute starts with a colon.
-func takesText(typ string) bool {
+func takesText(typ *types.Shared) bool {
 	text := false
-	for part := range strings.SplitSeq(strings.TrimPrefix(typ, "?"), "|") {
-		switch strings.ToLower(strings.TrimSpace(part)) { // PHP's own types
-		case "string":
+	for _, part := range typ.Expr().UnionMembers() {
+		switch {
+		case token.EqualFold(part.Name, "string"):
 			text = true
-		case "null":
-		default:
+		case !part.IsNull():
 			return false
 		}
 	}
@@ -160,7 +161,7 @@ func (v *Views) parameterTarget(p *place) (Target, bool) {
 	t := Target{Range: p.rangeOf(p.name), Symbol: params[i].property}
 	if t.Symbol == nil {
 		mount := params[i].mount
-		signature := strings.TrimSpace(params[i].typ + " $" + name)
+		signature := strings.TrimSpace(params[i].typ.Text() + " $" + name)
 		if def := params[i].def; def != "" {
 			signature += " = " + def
 		}

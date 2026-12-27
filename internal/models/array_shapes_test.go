@@ -172,11 +172,17 @@ class User {
     public string $name;
     public string $email;
     public int $age;
+    public $untyped;
 }
 `, symbols.SourceProject)
 
 	r := NewFrameworkArrayResolver(idx, dir, "laravel")
 	fields := r.ResolveMethodReturnKeys("App\\Models\\User", "toArray")
+	for _, f := range fields {
+		if want := map[string]string{"name": "string", "age": "int", "untyped": "mixed"}[f.Key]; want != "" && f.Type.Text() != want {
+			t.Errorf("%s is %s, want %s", f.Key, f.Type.Text(), want)
+		}
+	}
 
 	if len(fields) == 0 {
 		t.Fatal("expected keys from model properties")

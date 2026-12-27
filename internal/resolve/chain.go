@@ -1,8 +1,9 @@
 package resolve
 
 import (
-	"github.com/Tusk-PHP/parser/token"
 	"strings"
+
+	"github.com/Tusk-PHP/parser/token"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
@@ -150,9 +151,8 @@ func (r *Resolver) classNamed(name string) *symbols.Symbol {
 }
 
 // DiagnosticType returns the type diagnostics check an expression node of
-// file against: the generic-aware type, written out in full ("?Foo",
-// "Foo|Bar", "Collection<int, User>"), the same one hover and completion
-// see. Each lookup is a request of its own.
-func (e *Engine) DiagnosticType(file *parser.FileNode, node ast.Expr) string {
-	return e.Resolver().NodeType(file, node).FullString()
+// file against, the same one hover and completion see. Each lookup is a
+// request of its own.
+func (e *Engine) DiagnosticType(file *parser.FileNode, node ast.Expr) ResolvedType {
+	return e.Resolver().NodeType(file, node)
 }

@@ -4,16 +4,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
-	"github.com/Tusk-PHP/parser/token"
 )
 
 func typeOf(in TypedInputs, name string) string {
 	for _, v := range in.Vars {
 		if v.Name == name {
-			return v.Type
+			return v.Type.Text()
 		}
 	}
 	return ""
@@ -114,7 +112,7 @@ func TestLiteralType(t *testing.T) {
 		"1 + 2":               "",
 	}
 	for expr, want := range cases {
-		if got := literalType(expr); got != want {
+		if got := literalType(expr).Text(); got != want {
 			t.Errorf("literalType(%q) = %q, want %q", expr, got, want)
 		}
 	}
@@ -122,15 +120,15 @@ func TestLiteralType(t *testing.T) {
 
 func TestViewVarTypesKeepUnionPartsWhole(t *testing.T) {
 	c := newVarCollector()
-	c.add(ViewVar{Name: "items"}, "Collection<int, int|string>|null")
-	c.add(ViewVar{Name: "items"}, "?App\\Order")
-	c.add(ViewVar{Name: "row"}, "array{id: int|string}")
+	c.add(ViewVar{Name: "items"}, resolve.ParseGenericType("Collection<int, int|string>|null"))
+	c.add(ViewVar{Name: "items"}, resolve.ParseGenericType("?App\\Order"))
+	c.add(ViewVar{Name: "row"}, resolve.ParseGenericType("array{id: int|string}"))
 	got := map[string]string{}
 	for _, v := range c.vars() {
-		got[v.Name] = v.Type
+		got[v.Name] = v.Type.Text()
 	}
 	want := map[string]string{
-		"items": "App\\Order|Collection<int, int | string>|null",
+		"items": "App\\Order|Collection<int, int|string>|null",
 		"row":   "array{id: int | string}",
 	}
 	for name, w := range want {
@@ -140,28 +138,19 @@ func TestViewVarTypesKeepUnionPartsWhole(t *testing.T) {
 	}
 }
 
-func TestQualifyKeepsUnionPartsWhole(t *testing.T) {
-	src := `<?php
-namespace App\View;
-use App\Models\Order;
-use App\Support as Help;
-`
-	uri := "file:///app/View/Card.php"
-	st := &typingState{files: map[string]siteFile{uri: {source: src, file: parser.ParseFile(src, token.Latest)}}}
-	vt := &ViewTypes{}
-	for typ, want := range map[string]string{
-		"?Order":                        "App\\Models\\Order|null",
-		"?Order|Item":                   "App\\Models\\Order|App\\View\\Item|null",
-		"Order|null":                    "App\\Models\\Order|null",
-		"(Order&\\Countable)|Item":      "(App\\Models\\Order&Countable)|App\\View\\Item",
-		"array{a: int|string}|Order":    "array{a: int | string}|App\\Models\\Order",
-		"\\Illuminate\\Support\\Fluent": "Illuminate\\Support\\Fluent",
-		"int":                           "int",
-		"Help\\Money|null":              "App\\Support\\Money|null",
-		"Vendor\\Thing":                 "Vendor\\Thing",
-	} {
-		if got := vt.qualify(typ, uri, st); got != want {
-			t.Errorf("qualify(%s) = %q, want %q", typ, got, want)
+// The index has already resolved a property's type in its class's file.
+func TestComponentPropertyTypesAreNotResolvedAgain(t *testing.T) {
+	component := "file:///app/app/View/Components/Card.php"
+	src := "<?php\nnamespace App\\View\\Components;\nuse Illuminate\\View\\Component;\nclass Card extends Component {\n    public ?\\Stringable $title;\n    public \\Countable|Row $rows;\n}\n"
+	idx := symbols.NewIndex()
+	idx.IndexFile("file:///app/vendor/Component.php", "<?php\nnamespace Illuminate\\View;\nabstract class Component {}\n")
+	idx.IndexFile(component, src)
+	data := NewViewData("/app")
+	data.IndexFile(component, "<?php\nnamespace App\\View\\Components;\nuse Illuminate\\View\\Component;\nclass Card extends Component {\n    public function render() { return view('components.card'); }\n}\n")
+	in := (&ViewTypes{Index: idx, Data: data}).For("file:///app/resources/views/components/card.blade.php")
+	for name, want := range map[string]string{"title": "?Stringable", "rows": `App\View\Components\Row|Countable`} {
+		if got := typeOf(in, name); got != want {
+			t.Errorf("$%s is %q, want %q", name, got, want)
 		}
 	}
 }
@@ -185,8 +174,8 @@ func TestAnonymousComponentPropsAreTypedFromTheirView(t *testing.T) {
 		t.Fatalf("the component receives its one prop, got %+v", in.Vars)
 	}
 	v := in.Vars[0]
-	if v.Name != "type" || v.Type != "string" {
-		t.Errorf("prop = %s %s, want string type", v.Type, v.Name)
+	if v.Name != "type" || v.Type.Text() != "string" {
+		t.Errorf("prop = %s %s, want string type", v.Type.Text(), v.Name)
 	}
 	if len(v.Sites) != 1 || v.Sites[0].URI != uri {
 		t.Errorf("the prop is declared in the component's view %q, got %+v", uri, v.Sites)
@@ -217,10 +206,10 @@ class ProfileController
 		t.Errorf("compact('user') passes the $user parameter: got %q", got)
 	}
 	st := &typingState{visiting: map[string]bool{}, files: map[string]siteFile{}}
-	if got := types.siteType(ViewVar{URI: controller, Expr: "$user", ExprLine: 99}, st); got != "" {
+	if got := types.siteType(ViewVar{URI: controller, Expr: "$user", ExprLine: 99}, st).Text(); got != "" {
 		t.Errorf("a site past the end of its file: got %q", got)
 	}
-	if got := types.siteType(ViewVar{URI: controller, Expr: "App\\Http", ExprLine: 1, ExprCol: len("namespace ")}, st); got != "" {
+	if got := types.siteType(ViewVar{URI: controller, Expr: "App\\Http", ExprLine: 1, ExprCol: len("namespace ")}, st).Text(); got != "" {
 		t.Errorf("a site that is no expression: got %q", got)
 	}
 }

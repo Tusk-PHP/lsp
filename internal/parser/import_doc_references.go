@@ -101,7 +101,7 @@ func (c *importCollector) markDocType(raw string) {
 		c.markDocTypeName(raw)
 		return
 	}
-	c.markTypeExpr(types.ParseTypeExpr(raw))
+	c.markTypeExpr(*types.Share(raw).Expr())
 }
 
 func isPlainDocName(raw string) bool {

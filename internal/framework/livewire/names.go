@@ -9,6 +9,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 // Sources are the places an app's components come from: its config, and what
@@ -410,7 +411,8 @@ func (v *Views) viewOf(class *symbols.Symbol) string {
 type parameter struct {
 	name      string // the PHP name, without `$`
 	attribute string // as written on the tag
-	typ, def  string
+	typ       *types.Shared
+	def       string
 	// property is the public property it sets, or nil for a parameter of
 	// mount alone.
 	property *symbols.Symbol
@@ -419,8 +421,8 @@ type parameter struct {
 
 func (p parameter) describe() string {
 	text := ""
-	if p.typ != "" {
-		text = " " + p.typ
+	if p.typ != nil {
+		text = " " + p.typ.Text()
 	}
 	if p.def != "" {
 		text += " = `" + p.def + "`"
@@ -439,7 +441,7 @@ func (v *Views) parameters(class string) []parameter {
 			name := strings.TrimPrefix(p.Name, "$")
 			if _, dup := at[name]; !dup && !p.IsVariadic {
 				at[name] = len(params)
-				params = append(params, parameter{name: name, typ: p.Type.Text(), def: p.DefaultValue, mount: m})
+				params = append(params, parameter{name: name, typ: p.Type, def: p.DefaultValue, mount: m})
 			}
 		}
 	}
@@ -460,7 +462,7 @@ func (v *Views) parameters(class string) []parameter {
 			params[i].property = item.Symbol
 			continue
 		}
-		params = append(params, parameter{name: item.Label, typ: item.Symbol.Type.Text(), def: item.Symbol.Value(), property: item.Symbol})
+		params = append(params, parameter{name: item.Label, typ: item.Symbol.Type, def: item.Symbol.Value(), property: item.Symbol})
 	}
 	for i := range params {
 		params[i].attribute = attributeName(params[i].name)

@@ -5,6 +5,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/container"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/ast"
 )
@@ -21,8 +22,8 @@ func (p *Provider) ResolveTypes(ca *container.ContainerAnalyzer) {
 		return frameworklaravel.BuilderModel(engine.Resolver(), p.index, file, receiver)
 	}
 	p.typesSeeing = func(index *symbols.Index) (checks.TypeResolver, checks.ModelResolverFunc) {
-		return func(file *parser.FileNode, node ast.Expr) string {
-				return engine.ResolverSeeing(index).NodeType(file, node).FullString()
+		return func(file *parser.FileNode, node ast.Expr) resolve.ResolvedType {
+				return engine.ResolverSeeing(index).NodeType(file, node)
 			}, func(file *parser.FileNode, receiver ast.Expr) frameworklaravel.QueriedModel {
 				return frameworklaravel.BuilderModel(engine.ResolverSeeing(index), index, file, receiver)
 			}

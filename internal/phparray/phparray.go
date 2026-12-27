@@ -3,15 +3,16 @@
 package phparray
 
 import (
-	"github.com/Tusk-PHP/parser/token"
 	"strings"
+
+	"github.com/Tusk-PHP/parser/token"
 
 	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 // ParseLiteralToShape parses a PHP array literal string (e.g. "['key' => 'value']")
 // into ShapeFields, preserving nested structure.
-func ParseLiteralToShape(arrayText string) []types.ShapeField {
+func ParseLiteralToShape(arrayText string) []types.ShapeExprField {
 	arrayText = strings.TrimSpace(arrayText)
 	if len(arrayText) < 2 || arrayText[0] != '[' || arrayText[len(arrayText)-1] != ']' {
 		return nil
@@ -21,8 +22,8 @@ func ParseLiteralToShape(arrayText string) []types.ShapeField {
 
 // ParseLiteralEntries parses comma-separated 'key' => value entries,
 // respecting nested brackets, strings, and parentheses.
-func ParseLiteralEntries(content string) []types.ShapeField {
-	var fields []types.ShapeField
+func ParseLiteralEntries(content string) []types.ShapeExprField {
+	var fields []types.ShapeExprField
 	depth := 0
 	inString := byte(0)
 	start := 0
@@ -59,7 +60,7 @@ func ParseLiteralEntries(content string) []types.ShapeField {
 }
 
 // ParseLiteralEntry parses a single "'key' => value" entry into a ShapeField.
-func ParseLiteralEntry(entry string) *types.ShapeField {
+func ParseLiteralEntry(entry string) *types.ShapeExprField {
 	entry = strings.TrimSpace(entry)
 	if entry == "" {
 		return nil
@@ -101,49 +102,39 @@ found:
 		return nil
 	}
 	valueType := InferValueType(valuePart)
-	return &types.ShapeField{Key: keyPart, Type: valueType}
+	return &types.ShapeExprField{Key: keyPart, Type: valueType}
 }
 
-// InferValueType infers a PHP type string for a literal value expression.
-// For nested arrays, recursively builds "array{key: type, ...}" shape strings.
-func InferValueType(value string) string {
+// InferValueType infers the type of a literal value expression: a shape for a
+// nested array with string keys.
+func InferValueType(value string) types.TypeExpr {
 	value = strings.TrimSpace(value)
 	value = strings.TrimSuffix(value, ",")
 	value = strings.TrimSpace(value)
-	if value == "" {
-		return "mixed"
-	}
-	// Nested array
 	if strings.HasPrefix(value, "[") {
-		nested := ParseLiteralToShape(value)
-		if len(nested) > 0 {
-			var parts []string
-			for _, f := range nested {
-				if f.Key != "" {
-					parts = append(parts, f.Key+": "+f.Type)
-				}
-			}
-			if len(parts) > 0 {
-				return "array{" + strings.Join(parts, ", ") + "}"
-			}
+		if nested := ParseLiteralToShape(value); len(nested) > 0 {
+			return types.TypeExpr{Kind: types.TypeKindShape, Name: "array", ShapeFields: nested}
 		}
-		return "array"
 	}
-	// String literal
-	if len(value) >= 2 && (value[0] == '\'' || value[0] == '"') {
+	return *types.Share(literalTypeName(value)).Expr()
+}
+
+func literalTypeName(value string) string {
+	switch {
+	case value == "":
+		return "mixed"
+	case value[0] == '[':
+		return "array"
+	case len(value) >= 2 && (value[0] == '\'' || value[0] == '"'):
 		return "string"
 	}
-	// Boolean
-	lower := token.FoldName(value)
-	if lower == "true" || lower == "false" {
+	switch token.FoldName(value) {
+	case "true", "false":
 		return "bool"
-	}
-	// Null
-	if lower == "null" {
+	case "null":
 		return "null"
 	}
-	// Numeric
-	if len(value) > 0 && (value[0] >= '0' && value[0] <= '9' || value[0] == '-') {
+	if value[0] >= '0' && value[0] <= '9' || value[0] == '-' {
 		if strings.ContainsAny(value, ".eE") {
 			return "float"
 		}

@@ -1,9 +1,9 @@
 package types
 
 import (
-	"github.com/Tusk-PHP/parser/token"
-	"slices"
 	"strings"
+
+	"github.com/Tusk-PHP/parser/token"
 )
 
 type TypeKind int
@@ -60,8 +60,6 @@ type CallableTemplate struct {
 	Bound *TypeExpr
 }
 
-type Type = TypeExpr
-
 type ShapeExprField struct {
 	Key      string
 	Type     TypeExpr
@@ -71,15 +69,9 @@ type ShapeExprField struct {
 type ConditionalType struct {
 	Subject string
 	Target  TypeExpr
+	Negated bool // `is not`
 	IfTrue  TypeExpr
 	IfFalse TypeExpr
-}
-
-// ShapeField represents a single field in an array shape: array{name: string, age?: int}
-type ShapeField struct {
-	Key      string
-	Type     string
-	Optional bool
 }
 
 // ParseTypeExpr parses a PHPDoc type string into a structured expression.
@@ -91,17 +83,9 @@ func ParseTypeExpr(raw string) TypeExpr {
 	return parseTypeExpr(raw)
 }
 
-func Parse(raw string) *Type {
-	expr := ParseTypeExpr(raw)
-	if expr.String() == "" {
-		return nil
-	}
-	return &expr
-}
-
 // RenderTypeExpr renders a PHPDoc type expression in a normalized form.
 func RenderTypeExpr(raw string) string {
-	return ParseTypeExpr(raw).String()
+	return Share(raw).Expr().String()
 }
 
 // UnionMembers returns the members of a union, or the type itself when it is
@@ -191,7 +175,11 @@ func (expr TypeExpr) render(style renderStyle) string {
 		}
 	case TypeKindConditional:
 		if expr.Condition != nil {
-			out = expr.Condition.Subject + " is " + expr.Condition.Target.render(style) + " ? " + expr.Condition.IfTrue.render(style) + " : " + expr.Condition.IfFalse.render(style)
+			is := " is "
+			if expr.Condition.Negated {
+				is = " is not "
+			}
+			out = expr.Condition.Subject + is + expr.Condition.Target.render(style) + " ? " + expr.Condition.IfTrue.render(style) + " : " + expr.Condition.IfFalse.render(style)
 		}
 	case TypeKindShape:
 		out = trimLeadingSlash(expr.Name)
@@ -272,78 +260,6 @@ func ShapeKey(key string) string {
 func isConstantKey(key string) bool {
 	class, name, ok := strings.Cut(key, "::")
 	return ok && class != "" && name != "" && !strings.ContainsAny(class+name, `:,?'"{}<>()`)
-}
-
-// ParseArrayShape extracts shape fields from a PHPStan array shape type string.
-// Input: "array{name: string, age: int, address?: string}"
-// Returns the fields, or nil if the type is not a shape.
-func ParseArrayShape(typeStr string) []ShapeField {
-	typeStr = trimNullable(typeStr)
-
-	// Handle union types — find the array shape part
-	if idx := findArrayShapeInUnion(typeStr); idx >= 0 {
-		typeStr = typeStr[idx:]
-		// Find the end of this shape
-		end := findShapeEnd(typeStr)
-		if end > 0 {
-			typeStr = typeStr[:end]
-		}
-	}
-
-	// Must start with "array{" or "list{"
-	braceStart := -1
-	if len(typeStr) > 6 && typeStr[:6] == "array{" {
-		braceStart = 5
-	} else if len(typeStr) > 5 && typeStr[:5] == "list{" {
-		braceStart = 4
-	}
-	if braceStart < 0 {
-		return nil
-	}
-
-	// Extract content between { and }
-	inner := typeStr[braceStart+1:]
-	if len(inner) == 0 || inner[len(inner)-1] != '}' {
-		return nil
-	}
-	inner = inner[:len(inner)-1]
-	if inner == "" {
-		return nil
-	}
-
-	return parseShapeFields(inner)
-}
-
-func FieldsAt(fields []ShapeField, path []string) []ShapeField {
-	for _, key := range path {
-		i := slices.IndexFunc(fields, func(f ShapeField) bool { return f.Key == key })
-		if i < 0 {
-			return nil
-		}
-		fields = ParseArrayShape(fields[i].Type)
-	}
-	return fields
-}
-
-// parseShapeFields splits "name: string, age?: int" into fields,
-// respecting nested braces, angle brackets, parentheses and quotes.
-func parseShapeFields(inner string) []ShapeField {
-	var fields []ShapeField
-	for _, part := range splitTopLevelByComma(inner) {
-		if part = trim(part); part == "" {
-			continue
-		}
-		key, typ, ok := splitShapeField(part)
-		if !ok {
-			// A positional field, such as string in array{string, int}.
-			fields = append(fields, ShapeField{Type: part})
-			continue
-		}
-		f := ShapeField{Type: trim(typ)}
-		f.Key, f.Optional = readShapeKey(key)
-		fields = append(fields, f)
-	}
-	return fields
 }
 
 // readShapeKey reads a key as a shape writes it: its name without quotes, and
@@ -487,18 +403,6 @@ func parseTypeExpr(raw string) TypeExpr {
 	}
 
 	return TypeExpr{Kind: TypeKindNamed, Nullable: nullable, Name: raw}
-}
-
-// ExpandAliases substitutes named aliases inside a structured type expression.
-func ExpandAliases(expr *Type, aliases map[string]*Type) *Type {
-	if expr == nil {
-		return nil
-	}
-	if len(aliases) == 0 {
-		cloned := *expr
-		return &cloned
-	}
-	return expandAliases(expr, aliases, map[string]bool{})
 }
 
 func parseTypeExprs(parts []string) []TypeExpr {
@@ -651,117 +555,14 @@ func parseConditionalType(raw string) (*ConditionalType, bool) {
 		return nil, false
 	}
 
+	target, negated := strings.CutPrefix(target, "not ")
 	return &ConditionalType{
 		Subject: subject,
+		Negated: negated,
 		Target:  parseTypeExpr(target),
 		IfTrue:  parseTypeExpr(strings.TrimSpace(raw[qIdx+1 : colonIdx])),
 		IfFalse: parseTypeExpr(strings.TrimSpace(raw[colonIdx+1:])),
 	}, true
-}
-
-func expandAliases(expr *Type, aliases map[string]*Type, seen map[string]bool) *Type {
-	if expr == nil {
-		return nil
-	}
-
-	switch expr.Kind {
-	case TypeKindNamed:
-		if replacement, ok := aliases[expr.Name]; ok && replacement != nil && !seen[expr.Name] {
-			seen[expr.Name] = true
-			expanded := expandAliases(replacement, aliases, seen)
-			delete(seen, expr.Name)
-			if expanded == nil {
-				return cloneType(expr)
-			}
-			expanded.Nullable = expanded.Nullable || expr.Nullable
-			expanded.Wrapped = expanded.Wrapped || expr.Wrapped
-			if expr.Variance != VarianceInvariant {
-				expanded.Variance = expr.Variance
-			}
-			return expanded
-		}
-	case TypeKindGeneric:
-		if replacement, ok := aliases[expr.Name]; ok && replacement != nil && !seen[expr.Name] {
-			seen[expr.Name] = true
-			base := expandAliases(replacement, aliases, seen)
-			delete(seen, expr.Name)
-			if base != nil {
-				out := *base
-				out.Params = append(append([]TypeExpr(nil), out.Params...), expr.Params...)
-				if expr.Nullable {
-					out.Nullable = true
-				}
-				if expr.Wrapped {
-					out.Wrapped = true
-				}
-				for i := range out.Params {
-					out.Params[i] = derefType(expandAliases(&out.Params[i], aliases, seen))
-				}
-				return &out
-			}
-		}
-	}
-
-	out := *expr
-	if len(expr.Params) > 0 {
-		out.Params = make([]TypeExpr, len(expr.Params))
-		for i := range expr.Params {
-			out.Params[i] = derefType(expandAliases(&expr.Params[i], aliases, seen))
-		}
-	}
-	if len(expr.Types) > 0 {
-		out.Types = make([]TypeExpr, len(expr.Types))
-		for i := range expr.Types {
-			out.Types[i] = derefType(expandAliases(&expr.Types[i], aliases, seen))
-		}
-	}
-	if len(expr.ShapeFields) > 0 {
-		out.ShapeFields = make([]ShapeExprField, len(expr.ShapeFields))
-		for i := range expr.ShapeFields {
-			out.ShapeFields[i] = expr.ShapeFields[i]
-			out.ShapeFields[i].Type = derefType(expandAliases(&expr.ShapeFields[i].Type, aliases, seen))
-		}
-	}
-	if expr.Condition != nil {
-		out.Condition = &ConditionalType{
-			Subject: expr.Condition.Subject,
-			Target:  derefType(expandAliases(&expr.Condition.Target, aliases, seen)),
-			IfTrue:  derefType(expandAliases(&expr.Condition.IfTrue, aliases, seen)),
-			IfFalse: derefType(expandAliases(&expr.Condition.IfFalse, aliases, seen)),
-		}
-	}
-	if expr.Element != nil {
-		out.Element = expandAliases(expr.Element, aliases, seen)
-	}
-	if len(expr.ParamTypes) > 0 {
-		out.ParamTypes = make([]TypeExpr, len(expr.ParamTypes))
-		for i := range expr.ParamTypes {
-			out.ParamTypes[i] = derefType(expandAliases(&expr.ParamTypes[i], aliases, seen))
-		}
-	}
-	if expr.ReturnType != nil {
-		out.ReturnType = expandAliases(expr.ReturnType, aliases, seen)
-		// Without parentheses, `|` and `&` end what a callable returns.
-		if kind := out.ReturnType.Kind; kind == TypeKindUnion || kind == TypeKindIntersection {
-			out.ReturnType.Wrapped = true
-		}
-	}
-	return &out
-}
-
-func cloneType(expr *Type) *Type {
-	if expr == nil {
-		return nil
-	}
-	out := *expr
-	return &out
-}
-
-func derefType(expr *Type) TypeExpr {
-	if expr == nil {
-		return TypeExpr{}
-	}
-	return *expr
 }
 
 func parseShapeExpr(raw string, nullable bool) (TypeExpr, bool) {
@@ -1047,24 +848,6 @@ func isTypeBoundary(s string, idx int) bool {
 	return s[idx] == ' ' || s[idx] == '\t'
 }
 
-func trimNullable(s string) string {
-	s = trim(s)
-	if len(s) > 0 && s[0] == '?' {
-		return s[1:]
-	}
-	return s
-}
-
-func findArrayShapeInUnion(s string) int {
-	// Look for "array{" or "list{" in a union like "string|array{key: int}"
-	for i := 0; i < len(s)-5; i++ {
-		if s[i:i+6] == "array{" || s[i:i+5] == "list{" {
-			return i
-		}
-	}
-	return -1
-}
-
 func findShapeEnd(s string) int {
 	depth := 0
 	for i := 0; i < len(s); i++ {
@@ -1133,52 +916,4 @@ func splitOffsetAccess(raw string) (base, key string, ok bool) {
 		}
 	}
 	return "", "", false
-}
-
-// MapNames returns expr with the name of every named and generic type in
-// it, at any depth, replaced by what fn gives for it. Names are passed as
-// written, with any leading backslash. expr is never modified.
-func (expr TypeExpr) MapNames(fn func(string) string) TypeExpr {
-	out := expr
-	if expr.Kind == TypeKindNamed || expr.Kind == TypeKindGeneric {
-		out.Name = fn(expr.Name)
-	}
-	out.Params = mapNamesIn(expr.Params, fn)
-	out.Types = mapNamesIn(expr.Types, fn)
-	out.ParamTypes = mapNamesIn(expr.ParamTypes, fn)
-	if len(expr.ShapeFields) > 0 {
-		out.ShapeFields = make([]ShapeExprField, len(expr.ShapeFields))
-		for i, field := range expr.ShapeFields {
-			field.Type = field.Type.MapNames(fn)
-			out.ShapeFields[i] = field
-		}
-	}
-	if expr.Element != nil {
-		element := expr.Element.MapNames(fn)
-		out.Element = &element
-	}
-	if expr.ReturnType != nil {
-		ret := expr.ReturnType.MapNames(fn)
-		out.ReturnType = &ret
-	}
-	if expr.Condition != nil {
-		out.Condition = &ConditionalType{
-			Subject: expr.Condition.Subject,
-			Target:  expr.Condition.Target.MapNames(fn),
-			IfTrue:  expr.Condition.IfTrue.MapNames(fn),
-			IfFalse: expr.Condition.IfFalse.MapNames(fn),
-		}
-	}
-	return out
-}
-
-func mapNamesIn(exprs []TypeExpr, fn func(string) string) []TypeExpr {
-	if len(exprs) == 0 {
-		return exprs
-	}
-	out := make([]TypeExpr, len(exprs))
-	for i, e := range exprs {
-		out[i] = e.MapNames(fn)
-	}
-	return out
 }

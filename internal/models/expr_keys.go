@@ -4,13 +4,12 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
-	"github.com/Tusk-PHP/lsp/internal/types"
 	"github.com/Tusk-PHP/parser/ast"
 	"github.com/Tusk-PHP/parser/token"
 )
 
-func (r *FrameworkArrayResolver) Keys(res *resolve.Resolver, file *parser.FileNode, e ast.Expr) []types.ShapeField {
-	if keys := shapeFields(res.NodeType(file, e)); len(keys) > 0 {
+func (r *FrameworkArrayResolver) Keys(res *resolve.Resolver, file *parser.FileNode, e ast.Expr) []resolve.ShapeEntry {
+	if keys := res.NodeType(file, e).Fields; len(keys) > 0 {
 		return keys
 	}
 	v, ok := e.(*ast.Variable)
@@ -25,15 +24,7 @@ func (r *FrameworkArrayResolver) Keys(res *resolve.Resolver, file *parser.FileNo
 	return offsetWrites(file, v)
 }
 
-func shapeFields(rt resolve.ResolvedType) []types.ShapeField {
-	fields := make([]types.ShapeField, 0, len(rt.Fields))
-	for _, f := range rt.Fields {
-		fields = append(fields, types.ShapeField{Key: f.Key, Type: f.Type.FullString(), Optional: f.Optional})
-	}
-	return fields
-}
-
-func (r *FrameworkArrayResolver) valueKeys(res *resolve.Resolver, file *parser.FileNode, value ast.Expr) []types.ShapeField {
+func (r *FrameworkArrayResolver) valueKeys(res *resolve.Resolver, file *parser.FileNode, value ast.Expr) []resolve.ShapeEntry {
 	if r == nil {
 		return nil
 	}
@@ -55,7 +46,7 @@ func (r *FrameworkArrayResolver) valueKeys(res *resolve.Resolver, file *parser.F
 // function that v belongs to. An arrow function sees its parent's variables,
 // and a closure those it imports with use, so the writes of the functions
 // they capture from count too.
-func offsetWrites(file *parser.FileNode, v *ast.Variable) []types.ShapeField {
+func offsetWrites(file *parser.FileNode, v *ast.Variable) []resolve.ShapeEntry {
 	src := file.Source
 	name := v.Bounds().Text(src)
 	scopes := enclosingFunctions(file.Tree, v.Start)
@@ -63,7 +54,7 @@ func offsetWrites(file *parser.FileNode, v *ast.Variable) []types.ShapeField {
 	for first > 0 && captures(scopes[first], name, src) {
 		first--
 	}
-	var keys []types.ShapeField
+	var keys []resolve.ShapeEntry
 	seen := make(map[string]bool)
 	for _, body := range scopes[first:] {
 		ast.Walk(body, func(n ast.Node) bool {
@@ -83,7 +74,7 @@ func offsetWrites(file *parser.FileNode, v *ast.Variable) []types.ShapeField {
 			}
 			if key, ok := ast.StringValue(dim.Dim, src); ok && !seen[key] {
 				seen[key] = true
-				keys = append(keys, types.ShapeField{Key: key})
+				keys = append(keys, resolve.ShapeEntry{Key: key})
 			}
 			return true
 		})

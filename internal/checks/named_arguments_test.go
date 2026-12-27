@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/ast"
@@ -137,12 +138,12 @@ class Dup { public function __construct($b, $c) {} public static function make($
 	return idx
 }
 
-func dupResolver(file *parser.FileNode, e ast.Expr) string {
+func dupResolver(file *parser.FileNode, e ast.Expr) resolve.ResolvedType {
 	expr := e.Bounds().Text(file.Source)
 	if expr == "$dup" {
-		return "Dup"
+		return resolve.ParseGenericType("Dup")
 	}
-	return ""
+	return resolve.ResolvedType{}
 }
 
 func TestUnknownNamedArgumentWithSeveralDeclarations(t *testing.T) {

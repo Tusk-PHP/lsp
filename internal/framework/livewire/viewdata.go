@@ -5,6 +5,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel/blade"
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/ast"
 	"github.com/Tusk-PHP/parser/token"
@@ -156,12 +157,14 @@ func Uploads(view string) map[string]bool {
 
 // UploadType returns the type of a property files are uploaded to, which
 // declares typ: the files Livewire puts there, when it says nothing more.
-func UploadType(m *symbols.Symbol, typ string, several bool) string {
+func UploadType(m *symbols.Symbol, typ resolve.ResolvedType, several bool) resolve.ResolvedType {
+	file := resolve.ResolvedType{FQN: uploadedFile}
 	switch {
-	case several && (untyped(m) || typ == "array"):
-		return "array<int, " + uploadedFile + ">"
+	case several && (untyped(m) || typ.FQN == "array" && len(typ.Params) == 0 && len(typ.Fields) == 0):
+		return resolve.ResolvedType{FQN: "array", Params: []resolve.ResolvedType{{FQN: "int"}, file}}
 	case !several && untyped(m):
-		return uploadedFile + "|null"
+		file.Nullable = true
+		return file
 	}
 	return typ
 }

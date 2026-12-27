@@ -65,3 +65,17 @@ func TestCompactString(t *testing.T) {
 		}
 	}
 }
+
+func TestMappingNamesKeepsANegatedCondition(t *testing.T) {
+	const written, want = "($x is not Foo ? list<Foo> : Bar)", "($x is not App\\Foo ? list<App\\Foo> : App\\Bar)"
+	name := func(n string) string {
+		if n == "list" {
+			return n
+		}
+		return "App\\" + n
+	}
+	expr := ParseTypeExpr(written)
+	if got, _ := MapClassNames(expr, name); got.String() != want {
+		t.Errorf("MapClassNames gives %s", got.String())
+	}
+}

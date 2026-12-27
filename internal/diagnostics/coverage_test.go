@@ -6,6 +6,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/checks"
 	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/types"
@@ -30,8 +31,8 @@ func TestAnalyzeOnSaveWithTypeResolver(t *testing.T) {
 	idx := symbols.NewIndex()
 	cfg := config.DefaultConfig()
 	p := NewProvider(idx, "none", "/tmp", nil, cfg)
-	p.TypeResolver = func(*parser.FileNode, ast.Expr) string {
-		return "SomeClass" // non-nullable
+	p.TypeResolver = func(*parser.FileNode, ast.Expr) resolve.ResolvedType {
+		return resolve.ParseGenericType("SomeClass") // non-nullable
 	}
 
 	source := `<?php

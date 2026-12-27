@@ -3,6 +3,8 @@ package parser
 import (
 	"reflect"
 	"testing"
+
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 func TestDocBlockReadsTypesOverSeveralLines(t *testing.T) {
@@ -46,7 +48,7 @@ func TestDocBlockReadsTypesOverSeveralLines(t *testing.T) {
 		if got.Type != want.Type || got.Name != want.Name || got.Description != want.Description {
 			t.Errorf("param %d = %q %q %q, want %q %q %q", i, got.Type, got.Name, got.Description, want.Type, want.Name, want.Description)
 		}
-		if got.ParsedType == nil {
+		if types.Share(got.Type).Expr().IsEmpty() {
 			t.Errorf("param %d type %q did not parse", i, got.Type)
 		}
 	}
@@ -56,8 +58,8 @@ func TestDocBlockReadsTypesOverSeveralLines(t *testing.T) {
 	if doc.Return.Type != "array{id: int, name: string}" || doc.Return.Description != "The loaded row" {
 		t.Errorf("return = %q %q", doc.Return.Type, doc.Return.Description)
 	}
-	if doc.Return.ParsedType == nil || len(doc.Return.ParsedType.ShapeFields) != 2 {
-		t.Errorf("return parsed = %+v", doc.Return.ParsedType)
+	if len(types.Share(doc.Return.Type).Expr().ShapeFields) != 2 {
+		t.Errorf("return parsed = %+v", doc.Return.Type)
 	}
 }
 
@@ -105,8 +107,8 @@ func TestDocBlockReadsClassTagsOverSeveralLines(t *testing.T) {
 	if len(doc.TypeAliases) != 1 {
 		t.Fatalf("type aliases = %+v", doc.TypeAliases)
 	}
-	if a := doc.TypeAliases[0]; a.Name != "Row" || a.Type != "array{id: int, meta: array{'a{': int}}" || a.ParsedType == nil {
-		t.Errorf("type alias = %q %q %v", a.Name, a.Type, a.ParsedType)
+	if a := doc.TypeAliases[0]; a.Name != "Row" || a.Type != "array{id: int, meta: array{'a{': int}}" {
+		t.Errorf("type alias = %q %q", a.Name, a.Type)
 	}
 }
 

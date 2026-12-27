@@ -271,7 +271,7 @@ func renderImplementMissingMethod(member *symbols.Symbol, indent string, file *p
 		if i > 0 {
 			b.WriteString(", ")
 		}
-		typ, ok := declarableType(param.Type.Text(), file, php, member.ParentFQN)
+		typ, ok := declarableType(param.Type, file, php, member.ParentFQN)
 		if !ok {
 			return "", false
 		}
@@ -292,7 +292,7 @@ func renderImplementMissingMethod(member *symbols.Symbol, indent string, file *p
 		}
 	}
 	b.WriteByte(')')
-	typ, ok := declarableType(member.ReturnType.Text(), file, php, "")
+	typ, ok := declarableType(member.ReturnType, file, php, "")
 	if !ok {
 		return "", false
 	}
@@ -317,11 +317,11 @@ func declarableOn(member *symbols.Symbol, oldest token.Version) token.Version {
 	return oldest
 }
 
-func declarableType(raw string, file *parser.FileNode, php token.Version, self string) (string, bool) {
-	if raw == "" {
+func declarableType(declared *types.Shared, file *parser.FileNode, php token.Version, self string) (string, bool) {
+	if declared == nil {
 		return "", true
 	}
-	expr := types.ParseTypeExpr(raw)
+	expr := *declared.Expr()
 	typ, ok := nativeTypeDeclaration(expr, file, self)
 	if !ok {
 		return "", false

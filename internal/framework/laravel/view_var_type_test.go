@@ -14,7 +14,7 @@ func TestViewVarTypeWritesTheNamesOfItsParts(t *testing.T) {
 		`App\Post|App\Page|null`:               `App\Post|App\Page|null`,
 		`Bag<int, App\Post>|Bag<App\Page>|int`: `Bag|int`,
 	} {
-		if got := viewVarType(resolve.ParseGenericType(typ)); got != want {
+		if got := viewVarType(resolve.ParseGenericType(typ)).Text(); got != want {
 			t.Errorf("%q: got %q, want %q", typ, got, want)
 		}
 	}

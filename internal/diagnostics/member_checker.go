@@ -1,9 +1,10 @@
 package diagnostics
 
 import (
-	"github.com/Tusk-PHP/parser/token"
 	"slices"
 	"strings"
+
+	"github.com/Tusk-PHP/parser/token"
 
 	"github.com/Tusk-PHP/lsp/internal/checks"
 	frameworklaravel "github.com/Tusk-PHP/lsp/internal/framework/laravel"

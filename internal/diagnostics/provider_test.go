@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
@@ -99,8 +100,8 @@ class Foo {
 func TestSprint3BaselineUnknownDiagnostics(t *testing.T) {
 	p := newTestProvider()
 	p.index.MarkReady()
-	p.TypeResolver = func(*parser.FileNode, ast.Expr) string {
-		return ""
+	p.TypeResolver = func(*parser.FileNode, ast.Expr) resolve.ResolvedType {
+		return resolve.ResolvedType{}
 	}
 
 	source := `<?php

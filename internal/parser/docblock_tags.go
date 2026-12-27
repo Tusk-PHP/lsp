@@ -392,7 +392,6 @@ func parseDocTemplate(value string) DocTemplate {
 	t := DocTemplate{Name: name}
 	if bound >= 0 {
 		t.Bound, _ = types.ExtractDocTypeString(value[bound:])
-		t.ParsedBound = parseDocTypeExprPtr(t.Bound)
 	}
 	if def >= 0 {
 		t.Default, _ = types.ExtractDocTypeString(value[def:])

@@ -2,15 +2,15 @@ package checks
 
 import (
 	"fmt"
-	"github.com/Tusk-PHP/parser/token"
 	"strings"
+
+	"github.com/Tusk-PHP/parser/token"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
-	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 // UnknownClassRule reports class names that resolve to no class-like: in
@@ -295,48 +295,47 @@ func isPlainVariable(expr string) bool {
 // resolvedClassLikes lists the class-likes in a type from the type resolver,
 // which answers in fully qualified names, so they're looked up as they are.
 // null and scalars are left out, as they have no members to find.
-func resolvedClassLikes(typ string, file *parser.FileNode, index *symbols.Index) []string {
-	typ = strings.TrimSpace(typ)
-	if typ == "" {
-		return nil
-	}
+func resolvedClassLikes(typ resolve.ResolvedType, file *parser.FileNode, index *symbols.Index) []string {
 	var owners []string
-	if !collectClassLikes(types.ParseTypeExpr(typ), file, index, &owners) {
+	if !collectClassLikes(typ, file, index, &owners) {
 		return nil
 	}
 	return owners
 }
 
-func collectClassLikes(expr types.TypeExpr, file *parser.FileNode, index *symbols.Index, owners *[]string) bool {
-	switch expr.Kind {
-	case types.TypeKindUnion, types.TypeKindIntersection:
-		for _, part := range expr.Types {
+func collectClassLikes(typ resolve.ResolvedType, file *parser.FileNode, index *symbols.Index, owners *[]string) bool {
+	for _, parts := range [][]resolve.ResolvedType{typ.Union, typ.Intersection} {
+		if len(parts) == 0 {
+			continue
+		}
+		for _, part := range parts {
 			if !collectClassLikes(part, file, index, owners) {
 				return false
 			}
 		}
 		return true
-	case types.TypeKindLiteral:
-		return true
-	// A callable type is named for what it is: `Closure(int): T` is the class
-	// Closure, and `callable(int): T` can be anything PHP can call.
-	case types.TypeKindNamed, types.TypeKindGeneric, types.TypeKindCallable:
-	default:
+	}
+	if typ.IsEmpty() {
+		return typ.Nullable
+	}
+	// What a shape or an offset of a template is can't be told here.
+	if typ.Shape != "" || typ.FQN == "offset-access" {
 		return false
 	}
 
-	name := strings.TrimSpace(expr.Name)
+	name := typ.FQN
 	lower := token.FoldName(name)
 	switch lower {
 	// `static` and friends are relative to the class that was called, which
-	// isn't known here, and isn't necessarily the one being edited.
+	// isn't known here, and isn't necessarily the one being edited. A callable
+	// can be anything PHP can call; one typed Closure(int): T is a Closure.
 	case "mixed", "object", "callable", "iterable", "self", "static", "parent", "$this":
 		return false
 	}
 	if symbols.IsPHPBuiltinType(lower) {
 		return true
 	}
-	name, found := canonicalClassLike(strings.TrimPrefix(name, "\\"), file, index)
+	name, found := canonicalClassLike(name, file, index)
 	if !found {
 		return false
 	}

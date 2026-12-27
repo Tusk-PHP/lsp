@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/ast"
 	"github.com/Tusk-PHP/parser/token"
@@ -33,7 +34,7 @@ function use_them( $p_archive ) {
 	var got []string
 	for _, checker := range []interface {
 		Check(*parser.FileNode, string, *symbols.Index) []Finding
-	}{&UnknownClassRule{}, &UnknownFunctionRule{}, &UnknownMemberRule{TypeResolver: func(*parser.FileNode, ast.Expr) string { return "" }}} {
+	}{&UnknownClassRule{}, &UnknownFunctionRule{}, &UnknownMemberRule{TypeResolver: func(*parser.FileNode, ast.Expr) resolve.ResolvedType { return resolve.ResolvedType{} }}} {
 		for _, f := range checker.Check(file, src, idx) {
 			got = append(got, f.Message)
 		}

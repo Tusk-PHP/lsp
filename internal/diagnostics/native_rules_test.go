@@ -11,6 +11,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/framework/livewire"
 	frameworksymfony "github.com/Tusk-PHP/lsp/internal/framework/symfony"
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/parser/ast"
@@ -26,7 +27,7 @@ func (stubAuthNames) ModelClass(*parser.FileNode, ast.Expr) string { return "" }
 
 func TestEveryRuleCodeIsEmittedByARule(t *testing.T) {
 	rules := NativeRules(NativeRulesOptions{
-		TypeResolver:           func(*parser.FileNode, ast.Expr) string { return "" },
+		TypeResolver:           func(*parser.FileNode, ast.Expr) resolve.ResolvedType { return resolve.ResolvedType{} },
 		BuiltinUnavailableRule: &checks.BuiltinUnavailableRule{},
 		BuilderModelResolver:   func(*parser.FileNode, ast.Expr) frameworklaravel.QueriedModel { return frameworklaravel.QueriedModel{} },
 		BuilderMemberChecker:   &stubMemberChecker{},
@@ -57,7 +58,7 @@ func TestEveryRuleCodeIsEmittedByARule(t *testing.T) {
 
 func TestEveryRuleAcceptsAFileThatDidNotParse(t *testing.T) {
 	rules := NativeRules(NativeRulesOptions{
-		TypeResolver:           func(*parser.FileNode, ast.Expr) string { return "" },
+		TypeResolver:           func(*parser.FileNode, ast.Expr) resolve.ResolvedType { return resolve.ResolvedType{} },
 		BuiltinUnavailableRule: &checks.BuiltinUnavailableRule{PHPVersion: "8.4"},
 		BuilderModelResolver:   func(*parser.FileNode, ast.Expr) frameworklaravel.QueriedModel { return frameworklaravel.QueriedModel{} },
 		BuilderMemberChecker:   &stubMemberChecker{},

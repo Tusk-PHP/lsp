@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Tusk-PHP/lsp/internal/types"
+
 	"github.com/Tusk-PHP/lsp/internal/parser"
 )
 
@@ -114,12 +116,12 @@ func checkGeneratedDocs(t *testing.T, name string, params []builtinParam, docs b
 		read := len(doc.Params)
 		if doc.Return.Type != "" {
 			read++
-			if doc.Return.ParsedType == nil || doc.Return.Description != "" {
+			if types.Share(doc.Return.Type).Expr().IsEmpty() || doc.Return.Description != "" {
 				t.Errorf("%s: @return %q isn't read whole", name, doc.Return.Type)
 			}
 		}
 		for _, p := range doc.Params {
-			if !names[p.Name] || p.ParsedType == nil || p.Description != "" {
+			if !names[p.Name] || types.Share(p.Type).Expr().IsEmpty() || p.Description != "" {
 				t.Errorf("%s: @param %q %s isn't read whole or names no parameter", name, p.Type, p.Name)
 			}
 		}
