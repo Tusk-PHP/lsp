@@ -11,15 +11,14 @@ import (
 // up it starts over, which keeps it to what the current requests touch.
 const parseCacheSize = 4096
 
-// parseCache remembers parsed docblocks and PHPDoc types by their text.
+// parseCache remembers parsed docblocks and written types by their text.
 // Resolving a chain reads the same members' PHPDoc again and again; the text
 // is the key, so an entry never goes stale and nothing has to invalidate it.
 // Results are shared: callers must not modify them.
 type parseCache struct {
 	mu    sync.Mutex
 	docs  map[string]*parser.DocBlock
-	types map[string]ResolvedType
-	exprs map[string]types.TypeExpr
+	types map[string]writtenType
 }
 
 // parseDoc is parser.ParseDocBlock, cached. The result is read-only.
@@ -41,44 +40,43 @@ func (r *Resolver) parseDoc(raw string) *parser.DocBlock {
 	return doc
 }
 
-// parseType is ParseGenericType, cached. The result is read-only: transform
-// it (applyEnv and the like build new types) rather than changing it.
-func (r *Resolver) parseType(raw string) ResolvedType {
+// writtenType is a type as written, and what it reads as with its names still
+// as they were written.
+type writtenType struct {
+	*types.Shared
+	read func() ResolvedType
+}
+
+// written is the type written as raw, shared with everyone who has the same
+// text (types.Share). The cache holds the types recent requests asked for, so
+// that they stay parsed between requests.
+func (r *Resolver) written(raw string) writtenType {
 	if raw == "" {
-		return ResolvedType{}
+		return writtenType{read: func() ResolvedType { return ResolvedType{} }}
 	}
 	c := &r.parsed
 	c.mu.Lock()
-	if t, ok := c.types[raw]; ok {
-		c.mu.Unlock()
+	t, ok := c.types[raw]
+	c.mu.Unlock()
+	if ok {
 		return t
 	}
-	c.mu.Unlock()
-	t := ParseGenericType(raw)
+	shared := types.Share(raw)
+	t = writtenType{Shared: shared, read: sync.OnceValue(func() ResolvedType {
+		return resolvedTypeFromDocType(*shared.Expr())
+	})}
 	c.mu.Lock()
 	if c.types == nil || len(c.types) >= parseCacheSize {
-		c.types = make(map[string]ResolvedType, 256)
+		c.types = make(map[string]writtenType, 256)
 	}
-	c.types[raw] = t
+	c.types[shared.Text()] = t
 	c.mu.Unlock()
 	return t
 }
 
-// parseTypeExpr is types.ParseTypeExpr, cached. The result is read-only.
-func (r *Resolver) parseTypeExpr(raw string) types.TypeExpr {
-	c := &r.parsed
-	c.mu.Lock()
-	if t, ok := c.exprs[raw]; ok {
-		c.mu.Unlock()
-		return t
-	}
-	c.mu.Unlock()
-	t := types.ParseTypeExpr(raw)
-	c.mu.Lock()
-	if c.exprs == nil || len(c.exprs) >= parseCacheSize {
-		c.exprs = make(map[string]types.TypeExpr, 256)
-	}
-	c.exprs[raw] = t
-	c.mu.Unlock()
-	return t
+// parseType is ParseGenericType of a type parsed once. The result is
+// read-only: transform it (applyEnv and the like build new types) rather than
+// changing it.
+func (r *Resolver) parseType(raw string) ResolvedType {
+	return r.written(raw).read()
 }

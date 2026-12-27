@@ -19,7 +19,7 @@ func (r *Resolver) ResolveClassName(name string, file *parser.FileNode) string {
 		return name
 	}
 	if strings.ContainsAny(name, "|&(<{") {
-		return r.parseTypeExpr(name).CompactWithNames(func(part string) string {
+		return r.written(name).Expr().CompactWithNames(func(part string) string {
 			return r.resolveOneClassName(part, file)
 		})
 	}

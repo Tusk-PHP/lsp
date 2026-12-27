@@ -342,3 +342,17 @@ func TestMapNamesReachesShapesCallablesAndConditionals(t *testing.T) {
 		}
 	}
 }
+
+// IsEmpty says without rendering the type what String() == "" says.
+func TestIsEmptyIsRenderingNothing(t *testing.T) {
+	for _, raw := range []string{"", " ", "?", "()", "[]", "|", "?|", "&", "Foo", "?Foo", "(Foo)", "Foo|Bar", "Foo[]", "T[K]", "[K]", "array{}", "{}", "callable", "callable()", "()", "(): int", "''", "null", "<int>", "Foo<>", "($a is int ? int : string)", "covariant", "covariant Foo", "\\", "?\\", "\\<int>", "\\[]", "\\|\\"} {
+		if expr := ParseTypeExpr(raw); expr.IsEmpty() != (expr.String() == "") {
+			t.Errorf("%q renders %q, IsEmpty is %v (%#v)", raw, expr.String(), expr.IsEmpty(), expr)
+		}
+	}
+	for _, expr := range []TypeExpr{{Kind: TypeKindConditional}, {Kind: TypeKindArray}, {Kind: TypeKindOffset}, {Kind: TypeKindLiteral}, {Kind: TypeKindUnion}, {Kind: TypeKindGeneric}, {Nullable: true}, {Kind: TypeKindUnion, Types: []TypeExpr{{}}}, {Kind: TypeKindShape}, {Kind: TypeKindGeneric, Params: []TypeExpr{{}}}} {
+		if expr.IsEmpty() != (expr.String() == "") {
+			t.Errorf("%#v renders %q, IsEmpty is %v", expr, expr.String(), expr.IsEmpty())
+		}
+	}
+}

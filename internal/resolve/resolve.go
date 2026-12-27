@@ -88,7 +88,7 @@ type Engine struct {
 	// answers, since one request asks about many variables of a file.
 	files fileCache
 
-	// parsed caches docblocks and PHPDoc types by their text.
+	// parsed caches docblocks and written types by their text.
 	parsed parseCache
 }
 
@@ -175,7 +175,7 @@ func (r *Resolver) enterGuard(key string, counted bool) (func(), bool) {
 }
 
 func (r *Resolver) resolveDocType(raw string, file *parser.FileNode) ResolvedType {
-	return r.applyEnv(ParseGenericType(raw), typeEnv{file: file, fileFirst: true})
+	return r.applyEnv(r.parseType(raw), typeEnv{file: file, fileFirst: true})
 }
 
 // resolveDocTypeIn resolves a PHPDoc type written in the file being edited,
@@ -186,7 +186,7 @@ func (r *Resolver) resolveDocTypeIn(raw, owner string, file *parser.FileNode) Re
 	if owner != "" {
 		env.static = ResolvedType{FQN: owner}
 	}
-	return r.applyEnv(ParseGenericType(raw), envWithFileFirst(env))
+	return r.applyEnv(r.parseType(raw), envWithFileFirst(env))
 }
 
 func (r *Resolver) resolveResolvedType(rt ResolvedType, file *parser.FileNode) ResolvedType {

@@ -265,7 +265,7 @@ func attachShapeFields(rt ResolvedType) ResolvedType {
 }
 
 func resolvedTypeFromDocType(t types.TypeExpr) ResolvedType {
-	if t.String() == "" {
+	if t.IsEmpty() {
 		return ResolvedType{}
 	}
 

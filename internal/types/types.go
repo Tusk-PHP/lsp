@@ -126,6 +126,27 @@ func (expr TypeExpr) IsNull() bool {
 	return false
 }
 
+// IsEmpty reports whether the type says nothing: it renders as no text.
+func (expr *TypeExpr) IsEmpty() bool {
+	switch expr.Kind {
+	case TypeKindUnion, TypeKindIntersection:
+		return len(expr.Types) == 0 || len(expr.Types) == 1 && expr.Types[0].IsEmpty()
+	case TypeKindGeneric:
+		return trimLeadingSlash(expr.Name) == "" && len(expr.Params) == 0
+	case TypeKindConditional:
+		return expr.Condition == nil
+	case TypeKindArray:
+		return expr.Element == nil
+	case TypeKindOffset:
+		return expr.Element == nil || len(expr.Params) != 1
+	case TypeKindLiteral:
+		return expr.Literal == ""
+	case TypeKindShape, TypeKindCallable:
+		return false
+	}
+	return trimLeadingSlash(expr.Name) == ""
+}
+
 func (expr TypeExpr) String() string {
 	return expr.render(spaced)
 }
