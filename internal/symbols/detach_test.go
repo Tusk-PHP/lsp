@@ -8,6 +8,7 @@ import (
 	"unsafe"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
+	"github.com/Tusk-PHP/lsp/internal/types"
 	"github.com/Tusk-PHP/parser/token"
 )
 
@@ -127,9 +128,18 @@ func TestDetachStoresARepeatedStringOnce(t *testing.T) {
 	if len(methods) != 2 {
 		t.Fatalf("got %d members", len(methods))
 	}
-	a, b := methods[0].ReturnType, methods[1].Params[0].Type
+	a, b := methods[0].ReturnType.Text(), methods[1].Params[0].Type.Text()
 	if a != "Bar" || unsafe.StringData(a) != unsafe.StringData(b) {
 		t.Errorf("both mentions of Bar should share one copy: %q %q", a, b)
+	}
+}
+
+// A shared type isn't detached's to change: other files hold it too.
+func TestDetachLeavesSharedTypesAlone(t *testing.T) {
+	shared := types.Share("Bar")
+	decls := vendorDeclarations(t, "<?php\nclass Bar { public Bar $a; }\n")
+	if got := decls[0].Children[0].Type; got != shared {
+		t.Errorf("the property holds its own copy of Bar: %p, want %p", got, shared)
 	}
 }
 
@@ -137,7 +147,7 @@ func TestDetachReachesEveryKindInASymbol(t *testing.T) {
 	seen := map[reflect.Type]bool{}
 	var walk func(reflect.Type, string)
 	walk = func(ty reflect.Type, path string) {
-		if seen[ty] {
+		if seen[ty] || ty == sharedType {
 			return
 		}
 		seen[ty] = true

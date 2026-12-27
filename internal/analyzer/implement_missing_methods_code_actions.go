@@ -242,9 +242,9 @@ func implementMissingMethodSignatureKey(member *symbols.Symbol) string {
 		return ""
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s|%t|%s|%t|%s", token.FoldName(member.Name), member.IsStatic(), member.Visibility, member.ReturnsByRef(), member.ReturnType)
+	fmt.Fprintf(&b, "%s|%t|%s|%t|%s", token.FoldName(member.Name), member.IsStatic(), member.Visibility, member.ReturnsByRef(), member.ReturnType.Text())
 	for _, param := range member.Params {
-		fmt.Fprintf(&b, "|%s:%s:%t:%t:%s", param.Name, param.Type, param.IsVariadic, param.IsReference, param.DefaultValue)
+		fmt.Fprintf(&b, "|%s:%s:%t:%t:%s", param.Name, param.Type.Text(), param.IsVariadic, param.IsReference, param.DefaultValue)
 	}
 	return b.String()
 }
@@ -271,7 +271,7 @@ func renderImplementMissingMethod(member *symbols.Symbol, indent string, file *p
 		if i > 0 {
 			b.WriteString(", ")
 		}
-		typ, ok := declarableType(param.Type, file, php, member.ParentFQN)
+		typ, ok := declarableType(param.Type.Text(), file, php, member.ParentFQN)
 		if !ok {
 			return "", false
 		}
@@ -292,7 +292,7 @@ func renderImplementMissingMethod(member *symbols.Symbol, indent string, file *p
 		}
 	}
 	b.WriteByte(')')
-	typ, ok := declarableType(member.ReturnType, file, php, "")
+	typ, ok := declarableType(member.ReturnType.Text(), file, php, "")
 	if !ok {
 		return "", false
 	}

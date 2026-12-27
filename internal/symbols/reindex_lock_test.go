@@ -170,7 +170,7 @@ class User {
 	if !slices.Equal(got, want) {
 		t.Errorf("children = %q; want %q", got, want)
 	}
-	if save := idx.Lookup(`App\User::save`); save == nil || save.IsVirtual() || save.ReturnType != "bool" {
+	if save := idx.Lookup(`App\User::save`); save == nil || save.IsVirtual() || save.ReturnType.Text() != "bool" {
 		t.Errorf(`App\User::save = %+v; want the declared method`, save)
 	}
 }

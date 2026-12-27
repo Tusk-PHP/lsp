@@ -94,8 +94,8 @@ class User extends Model {}
 			if sym == nil {
 				t.Fatalf("expected virtual property %q", propName)
 			}
-			if sym.Type != expectedType {
-				t.Errorf("expected type %q, got %q", expectedType, sym.Type)
+			if sym.Type.Text() != expectedType {
+				t.Errorf("expected type %q, got %q", expectedType, sym.Type.Text())
 			}
 			if !sym.IsVirtual() {
 				t.Error("expected virtual")
@@ -108,8 +108,8 @@ class User extends Model {}
 		if sym == nil {
 			t.Fatal("expected virtual property '$bio'")
 		}
-		if sym.Type != "?string" {
-			t.Errorf("expected type '?string', got %q", sym.Type)
+		if sym.Type.Text() != "?string" {
+			t.Errorf("expected type '?string', got %q", sym.Type.Text())
 		}
 	})
 
@@ -118,8 +118,8 @@ class User extends Model {}
 		if sym == nil {
 			t.Fatal("expected virtual property '$created_at'")
 		}
-		if sym.Type != "?\\DateTimeInterface" {
-			t.Errorf("expected type '?\\DateTimeInterface', got %q", sym.Type)
+		if sym.Type.Text() != "?\\DateTimeInterface" {
+			t.Errorf("expected type '?\\DateTimeInterface', got %q", sym.Type.Text())
 		}
 	})
 
@@ -165,8 +165,8 @@ class Post extends Model {}
 	if sym == nil {
 		t.Fatal("expected virtual property '$deleted_at' from softDeletes()")
 	}
-	if sym.Type != "?\\DateTimeInterface" {
-		t.Errorf("expected type '?\\DateTimeInterface', got %q", sym.Type)
+	if sym.Type.Text() != "?\\DateTimeInterface" {
+		t.Errorf("expected type '?\\DateTimeInterface', got %q", sym.Type.Text())
 	}
 }
 
@@ -362,8 +362,8 @@ class Post extends Model {}
 	if sym == nil {
 		t.Fatal("expected '$user_id' from foreignId()")
 	}
-	if sym.Type != "int" {
-		t.Errorf("expected type 'int', got %q", sym.Type)
+	if sym.Type.Text() != "int" {
+		t.Errorf("expected type 'int', got %q", sym.Type.Text())
 	}
 }
 

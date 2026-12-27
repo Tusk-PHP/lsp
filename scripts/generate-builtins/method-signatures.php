@@ -100,7 +100,7 @@ function generateGoMethodSignatures(array $dumps): string
         $previous = null;
         foreach (completeSignatures($byVersion, isset($newInPhp8[$method]), $constants) as $version => [$params, $return]) {
             $signature = [
-                'Params' => $params === [] ? null : '[]ParamInfo{' . implode(', ', array_map('renderGoParam', $params)) . '}',
+                'Params' => $params === [] ? null : '[]builtinParam{' . implode(', ', array_map('renderGoParam', $params)) . '}',
                 'ReturnType' => goStringOrNull($return),
             ];
             if ($previous !== null && $signature !== $previous) {

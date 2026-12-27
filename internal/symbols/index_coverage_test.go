@@ -1,6 +1,7 @@
 package symbols
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/types"
 	"slices"
 	"testing"
 )
@@ -129,7 +130,7 @@ func TestAddVirtualMember(t *testing.T) {
 		FQN:   "Foo::$virtualProp",
 		Kind:  KindProperty,
 		Flags: FlagVirtual,
-		Type:  "string",
+		Type:  types.Share("string"),
 	})
 
 	sym := idx.Lookup("Foo::$virtualProp")
@@ -315,8 +316,8 @@ class Foo {
 		t.Fatal("expected property")
 	}
 	// The type should contain the union
-	if sym.Type != "string|int" {
-		t.Logf("type = %q (union type handling depends on parser)", sym.Type)
+	if sym.Type.Text() != "string|int" {
+		t.Logf("type = %q (union type handling depends on parser)", sym.Type.Text())
 	}
 }
 

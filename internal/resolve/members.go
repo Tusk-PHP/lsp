@@ -132,18 +132,18 @@ func (r *Resolver) MemberType(member *symbols.Symbol, file *parser.FileNode) str
 	ownerFQN := ownerScopeFQN(member, textpos.Position{}, file)
 	switch member.Kind {
 	case symbols.KindProperty:
-		typeName = member.Type
+		typeName = member.Type.Text()
 		if typeName == "" && member.DocComment != "" {
 			if doc := r.parseDoc(member.DocComment); len(doc.Vars) > 0 {
 				typeName = doc.Vars[0].Type
 			}
 		}
 	case symbols.KindConstant:
-		typeName = member.Type
+		typeName = member.Type.Text()
 	case symbols.KindEnumCase:
 		typeName = member.ParentFQN
 	case symbols.KindMethod:
-		typeName = member.ReturnType
+		typeName = member.ReturnType.Text()
 		if typeName == "" && member.DocComment != "" {
 			if doc := parser.ParseDocBlock(member.DocComment); doc.Return.Type != "" {
 				typeName = doc.Return.Type

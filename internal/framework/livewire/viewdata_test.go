@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 func TestWithData(t *testing.T) {
@@ -68,9 +69,9 @@ func TestUploadType(t *testing.T) {
 	}{
 		{symbols.Symbol{}, "", false, uploadedFile + "|null"},
 		{symbols.Symbol{}, "", true, "array<int, " + uploadedFile + ">"},
-		{symbols.Symbol{Type: "array"}, "array", true, "array<int, " + uploadedFile + ">"},
-		{symbols.Symbol{Type: "array"}, "array", false, "array"},
-		{symbols.Symbol{Type: "?string"}, "?string", false, "?string"},
+		{symbols.Symbol{Type: types.Share("array")}, "array", true, "array<int, " + uploadedFile + ">"},
+		{symbols.Symbol{Type: types.Share("array")}, "array", false, "array"},
+		{symbols.Symbol{Type: types.Share("?string")}, "?string", false, "?string"},
 		{symbols.Symbol{DocComment: "/** @var Photo */"}, "", false, ""},
 	} {
 		if got := UploadType(&tt.m, tt.typ, tt.several); got != tt.want {

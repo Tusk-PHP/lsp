@@ -81,11 +81,11 @@ func TestFunctionalVoltComponent(t *testing.T) {
 		if m.Kind == symbols.KindMethod {
 			var params []string
 			for _, p := range m.Params {
-				params = append(params, strings.TrimSpace(p.Type+" "+p.Name))
+				params = append(params, strings.TrimSpace(p.Type.Text()+" "+p.Name))
 			}
 			text += "(" + strings.Join(params, ", ") + ")"
 		}
-		if typ := m.Type + m.ReturnType; typ != "" {
+		if typ := m.Type.Text() + m.ReturnType.Text(); typ != "" {
 			text += ": " + typ
 		}
 		if m.Value() != "" {

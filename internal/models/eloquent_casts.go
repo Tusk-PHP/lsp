@@ -8,6 +8,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/lsp/internal/types"
 	"github.com/Tusk-PHP/parser/ast"
 	"github.com/Tusk-PHP/parser/token"
 )
@@ -66,7 +67,7 @@ func injectCasts(index *symbols.Index, model *symbols.Symbol, source modelSource
 			Kind:       symbols.KindProperty,
 			URI:        model.URI,
 			Visibility: symbols.VisibilityPublic,
-			Type:       phpType,
+			Type:       types.Share(phpType),
 			Flags:      symbols.FlagVirtual,
 			DocComment: castDoc + source.text(item.Value),
 			Range:      spanRange(lines, item.Key.Bounds()),

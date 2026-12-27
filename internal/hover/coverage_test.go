@@ -7,6 +7,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 func setupCoverageHover() *Provider {
@@ -161,8 +162,8 @@ func TestFormatHoverMethod(t *testing.T) {
 		Kind:       symbols.KindMethod,
 		ParentFQN:  "App\\Service",
 		Visibility: symbols.VisibilityPublic,
-		ReturnType: "string",
-		Params:     []symbols.ParamInfo{{Name: "$name", Type: "string"}},
+		ReturnType: types.Share("string"),
+		Params:     []symbols.ParamInfo{{Name: "$name", Type: types.Share("string")}},
 		DocComment: "/** Handle the request. */",
 	}
 	content := p.formatHover(sym)
@@ -182,7 +183,7 @@ func TestFormatHoverProperty(t *testing.T) {
 		Kind:       symbols.KindProperty,
 		ParentFQN:  "App\\Service",
 		Visibility: symbols.VisibilityPublic,
-		Type:       "string",
+		Type:       types.Share("string"),
 	}
 	content := p.formatHover(sym)
 	if content == "" {
@@ -210,7 +211,7 @@ func TestFormatHoverClass(t *testing.T) {
 func TestFormatHoverAttributesWithArguments(t *testing.T) {
 	p := setupCoverageHover()
 	sym := &symbols.Symbol{
-		Name: "$id", FQN: "App\\Service::$id", Kind: symbols.KindProperty, ParentFQN: "App\\Service", Visibility: symbols.VisibilityPublic, Type: "int",
+		Name: "$id", FQN: "App\\Service::$id", Kind: symbols.KindProperty, ParentFQN: "App\\Service", Visibility: symbols.VisibilityPublic, Type: types.Share("int"),
 	}
 	sym.SetAttributes([]symbols.Attribute{{Name: "ORM\\Column", Args: parser.AttributeArgs{{Value: "'id'"}, {Name: "type", Value: "'integer'"}}}, {Name: "ORM\\Id"}})
 	if content := p.formatHover(sym); !strings.Contains(content, "#[ORM\\Column('id', type: 'integer')]\n#[ORM\\Id]\n") {

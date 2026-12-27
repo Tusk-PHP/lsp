@@ -54,6 +54,9 @@ func TestPreparedVendorFileReadsBackAsItWasParsed(t *testing.T) {
 	if got.uri != p.uri || got.indexed.from != SourceVendor || got.indexed.grammar != p.indexed.grammar || got.indexed.clean != p.indexed.clean {
 		t.Errorf("read back as %+v", got.indexed)
 	}
+	if got.decls[0].Children[0].Type != p.decls[0].Children[0].Type || got.decls[0].Children[0].Type.Text() != "int" {
+		t.Errorf("a type read back isn't the one everybody has: %q", got.decls[0].Children[0].Type.Text())
+	}
 	if a, b := symbolsUnder(got.decls), symbolsUnder(p.decls); a != b {
 		t.Errorf("symbols shared between declarations are shared again: %d distinct, parsed %d", a, b)
 	}

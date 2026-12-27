@@ -383,10 +383,10 @@ func handlersOf(cls, m *symbols.Symbol, attr *symbols.Attribute) []MessageHandle
 		}
 	}
 	if messages == nil {
-		if len(m.Params) == 0 || m.Params[0].Type == "" {
+		if len(m.Params) == 0 || m.Params[0].Type == nil {
 			return unknown
 		}
-		for _, part := range strings.Split(m.Params[0].Type, "|") {
+		for _, part := range strings.Split(m.Params[0].Type.Text(), "|") {
 			part = strings.TrimPrefix(strings.TrimSpace(part), "?")
 			switch {
 			case strings.ContainsAny(part, "&()"), token.EqualFold(part, "object"), token.EqualFold(part, "mixed"):

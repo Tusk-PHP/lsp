@@ -29,7 +29,7 @@ func (r *Resolver) rawMemberReturnType(member *symbols.Symbol) string {
 	ownerFQN := ownerScopeFQN(member, textpos.Position{}, nil)
 	switch member.Kind {
 	case symbols.KindMethod:
-		if t := r.preferDocType(member.ReturnType, r.parseDoc(member.DocComment).Return.Type, member.Templates(), ownerFQN); t != "" {
+		if t := r.preferDocType(member.ReturnType.Text(), r.parseDoc(member.DocComment).Return.Type, member.Templates(), ownerFQN); t != "" {
 			return r.expandTypeAliases(t, ownerFQN, nil)
 		}
 	case symbols.KindProperty:
@@ -39,7 +39,7 @@ func (r *Resolver) rawMemberReturnType(member *symbols.Symbol) string {
 				docType = doc.Vars[0].Type
 			}
 		}
-		if t := r.preferDocType(member.Type, docType, nil, ownerFQN); t != "" {
+		if t := r.preferDocType(member.Type.Text(), docType, nil, ownerFQN); t != "" {
 			return r.expandTypeAliases(t, ownerFQN, nil)
 		}
 	}

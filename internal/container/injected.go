@@ -34,8 +34,8 @@ func (ca *ContainerAnalyzer) injectedProperty(r *resolve.Resolver, property *sym
 	if binding == nil || len(binding.TypeArgs) == 0 || documentsTypeArgs(property.DocComment) {
 		return resolve.ResolvedType{}, false
 	}
-	if property.Type != "" {
-		declared := resolve.ParseGenericType(property.Type)
+	if property.Type != nil {
+		declared := resolve.ParseGenericType(property.Type.Text())
 		if len(declared.Union) > 0 || len(declared.Params) > 0 || declared.FQN == "" {
 			return resolve.ResolvedType{}, false
 		}

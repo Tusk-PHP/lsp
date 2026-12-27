@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/lsp/internal/types"
 	phpparser "github.com/Tusk-PHP/parser/parser"
 	"github.com/Tusk-PHP/parser/token"
 )
@@ -49,10 +50,10 @@ type Symbol struct {
 	Name       string
 	FQN        string
 	URI        string
-	Type       string
+	Type       *types.Shared
 	DocComment string
 	ParentFQN  string
-	ReturnType string
+	ReturnType *types.Shared
 	Range      textpos.Range
 	Params     []ParamInfo
 	Children   []*Symbol
@@ -123,7 +124,7 @@ type ImportedTypeAlias struct {
 
 type ParamInfo struct {
 	Name         string
-	Type         string
+	Type         *types.Shared
 	DefaultValue string
 	DefaultType  string
 	IsVariadic   bool
@@ -333,7 +334,7 @@ func (idx *Index) indexIDEHelperParsedLocked(uri, source string, file *parser.Fi
 						Kind:       KindProperty,
 						URI:        uri,
 						Visibility: VisibilityPublic,
-						Type:       resolveDocTypeString(prop.Type, resolve, templates),
+						Type:       types.Share(resolveDocTypeString(prop.Type, resolve, templates)),
 						ParentFQN:  fqn,
 						Flags:      FlagVirtual,
 						DocComment: prop.Description,
@@ -994,11 +995,11 @@ func inheritNativeTypes(method, earlier *Symbol) {
 	if method.Kind != KindMethod || earlier.Kind != KindMethod {
 		return
 	}
-	if method.ReturnType == "" {
+	if method.ReturnType == nil {
 		method.ReturnType = earlier.ReturnType
 	}
 	for i := range min(len(method.Params), len(earlier.Params)) {
-		if p := &method.Params[i]; p.Type == "" && p.Name == earlier.Params[i].Name {
+		if p := &method.Params[i]; p.Type == nil && p.Name == earlier.Params[i].Name {
 			p.Type = earlier.Params[i].Type
 		}
 	}
@@ -1022,7 +1023,7 @@ func docMethodSymbol(classFQN, uri string, method parser.DocMethod, written []pa
 		Kind:       KindMethod,
 		URI:        uri,
 		Visibility: VisibilityPublic,
-		ReturnType: resolveDocTypeString(method.ReturnType, resolve, templates),
+		ReturnType: types.Share(resolveDocTypeString(method.ReturnType, resolve, templates)),
 		ParentFQN:  classFQN,
 		Flags:      FlagVirtual | FlagIf(FlagStatic, method.IsStatic),
 		DocComment: method.Description,
@@ -1033,7 +1034,7 @@ func docMethodSymbol(classFQN, uri string, method parser.DocMethod, written []pa
 		for i, p := range method.Params {
 			sym.Params[i] = ParamInfo{
 				Name:         p.Name,
-				Type:         resolveDocTypeString(p.Type, resolve, templates),
+				Type:         types.Share(resolveDocTypeString(p.Type, resolve, templates)),
 				DefaultValue: p.Default,
 				IsVariadic:   p.IsVariadic,
 				IsReference:  p.IsReference,
@@ -1767,8 +1768,8 @@ func (idx *Index) RefineProperty(fqn, fallbackType string, readonly bool) bool {
 		return false
 	}
 	refined := *existing
-	if refined.Type == "" || refined.Type == "mixed" || strings.HasPrefix(fallbackType, refined.Type+"<") {
-		refined.Type = fallbackType
+	if refined.Type == nil || refined.Type.Text() == "mixed" || strings.HasPrefix(fallbackType, refined.Type.Text()+"<") {
+		refined.Type = types.Share(fallbackType)
 	}
 	refined.Flags.Set(FlagReadonly, refined.IsReadonly() || readonly)
 	if refined.Type != existing.Type || refined.IsReadonly() != existing.IsReadonly() {
@@ -1782,11 +1783,11 @@ func (idx *Index) SetPropertyType(fqn, typ string) {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
 	existing := idx.symbols[fqn]
-	if existing == nil || existing.Kind != KindProperty || existing.Type == typ {
+	if existing == nil || existing.Kind != KindProperty || existing.Type.Text() == typ {
 		return
 	}
 	refined := *existing
-	refined.Type = typ
+	refined.Type = types.Share(typ)
 	idx.replaceSymbolLocked(existing, &refined)
 }
 
@@ -1799,14 +1800,14 @@ func (idx *Index) RefineMethodReturnType(fqn, returnType string) {
 	if existing == nil || existing.Kind != KindMethod {
 		return
 	}
-	if existing.ReturnType != "" {
+	if existing.ReturnType != nil {
 		class, _, _ := strings.Cut(returnType, "<")
-		if !idx.isDescendantOf(class, strings.TrimPrefix(existing.ReturnType, "\\"), map[string]bool{}) {
+		if !idx.isDescendantOf(class, strings.TrimPrefix(existing.ReturnType.Text(), "\\"), map[string]bool{}) {
 			return
 		}
 	}
 	refined := *existing
-	refined.ReturnType = returnType
+	refined.ReturnType = types.Share(returnType)
 	idx.replaceSymbolLocked(existing, &refined)
 }
 

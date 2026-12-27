@@ -9,6 +9,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/lsp/internal/types"
 	"github.com/Tusk-PHP/parser/token"
 )
 
@@ -89,7 +90,7 @@ func filamentProject(t *testing.T, extra map[string]string) (*resolve.Engine, st
 	}
 	// The relation property the model analysis adds.
 	idx.AddVirtualMember(`App\Models\Customer`, &symbols.Symbol{Name: "$payments", Kind: symbols.KindProperty, Flags: symbols.FlagVirtual,
-		Type: `Illuminate\Database\Eloquent\Collection<int, App\Models\Payment>`, DocComment: "payments" + RelationDocSuffix})
+		Type: types.Share(`Illuminate\Database\Eloquent\Collection<int, App\Models\Payment>`), DocComment: "payments" + RelationDocSuffix})
 	e := resolve.NewEngine(idx)
 	e.ClosureParam = FilamentClosureParam
 	return e, root

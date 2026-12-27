@@ -249,7 +249,7 @@ func (ca *ContainerAnalyzer) AnalyzeConstructorInjection(classFQN string) []Inje
 		}
 
 		for idx, param := range child.Params {
-			dep := InjectedDependency{ParamName: param.Name, TypeHint: param.Type}
+			dep := InjectedDependency{ParamName: param.Name, TypeHint: param.Type.Text()}
 
 			// Check for an explicit #[Autowire] at this parameter position.
 			if idx < len(autowireList) && autowireList[idx].kind != "" {
@@ -267,7 +267,7 @@ func (ca *ContainerAnalyzer) AnalyzeConstructorInjection(classFQN string) []Inje
 				}
 				// For "param" and "env" kinds there's no container binding; leave
 				// ResolvedConcrete empty so callers can handle them specially.
-			} else if binding := ca.ResolveDependency(param.Type); binding != nil {
+			} else if binding := ca.ResolveDependency(param.Type.Text()); binding != nil {
 				dep.ResolvedConcrete = binding.Concrete
 				dep.IsSingleton = binding.Singleton
 			}

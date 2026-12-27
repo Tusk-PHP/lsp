@@ -86,8 +86,8 @@ func TestIndexMethodLookup(t *testing.T) {
 			if sym.Kind != KindMethod {
 				t.Errorf("expected KindMethod, got %d", sym.Kind)
 			}
-			if sym.ReturnType != tt.returnType {
-				t.Errorf("expected return type %q, got %q", tt.returnType, sym.ReturnType)
+			if sym.ReturnType.Text() != tt.returnType {
+				t.Errorf("expected return type %q, got %q", tt.returnType, sym.ReturnType.Text())
 			}
 		})
 	}
@@ -102,8 +102,8 @@ func TestIndexTypeResolution(t *testing.T) {
 		if sym == nil {
 			t.Fatal("expected property symbol, got nil")
 		}
-		if sym.Type != "Monolog\\Logger" {
-			t.Errorf("expected type %q, got %q", "Monolog\\Logger", sym.Type)
+		if sym.Type.Text() != "Monolog\\Logger" {
+			t.Errorf("expected type %q, got %q", "Monolog\\Logger", sym.Type.Text())
 		}
 	})
 
@@ -113,8 +113,8 @@ func TestIndexTypeResolution(t *testing.T) {
 		if sym == nil {
 			t.Fatal("expected method symbol, got nil")
 		}
-		if sym.ReturnType != "Monolog\\Logger" {
-			t.Errorf("expected return type %q, got %q", "Monolog\\Logger", sym.ReturnType)
+		if sym.ReturnType.Text() != "Monolog\\Logger" {
+			t.Errorf("expected return type %q, got %q", "Monolog\\Logger", sym.ReturnType.Text())
 		}
 	})
 
@@ -126,8 +126,8 @@ func TestIndexTypeResolution(t *testing.T) {
 		if len(sym.Params) == 0 {
 			t.Fatal("expected params, got none")
 		}
-		if sym.Params[0].Type != "Monolog\\Logger" {
-			t.Errorf("expected param type %q, got %q", "Monolog\\Logger", sym.Params[0].Type)
+		if sym.Params[0].Type.Text() != "Monolog\\Logger" {
+			t.Errorf("expected param type %q, got %q", "Monolog\\Logger", sym.Params[0].Type.Text())
 		}
 	})
 
@@ -136,14 +136,14 @@ func TestIndexTypeResolution(t *testing.T) {
 		if sym == nil {
 			t.Fatal("expected method symbol, got nil")
 		}
-		if sym.ReturnType != "bool" {
-			t.Errorf("expected return type %q, got %q", "bool", sym.ReturnType)
+		if sym.ReturnType.Text() != "bool" {
+			t.Errorf("expected return type %q, got %q", "bool", sym.ReturnType.Text())
 		}
 		if len(sym.Params) < 1 {
 			t.Fatal("expected params")
 		}
-		if sym.Params[0].Type != "string" {
-			t.Errorf("expected param type %q, got %q", "string", sym.Params[0].Type)
+		if sym.Params[0].Type.Text() != "string" {
+			t.Errorf("expected param type %q, got %q", "string", sym.Params[0].Type.Text())
 		}
 	})
 }
@@ -390,8 +390,8 @@ class Logger {
 		if sym.Source != SourceBuiltin {
 			t.Errorf("expected SourceBuiltin, got %d", sym.Source)
 		}
-		if sym.ReturnType != "array" {
-			t.Errorf("expected array return type from stub, got %q", sym.ReturnType)
+		if sym.ReturnType.Text() != "array" {
+			t.Errorf("expected array return type from stub, got %q", sym.ReturnType.Text())
 		}
 		if len(sym.Params) != 2 {
 			t.Fatalf("expected 2 params from stub, got %d", len(sym.Params))
@@ -409,7 +409,7 @@ class Logger {
 		if constant := idx.Lookup("ReflectionMethod::IS_PUBLIC"); constant == nil || constant.Kind != KindConstant {
 			t.Fatalf("expected ReflectionMethod::IS_PUBLIC constant, got %#v", constant)
 		}
-		if method := idx.Lookup("ReflectionClass::getMethod"); method == nil || method.ReturnType != "ReflectionMethod" {
+		if method := idx.Lookup("ReflectionClass::getMethod"); method == nil || method.ReturnType.Text() != "ReflectionMethod" {
 			t.Fatalf("expected ReflectionClass::getMethod return ReflectionMethod, got %#v", method)
 		}
 	})
@@ -487,8 +487,8 @@ class User {
 		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual to be true")
 		}
-		if sym.Type != "string" {
-			t.Errorf("expected type 'string', got %q", sym.Type)
+		if sym.Type.Text() != "string" {
+			t.Errorf("expected type 'string', got %q", sym.Type.Text())
 		}
 		if sym.Visibility != VisibilityPublic {
 			t.Errorf("expected visibility 'public', got %q", sym.Visibility)
@@ -503,8 +503,8 @@ class User {
 		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual to be true")
 		}
-		if sym.Type != "int" {
-			t.Errorf("expected type 'int', got %q", sym.Type)
+		if sym.Type.Text() != "int" {
+			t.Errorf("expected type 'int', got %q", sym.Type.Text())
 		}
 	})
 
@@ -529,8 +529,8 @@ class User {
 		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual to be true")
 		}
-		if sym.ReturnType != "Illuminate\\Database\\Eloquent\\Collection" {
-			t.Errorf("expected return type 'Illuminate\\Database\\Eloquent\\Collection', got %q", sym.ReturnType)
+		if sym.ReturnType.Text() != "Illuminate\\Database\\Eloquent\\Collection" {
+			t.Errorf("expected return type 'Illuminate\\Database\\Eloquent\\Collection', got %q", sym.ReturnType.Text())
 		}
 	})
 
@@ -539,14 +539,14 @@ class User {
 		if sym == nil {
 			t.Fatal("expected virtual method 'save'")
 		}
-		if sym.ReturnType != "bool" {
-			t.Errorf("expected return type 'bool', got %q", sym.ReturnType)
+		if sym.ReturnType.Text() != "bool" {
+			t.Errorf("expected return type 'bool', got %q", sym.ReturnType.Text())
 		}
 		if len(sym.Params) != 1 {
 			t.Fatalf("expected 1 param, got %d", len(sym.Params))
 		}
-		if sym.Params[0].Type != "array" {
-			t.Errorf("expected param type 'array', got %q", sym.Params[0].Type)
+		if sym.Params[0].Type.Text() != "array" {
+			t.Errorf("expected param type 'array', got %q", sym.Params[0].Type.Text())
 		}
 		if sym.Params[0].Name != "$options" {
 			t.Errorf("expected param name '$options', got %q", sym.Params[0].Name)

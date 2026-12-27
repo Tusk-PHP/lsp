@@ -51,7 +51,7 @@ func typeUploads(idx *symbols.Index, class *symbols.Symbol) {
 }
 
 func untyped(m *symbols.Symbol) bool {
-	return m.Type == "" && !strings.Contains(m.DocComment, "@var")
+	return m.Type == nil && !strings.Contains(m.DocComment, "@var")
 }
 
 // fileRules are the validation rules only a file passes.

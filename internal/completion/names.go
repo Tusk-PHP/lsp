@@ -311,7 +311,7 @@ func unqualifiedReach(fqn string, file *parser.FileNode) (constantReach, bool) {
 }
 
 func constantItem(sym *symbols.Symbol, label string, rk nameRanker) protocol.CompletionItem {
-	detail := sym.Type
+	detail := sym.Type.Text()
 	if sym.Value() != "" {
 		detail = sym.Value()
 	}

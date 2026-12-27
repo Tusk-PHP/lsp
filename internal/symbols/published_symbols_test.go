@@ -25,10 +25,10 @@ func TestMemberChangesLeaveAClassReadersHoldAlone(t *testing.T) {
 
 	held = idx.Lookup(post)
 	idx.RefineProperty(post+"::$body", "string", false)
-	if body := held.Children[1]; body.Type != "" {
-		t.Errorf("RefineProperty changed a class a reader holds: $body is %q", body.Type)
+	if body := held.Children[1]; body.Type != nil {
+		t.Errorf("RefineProperty changed a class a reader holds: $body is %q", body.Type.Text())
 	}
-	if body := idx.Lookup(post + "::$body"); body == nil || body.Type != "string" {
+	if body := idx.Lookup(post + "::$body"); body == nil || body.Type.Text() != "string" {
 		t.Errorf("Lookup after RefineProperty: $body is %+v, want type string", body)
 	}
 

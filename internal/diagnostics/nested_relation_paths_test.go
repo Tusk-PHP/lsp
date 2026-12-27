@@ -10,6 +10,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/framework/laravel"
 	"github.com/Tusk-PHP/lsp/internal/models"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 const nestedRelationModels = `<?php
@@ -75,7 +76,7 @@ class Builder {
 	idx.IndexFile(symbols.PathToURI(path), nestedRelationModels)
 	idx.AddVirtualMember(`App\Models\Product`, &symbols.Symbol{
 		Name: "$price", FQN: `App\Models\Product::$price`, Kind: symbols.KindProperty,
-		Flags: symbols.FlagVirtual, Type: "mixed", DocComment: "(database column) decimal",
+		Flags: symbols.FlagVirtual, Type: types.Share("mixed"), DocComment: "(database column) decimal",
 	})
 	idx.SetCallForwards(laravel.CallForwards())
 	models.AnalyzeEloquentModels(idx, dir, nil)

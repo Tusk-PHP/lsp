@@ -5,6 +5,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 const itemsFixture = `<?php
@@ -113,8 +114,8 @@ func TestFormatDetail(t *testing.T) {
 		sym  symbols.Symbol
 		want string
 	}{
-		{symbols.Symbol{Kind: symbols.KindMethod, Name: "run", Params: []symbols.ParamInfo{{Name: "$a"}}, ReturnType: "void"}, "run($a): void"},
-		{symbols.Symbol{Kind: symbols.KindProperty, Name: "$x", Type: "int"}, "int"},
+		{symbols.Symbol{Kind: symbols.KindMethod, Name: "run", Params: []symbols.ParamInfo{{Name: "$a"}}, ReturnType: types.Share("void")}, "run($a): void"},
+		{symbols.Symbol{Kind: symbols.KindProperty, Name: "$x", Type: types.Share("int")}, "int"},
 		{symbols.Symbol{Kind: symbols.KindConstant, Name: "PI", FQN: `Math\PI`}, `Math\PI`},
 	} {
 		if got := formatDetail(&tc.sym); got != tc.want {

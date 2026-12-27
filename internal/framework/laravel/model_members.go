@@ -50,5 +50,5 @@ func IsAccessorMethod(method *symbols.Symbol) bool {
 }
 
 func returnedClass(method *symbols.Symbol) string {
-	return resolve.ParseGenericType(method.ReturnType).BaseFQN()
+	return resolve.ParseGenericType(method.ReturnType.Text()).BaseFQN()
 }

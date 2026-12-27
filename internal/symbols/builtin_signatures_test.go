@@ -82,7 +82,7 @@ func TestBuiltinFunctionsHaveTheirNativeSignatures(t *testing.T) {
 	idx := NewIndex()
 	idx.RegisterBuiltinsForProfile(BuiltinProfile{PHPVersion: "8.4"})
 	sym := idx.Lookup("array_chunk")
-	if sym == nil || sym.ReturnType != "array" || len(sym.Params) != 3 || sym.Params[0].Name != "$array" || sym.Params[2].DefaultValue != "false" {
+	if sym == nil || sym.ReturnType.Text() != "array" || len(sym.Params) != 3 || sym.Params[0].Name != "$array" || sym.Params[2].DefaultValue != "false" {
 		t.Fatalf("array_chunk should have its reflected signature, got %+v", sym)
 	}
 }
@@ -99,7 +99,7 @@ func TestGeneratedBuiltinDocsParse(t *testing.T) {
 	}
 }
 
-func checkGeneratedDocs(t *testing.T, name string, params []ParamInfo, docs builtinDocs) {
+func checkGeneratedDocs(t *testing.T, name string, params []builtinParam, docs builtinDocs) {
 	t.Helper()
 	names := map[string]bool{}
 	for _, p := range params {

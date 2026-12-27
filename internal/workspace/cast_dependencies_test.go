@@ -100,7 +100,7 @@ func (cw castWorkspace) total(t *testing.T) string {
 	if sym == nil {
 		t.Fatal("Order has no $total")
 	}
-	return sym.Type
+	return sym.Type.Text()
 }
 
 func TestEditingACastClassRefreshesTheModelsThatUseIt(t *testing.T) {

@@ -83,7 +83,7 @@ func TestEditingARepositoryKeepsItsFinders(t *testing.T) {
 			t.Errorf("after the edit, PostRepository has no %s", name)
 		}
 	}
-	if find := idx.Lookup(postRepositoryFQN + "::findOneByTitle"); find == nil || find.ReturnType != `?App\Entity\Post` || find.URI != repositoryURI {
+	if find := idx.Lookup(postRepositoryFQN + "::findOneByTitle"); find == nil || find.ReturnType.Text() != `?App\Entity\Post` || find.URI != repositoryURI {
 		t.Errorf("findOneByTitle = %+v, want one that returns ?App\\Entity\\Post", find)
 	}
 	if own := idx.Lookup(postRepositoryFQN + "::findBySlug"); own == nil || own.IsVirtual() {
@@ -174,7 +174,7 @@ func TestEditingARepositoryOfTwoEntities(t *testing.T) {
 			t.Errorf("PostRepository has no %s", name)
 		}
 	}
-	if find := idx.Lookup(postRepositoryFQN + "::find"); find == nil || find.ReturnType != `?App\Entity\Page` {
+	if find := idx.Lookup(postRepositoryFQN + "::find"); find == nil || find.ReturnType.Text() != `?App\Entity\Page` {
 		t.Errorf("find = %+v, want the first entity's, Page", find)
 	}
 

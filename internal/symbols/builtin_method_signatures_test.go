@@ -15,8 +15,8 @@ func signatureText(params []ParamInfo, returnType string) string {
 		if i > 0 {
 			b.WriteString(", ")
 		}
-		if p.Type != "" {
-			b.WriteString(p.Type + " ")
+		if p.Type != nil {
+			b.WriteString(p.Type.Text() + " ")
 		}
 		if p.IsReference {
 			b.WriteByte('&')
@@ -76,7 +76,7 @@ func TestABuiltinMethodHasTheSignatureOfTheProjectsVersion(t *testing.T) {
 			t.Errorf("%s isn't registered on PHP %s", c.method, c.version)
 			continue
 		}
-		if got := signatureText(m.Params, m.ReturnType); got != c.want {
+		if got := signatureText(m.Params, m.ReturnType.Text()); got != c.want {
 			t.Errorf("%s on PHP %s is %s, want %s", c.method, c.version, got, c.want)
 		}
 	}
@@ -85,13 +85,13 @@ func TestABuiltinMethodHasTheSignatureOfTheProjectsVersion(t *testing.T) {
 func TestAStubKeepsItsMethodOverTheGeneratedSignatureLayers(t *testing.T) {
 	for version, want := range map[string]string{"8.2": "DateTimeImmutable", "8.6": "DateTimeImmutable"} {
 		m := newIndexForPHP(version).Lookup("DateTimeImmutable::modify")
-		if m == nil || m.URI == builtinRegistryURI || m.ReturnType != want {
+		if m == nil || m.URI == builtinRegistryURI || m.ReturnType.Text() != want {
 			t.Errorf("DateTimeImmutable::modify on PHP %s returns the stub's %s: %+v", version, want, m)
 		}
 	}
 	for version, want := range map[string]string{"7.4": "mixed", "8.5": "mixed", "8.6": "SplFileInfo|static|string"} {
 		m := newIndexForPHP(version).Lookup("DirectoryIterator::current")
-		if m == nil || m.ReturnType != want || !strings.Contains(m.DocComment, "@return static") {
+		if m == nil || m.ReturnType.Text() != want || !strings.Contains(m.DocComment, "@return static") {
 			t.Errorf("DirectoryIterator::current on PHP %s declares %s and is documented as static: %+v", version, want, m)
 		}
 	}
@@ -102,7 +102,7 @@ func TestChangingThePHPVersionSwapsBuiltinMethodSignatures(t *testing.T) {
 	for _, c := range []struct{ version, want string }{{"8.4", "(): mixed"}, {"8.6", "(): string|int"}, {"7.4", "(): mixed"}} {
 		idx.ReplaceBuiltins(BuiltinProfile{PHPVersion: c.version})
 		m := idx.Lookup("DirectoryIterator::key")
-		if m == nil || signatureText(m.Params, m.ReturnType) != c.want {
+		if m == nil || signatureText(m.Params, m.ReturnType.Text()) != c.want {
 			t.Errorf("DirectoryIterator::key on PHP %s should be %s: %+v", c.version, c.want, m)
 		}
 	}

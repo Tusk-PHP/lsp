@@ -22,7 +22,7 @@ type builtinSignatureDeltas struct {
 }
 
 var signatureDeltas = sync.OnceValue(func() builtinSignatureDeltas {
-	newest := make(map[string][]ParamInfo, len(generatedBuiltinMethodSignatures))
+	newest := make(map[string][]builtinParam, len(generatedBuiltinMethodSignatures))
 	for _, m := range generatedBuiltinMethodSignatures {
 		newest[m.Method] = nil
 	}
@@ -40,10 +40,10 @@ var signatureDeltas = sync.OnceValue(func() builtinSignatureDeltas {
 		since := ""
 		versions := make([]builtinParameters, 0, len(m.Layers)+1)
 		for _, layer := range m.Layers {
-			versions = append(versions, builtinParameters{since, layer.Params})
+			versions = append(versions, builtinParameters{since, indexedParams(layer.Params)})
 			since = layer.Until
 		}
-		versions = append(versions, builtinParameters{since, newest[m.Method]})
+		versions = append(versions, builtinParameters{since, indexedParams(newest[m.Method])})
 		last := ""
 		for i := 1; i < len(versions); i++ {
 			if versions[i].adds(versions[i-1]) {

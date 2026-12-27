@@ -82,7 +82,7 @@ func formatDetail(sym *symbols.Symbol) string {
 		}
 		return fmt.Sprintf("%s(%s): %s", sym.Name, params, ret)
 	case symbols.KindProperty:
-		typ := sym.Type
+		typ := sym.Type.Text()
 		if typ == "" {
 			typ = docblockVarType(sym)
 		}
@@ -107,8 +107,8 @@ func fmtParams(sym *symbols.Symbol) string {
 	var params []string
 	for _, p := range sym.Params {
 		s := ""
-		if p.Type != "" {
-			s += types.RenderTypeExpr(p.Type) + " "
+		if p.Type != nil {
+			s += types.RenderTypeExpr(p.Type.Text()) + " "
 		}
 		if p.IsVariadic {
 			s += "..."
@@ -122,8 +122,8 @@ func fmtParams(sym *symbols.Symbol) string {
 // resolveReturnType gets the return type from the type hint or @return docblock.
 // Keeps generic type parameters (e.g. array<TKey, TValue>) intact.
 func resolveReturnType(sym *symbols.Symbol) string {
-	if sym.ReturnType != "" {
-		return types.RenderTypeExpr(sym.ReturnType)
+	if sym.ReturnType != nil {
+		return types.RenderTypeExpr(sym.ReturnType.Text())
 	}
 	if sym.DocComment != "" {
 		if doc := parser.ParseDocBlock(sym.DocComment); doc.Return.Type != "" {

@@ -602,7 +602,7 @@ function generateGoFunctionSignatures(array $defaultDumps, array $extensionDumps
         ), $name, $params, $maps, array_map(static fn(array $builds): array => $builds['classes'], $byVersion), $unverified);
         $lines[] = "\t" . renderGoStruct([
             'Name' => renderGoString((string) $name),
-            'Params' => $params === [] ? null : '[]ParamInfo{' . implode(', ', array_map('renderGoParam', $params)) . '}',
+            'Params' => $params === [] ? null : '[]builtinParam{' . implode(', ', array_map('renderGoParam', $params)) . '}',
             'ReturnType' => goStringOrNull($return),
             'Docs' => $docs,
         ]) . ',';

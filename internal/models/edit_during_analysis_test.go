@@ -90,7 +90,7 @@ func TestAnalyzeModelFileOverColumnsAddedFirst(t *testing.T) {
 		out := map[string]string{}
 		for _, name := range []string{"$slug", "$paid", "$author"} {
 			if sym := idx.Lookup(`App\Models\Post::` + name); sym != nil {
-				out[name] = sym.Type + " | " + sym.DocComment
+				out[name] = sym.Type.Text() + " | " + sym.DocComment
 			}
 		}
 		return out
@@ -127,7 +127,7 @@ func TestDoctrineAnalysisReadsTheIndexedText(t *testing.T) {
 	idx := symbols.NewIndex()
 	idx.IndexFile(editedEntityURI, postEntity(targetsUser))
 	AnalyzeDoctrineEntities(idx, "", &DoctrineRepositories{})
-	if author := idx.Lookup(`App\Entity\Post::$author`); author == nil || author.Type != `?App\Entity\User` {
+	if author := idx.Lookup(`App\Entity\Post::$author`); author == nil || author.Type.Text() != `?App\Entity\User` {
 		t.Errorf("$author = %+v, want ?App\\Entity\\User", author)
 	}
 	InjectDatabaseSchema(idx, "", "symfony", &Schema{Source: SchemaSourceLive, Tables: []SchemaTable{{
@@ -145,7 +145,7 @@ func TestDoctrineAnalysisLeavesAFileEditedSinceItWasRead(t *testing.T) {
 	idx.IndexFile(editedEntityURI, postEntity(targetsTeam))
 	commit()
 	AnalyzeModelFile(idx, "", "symfony", editedEntityURI, postEntity(targetsTeam), nil, nil, &DoctrineRepositories{})
-	if author := idx.Lookup(`App\Entity\Post::$author`); author == nil || author.Type != `?App\Entity\Team` {
+	if author := idx.Lookup(`App\Entity\Post::$author`); author == nil || author.Type.Text() != `?App\Entity\Team` {
 		t.Errorf("$author = %+v, want the edit's ?App\\Entity\\Team", author)
 	}
 }

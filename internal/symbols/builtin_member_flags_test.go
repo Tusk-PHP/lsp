@@ -82,7 +82,7 @@ func TestArrayIteratorKeepsWhatItsRemovedStubGave(t *testing.T) {
 	}
 	for name, signature := range want {
 		m := after.Lookup("ArrayIterator::" + name)
-		if m == nil || signatureText(m.Params, m.ReturnType) != signature || m.Visibility != VisibilityPublic || deprecationText(m) != `\Deprecated(since: '8.6')` {
+		if m == nil || signatureText(m.Params, m.ReturnType.Text()) != signature || m.Visibility != VisibilityPublic || deprecationText(m) != `\Deprecated(since: '8.6')` {
 			t.Errorf("ArrayIterator::%s%s is deprecated on PHP 8.6: %+v", name, signature, m)
 		}
 		if m := before.Lookup("ArrayIterator::" + name); m == nil || m.IsDeprecated() {

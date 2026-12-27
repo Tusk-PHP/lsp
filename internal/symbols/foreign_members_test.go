@@ -1,6 +1,9 @@
 package symbols
 
-import "testing"
+import (
+	"github.com/Tusk-PHP/lsp/internal/types"
+	"testing"
+)
 
 func memberNames(idx *Index, fqn string) map[string]int {
 	out := map[string]int{}
@@ -140,8 +143,8 @@ func TestRemoveVirtualMemberDropsOnlyThatVirtualMember(t *testing.T) {
 		t.Error("removing a member should change the index's generation")
 	}
 
-	idx.AddVirtualMember(`App\Models\Post`, &Symbol{Name: "$total", FQN: `App\Models\Post::$total`, Kind: KindProperty, URI: uri, Flags: FlagVirtual, Type: "int"})
-	if sym := idx.Lookup(`App\Models\Post::$total`); sym == nil || sym.Type != "int" {
+	idx.AddVirtualMember(`App\Models\Post`, &Symbol{Name: "$total", FQN: `App\Models\Post::$total`, Kind: KindProperty, URI: uri, Flags: FlagVirtual, Type: types.Share("int")})
+	if sym := idx.Lookup(`App\Models\Post::$total`); sym == nil || sym.Type.Text() != "int" {
 		t.Errorf("the member can be added again, got %+v", sym)
 	}
 }

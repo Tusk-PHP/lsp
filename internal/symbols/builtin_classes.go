@@ -1,5 +1,7 @@
 package symbols
 
+import "github.com/Tusk-PHP/lsp/internal/types"
+
 type builtinClassLike struct {
 	Name                string
 	Kind                SymbolKind
@@ -30,7 +32,7 @@ type builtinMember struct {
 	Type       string
 	Value      string
 	ReturnType string
-	Params     []ParamInfo
+	Params     []builtinParam
 	Docs       builtinDocs
 	Since      string
 	Removed    string
@@ -75,7 +77,7 @@ func (idx *Index) addBuiltinClassLikeWithMembersLocked(c builtinClassLike, profi
 			idx.attributedSymbols.Store(true)
 		}
 		members = append(members, Symbol{Name: m.Name, FQN: fqn, Kind: m.Kind, Source: SourceBuiltin, URI: builtinRegistryURI,
-			ParentFQN: c.Name, Visibility: VisibilityOf(m.Visibility), SetVisibility: setVisibility, Flags: FlagIf(FlagStatic, m.IsStatic) | FlagIf(FlagAbstract, m.IsAbstract) | FlagIf(FlagFinal, m.IsFinal) | FlagIf(FlagReadonly, m.IsReadonly), Type: m.Type, more: moreOf(symbolMore{Value: m.Value, Attributes: attributes}), ReturnType: returnType, Params: params, DocComment: m.Docs.docFor(profile.PHPVersion)})
+			ParentFQN: c.Name, Visibility: VisibilityOf(m.Visibility), SetVisibility: setVisibility, Flags: FlagIf(FlagStatic, m.IsStatic) | FlagIf(FlagAbstract, m.IsAbstract) | FlagIf(FlagFinal, m.IsFinal) | FlagIf(FlagReadonly, m.IsReadonly), Type: types.Share(m.Type), more: moreOf(symbolMore{Value: m.Value, Attributes: attributes}), ReturnType: types.Share(returnType), Params: indexedParams(params), DocComment: m.Docs.docFor(profile.PHPVersion)})
 		member := &members[len(members)-1]
 		class.Children = append(class.Children, member)
 		if hidden {

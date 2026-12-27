@@ -106,7 +106,7 @@ func twigItem(index *symbols.Index, class string, m *symbols.Symbol) (TwigItem, 
 	if m.Kind == symbols.KindProperty {
 		return TwigItem{Name: strings.TrimPrefix(m.Name, "$"), Symbol: m}, true
 	}
-	if strings.HasPrefix(m.Name, "__") || m.ReturnType == "void" || m.ReturnType == "never" || hasWordPrefix(m.Name, "set") {
+	if strings.HasPrefix(m.Name, "__") || m.ReturnType.Text() == "void" || m.ReturnType.Text() == "never" || hasWordPrefix(m.Name, "set") {
 		return TwigItem{}, false
 	}
 	if slices.ContainsFunc(m.Params, func(p symbols.ParamInfo) bool { return p.DefaultValue == "" && !p.IsVariadic }) {

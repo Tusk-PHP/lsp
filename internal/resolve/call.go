@@ -53,7 +53,7 @@ func (r *Resolver) paramPatterns(sym *symbols.Symbol, doc *parser.DocBlock) []pa
 			raw = resolveDocParam(doc, "..."+p.Name)
 		}
 		if raw == "" {
-			raw = p.Type
+			raw = p.Type.Text()
 		}
 		pp := paramPattern{name: p.Name, variadic: p.IsVariadic, hasDefault: p.DefaultValue != "", def: r.indexedValueType(p.DefaultType)}
 		if raw != "" {
@@ -280,7 +280,7 @@ func (r *Resolver) memberTypeForCall(member *symbols.Symbol, file *parser.FileNo
 				caller = member.ParentFQN
 			}
 			inherited := r.memberTypeForCall(inh, file, caller, typeContext, call)
-			native := strings.TrimSpace(member.ReturnType)
+			native := strings.TrimSpace(member.ReturnType.Text())
 			if native == "" || r.preferDocType(native, inherited.FullString(), nil, member.ParentFQN) != native {
 				return inherited
 			}
@@ -391,7 +391,7 @@ func (r *Resolver) functionTypeForCall(fn *symbols.Symbol, file *parser.FileNode
 // functionReturnType is a function's return type, preferring PHPDoc where it
 // says more than the signature.
 func (r *Resolver) functionReturnType(fn *symbols.Symbol) string {
-	return r.preferDocType(fn.ReturnType, r.parseDoc(fn.DocComment).Return.Type, fn.Templates(), "")
+	return r.preferDocType(fn.ReturnType.Text(), r.parseDoc(fn.DocComment).Return.Type, fn.Templates(), "")
 }
 
 // hasConditional reports whether a conditional type appears anywhere in rt.

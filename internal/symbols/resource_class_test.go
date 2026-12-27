@@ -21,7 +21,7 @@ class CustomerResource extends Resource {
 		t.Errorf("inheritance chain = %v", chain)
 	}
 	f := idx.Lookup(`App\CustomerResource::f`)
-	if f == nil || f.ReturnType != `Filament\Resources\Resource` || f.Params[0].Type != `Filament\Resources\Resource` {
+	if f == nil || f.ReturnType.Text() != `Filament\Resources\Resource` || f.Params[0].Type.Text() != `Filament\Resources\Resource` {
 		t.Errorf("f = %+v", f)
 	}
 }

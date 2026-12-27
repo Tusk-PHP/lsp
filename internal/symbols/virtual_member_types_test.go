@@ -69,15 +69,15 @@ class Post {}
 			t.Errorf("%s is not indexed", name)
 			continue
 		}
-		if sym.Type != want {
-			t.Errorf("%s: type %q, want %q", name, sym.Type, want)
+		if sym.Type.Text() != want {
+			t.Errorf("%s: type %q, want %q", name, sym.Type.Text(), want)
 		}
 	}
 	for name, want := range map[string]string{
 		"result": "array{ok: bool}",
 		"box":    `App\Box<App\Item>`,
 	} {
-		if sym := idx.Lookup(`App\Post::` + name); sym == nil || sym.ReturnType != want {
+		if sym := idx.Lookup(`App\Post::` + name); sym == nil || sym.ReturnType.Text() != want {
 			t.Errorf("%s: got %+v, want return type %q", name, sym, want)
 		}
 	}

@@ -171,7 +171,7 @@ func (r *FrameworkArrayResolver) resolveModelToArrayKeys(classFQN string) []type
 			continue
 		}
 		seen[name] = true
-		typ := member.Type
+		typ := member.Type.Text()
 		if typ == "" {
 			typ = "mixed"
 		}

@@ -224,9 +224,9 @@ func (p *Provider) GetHover(uri, source string, pos protocol.Position) *protocol
 			if sym.Kind == symbols.KindProperty {
 				if rt, narrowed := r.PropertyTypeAt(source, pos, file); narrowed && (!rt.IsEmpty() || rt.Nullable) || rt.IsGeneric() && ctx.AccessKind != sourcectx.AccessStatic {
 					typed := *sym
-					typed.Type = rt.String()
+					typed.Type = types.Share(rt.String())
 					if narrowed {
-						typed.Type = cmp.Or(rt.FullString(), "null")
+						typed.Type = types.Share(cmp.Or(rt.FullString(), "null"))
 					}
 					content = p.formatHover(&typed)
 				}

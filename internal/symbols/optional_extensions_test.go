@@ -6,6 +6,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/stubs"
+	"github.com/Tusk-PHP/lsp/internal/types"
 	"github.com/Tusk-PHP/parser/token"
 )
 
@@ -17,9 +18,9 @@ func TestOptionalExtensionSymbols(t *testing.T) {
 		params    []ParamInfo
 		ret       string
 	}{
-		{"imagick", "Imagick", "readImage", []ParamInfo{{Name: "$filename", Type: "string"}}, "bool"},
-		{"redis", "Redis", "get", []ParamInfo{{Name: "$key", Type: "string"}}, "mixed"},
-		{"memcached", "Memcached", "set", []ParamInfo{{Name: "$key", Type: "string"}, {Name: "$value", Type: "mixed"}, {Name: "$expiration", Type: "int", DefaultValue: "0", DefaultType: "0"}}, "bool"},
+		{"imagick", "Imagick", "readImage", []ParamInfo{{Name: "$filename", Type: types.Share("string")}}, "bool"},
+		{"redis", "Redis", "get", []ParamInfo{{Name: "$key", Type: types.Share("string")}}, "mixed"},
+		{"memcached", "Memcached", "set", []ParamInfo{{Name: "$key", Type: types.Share("string")}, {Name: "$value", Type: types.Share("mixed")}, {Name: "$expiration", Type: types.Share("int"), DefaultValue: "0", DefaultType: "0"}}, "bool"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.extension, func(t *testing.T) {
@@ -29,8 +30,8 @@ func TestOptionalExtensionSymbols(t *testing.T) {
 			if sym == nil || sym.Kind != KindMethod || sym.Source != SourceBuiltin {
 				t.Fatalf("missing builtin method: %+v", sym)
 			}
-			if sym.ReturnType != tc.ret || len(sym.Params) != len(tc.params) {
-				t.Fatalf("signature = (%+v): %s", sym.Params, sym.ReturnType)
+			if sym.ReturnType.Text() != tc.ret || len(sym.Params) != len(tc.params) {
+				t.Fatalf("signature = (%+v): %s", sym.Params, sym.ReturnType.Text())
 			}
 			for i, want := range tc.params {
 				if sym.Params[i] != want {
@@ -47,7 +48,7 @@ func TestOptionalExtensionSymbols(t *testing.T) {
 		}
 	}
 	connect := idx.Lookup("ssh2_connect")
-	if connect == nil || len(connect.Params) != 4 || connect.Params[1].DefaultValue != "22" || connect.Params[2].Type != "?array" {
+	if connect == nil || len(connect.Params) != 4 || connect.Params[1].DefaultValue != "22" || connect.Params[2].Type.Text() != "?array" {
 		t.Fatalf("ssh2_connect parameters: %+v", connect)
 	}
 	doc := parser.ParseDocBlock(connect.DocComment)
@@ -144,7 +145,7 @@ func TestOptionalExtensionAPICoverage(t *testing.T) {
 			t.Errorf("missing exception class/inheritance: %s", name)
 		}
 	}
-	if sym := idx.Lookup("Imagick::COMPOSITE_OVER"); sym == nil || sym.Type != "int" {
+	if sym := idx.Lookup("Imagick::COMPOSITE_OVER"); sym == nil || sym.Type.Text() != "int" {
 		t.Errorf("missing constant type: %+v", sym)
 	}
 	if sym := idx.Lookup("Redis::scan"); sym == nil || len(sym.Params) < 1 || !sym.Params[0].IsReference {

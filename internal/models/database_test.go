@@ -199,8 +199,8 @@ abstract class Model {}
 		if !sym.IsVirtual() {
 			t.Error("expected virtual")
 		}
-		if sym.Type != "string" {
-			t.Errorf("expected type 'string', got %q", sym.Type)
+		if sym.Type.Text() != "string" {
+			t.Errorf("expected type 'string', got %q", sym.Type.Text())
 		}
 	})
 
@@ -209,8 +209,8 @@ abstract class Model {}
 		if sym == nil {
 			t.Fatal("expected virtual property '$bio' from database")
 		}
-		if sym.Type != "?string" {
-			t.Errorf("expected type '?string', got %q", sym.Type)
+		if sym.Type.Text() != "?string" {
+			t.Errorf("expected type '?string', got %q", sym.Type.Text())
 		}
 	})
 
@@ -219,8 +219,8 @@ abstract class Model {}
 		if sym == nil {
 			t.Fatal("expected virtual property '$id' from database")
 		}
-		if sym.Type != "int" {
-			t.Errorf("expected type 'int', got %q", sym.Type)
+		if sym.Type.Text() != "int" {
+			t.Errorf("expected type 'int', got %q", sym.Type.Text())
 		}
 	})
 

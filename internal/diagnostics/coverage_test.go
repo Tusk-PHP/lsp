@@ -8,6 +8,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 	"github.com/Tusk-PHP/parser/ast"
 )
 
@@ -114,7 +115,7 @@ class Product extends Model {}
 		FQN:        "App\\Models\\Category::$slug",
 		Kind:       symbols.KindProperty,
 		Flags:      symbols.FlagVirtual,
-		Type:       "string",
+		Type:       types.Share("string"),
 		DocComment: "From migration",
 	})
 
@@ -171,7 +172,7 @@ class Product extends Model {}
 			FQN:        "App\\Models\\Category::$parent",
 			Kind:       symbols.KindProperty,
 			Flags:      symbols.FlagVirtual,
-			Type:       "?App\\Models\\Category",
+			Type:       types.Share("?App\\Models\\Category"),
 			DocComment: "BelongsTo relation",
 		})
 		fqn := checker.RelatedModelFQN("App\\Models\\Category", "parent")
@@ -197,7 +198,7 @@ class Product extends Model {}
 		}
 		idx.AddVirtualMember("App\\Models\\Category", &symbols.Symbol{
 			Name: "$id", FQN: "App\\Models\\Category::$id", Kind: symbols.KindProperty,
-			Flags: symbols.FlagVirtual, Type: "int", DocComment: "(database column) bigint — bigint(20)",
+			Flags: symbols.FlagVirtual, Type: types.Share("int"), DocComment: "(database column) bigint — bigint(20)",
 		})
 		if !checker.KnowsColumns("App\\Models\\Category") {
 			t.Error("a model whose table was read from a live database has a known list")

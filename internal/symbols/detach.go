@@ -149,7 +149,8 @@ func typeHoldsStrings(t reflect.Type) bool {
 }
 
 func holdsStrings(t reflect.Type, visiting map[reflect.Type]bool) bool {
-	if visiting[t] {
+	// A shared type keeps a copy of its own text.
+	if visiting[t] || t == sharedType {
 		return false
 	}
 	visiting[t] = true

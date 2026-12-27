@@ -91,8 +91,8 @@ class Order extends Model
 			t.Errorf("Order has no $%s", name)
 			continue
 		}
-		if sym.Type != typ {
-			t.Errorf("$%s: got %q, want %q", name, sym.Type, typ)
+		if sym.Type.Text() != typ {
+			t.Errorf("$%s: got %q, want %q", name, sym.Type.Text(), typ)
 		}
 	}
 }
@@ -119,7 +119,7 @@ func TestAccessorsAreNamedInSnakeCase(t *testing.T) {
 	idx.IndexFile(uri, accessorPost)
 	AnalyzeModelFile(idx, "/", "laravel", uri, accessorPost, nil, nil, &DoctrineRepositories{})
 	for name, typ := range map[string]string{"full_text": "string", "sort_key": "int", "title": "string", "reading_time": "int", "author_name": "string"} {
-		if sym := idx.Lookup(`App\Models\Post::$` + name); sym == nil || sym.Type != typ {
+		if sym := idx.Lookup(`App\Models\Post::$` + name); sym == nil || sym.Type.Text() != typ {
 			t.Errorf("$%s: got %+v, want a property of type %s", name, sym, typ)
 		}
 	}
@@ -151,7 +151,7 @@ func TestAnAccessorOverAColumnIsStillAColumn(t *testing.T) {
 			}
 		}
 		at := idx.Lookup(`App\Models\Post::$published_at`)
-		if at == nil || at.Type != "string" || at.Range.Start.Line != 7 || strings.Count(at.DocComment, "column") != 1 {
+		if at == nil || at.Type.Text() != "string" || at.Range.Start.Line != 7 || strings.Count(at.DocComment, "column") != 1 {
 			t.Errorf("$published_at keeps its accessor's type and place, got %+v", at)
 		}
 	}

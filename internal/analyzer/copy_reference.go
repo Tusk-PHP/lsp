@@ -89,8 +89,8 @@ func (a *Analyzer) CopyReference(uri, source string, pos protocol.Position) []Re
 	m := sym.Name
 	params := formatParams(sym)
 	ret := ""
-	if sym.ReturnType != "" {
-		ret = ": " + sym.ReturnType
+	if sym.ReturnType != nil {
+		ret = ": " + sym.ReturnType.Text()
 	}
 
 	return []ReferenceVariant{

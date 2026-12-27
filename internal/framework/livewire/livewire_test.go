@@ -179,7 +179,7 @@ func TestComputedProperties(t *testing.T) {
 
 	for name, typ := range map[string]string{"$doubled": "int", "$label": "string"} {
 		sym := idx.Lookup(`App\Livewire\Counter::` + name)
-		if sym == nil || sym.Type != typ || !sym.IsVirtual() || sym.Kind != symbols.KindProperty {
+		if sym == nil || sym.Type.Text() != typ || !sym.IsVirtual() || sym.Kind != symbols.KindProperty {
 			t.Errorf("%s: %+v", name, sym)
 		}
 	}

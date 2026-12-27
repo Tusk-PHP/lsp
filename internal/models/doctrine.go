@@ -11,6 +11,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/indexing"
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 	phpparser "github.com/Tusk-PHP/parser/parser"
 	"github.com/Tusk-PHP/parser/token"
 )
@@ -322,11 +323,11 @@ func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN strin
 		returnType string
 		params     []symbols.ParamInfo
 	}{
-		{"find", "?" + entityFQN, []symbols.ParamInfo{{Name: "$id", Type: "mixed"}}},
+		{"find", "?" + entityFQN, []symbols.ParamInfo{{Name: "$id", Type: types.Share("mixed")}}},
 		{"findAll", "array", nil},
-		{"findBy", "array", []symbols.ParamInfo{{Name: "$criteria", Type: "array"}, {Name: "$orderBy", Type: "?array"}, {Name: "$limit", Type: "?int"}, {Name: "$offset", Type: "?int"}}},
-		{"findOneBy", "?" + entityFQN, []symbols.ParamInfo{{Name: "$criteria", Type: "array"}}},
-		{"count", "int", []symbols.ParamInfo{{Name: "$criteria", Type: "array"}}},
+		{"findBy", "array", []symbols.ParamInfo{{Name: "$criteria", Type: types.Share("array")}, {Name: "$orderBy", Type: types.Share("?array")}, {Name: "$limit", Type: types.Share("?int")}, {Name: "$offset", Type: types.Share("?int")}}},
+		{"findOneBy", "?" + entityFQN, []symbols.ParamInfo{{Name: "$criteria", Type: types.Share("array")}}},
+		{"count", "int", []symbols.ParamInfo{{Name: "$criteria", Type: types.Share("array")}}},
 	}
 
 	var finders []*symbols.Symbol
@@ -337,7 +338,7 @@ func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN strin
 			Kind:       symbols.KindMethod,
 			URI:        repoSym.URI,
 			Visibility: symbols.VisibilityPublic,
-			ReturnType: bm.returnType,
+			ReturnType: types.Share(bm.returnType),
 			Params:     bm.params,
 			Flags:      symbols.FlagVirtual,
 			DocComment: "EntityRepository method",
@@ -360,7 +361,7 @@ func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN strin
 			Kind:       symbols.KindMethod,
 			URI:        repoSym.URI,
 			Visibility: symbols.VisibilityPublic,
-			ReturnType: "array",
+			ReturnType: types.Share("array"),
 			Params:     []symbols.ParamInfo{{Name: "$value", Type: m.Type}},
 			Flags:      symbols.FlagVirtual,
 			DocComment: "Magic finder for " + colName,
@@ -373,7 +374,7 @@ func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN strin
 			Kind:       symbols.KindMethod,
 			URI:        repoSym.URI,
 			Visibility: symbols.VisibilityPublic,
-			ReturnType: "?" + entityFQN,
+			ReturnType: types.Share("?" + entityFQN),
 			Params:     []symbols.ParamInfo{{Name: "$value", Type: m.Type}},
 			Flags:      symbols.FlagVirtual,
 			DocComment: "Magic finder for " + colName,
@@ -386,7 +387,7 @@ func injectRepositoryMagicMethods(index *symbols.Index, repoFQN, entityFQN strin
 			Kind:       symbols.KindMethod,
 			URI:        repoSym.URI,
 			Visibility: symbols.VisibilityPublic,
-			ReturnType: "int",
+			ReturnType: types.Share("int"),
 			Params:     []symbols.ParamInfo{{Name: "$value", Type: m.Type}},
 			Flags:      symbols.FlagVirtual,
 			DocComment: "Magic counter for " + colName,
@@ -512,7 +513,7 @@ func mapDoctrineXMLProperty(index *symbols.Index, entitySym *symbols.Symbol, fie
 		Kind:       symbols.KindProperty,
 		URI:        entitySym.URI,
 		Visibility: symbols.VisibilityPrivate,
-		Type:       phpType,
+		Type:       types.Share(phpType),
 		Flags:      symbols.FlagVirtual | symbols.FlagIf(symbols.FlagReadonly, readonly),
 		DocComment: doc,
 	})

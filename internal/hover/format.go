@@ -75,10 +75,10 @@ func (p *Provider) formatHoverDeclaration(sym *symbols.Symbol, doc *parser.DocBl
 			sb.WriteString(" static")
 		}
 		sb.WriteString(" function " + sym.Name)
-		sb.WriteString(fmtSignature(sb.Len(), sym.Params, sym.ReturnType))
+		sb.WriteString(fmtSignature(sb.Len(), sym.Params, sym.ReturnType.Text()))
 	case symbols.KindFunction:
 		sb.WriteString("function " + sym.Name)
-		sb.WriteString(fmtSignature(sb.Len(), sym.Params, sym.ReturnType))
+		sb.WriteString(fmtSignature(sb.Len(), sym.Params, sym.ReturnType.Text()))
 	case symbols.KindProperty:
 		if sym.IsVirtual() {
 			sb.WriteString("(magic) ")
@@ -87,7 +87,7 @@ func (p *Provider) formatHoverDeclaration(sym *symbols.Symbol, doc *parser.DocBl
 		if vis == symbols.VisibilityNone {
 			vis = symbols.VisibilityPublic
 		}
-		t := sym.Type
+		t := sym.Type.Text()
 		if t == "" {
 			t = "mixed"
 		} else {
@@ -147,8 +147,8 @@ func (p *Provider) formatHoverDeclaration(sym *symbols.Symbol, doc *parser.DocBl
 }
 
 func constantType(sym *symbols.Symbol, doc *parser.DocBlock) string {
-	if sym.Type != "" || len(doc.Vars) == 0 {
-		return sym.Type
+	if sym.Type != nil || len(doc.Vars) == 0 {
+		return sym.Type.Text()
 	}
 	return doc.Vars[0].Type
 }
@@ -353,8 +353,8 @@ func fmtParams(params []symbols.ParamInfo) []string {
 	var parts []string
 	for _, p := range params {
 		s := ""
-		if p.Type != "" {
-			s += shortTypes(types.RenderTypeExpr(p.Type)) + " "
+		if p.Type != nil {
+			s += shortTypes(types.RenderTypeExpr(p.Type.Text())) + " "
 		}
 		if p.IsVariadic {
 			s += "..."

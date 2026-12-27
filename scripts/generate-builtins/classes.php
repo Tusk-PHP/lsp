@@ -419,7 +419,7 @@ function generateGoClassLikes(array $defaultDumps, array $extensionDumps, array 
                 'IsAbstract' => goTrueOrNull($abstract),
                 'IsFinal' => goTrueOrNull($final),
                 'ReturnType' => goStringOrNull($return),
-                'Params' => $params === [] ? null : '[]ParamInfo{' . implode(', ', array_map('renderGoParam', $params)) . '}',
+                'Params' => $params === [] ? null : '[]builtinParam{' . implode(', ', array_map('renderGoParam', $params)) . '}',
                 'Docs' => $methodDocs($name, $method, $params),
                 ...$member('methods', $method),
             ]);

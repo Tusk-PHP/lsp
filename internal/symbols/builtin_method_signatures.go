@@ -16,13 +16,13 @@ type builtinMethodSignatures struct {
 // Until, back to the previous layer's.
 type builtinMethodSignature struct {
 	Until      string
-	Params     []ParamInfo
+	Params     []builtinParam
 	ReturnType string
 }
 
 // builtinMethodSignatureIn returns the parameters and return type the method
 // fqn, whose newest signature m has, declares in version.
-func builtinMethodSignatureIn(fqn string, m *builtinMember, version string) ([]ParamInfo, string) {
+func builtinMethodSignatureIn(fqn string, m *builtinMember, version string) ([]builtinParam, string) {
 	i, found := slices.BinarySearchFunc(generatedBuiltinMethodSignatures, fqn, func(s builtinMethodSignatures, fqn string) int {
 		return strings.Compare(s.Method, fqn)
 	})

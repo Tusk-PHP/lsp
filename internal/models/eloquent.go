@@ -9,6 +9,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/lsp/internal/types"
 	"github.com/Tusk-PHP/parser/ast"
 	phpparser "github.com/Tusk-PHP/parser/parser"
 	"github.com/Tusk-PHP/parser/token"
@@ -103,7 +104,7 @@ func injectEloquentStaticMethods(index *symbols.Index, model *symbols.Symbol) {
 			URI:        model.URI,
 			Visibility: symbols.VisibilityPublic,
 			Flags:      symbols.FlagStatic | symbols.FlagVirtual,
-			ReturnType: retType,
+			ReturnType: types.Share(retType),
 			Params:     m.params,
 			DocComment: "Eloquent query builder method",
 		})
@@ -297,7 +298,7 @@ func analyzeModelSource(index *symbols.Index, model *symbols.Symbol, source mode
 				Kind:       symbols.KindProperty,
 				URI:        model.URI,
 				Visibility: symbols.VisibilityPublic,
-				Type:       source.resolve(retType),
+				Type:       types.Share(source.resolve(retType)),
 				Flags:      symbols.FlagVirtual,
 				DocComment: frameworklaravel.AccessorDocPrefix + method.Name + "()",
 				Range:      methodNameRange(method),
@@ -312,7 +313,7 @@ func analyzeModelSource(index *symbols.Index, model *symbols.Symbol, source mode
 				Kind:       symbols.KindProperty,
 				URI:        model.URI,
 				Visibility: symbols.VisibilityPublic,
-				Type:       source.attributeType(method, decls[method.Name]),
+				Type:       types.Share(source.attributeType(method, decls[method.Name])),
 				Flags:      symbols.FlagVirtual,
 				DocComment: frameworklaravel.AccessorDocPrefix + method.Name + "()",
 				Range:      methodNameRange(method),
@@ -354,8 +355,8 @@ func injectModelCollection(index *symbols.Index, model *symbols.Symbol, source m
 		Kind:       symbols.KindMethod,
 		URI:        model.URI,
 		Visibility: symbols.VisibilityPublic,
-		ReturnType: class,
-		Params:     []symbols.ParamInfo{{Name: "$models", Type: "array", DefaultValue: "[]"}},
+		ReturnType: types.Share(class),
+		Params:     []symbols.ParamInfo{{Name: "$models", Type: types.Share("array"), DefaultValue: "[]"}},
 		Flags:      symbols.FlagVirtual | symbols.FlagOwnClassOnly,
 		// Laravel reads #[CollectedBy] off static::class only, so a subclass
 		// gets Eloquent's own collection unless it says otherwise.
@@ -445,7 +446,7 @@ func injectRelation(index *symbols.Index, model *symbols.Symbol, methodName stri
 		Kind:       symbols.KindProperty,
 		URI:        model.URI,
 		Visibility: symbols.VisibilityPublic,
-		Type:       propType,
+		Type:       types.Share(propType),
 		Flags:      symbols.FlagVirtual,
 		DocComment: relation.kind + frameworklaravel.RelationDocSuffix,
 		Range:      methodRange,

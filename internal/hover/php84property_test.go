@@ -6,6 +6,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 // setupPHP84Provider builds a minimal provider with a PHP 8.4 class that has
@@ -37,7 +38,7 @@ func TestFormatHoverPropertyAsymmetricVisibility(t *testing.T) {
 		ParentFQN:     "App\\Model",
 		Visibility:    symbols.VisibilityPublic,
 		SetVisibility: symbols.VisibilityPrivate,
-		Type:          "string",
+		Type:          types.Share("string"),
 	}
 
 	decl := p.formatHoverDeclaration(sym, nil)
@@ -69,7 +70,7 @@ func TestFormatHoverPropertyHooks(t *testing.T) {
 		Kind:       symbols.KindProperty,
 		ParentFQN:  "App\\Model",
 		Visibility: symbols.VisibilityPublic,
-		Type:       "string",
+		Type:       types.Share("string"),
 	}
 	sym.SetHooks([]parser.PropertyHook{
 		{Kind: "get"},
@@ -96,7 +97,7 @@ func TestFormatHoverPropertyGetHookOnly(t *testing.T) {
 		Kind:       symbols.KindProperty,
 		ParentFQN:  "App\\Model",
 		Visibility: symbols.VisibilityPublic,
-		Type:       "string",
+		Type:       types.Share("string"),
 	}
 	sym.SetHooks([]parser.PropertyHook{
 		{Kind: "get"},
@@ -120,7 +121,7 @@ func TestFormatHoverPropertyPlainUnchanged(t *testing.T) {
 		Kind:       symbols.KindProperty,
 		ParentFQN:  "App\\Model",
 		Visibility: symbols.VisibilityPublic,
-		Type:       "string",
+		Type:       types.Share("string"),
 	}
 
 	decl := p.formatHoverDeclaration(sym, nil)
@@ -143,7 +144,7 @@ func TestFormatHoverPropertyAsymmetricAndHooks(t *testing.T) {
 		ParentFQN:     "App\\Model",
 		Visibility:    symbols.VisibilityPublic,
 		SetVisibility: symbols.VisibilityProtected,
-		Type:          "int",
+		Type:          types.Share("int"),
 	}
 	sym.SetHooks([]parser.PropertyHook{
 		{Kind: "get"},

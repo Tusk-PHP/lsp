@@ -439,7 +439,7 @@ func (v *Views) parameters(class string) []parameter {
 			name := strings.TrimPrefix(p.Name, "$")
 			if _, dup := at[name]; !dup && !p.IsVariadic {
 				at[name] = len(params)
-				params = append(params, parameter{name: name, typ: p.Type, def: p.DefaultValue, mount: m})
+				params = append(params, parameter{name: name, typ: p.Type.Text(), def: p.DefaultValue, mount: m})
 			}
 		}
 	}
@@ -460,7 +460,7 @@ func (v *Views) parameters(class string) []parameter {
 			params[i].property = item.Symbol
 			continue
 		}
-		params = append(params, parameter{name: item.Label, typ: item.Symbol.Type, def: item.Symbol.Value(), property: item.Symbol})
+		params = append(params, parameter{name: item.Label, typ: item.Symbol.Type.Text(), def: item.Symbol.Value(), property: item.Symbol})
 	}
 	for i := range params {
 		params[i].attribute = attributeName(params[i].name)

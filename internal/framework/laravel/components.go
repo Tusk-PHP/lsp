@@ -180,7 +180,7 @@ func (c *Components) constructorAttributes(fqn string) []blade.Attribute {
 		}
 		attrs := make([]blade.Attribute, 0, len(m.Params))
 		for _, p := range m.Params {
-			attrs = append(attrs, blade.Attribute{Name: blade.Kebab(strings.TrimPrefix(p.Name, "$")), Type: p.Type, Default: p.DefaultValue})
+			attrs = append(attrs, blade.Attribute{Name: blade.Kebab(strings.TrimPrefix(p.Name, "$")), Type: p.Type.Text(), Default: p.DefaultValue})
 		}
 		return attrs
 	}

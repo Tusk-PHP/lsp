@@ -66,12 +66,12 @@ func assertDocMemberTypes(t *testing.T, idx *Index) {
 			t.Errorf("no member %s", tt.member)
 			continue
 		}
-		got := sym.Type
+		got := sym.Type.Text()
 		switch {
 		case tt.param >= 0:
-			got = sym.Params[tt.param].Type
+			got = sym.Params[tt.param].Type.Text()
 		case sym.Kind == KindMethod:
-			got = sym.ReturnType
+			got = sym.ReturnType.Text()
 		}
 		if got != tt.want {
 			t.Errorf("%s type = %q, want %q", tt.member, got, tt.want)

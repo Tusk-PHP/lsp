@@ -13,6 +13,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/resolve"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 // defaultConnectTimeout is the fallback when no config is provided.
@@ -313,7 +314,7 @@ func columnMember(index *symbols.Index, class *symbols.Symbol, name, phpType str
 	fqn := class.FQN + "::$" + name
 	if existing := index.Lookup(fqn); existing != nil {
 		if nullable && isCastProperty(existing) {
-			index.SetPropertyType(fqn, nullableType(existing.Type))
+			index.SetPropertyType(fqn, nullableType(existing.Type.Text()))
 		}
 		if frameworklaravel.IsAccessorProperty(existing) && !frameworklaravel.IsColumnProperty(existing) {
 			index.RemoveVirtualMember(fqn)
@@ -329,7 +330,7 @@ func columnMember(index *symbols.Index, class *symbols.Symbol, name, phpType str
 		Kind:       symbols.KindProperty,
 		URI:        class.URI,
 		Visibility: symbols.VisibilityPublic,
-		Type:       ifNullable(phpType, nullable),
+		Type:       types.Share(ifNullable(phpType, nullable)),
 		Flags:      symbols.FlagVirtual,
 		DocComment: doc,
 	}

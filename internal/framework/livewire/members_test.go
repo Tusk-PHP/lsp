@@ -56,7 +56,7 @@ class Photos extends \Livewire\Component {
 		m := idx.Lookup(fqn)
 		if m == nil {
 			t.Errorf("%s isn't indexed", fqn)
-		} else if got := m.Type + m.ReturnType; got != want {
+		} else if got := m.Type.Text() + m.ReturnType.Text(); got != want {
 			t.Errorf("%s is %q, want %q", fqn, got, want)
 		}
 	}

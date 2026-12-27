@@ -26,7 +26,7 @@ func TestRefinePropertyTakesTheMappedTypeWhereItSaysMore(t *testing.T) {
 		if !idx.RefineProperty(fqn, tc.mapped, false) {
 			t.Fatalf("%s isn't indexed", fqn)
 		}
-		if got := idx.Lookup(fqn).Type; got != tc.want {
+		if got := idx.Lookup(fqn).Type.Text(); got != tc.want {
 			t.Errorf("%s mapped as %s: type %q, want %q", tc.property, tc.mapped, got, tc.want)
 		}
 	}
@@ -42,13 +42,13 @@ func TestRefineMethodReturnTypeFillsOnlyAMissingNativeType(t *testing.T) {
 	idx.RefineMethodReturnType(`App\Post::editor`, `BelongsTo<App\User, App\Post>`)
 	idx.RefineMethodReturnType(`App\Post::tags`, "int")
 	idx.RefineMethodReturnType(`App\Post::missing`, "int")
-	if got := idx.Lookup(`App\Post::author`).ReturnType; got != `BelongsTo<App\User, App\Post>` {
+	if got := idx.Lookup(`App\Post::author`).ReturnType.Text(); got != `BelongsTo<App\User, App\Post>` {
 		t.Errorf("untyped author() returns %q, want the refined type", got)
 	}
-	if got := idx.Lookup(`App\Post::editor`).ReturnType; got != `App\User` {
+	if got := idx.Lookup(`App\Post::editor`).ReturnType.Text(); got != `App\User` {
 		t.Errorf("editor(): User returns %q, want its declared type", got)
 	}
-	if got := idx.Lookup(`App\Post::tags`); got == nil || got.Kind != KindConstant || got.ReturnType != "" {
+	if got := idx.Lookup(`App\Post::tags`); got == nil || got.Kind != KindConstant || got.ReturnType != nil {
 		t.Errorf("the constant tags was changed: %+v", got)
 	}
 	if idx.Lookup(`App\Post::missing`) != nil {

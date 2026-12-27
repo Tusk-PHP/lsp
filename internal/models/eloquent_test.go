@@ -127,8 +127,8 @@ class Profile extends Model {}
 		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual")
 		}
-		if sym.Type != "Illuminate\\Database\\Eloquent\\Collection<int, App\\Models\\Post>" {
-			t.Errorf("expected Collection<int, Post> type, got %q", sym.Type)
+		if sym.Type.Text() != "Illuminate\\Database\\Eloquent\\Collection<int, App\\Models\\Post>" {
+			t.Errorf("expected Collection<int, Post> type, got %q", sym.Type.Text())
 		}
 	})
 
@@ -140,8 +140,8 @@ class Profile extends Model {}
 		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual")
 		}
-		if sym.Type != "?App\\Models\\Team" {
-			t.Errorf("expected nullable Team type, got %q", sym.Type)
+		if sym.Type.Text() != "?App\\Models\\Team" {
+			t.Errorf("expected nullable Team type, got %q", sym.Type.Text())
 		}
 	})
 
@@ -150,8 +150,8 @@ class Profile extends Model {}
 		if sym == nil {
 			t.Fatal("expected virtual property '$profile'")
 		}
-		if sym.Type != "?App\\Models\\Profile" {
-			t.Errorf("expected nullable Profile type, got %q", sym.Type)
+		if sym.Type.Text() != "?App\\Models\\Profile" {
+			t.Errorf("expected nullable Profile type, got %q", sym.Type.Text())
 		}
 	})
 
@@ -195,8 +195,8 @@ class User extends Model {
 		if !sym.IsVirtual() {
 			t.Error("expected IsVirtual")
 		}
-		if sym.Type != "string" {
-			t.Errorf("expected type 'string', got %q", sym.Type)
+		if sym.Type.Text() != "string" {
+			t.Errorf("expected type 'string', got %q", sym.Type.Text())
 		}
 	})
 
@@ -205,8 +205,8 @@ class User extends Model {
 		if sym == nil {
 			t.Fatal("expected virtual property '$age'")
 		}
-		if sym.Type != "int" {
-			t.Errorf("expected type 'int', got %q", sym.Type)
+		if sym.Type.Text() != "int" {
+			t.Errorf("expected type 'int', got %q", sym.Type.Text())
 		}
 	})
 }
@@ -270,8 +270,8 @@ class Comment extends Model {}
 		if sym == nil {
 			t.Fatal("expected virtual property '$comments'")
 		}
-		if sym.Type != "Illuminate\\Database\\Eloquent\\Collection<int, App\\Models\\Comment>" {
-			t.Errorf("expected Collection<int, Comment> type, got %q", sym.Type)
+		if sym.Type.Text() != "Illuminate\\Database\\Eloquent\\Collection<int, App\\Models\\Comment>" {
+			t.Errorf("expected Collection<int, Comment> type, got %q", sym.Type.Text())
 		}
 	})
 }
@@ -301,7 +301,7 @@ class User extends Model {
 	AnalyzeEloquentModels(idx, "", nil)
 	for prop, want := range map[string]string{"$nickname": "string", "$rank": ""} {
 		sym := idx.Lookup(`App\Models\User::` + prop)
-		if sym == nil || sym.Type != want {
+		if sym == nil || sym.Type.Text() != want {
 			t.Errorf("User::%s = %+v, want a virtual property of type %q", prop, sym, want)
 		}
 	}
@@ -360,7 +360,7 @@ class Author extends Model
 		"$full_name":       "string",
 		"$title":           "mixed",
 	} {
-		if sym := idx.Lookup(`App\Models\Author::` + prop); sym == nil || sym.Type != want {
+		if sym := idx.Lookup(`App\Models\Author::` + prop); sym == nil || sym.Type.Text() != want {
 			t.Errorf("%s: %+v, want %s", prop, sym, want)
 		}
 	}
@@ -428,7 +428,7 @@ class Category extends Model
 		"$orders":    `Illuminate\Database\Eloquent\Collection<int, App\Models\Order>`,
 		"$featured":  `Illuminate\Database\Eloquent\Collection<int, App\Models\Featured>`,
 	} {
-		if sym := idx.Lookup(`App\Models\Category::` + prop); sym == nil || sym.Type != want {
+		if sym := idx.Lookup(`App\Models\Category::` + prop); sym == nil || sym.Type.Text() != want {
 			t.Errorf("%s: %+v, want type %s", prop, sym, want)
 		}
 	}
@@ -471,7 +471,7 @@ class Category extends Model
 		"typed":      `Illuminate\Database\Eloquent\Relations\HasMany`,
 		"documented": "",
 	} {
-		if sym := idx.Lookup(`App\Models\Category::` + method); sym == nil || sym.ReturnType != want {
+		if sym := idx.Lookup(`App\Models\Category::` + method); sym == nil || sym.ReturnType.Text() != want {
 			t.Errorf("%s(): %+v, want return type %q", method, sym, want)
 		}
 	}
@@ -547,7 +547,7 @@ abstract class Base extends Model
 		"Branching":  `App\Collections\LabelCollection`,
 		"Base":       "",
 	} {
-		if sym := idx.Lookup(`App\Models\` + model + `::newCollection`); sym == nil || sym.ReturnType != want {
+		if sym := idx.Lookup(`App\Models\` + model + `::newCollection`); sym == nil || sym.ReturnType.Text() != want {
 			t.Errorf("%s::newCollection(): %+v, want return type %q", model, sym, want)
 		}
 	}

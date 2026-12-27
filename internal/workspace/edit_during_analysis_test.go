@@ -183,7 +183,7 @@ class Post
 	ws.AnalyzeModelClasses()
 	ws.IndexFile(uri(post), source+"\n// edited\n")
 	ws.AnalyzeModelSchema()
-	if author := ws.Index.Lookup(`App\Entity\Post::$author`); author == nil || author.Type != `?App\Entity\User` {
+	if author := ws.Index.Lookup(`App\Entity\Post::$author`); author == nil || author.Type.Text() != `?App\Entity\User` {
 		t.Errorf("$author = %+v, want ?App\\Entity\\User", author)
 	}
 }

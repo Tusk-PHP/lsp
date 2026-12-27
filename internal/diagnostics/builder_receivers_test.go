@@ -6,6 +6,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/config"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 var eloquentFiles = map[string]string{
@@ -129,7 +130,7 @@ func analyzeBuilderArgs(t *testing.T, body string) []string {
 		for _, column := range columns {
 			idx.AddVirtualMember(model, &symbols.Symbol{
 				Name: "$" + column, FQN: model + "::$" + column, Kind: symbols.KindProperty,
-				Flags: symbols.FlagVirtual, Type: "mixed", DocComment: "(database column) varchar",
+				Flags: symbols.FlagVirtual, Type: types.Share("mixed"), DocComment: "(database column) varchar",
 			})
 		}
 	}

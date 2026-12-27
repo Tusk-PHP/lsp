@@ -181,7 +181,7 @@ func RelatedModel(index *symbols.Index, model, relation string) string {
 		if !IsRelationProperty(m) || strings.TrimPrefix(m.Name, "$") != relation {
 			continue
 		}
-		related := resolve.ParseGenericType(m.Type)
+		related := resolve.ParseGenericType(m.Type.Text())
 		if n := len(related.Params); n > 0 {
 			return related.Params[n-1].FQN
 		}

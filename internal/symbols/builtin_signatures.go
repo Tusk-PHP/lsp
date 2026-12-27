@@ -2,7 +2,7 @@ package symbols
 
 type builtinFunctionSignature struct {
 	Name       string
-	Params     []ParamInfo
+	Params     []builtinParam
 	ReturnType string
 	Docs       builtinDocs
 }

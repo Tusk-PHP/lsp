@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 func TestReturnTypesResolveInTheMethodsEnvironment(t *testing.T) {
@@ -155,7 +156,7 @@ class Shop
 		Kind:       symbols.KindMethod,
 		URI:        "file:///box.php",
 		Visibility: symbols.VisibilityPublic,
-		ReturnType: `App\ProductCollection`,
+		ReturnType: types.Share(`App\ProductCollection`),
 		Flags:      symbols.FlagVirtual | symbols.FlagOwnClassOnly,
 	})
 	r.Index.SetCollectionFactories(map[string]string{`App\Collection`: "newCollection"})

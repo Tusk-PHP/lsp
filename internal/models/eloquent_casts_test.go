@@ -178,7 +178,7 @@ func propertyType(t *testing.T, idx *symbols.Index, name string) string {
 	if sym == nil {
 		t.Fatalf("Order has no $%s", name)
 	}
-	return sym.Type
+	return sym.Type.Text()
 }
 
 func castForms(entries string) map[string]string {

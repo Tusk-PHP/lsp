@@ -9,6 +9,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/symbols/symboltest"
+	"github.com/Tusk-PHP/lsp/internal/types"
 	phpparser "github.com/Tusk-PHP/parser/parser"
 	"github.com/Tusk-PHP/parser/token"
 )
@@ -373,7 +374,7 @@ func TestRenderImplementMissingMethodWritesOnlyTypesTheVersionCanDeclare(t *test
 		{"true", token.PHP82},
 		{"int|true", token.PHP82},
 	} {
-		member := &symbols.Symbol{Name: "run", ReturnType: tc.typ, Source: symbols.SourceBuiltin}
+		member := &symbols.Symbol{Name: "run", ReturnType: types.Share(tc.typ), Source: symbols.SourceBuiltin}
 		for php := token.PHP74; php <= token.Latest; php++ {
 			text, ok := renderImplementMissingMethod(member, "", &parser.FileNode{}, php)
 			if !ok {
@@ -486,11 +487,11 @@ interface Holds {
 
 func TestRenderImplementMissingMethodRefusesTypesPHPCannotDeclare(t *testing.T) {
 	for _, member := range []*symbols.Symbol{
-		{Name: "load", Params: []symbols.ParamInfo{{Name: "$ids", Type: "list<int>"}}},
-		{Name: "rows", ReturnType: "array<string, int>"},
-		{Name: "map", Params: []symbols.ParamInfo{{Name: "$fn", Type: "callable(int): string"}}},
-		{Name: "mode", ReturnType: "'fast'|'slow'"},
-		{Name: "loose", Params: []symbols.ParamInfo{{Name: "$x", Type: "int|"}}},
+		{Name: "load", Params: []symbols.ParamInfo{{Name: "$ids", Type: types.Share("list<int>")}}},
+		{Name: "rows", ReturnType: types.Share("array<string, int>")},
+		{Name: "map", Params: []symbols.ParamInfo{{Name: "$fn", Type: types.Share("callable(int): string")}}},
+		{Name: "mode", ReturnType: types.Share("'fast'|'slow'")},
+		{Name: "loose", Params: []symbols.ParamInfo{{Name: "$x", Type: types.Share("int|")}}},
 	} {
 		if text, ok := renderImplementMissingMethod(member, "    ", nil, token.Latest); ok {
 			t.Errorf("%s has a type only PHPDoc can spell and is not rendered as code:\n%s", member.Name, text)

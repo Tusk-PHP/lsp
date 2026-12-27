@@ -204,11 +204,11 @@ func BuildReferences(idx *symbols.Index, opts Options) *Graph {
 				switch child.Kind {
 				case symbols.KindMethod:
 					for _, p := range child.Params {
-						emitTypeEdges(sym.FQN, p.Type, "param")
+						emitTypeEdges(sym.FQN, p.Type.Text(), "param")
 					}
-					emitTypeEdges(sym.FQN, child.ReturnType, "returns")
+					emitTypeEdges(sym.FQN, child.ReturnType.Text(), "returns")
 				case symbols.KindProperty:
-					emitTypeEdges(sym.FQN, child.Type, "property")
+					emitTypeEdges(sym.FQN, child.Type.Text(), "property")
 				}
 			}
 		}

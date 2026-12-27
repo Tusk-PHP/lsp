@@ -277,7 +277,7 @@ func TestAReturnTypeNarrowsToASubclassOfAnAlias(t *testing.T) {
 class Repo { function find(): \Lib\Base {} function old(): \Core\Yaml {} }`)
 	for _, method := range []string{"Repo::find", "Repo::old"} {
 		idx.RefineMethodReturnType(method, "Mine")
-		if got := idx.Lookup(method).ReturnType; got != "Mine" {
+		if got := idx.Lookup(method).ReturnType.Text(); got != "Mine" {
 			t.Errorf("%s returns %s, want Mine", method, got)
 		}
 	}

@@ -97,7 +97,7 @@ func (r *Resolver) ResolveSymbolTemplateReturn(sym *symbols.Symbol, methodName s
 		return ResolvedType{}
 	}
 
-	retType := member.ReturnType
+	retType := member.ReturnType.Text()
 	if retType == "" && member.DocComment != "" {
 		if doc := parser.ParseDocBlock(member.DocComment); doc.Return.Type != "" {
 			retType = doc.Return.Type

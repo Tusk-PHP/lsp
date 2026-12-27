@@ -392,8 +392,8 @@ func buildMemberEntry(sym *symbols.Symbol) MemberEntry {
 	e := MemberEntry{
 		Name:       sym.Name,
 		Kind:       memberKindLabel(sym.Kind),
-		Type:       sym.Type,
-		ReturnType: sym.ReturnType,
+		Type:       sym.Type.Text(),
+		ReturnType: sym.ReturnType.Text(),
 		DocComment: sym.DocComment,
 		Line:       sym.Range.Start.Line,
 		IsVirtual:  sym.IsVirtual(),
@@ -414,13 +414,13 @@ func collectionFidelityNote(sym *symbols.Symbol) string {
 	if sym.Kind != symbols.KindProperty {
 		return ""
 	}
-	t := token.FoldName(strings.TrimSpace(sym.Type))
+	t := token.FoldName(strings.TrimSpace(sym.Type.Text()))
 	// Strip namespace prefix to catch Illuminate\...\Collection too.
 	if idx := strings.LastIndex(t, "\\"); idx >= 0 {
 		t = t[idx+1:]
 	}
 	if t == "collection" || t == "array" {
-		return "⚠ FIDELITY: to-many target collapsed to `" + sym.Type + "`; related FQN NOT retained — shown as the index actually stores it."
+		return "⚠ FIDELITY: to-many target collapsed to `" + sym.Type.Text() + "`; related FQN NOT retained — shown as the index actually stores it."
 	}
 	return ""
 }
@@ -472,16 +472,16 @@ func buildReferenceEdges(primary *symbols.Symbol, members []*symbols.Symbol, idx
 		}
 		switch m.Kind {
 		case symbols.KindProperty:
-			if m.Type != "" && !symbols.IsPHPBuiltinType(m.Type) {
-				addEdge(RefEdgeProperty, m.Type, m.Name)
+			if m.Type != nil && !symbols.IsPHPBuiltinType(m.Type.Text()) {
+				addEdge(RefEdgeProperty, m.Type.Text(), m.Name)
 			}
 		case symbols.KindMethod:
-			if m.ReturnType != "" && !symbols.IsPHPBuiltinType(m.ReturnType) {
-				addEdge(RefEdgeReturns, m.ReturnType, m.Name)
+			if m.ReturnType != nil && !symbols.IsPHPBuiltinType(m.ReturnType.Text()) {
+				addEdge(RefEdgeReturns, m.ReturnType.Text(), m.Name)
 			}
 			for _, p := range m.Params {
-				if p.Type != "" && !symbols.IsPHPBuiltinType(p.Type) {
-					addEdge(RefEdgeParam, p.Type, m.Name+":"+p.Name)
+				if p.Type != nil && !symbols.IsPHPBuiltinType(p.Type.Text()) {
+					addEdge(RefEdgeParam, p.Type.Text(), m.Name+":"+p.Name)
 				}
 			}
 		}
@@ -623,8 +623,8 @@ func formatParam(p symbols.ParamInfo) string {
 	if p.IsVariadic {
 		b.WriteString("...")
 	}
-	if p.Type != "" {
-		b.WriteString(p.Type)
+	if p.Type != nil {
+		b.WriteString(p.Type.Text())
 		b.WriteByte(' ')
 	}
 	b.WriteString(p.Name)

@@ -165,7 +165,7 @@ class User
 	if name := idx.Lookup("App\\Entity\\User::$name"); name == nil || name.IsReadonly() {
 		t.Errorf("$name took $id's #[ORM\\Id]: %+v", name)
 	}
-	if team := idx.Lookup("App\\Entity\\User::$team"); team == nil || !strings.Contains(team.Type, "Team") {
+	if team := idx.Lookup("App\\Entity\\User::$team"); team == nil || !strings.Contains(team.Type.Text(), "Team") {
 		t.Errorf("$team should be the Team relation: %+v", team)
 	}
 }
@@ -214,11 +214,11 @@ class UserRepository {}
 `)
 	AnalyzeDoctrineEntities(idx, root, &DoctrineRepositories{})
 	for prop, want := range map[string]string{"$createdAt": "\\DateTimeImmutable", "$updatedAt": "\\DateTimeInterface", "$birthday": "\\DateTimeInterface", "$opensAt": "\\DateTimeInterface", "$seenAt": "\\DateTimeInterface", "$unknown": "mixed", "$rank": "int", "$active": "bool", "$team": "?App\\Entity\\Team"} {
-		if sym := idx.Lookup("App\\Entity\\User::" + prop); sym == nil || sym.Type != want {
+		if sym := idx.Lookup("App\\Entity\\User::" + prop); sym == nil || sym.Type.Text() != want {
 			t.Errorf("%s: %+v, want type %s", prop, sym, want)
 		}
 	}
-	if other := idx.Lookup("App\\Entity\\User::$other"); other == nil || other.Type != "" {
+	if other := idx.Lookup("App\\Entity\\User::$other"); other == nil || other.Type != nil {
 		t.Errorf("$other has another library's Column: %+v", other)
 	}
 	if idx.Lookup("App\\Entity\\UserRepository::findOneByRank") == nil {
@@ -289,7 +289,7 @@ func TestDoctrineEntityWithoutPropertyAttributesReadsXML(t *testing.T) {
 	idx, root := setupDoctrineIndex(t, "<?php\nnamespace App\\Entity;\nuse Doctrine\\ORM\\Mapping as ORM;\n#[ORM\\Entity]\nclass User { private $name; }\n")
 	analyzeDoctrineSource(idx, root, symbols.PathToURI(filepath.Join(root, "User.php")), "<?php\nnamespace App\\Entity;\nuse Doctrine\\ORM\\Mapping as ORM;\n#[ORM\\Entity]\nclass User { private $name; }\n", &DoctrineRepositories{})
 	injectDoctrineSchemaSource(idx, &Schema{}, "file:///Plain.php", "<?php\nclass Plain {}\n")
-	if sym := idx.Lookup("App\\Entity\\User::$name"); sym == nil || sym.Type != "" {
+	if sym := idx.Lookup("App\\Entity\\User::$name"); sym == nil || sym.Type != nil {
 		t.Errorf("no mapping leaves $name as declared: %+v", sym)
 	}
 }

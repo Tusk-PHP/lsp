@@ -8,20 +8,21 @@ import (
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/stubs"
+	"github.com/Tusk-PHP/lsp/internal/types"
 	phpparser "github.com/Tusk-PHP/parser/parser"
 )
 
 type builtinFunction struct {
 	Name   string
-	Params []ParamInfo
+	Params []builtinParam
 	Ret    string
 	Doc    string
 }
 
 var builtinFunctions = []builtinFunction{
-	{"isset", []ParamInfo{{Name: "$var", Type: "mixed"}}, "bool", "Check if variable is set"},
-	{"empty", []ParamInfo{{Name: "$var", Type: "mixed"}}, "bool", "Check if variable is empty"},
-	{"class_basename", []ParamInfo{{Name: "$class", Type: "string|object"}}, "string", "Get the class basename of the given object or class"},
+	{"isset", []builtinParam{{Name: "$var", Type: "mixed"}}, "bool", "Check if variable is set"},
+	{"empty", []builtinParam{{Name: "$var", Type: "mixed"}}, "bool", "Check if variable is empty"},
+	{"class_basename", []builtinParam{{Name: "$class", Type: "string|object"}}, "string", "Get the class basename of the given object or class"},
 }
 
 var builtinClasses = []struct{ Name, Doc string }{
@@ -131,6 +132,27 @@ var builtinAvailabilityByName = map[string]BuiltinAvailability{
 	"SEEK_DATA": {Since: "8.3"},
 }
 
+// builtinParam is a parameter in the builtin tables, which are plain data: its
+// type is shared when the builtin is registered.
+type builtinParam struct {
+	Name         string
+	Type         string
+	DefaultValue string
+	IsVariadic   bool
+	IsReference  bool
+}
+
+func indexedParams(params []builtinParam) []ParamInfo {
+	if len(params) == 0 {
+		return nil
+	}
+	out := make([]ParamInfo, len(params))
+	for i, p := range params {
+		out[i] = ParamInfo{Name: p.Name, Type: types.Share(p.Type), DefaultValue: p.DefaultValue, IsVariadic: p.IsVariadic, IsReference: p.IsReference}
+	}
+	return out
+}
+
 // RegisterBuiltins populates the index with PHP built-in symbols.
 func (idx *Index) RegisterBuiltins() {
 	idx.RegisterBuiltinsForProfile(DefaultBuiltinProfile())
@@ -162,14 +184,14 @@ func (idx *Index) registerBuiltinRegistryLocked(profile BuiltinProfile) {
 		if !builtinAvailable(sig.Name, profile) {
 			continue
 		}
-		idx.addBuiltinFunctionLocked(sig.Name, sig.Params, sig.ReturnType, sig.Docs.docFor(profile.PHPVersion))
+		idx.addBuiltinFunctionLocked(sig.Name, indexedParams(sig.Params), sig.ReturnType, sig.Docs.docFor(profile.PHPVersion))
 	}
 
 	for _, fn := range builtinFunctions {
 		if !builtinAvailable(fn.Name, profile) {
 			continue
 		}
-		idx.addBuiltinFunctionLocked(fn.Name, fn.Params, fn.Ret, fn.Doc)
+		idx.addBuiltinFunctionLocked(fn.Name, indexedParams(fn.Params), fn.Ret, fn.Doc)
 	}
 
 	for _, name := range generatedBuiltinFunctionNames {
@@ -322,7 +344,7 @@ func parseBuiltinMajorMinor(version string) (int, int) {
 }
 
 func (idx *Index) addBuiltinFunctionLocked(name string, params []ParamInfo, ret string, doc string) {
-	idx.storeBuiltinLocked(&Symbol{Name: name, FQN: name, Kind: KindFunction, Source: SourceBuiltin, URI: builtinRegistryURI, ReturnType: ret, DocComment: doc, Params: params})
+	idx.storeBuiltinLocked(&Symbol{Name: name, FQN: name, Kind: KindFunction, Source: SourceBuiltin, URI: builtinRegistryURI, ReturnType: types.Share(ret), DocComment: doc, Params: params})
 }
 
 func (idx *Index) addBuiltinClassLikeLocked(name string, doc string) {

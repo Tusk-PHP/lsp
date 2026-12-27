@@ -1,6 +1,7 @@
 package symbols
 
 import (
+	"github.com/Tusk-PHP/lsp/internal/types"
 	"slices"
 	"testing"
 )
@@ -44,10 +45,10 @@ func assertDocMethodParams(t *testing.T, idx *Index) {
 		t.Error("fill should be static")
 	}
 	want := []ParamInfo{
-		{Name: "$items", Type: `Illuminate\Support\Collection`},
-		{Name: "$x", Type: "array", DefaultValue: "[1, 2]"},
-		{Name: "$s", Type: "string", DefaultValue: "'a,b'"},
-		{Name: "$rest", Type: "string", IsVariadic: true, IsReference: true},
+		{Name: "$items", Type: types.Share(`Illuminate\Support\Collection`)},
+		{Name: "$x", Type: types.Share("array"), DefaultValue: "[1, 2]"},
+		{Name: "$s", Type: types.Share("string"), DefaultValue: "'a,b'"},
+		{Name: "$rest", Type: types.Share("string"), IsVariadic: true, IsReference: true},
 	}
 	if !slices.Equal(fill.Params, want) {
 		t.Errorf("fill params:\n got %+v\nwant %+v", fill.Params, want)

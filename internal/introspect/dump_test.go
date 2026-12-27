@@ -8,6 +8,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/container"
 	"github.com/Tusk-PHP/lsp/internal/rule"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 const testURI = "file:///app/Models/Order.php"
@@ -81,7 +82,7 @@ class OrderItem extends Model {}
 		FQN:        `App\Models\Order::$customer`,
 		Kind:       symbols.KindProperty,
 		URI:        testURI,
-		Type:       `App\Models\Customer`,
+		Type:       types.Share(`App\Models\Customer`),
 		Flags:      symbols.FlagVirtual,
 		DocComment: "← relation belongsTo",
 	})
@@ -93,7 +94,7 @@ class OrderItem extends Model {}
 		FQN:        `App\Models\Order::$items`,
 		Kind:       symbols.KindProperty,
 		URI:        testURI,
-		Type:       "Collection",
+		Type:       types.Share("Collection"),
 		Flags:      symbols.FlagVirtual,
 		DocComment: "← relation hasMany(OrderItem)",
 	})
@@ -104,7 +105,7 @@ class OrderItem extends Model {}
 		FQN:        `App\Models\Order::pending`,
 		Kind:       symbols.KindMethod,
 		URI:        testURI,
-		ReturnType: `App\Models\Order`,
+		ReturnType: types.Share(`App\Models\Order`),
 		Flags:      symbols.FlagVirtual,
 		DocComment: "← scope scopePending",
 	})

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 func TestBuilderSecondNameFollowsLaravelsSignatures(t *testing.T) {
@@ -51,8 +52,8 @@ func TestBuilderArraysHoldNamesAsValuesOrKeys(t *testing.T) {
 }
 
 func TestModelPropertyKinds(t *testing.T) {
-	relation := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$author", FQN: `App\Post::$author`, Type: `?App\User`, DocComment: "BelongsTo" + RelationDocSuffix}
-	many := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$comments", FQN: `App\Post::$comments`, Type: `Illuminate\Support\Collection<int, App\Comment>`, DocComment: "HasMany" + RelationDocSuffix}
+	relation := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$author", FQN: `App\Post::$author`, Type: types.Share(`?App\User`), DocComment: "BelongsTo" + RelationDocSuffix}
+	many := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$comments", FQN: `App\Post::$comments`, Type: types.Share(`Illuminate\Support\Collection<int, App\Comment>`), DocComment: "HasMany" + RelationDocSuffix}
 	accessor := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$full", DocComment: AccessorDocPrefix + "getFullAttribute"}
 	overColumn := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$slug", DocComment: AccessorDocPrefix + "slug()" + AccessorColumnDocSuffix}
 	column := &symbols.Symbol{Kind: symbols.KindProperty, Flags: symbols.FlagVirtual, Name: "$title", FQN: `App\Post::$title`, DocComment: DatabaseColumnDoc}

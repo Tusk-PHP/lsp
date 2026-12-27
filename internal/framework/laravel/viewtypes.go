@@ -264,7 +264,7 @@ func (t *ViewTypes) addClassVars(c *varCollector, class string, st *typingState)
 		switch m.Kind {
 		case symbols.KindProperty:
 			site.Name = strings.TrimPrefix(m.Name, "$")
-			c.add(site, t.qualify(m.Type, m.URI, st))
+			c.add(site, t.qualify(m.Type.Text(), m.URI, st))
 		case symbols.KindMethod:
 			if token.EqualFold(m.Name, "__get") {
 				return false
@@ -292,7 +292,7 @@ func (t *ViewTypes) addLivewireVars(c *varCollector, uri, class string, st *typi
 	c.first(func() {
 		for _, m := range props {
 			site := ViewVar{Name: strings.TrimPrefix(m.Name, "$"), URI: m.URI, Line: m.Range.Start.Line, Col: m.Range.Start.Character, EndCol: m.Range.End.Character}
-			typ := t.qualify(m.Type, m.URI, st)
+			typ := t.qualify(m.Type.Text(), m.URI, st)
 			if several, ok := uploads[site.Name]; ok {
 				typ = livewire.UploadType(m, typ, several)
 			}

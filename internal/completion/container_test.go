@@ -9,6 +9,7 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/container"
 	"github.com/Tusk-PHP/lsp/internal/protocol"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 func mustReadFile(t *testing.T, path string) string {
@@ -795,13 +796,13 @@ func models_pkg_AnalyzeEloquentModels(index *symbols.Index) {
 		params     []symbols.ParamInfo
 	}{
 		{"query", "Illuminate\\Database\\Eloquent\\Builder", nil},
-		{"find", "static", []symbols.ParamInfo{{Name: "$id", Type: "mixed"}}},
+		{"find", "static", []symbols.ParamInfo{{Name: "$id", Type: types.Share("mixed")}}},
 		{"first", "static", nil},
 		{"firstOrFail", "static", nil},
-		{"create", "static", []symbols.ParamInfo{{Name: "$attributes", Type: "array"}}},
+		{"create", "static", []symbols.ParamInfo{{Name: "$attributes", Type: types.Share("array")}}},
 		{"all", "Illuminate\\Database\\Eloquent\\Collection", nil},
-		{"where", "Illuminate\\Database\\Eloquent\\Builder", []symbols.ParamInfo{{Name: "$column", Type: "mixed"}}},
-		{"with", "Illuminate\\Database\\Eloquent\\Builder", []symbols.ParamInfo{{Name: "$relations", Type: "mixed"}}},
+		{"where", "Illuminate\\Database\\Eloquent\\Builder", []symbols.ParamInfo{{Name: "$column", Type: types.Share("mixed")}}},
+		{"with", "Illuminate\\Database\\Eloquent\\Builder", []symbols.ParamInfo{{Name: "$relations", Type: types.Share("mixed")}}},
 	}
 
 	models := index.GetDescendants("Illuminate\\Database\\Eloquent\\Model")
@@ -821,7 +822,7 @@ func models_pkg_AnalyzeEloquentModels(index *symbols.Index) {
 				URI:        model.URI,
 				Visibility: symbols.VisibilityPublic,
 				Flags:      symbols.FlagStatic | symbols.FlagVirtual,
-				ReturnType: retType,
+				ReturnType: types.Share(retType),
 				Params:     m.params,
 			})
 		}

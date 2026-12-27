@@ -121,8 +121,8 @@ func (s *Service) explainSymbol(sym *symbols.Symbol) SymbolExplanation {
 	ws := s.runtime().Workspace
 	out := SymbolExplanation{
 		Symbol:     ptrSymbolMatch(toSymbolMatch(sym)),
-		Type:       sym.Type,
-		ReturnType: sym.ReturnType,
+		Type:       sym.Type.Text(),
+		ReturnType: sym.ReturnType.Text(),
 		DocComment: sym.DocComment,
 	}
 
@@ -252,8 +252,8 @@ func memberList(members []*symbols.Symbol) []SymbolMember {
 			Name:       member.Name,
 			FQN:        member.FQN,
 			Kind:       symbolKindName(member.Kind),
-			Type:       member.Type,
-			ReturnType: member.ReturnType,
+			Type:       member.Type.Text(),
+			ReturnType: member.ReturnType.Text(),
 			Virtual:    member.IsVirtual(),
 		})
 	}

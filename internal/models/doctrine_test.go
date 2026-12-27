@@ -63,8 +63,8 @@ class User
 		if sym == nil {
 			t.Fatal("expected property '$name'")
 		}
-		if sym.Type != "string" {
-			t.Errorf("expected type 'string', got %q", sym.Type)
+		if sym.Type.Text() != "string" {
+			t.Errorf("expected type 'string', got %q", sym.Type.Text())
 		}
 	})
 
@@ -73,8 +73,8 @@ class User
 		if sym == nil {
 			t.Fatal("expected property '$email'")
 		}
-		if sym.Type != "string" {
-			t.Errorf("expected type 'string', got %q", sym.Type)
+		if sym.Type.Text() != "string" {
+			t.Errorf("expected type 'string', got %q", sym.Type.Text())
 		}
 	})
 
@@ -84,7 +84,7 @@ class User
 			t.Fatal("expected property '$createdAt'")
 		}
 		// Has PHP type hint, should use it
-		if sym.Type == "" {
+		if sym.Type == nil {
 			t.Error("expected non-empty type")
 		}
 	})
@@ -145,7 +145,7 @@ class PostMeta {}
 			t.Fatal("expected property '$author'")
 		}
 		// Has PHP type hint ?User, should preserve it
-		if sym.Type == "" {
+		if sym.Type == nil {
 			t.Error("expected non-empty type")
 		}
 	})
@@ -215,8 +215,8 @@ class UserRepository extends EntityRepository
 		if !sym.IsVirtual() {
 			t.Error("expected virtual")
 		}
-		if sym.ReturnType != "?App\\Entity\\User" {
-			t.Errorf("expected return type '?App\\Entity\\User', got %q", sym.ReturnType)
+		if sym.ReturnType.Text() != "?App\\Entity\\User" {
+			t.Errorf("expected return type '?App\\Entity\\User', got %q", sym.ReturnType.Text())
 		}
 	})
 
@@ -225,8 +225,8 @@ class UserRepository extends EntityRepository
 		if sym == nil {
 			t.Fatal("expected method 'findAll'")
 		}
-		if sym.ReturnType != "array" {
-			t.Errorf("expected return type 'array', got %q", sym.ReturnType)
+		if sym.ReturnType.Text() != "array" {
+			t.Errorf("expected return type 'array', got %q", sym.ReturnType.Text())
 		}
 	})
 
@@ -235,8 +235,8 @@ class UserRepository extends EntityRepository
 		if sym == nil {
 			t.Fatal("expected method 'findByEmail'")
 		}
-		if sym.ReturnType != "array" {
-			t.Errorf("expected return type 'array', got %q", sym.ReturnType)
+		if sym.ReturnType.Text() != "array" {
+			t.Errorf("expected return type 'array', got %q", sym.ReturnType.Text())
 		}
 	})
 
@@ -245,8 +245,8 @@ class UserRepository extends EntityRepository
 		if sym == nil {
 			t.Fatal("expected method 'findOneByEmail'")
 		}
-		if sym.ReturnType != "?App\\Entity\\User" {
-			t.Errorf("expected return type '?App\\Entity\\User', got %q", sym.ReturnType)
+		if sym.ReturnType.Text() != "?App\\Entity\\User" {
+			t.Errorf("expected return type '?App\\Entity\\User', got %q", sym.ReturnType.Text())
 		}
 	})
 
@@ -255,8 +255,8 @@ class UserRepository extends EntityRepository
 		if sym == nil {
 			t.Fatal("expected method 'countByName'")
 		}
-		if sym.ReturnType != "int" {
-			t.Errorf("expected return type 'int', got %q", sym.ReturnType)
+		if sym.ReturnType.Text() != "int" {
+			t.Errorf("expected return type 'int', got %q", sym.ReturnType.Text())
 		}
 	})
 }
@@ -319,8 +319,8 @@ class Product
 		if sym == nil {
 			t.Fatal("expected virtual property '$id'")
 		}
-		if sym.Type != "int" {
-			t.Errorf("expected type 'int', got %q", sym.Type)
+		if sym.Type.Text() != "int" {
+			t.Errorf("expected type 'int', got %q", sym.Type.Text())
 		}
 		if !sym.IsReadonly() {
 			t.Error("expected readonly for id field")
@@ -332,8 +332,8 @@ class Product
 		if sym == nil {
 			t.Fatal("expected virtual property '$title'")
 		}
-		if sym.Type != "string" {
-			t.Errorf("expected type 'string', got %q", sym.Type)
+		if sym.Type.Text() != "string" {
+			t.Errorf("expected type 'string', got %q", sym.Type.Text())
 		}
 	})
 
@@ -342,8 +342,8 @@ class Product
 		if sym == nil {
 			t.Fatal("expected virtual property '$price'")
 		}
-		if sym.Type != "string" {
-			t.Errorf("expected type 'string' for decimal, got %q", sym.Type)
+		if sym.Type.Text() != "string" {
+			t.Errorf("expected type 'string' for decimal, got %q", sym.Type.Text())
 		}
 	})
 
@@ -352,8 +352,8 @@ class Product
 		if sym == nil {
 			t.Fatal("expected virtual property '$description'")
 		}
-		if sym.Type != "string" {
-			t.Errorf("expected type 'string' for text, got %q", sym.Type)
+		if sym.Type.Text() != "string" {
+			t.Errorf("expected type 'string' for text, got %q", sym.Type.Text())
 		}
 	})
 
@@ -362,8 +362,8 @@ class Product
 		if sym == nil {
 			t.Fatal("expected virtual property '$reviews'")
 		}
-		if sym.Type != "Doctrine\\Common\\Collections\\Collection<int, App\\Entity\\Review>" {
-			t.Errorf("expected Collection type, got %q", sym.Type)
+		if sym.Type.Text() != "Doctrine\\Common\\Collections\\Collection<int, App\\Entity\\Review>" {
+			t.Errorf("expected Collection type, got %q", sym.Type.Text())
 		}
 	})
 
@@ -372,8 +372,8 @@ class Product
 		if sym == nil {
 			t.Fatal("expected virtual property '$category'")
 		}
-		if !strings.Contains(sym.Type, "Category") || !strings.HasPrefix(sym.Type, "?") {
-			t.Errorf("expected nullable Category type, got %q", sym.Type)
+		if !strings.Contains(sym.Type.Text(), "Category") || !strings.HasPrefix(sym.Type.Text(), "?") {
+			t.Errorf("expected nullable Category type, got %q", sym.Type.Text())
 		}
 	})
 }
@@ -428,24 +428,24 @@ class Tag
 	go func() {
 		defer close(done)
 		for i := 0; i < 100; i++ {
-			_ = id.Type + idx.Lookup(`App\Entity\Tag::$parent`).Type
+			_ = id.Type.Text() + idx.Lookup(`App\Entity\Tag::$parent`).Type.Text()
 			_ = id.IsReadonly()
 		}
 	}()
 	AnalyzeDoctrineEntities(idx, rootPath, &DoctrineRepositories{})
 	<-done
 
-	if got := idx.Lookup(`App\Entity\Tag::$id`); got == nil || got.Type != "int" || !got.IsReadonly() {
+	if got := idx.Lookup(`App\Entity\Tag::$id`); got == nil || got.Type.Text() != "int" || !got.IsReadonly() {
 		t.Errorf("the column gets its type and stays readonly: %+v", got)
 	}
-	if got := idx.Lookup(`App\Entity\Tag::$parent`); got == nil || got.Type != `?App\Entity\Tag` {
+	if got := idx.Lookup(`App\Entity\Tag::$parent`); got == nil || got.Type.Text() != `?App\Entity\Tag` {
 		t.Errorf("the relation gets its type: %+v", got)
 	}
 	members := 0
 	for _, m := range idx.GetClassMembers(`App\Entity\Tag`) {
 		if m.Name == "$id" {
 			members++
-			if m.Type != "int" {
+			if m.Type.Text() != "int" {
 				t.Errorf("the class lists the refined property: %+v", m)
 			}
 		}
@@ -470,7 +470,7 @@ class User
 `
 	idx, rootPath := setupDoctrineIndex(t, source)
 	AnalyzeDoctrineEntities(idx, rootPath, &DoctrineRepositories{})
-	if sym := idx.Lookup(`App\Entity\User::$rank`); sym == nil || sym.Type != "int" {
+	if sym := idx.Lookup(`App\Entity\User::$rank`); sym == nil || sym.Type.Text() != "int" {
 		t.Errorf("User::$rank = %+v, want it typed int from its column", sym)
 	}
 }
@@ -502,10 +502,10 @@ class UserRepository {}
 
 	AnalyzeDoctrineEntities(idx, rootPath, &DoctrineRepositories{})
 
-	if got := idx.Lookup(`App\Repository\UserRepository::find`); got == nil || got.ReturnType != `?App\Entity\User` {
+	if got := idx.Lookup(`App\Repository\UserRepository::find`); got == nil || got.ReturnType.Text() != `?App\Entity\User` {
 		t.Errorf("the repository named by a string gets the entity's finders: %+v", got)
 	}
-	if got := idx.Lookup(`App\Entity\User::$team`); got == nil || got.Type != `?App\Entity\Team` {
+	if got := idx.Lookup(`App\Entity\User::$team`); got == nil || got.Type.Text() != `?App\Entity\Team` {
 		t.Errorf("a bare target entity is read in the entity's namespace: %+v", got)
 	}
 }
@@ -537,7 +537,7 @@ class Post
 		"$iterableTags": "iterable",
 		"$untargeted":   `Doctrine\Common\Collections\Collection`,
 	} {
-		if sym := idx.Lookup(`App\Entity\Post::` + prop); sym == nil || sym.Type != want {
+		if sym := idx.Lookup(`App\Entity\Post::` + prop); sym == nil || sym.Type.Text() != want {
 			t.Errorf("%s: %+v, want type %s", prop, sym, want)
 		}
 	}
@@ -592,7 +592,7 @@ class Product
 		"$owner":  "",
 		"$avatar": "",
 	} {
-		if sym := idx.Lookup(`App\Entity\Product::` + prop); sym == nil || sym.Type != want {
+		if sym := idx.Lookup(`App\Entity\Product::` + prop); sym == nil || sym.Type.Text() != want {
 			t.Errorf("%s: %+v, want type %s", prop, sym, want)
 		}
 	}
@@ -614,7 +614,7 @@ class BlogPost {}
 	idx.IndexFile("file:///app/Entity/BlogPost.php", source)
 	schema := &Schema{Tables: []SchemaTable{{Name: "blog_post", Columns: []SchemaColumn{{Name: "title", DataType: "varchar"}}}}}
 	injectDoctrineSchemaSource(idx, schema, "file:///app/Entity/BlogPost.php", source)
-	if sym := idx.Lookup(`App\Entity\BlogPost::$title`); sym == nil || sym.Type != "string" {
+	if sym := idx.Lookup(`App\Entity\BlogPost::$title`); sym == nil || sym.Type.Text() != "string" {
 		t.Errorf("$title from table blog_post = %+v, want a string property", sym)
 	}
 }

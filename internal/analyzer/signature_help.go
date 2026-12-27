@@ -63,10 +63,10 @@ func activeParameter(params []symbols.ParamInfo, call sourcectx.Call) int {
 }
 
 func paramLabel(p symbols.ParamInfo) string {
-	if p.Type == "" {
+	if p.Type == nil {
 		return p.Name
 	}
-	return p.Type + " " + p.Name
+	return p.Type.Text() + " " + p.Name
 }
 
 // closureSignatureHelp is the signature of a closure held in a variable
@@ -122,7 +122,7 @@ func formatParams(sym *symbols.Symbol) string {
 }
 
 func formatParamLabel(sym *symbols.Symbol) string {
-	ret := sym.ReturnType
+	ret := sym.ReturnType.Text()
 	if ret == "" {
 		ret = "mixed"
 	}

@@ -74,7 +74,7 @@ $b = new class extends Dep {};
 			}
 			for fqn, typ := range map[string]string{`A\fa`: `X\Dep`, `B\fb`: `B\Dep`} {
 				sym := idx.Lookup(fqn)
-				if sym == nil || sym.ReturnType != typ || len(sym.Params) != 1 || sym.Params[0].Type != typ {
+				if sym == nil || sym.ReturnType.Text() != typ || len(sym.Params) != 1 || sym.Params[0].Type.Text() != typ {
 					t.Errorf("%s = %+v, want parameter and return type %q", fqn, sym, typ)
 				}
 			}
@@ -137,10 +137,10 @@ class Invoice {
 	if sym := idx.Lookup(`App\Models\User::$id`); sym == nil || !sym.IsVirtual() {
 		t.Errorf("App\\Models\\User::$id = %+v, want the helper's virtual property", sym)
 	}
-	if sym := idx.Lookup(`App\Billing\Invoice::$total`); sym == nil || sym.Type != `Money\Money` {
+	if sym := idx.Lookup(`App\Billing\Invoice::$total`); sym == nil || sym.Type.Text() != `Money\Money` {
 		t.Errorf("App\\Billing\\Invoice::$total = %+v, want type Money\\Money", sym)
 	}
-	if sym := idx.Lookup(`App\Billing\Invoice::$amount`); sym == nil || sym.Type != `Money\Money` {
+	if sym := idx.Lookup(`App\Billing\Invoice::$amount`); sym == nil || sym.Type.Text() != `Money\Money` {
 		t.Errorf("App\\Billing\\Invoice::$amount = %+v, want type Money\\Money", sym)
 	}
 	if sym := idx.Lookup(`App\Billing\User`); sym != nil {

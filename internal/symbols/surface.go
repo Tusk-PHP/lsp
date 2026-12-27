@@ -40,10 +40,10 @@ func (idx *Index) FileSurface(uri string) uint64 {
 var surfaceSeed = maphash.MakeSeed()
 
 func writeSurface(w *surfaceWriter, sym *Symbol) {
-	w.str(sym.FQN, sym.Name, sym.ParentFQN, sym.Type, sym.ReturnType, sym.DocComment)
+	w.str(sym.FQN, sym.Name, sym.ParentFQN, sym.Type.Text(), sym.ReturnType.Text(), sym.DocComment)
 	w.num(uint64(sym.Kind), uint64(sym.Visibility), uint64(sym.SetVisibility), uint64(sym.Flags), uint64(len(sym.Params)))
 	for _, p := range sym.Params {
-		w.str(p.Name, p.Type, p.DefaultValue, p.DefaultType)
+		w.str(p.Name, p.Type.Text(), p.DefaultValue, p.DefaultType)
 		w.flag(p.IsVariadic, p.IsReference)
 	}
 	if sym.more == nil {
