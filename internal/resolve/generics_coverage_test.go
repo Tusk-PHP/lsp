@@ -180,7 +180,7 @@ func TestGenericResolverHelperCoverage(t *testing.T) {
 	})
 
 	t.Run("misc helpers cover raw member return type", func(t *testing.T) {
-		if got := r.rawMemberReturnType(repoAll); got != "Collection<int, TModel>|null" {
+		if got := r.declaredType(repoAll).FullString(); got != "?Collection<int, TModel>" {
 			t.Fatalf("got %q", got)
 		}
 	})

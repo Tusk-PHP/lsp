@@ -354,7 +354,7 @@ func fmtParams(params []symbols.ParamInfo) []string {
 	for _, p := range params {
 		s := ""
 		if p.Type != nil {
-			s += shortTypes(types.RenderTypeExpr(p.Type.Text())) + " "
+			s += shortTypes(p.Type.Expr().String()) + " "
 		}
 		if p.IsVariadic {
 			s += "..."

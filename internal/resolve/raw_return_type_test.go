@@ -56,22 +56,22 @@ class Subject {
 }
 
 // TestRawReturnDocWinsOverObject: @return SomeClass beats `: object`.
-// rawMemberReturnType returns the raw (unexpanded) type string, so we expect
+// declaredType returns the raw (unexpanded) type string, so we expect
 // the unqualified name as it appears in the docblock.
 func TestRawReturnDocWinsOverObject(t *testing.T) {
 	r, members := setupRawReturnResolver(t)
-	got := r.rawMemberReturnType(members["withObject"])
+	got := r.declaredType(members["withObject"]).FullString()
 	if got != "Other" {
-		t.Fatalf("withObject: rawMemberReturnType = %q, want Other", got)
+		t.Fatalf("withObject: declaredType = %q, want Other", got)
 	}
 }
 
 // TestRawReturnDocWinsOverMixed: @return SomeClass beats `: mixed`.
 func TestRawReturnDocWinsOverMixed(t *testing.T) {
 	r, members := setupRawReturnResolver(t)
-	got := r.rawMemberReturnType(members["withMixed"])
+	got := r.declaredType(members["withMixed"]).FullString()
 	if got != "Other" {
-		t.Fatalf("withMixed: rawMemberReturnType = %q, want Other", got)
+		t.Fatalf("withMixed: declaredType = %q, want Other", got)
 	}
 }
 
@@ -79,9 +79,9 @@ func TestRawReturnDocWinsOverMixed(t *testing.T) {
 // NOT overridden by the @return docblock — the native hint stays authoritative.
 func TestRawReturnNativeWinsOverDoc(t *testing.T) {
 	r, members := setupRawReturnResolver(t)
-	got := r.rawMemberReturnType(members["withSpecificNative"])
+	got := r.declaredType(members["withSpecificNative"]).FullString()
 	if got != "Parent" {
-		t.Fatalf("withSpecificNative: rawMemberReturnType = %q, want Parent", got)
+		t.Fatalf("withSpecificNative: declaredType = %q, want Parent", got)
 	}
 }
 
@@ -89,9 +89,9 @@ func TestRawReturnNativeWinsOverDoc(t *testing.T) {
 // "object" — no regression for the bare-type case.
 func TestRawReturnObjectNativeNoDoc(t *testing.T) {
 	r, members := setupRawReturnResolver(t)
-	got := r.rawMemberReturnType(members["withObjectNoDoc"])
+	got := r.declaredType(members["withObjectNoDoc"]).FullString()
 	if got != "object" {
-		t.Fatalf("withObjectNoDoc: rawMemberReturnType = %q, want object", got)
+		t.Fatalf("withObjectNoDoc: declaredType = %q, want object", got)
 	}
 }
 
@@ -99,8 +99,8 @@ func TestRawReturnObjectNativeNoDoc(t *testing.T) {
 // "mixed" — no regression for the bare-type case.
 func TestRawReturnMixedNativeNoDoc(t *testing.T) {
 	r, members := setupRawReturnResolver(t)
-	got := r.rawMemberReturnType(members["withMixedNoDoc"])
+	got := r.declaredType(members["withMixedNoDoc"]).FullString()
 	if got != "mixed" {
-		t.Fatalf("withMixedNoDoc: rawMemberReturnType = %q, want mixed", got)
+		t.Fatalf("withMixedNoDoc: declaredType = %q, want mixed", got)
 	}
 }

@@ -35,7 +35,7 @@ func (ca *ContainerAnalyzer) injectedProperty(r *resolve.Resolver, property *sym
 		return resolve.ResolvedType{}, false
 	}
 	if property.Type != nil {
-		declared := resolve.ParseGenericType(property.Type.Text())
+		declared := resolve.TypeOf(property.Type)
 		if len(declared.Union) > 0 || len(declared.Params) > 0 || declared.FQN == "" {
 			return resolve.ResolvedType{}, false
 		}

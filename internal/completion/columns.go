@@ -99,11 +99,7 @@ func (p *Provider) completeBuilderRelations(modelFQN, partial, quote string) []p
 		}
 
 		// Check if the return type is a relation class
-		retType, _, _ := strings.Cut(m.ReturnType.Text(), "<")
-		if retType == "" {
-			continue
-		}
-		shortRet := shortClassName(retType)
+		shortRet := shortClassName(m.ReturnType.Expr().Name)
 		if !frameworklaravel.IsRelationType(shortRet) {
 			continue
 		}

@@ -128,31 +128,28 @@ func (r *Resolver) MemberTypeResolved(member *symbols.Symbol, file *parser.FileN
 // MemberType returns the resolved type of a member symbol (property type or method return type).
 // Falls back to @return/@var docblock annotations when no type hint is present.
 func (r *Resolver) MemberType(member *symbols.Symbol, file *parser.FileNode) string {
-	var typeName string
-	ownerFQN := ownerScopeFQN(member, textpos.Position{}, file)
+	var rt ResolvedType
 	switch member.Kind {
 	case symbols.KindProperty:
-		typeName = member.Type.Text()
-		if typeName == "" && member.DocComment != "" {
+		rt = r.readShared(member.Type)
+		if member.Type == nil && member.DocComment != "" {
 			if doc := r.parseDoc(member.DocComment); len(doc.Vars) > 0 {
-				typeName = doc.Vars[0].Type
+				rt = r.parseType(doc.Vars[0].Type)
 			}
 		}
 	case symbols.KindConstant:
-		typeName = member.Type.Text()
+		rt = r.readShared(member.Type)
 	case symbols.KindEnumCase:
-		typeName = member.ParentFQN
+		rt = ResolvedType{FQN: member.ParentFQN}
 	case symbols.KindMethod:
-		typeName = member.ReturnType.Text()
-		if typeName == "" && member.DocComment != "" {
-			if doc := parser.ParseDocBlock(member.DocComment); doc.Return.Type != "" {
-				typeName = doc.Return.Type
-			}
+		rt = r.readShared(member.ReturnType)
+		if member.ReturnType == nil && member.DocComment != "" {
+			rt = r.parseType(r.parseDoc(member.DocComment).Return.Type)
 		}
 	default:
 		return ""
 	}
-	rt := r.parseType(r.expandTypeAliases(typeName, ownerFQN, file))
+	rt = r.expandTypeAliases(rt, ownerScopeFQN(member, textpos.Position{}, file))
 	switch rt.FQN {
 	case "", "void", "mixed":
 		return ""

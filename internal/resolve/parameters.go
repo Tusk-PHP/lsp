@@ -35,8 +35,8 @@ func (r *Resolver) resolveMethodParamTypeTyped(method *parser.MethodNode, varNam
 			continue
 		}
 		if docType := paramDocType(param, parser.ParseDocBlock(method.DocComment), varName); docType != "" {
-			docType = r.expandTypeAliases(docType, FindEnclosingClass(file, textpos.Position{Line: method.StartLine}), file)
-			if rt := r.resolveDocType(docType, file); !rt.IsEmpty() {
+			owner := FindEnclosingClass(file, textpos.Position{Line: method.StartLine})
+			if rt := r.resolveWritten(r.expandTypeAliases(r.parseType(docType), owner), file); !rt.IsEmpty() {
 				return rt
 			}
 		}

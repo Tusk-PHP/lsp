@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/Tusk-PHP/lsp/internal/parser"
@@ -8,76 +9,59 @@ import (
 	"github.com/Tusk-PHP/lsp/internal/textpos"
 )
 
-func (r *Resolver) expandTypeAliases(raw, ownerFQN string, file *parser.FileNode) string {
-	return r.expandTypeAliasesSeen(raw, ownerFQN, file, make(map[string]bool))
+// expandTypeAliases replaces the names of owner's type aliases in rt, declared
+// or imported with @phpstan-type and @phpstan-import-type, with the types they
+// stand for.
+func (r *Resolver) expandTypeAliases(rt ResolvedType, owner string) ResolvedType {
+	return r.expandAliasesSeen(rt, owner, nil)
 }
 
-func (r *Resolver) expandTypeAliasesSeen(raw, ownerFQN string, file *parser.FileNode, seen map[string]bool) string {
-	raw = strings.TrimSpace(raw)
-	if raw == "" || ownerFQN == "" {
-		return raw
-	}
+// aliasKey is an alias being expanded: one that names itself stays a name.
+type aliasKey struct{ owner, name string }
 
-	var out strings.Builder
-	tokenStart := -1
-	flush := func(end int) {
-		if tokenStart < 0 {
-			return
+func (r *Resolver) expandAliasesSeen(rt ResolvedType, owner string, seen []aliasKey) ResolvedType {
+	if owner == "" || r.Index == nil {
+		return rt
+	}
+	if sym := r.Index.Lookup(owner); sym == nil || len(sym.TypeAliases()) == 0 {
+		return rt
+	}
+	return rt.transform(func(t ResolvedType) ResolvedType {
+		if !t.isPlainName() || t.Qualified || strings.Contains(t.FQN, "\\") || symbols.IsPHPBuiltinType(t.FQN) {
+			return t
 		}
-		out.WriteString(r.expandAliasToken(raw[tokenStart:end], ownerFQN, file, seen))
-		tokenStart = -1
-	}
-
-	for i := 0; i < len(raw); i++ {
-		ch := raw[i]
-		if isAliasTokenChar(ch) {
-			if tokenStart < 0 {
-				tokenStart = i
-			}
-			continue
+		out, ok := r.aliasedType(aliasKey{owner, t.FQN}, seen)
+		if !ok {
+			return t
 		}
-		flush(i)
-		out.WriteByte(ch)
-	}
-	flush(len(raw))
-
-	return out.String()
+		if t.Nullable {
+			return MakeUnion([]ResolvedType{out}, true)
+		}
+		return out
+	})
 }
 
-func (r *Resolver) expandAliasToken(token, ownerFQN string, file *parser.FileNode, seen map[string]bool) string {
-	if token == "" || token == "$this" || token == "self" || token == "static" || symbols.IsPHPBuiltinType(token) {
-		return token
-	}
-	// A qualified name is never an alias. A leading backslash is kept: it
-	// says the name is global, not relative to the declaring namespace.
-	if strings.Contains(token, "\\") {
-		return token
-	}
+// isPlainName reports whether rt is a name and nothing else: no arguments,
+// signature, fields or literal value.
+func (rt ResolvedType) isPlainName() bool {
+	return rt.FQN != "" && rt.Literal == "" && len(rt.Params) == 0 && rt.Callable == nil && rt.Shape == ""
+}
 
-	aliasKey := ownerFQN + "::" + token
-	if seen[aliasKey] {
-		return token
+// aliasedType is the type an alias stands for, with the aliases in it
+// expanded too.
+func (r *Resolver) aliasedType(key aliasKey, seen []aliasKey) (ResolvedType, bool) {
+	if slices.Contains(seen, key) {
+		return ResolvedType{}, false
 	}
-
-	alias, ok := r.Index.LookupTypeAlias(ownerFQN, token)
+	alias, ok := r.Index.LookupTypeAlias(key.owner, key.name)
 	if !ok {
-		return token
+		return ResolvedType{}, false
 	}
-
-	seen[aliasKey] = true
-	defer delete(seen, aliasKey)
-
+	seen = append(seen[:len(seen):len(seen)], key)
 	if alias.Import != nil {
-		if imported, ok := r.Index.LookupTypeAlias(alias.Import.FromFQN, alias.Import.ImportedAs); ok {
-			if imported.Import != nil {
-				return r.expandAliasToken(imported.Name, alias.Import.FromFQN, file, seen)
-			}
-			return r.expandTypeAliasesSeen(imported.Type, alias.Import.FromFQN, file, seen)
-		}
-		return token
+		return r.aliasedType(aliasKey{alias.Import.FromFQN, alias.Import.ImportedAs}, seen)
 	}
-
-	return r.expandTypeAliasesSeen(alias.Type, ownerFQN, file, seen)
+	return r.expandAliasesSeen(r.parseType(alias.Type), key.owner, seen), true
 }
 
 func ownerScopeFQN(member *symbols.Symbol, pos textpos.Position, file *parser.FileNode) string {
@@ -91,11 +75,4 @@ func ownerScopeFQN(member *symbols.Symbol, pos textpos.Position, file *parser.Fi
 		}
 	}
 	return FindEnclosingClass(file, pos)
-}
-
-func isAliasTokenChar(ch byte) bool {
-	return ch == '\\' || ch == '_' || ch == '$' ||
-		(ch >= 'a' && ch <= 'z') ||
-		(ch >= 'A' && ch <= 'Z') ||
-		(ch >= '0' && ch <= '9')
 }

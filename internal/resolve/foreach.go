@@ -28,11 +28,8 @@ func (r *Resolver) enclosingReturnType(lines []string, pos textpos.Position, fil
 			}
 		}
 	}
-	raw := r.preferDocType(native, parser.ParseDocBlock(doc).Return.Type, nil, owner)
-	if raw == "" {
-		return ResolvedType{}
-	}
-	return r.resolveDocTypeIn(raw, owner, file)
+	declared := r.preferDocType(r.parseType(native), r.parseType(parser.ParseDocBlock(doc).Return.Type), nil, owner)
+	return r.resolveWrittenIn(declared, owner, file)
 }
 
 // resolveForeachValueType finds the nearest foreach before pos that binds

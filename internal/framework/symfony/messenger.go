@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 	"github.com/Tusk-PHP/lsp/internal/textpos"
+	"github.com/Tusk-PHP/lsp/internal/types"
 )
 
 // MessageHandler is a Messenger handler of one message type: the method that
@@ -386,13 +387,12 @@ func handlersOf(cls, m *symbols.Symbol, attr *symbols.Attribute) []MessageHandle
 		if len(m.Params) == 0 || m.Params[0].Type == nil {
 			return unknown
 		}
-		for _, part := range strings.Split(m.Params[0].Type.Text(), "|") {
-			part = strings.TrimPrefix(strings.TrimSpace(part), "?")
+		for _, part := range m.Params[0].Type.Expr().UnionMembers() {
 			switch {
-			case strings.ContainsAny(part, "&()"), token.EqualFold(part, "object"), token.EqualFold(part, "mixed"):
+			case part.Kind == types.TypeKindIntersection, token.EqualFold(part.Name, "object"), token.EqualFold(part.Name, "mixed"):
 				return unknown
-			case part != "" && !symbols.IsPHPBuiltinType(part):
-				messages = append(messages, part)
+			case part.Name != "" && !symbols.IsPHPBuiltinType(part.Name):
+				messages = append(messages, part.Name)
 			}
 		}
 	}

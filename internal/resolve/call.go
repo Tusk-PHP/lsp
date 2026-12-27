@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"cmp"
 	"maps"
 	"strings"
 
@@ -48,17 +49,12 @@ type paramPattern struct {
 func (r *Resolver) paramPatterns(sym *symbols.Symbol, doc *parser.DocBlock) []paramPattern {
 	out := make([]paramPattern, 0, len(sym.Params))
 	for _, p := range sym.Params {
-		raw := resolveDocParam(doc, p.Name)
-		if raw == "" {
-			raw = resolveDocParam(doc, "..."+p.Name)
-		}
-		if raw == "" {
-			raw = p.Type.Text()
+		declared := r.parseType(cmp.Or(resolveDocParam(doc, p.Name), resolveDocParam(doc, "..."+p.Name)))
+		if declared.saysNothing() {
+			declared = r.readShared(p.Type)
 		}
 		pp := paramPattern{name: p.Name, variadic: p.IsVariadic, hasDefault: p.DefaultValue != "", def: r.indexedValueType(p.DefaultType)}
-		if raw != "" {
-			pp.pattern = r.parseType(r.expandTypeAliases(raw, ownerScopeFQN(sym, positionZero, nil), nil))
-		}
+		pp.pattern = r.expandTypeAliases(declared, ownerScopeFQN(sym, positionZero, nil))
 		out = append(out, pp)
 	}
 	return out
@@ -280,8 +276,8 @@ func (r *Resolver) memberTypeForCall(member *symbols.Symbol, file *parser.FileNo
 				caller = member.ParentFQN
 			}
 			inherited := r.memberTypeForCall(inh, file, caller, typeContext, call)
-			native := strings.TrimSpace(member.ReturnType.Text())
-			if native == "" || r.preferDocType(native, inherited.FullString(), nil, member.ParentFQN) != native {
+			native := r.readShared(member.ReturnType)
+			if native.saysNothing() || r.docSaysMore(native, inherited, nil, member.ParentFQN) {
 				return inherited
 			}
 		}
@@ -295,15 +291,14 @@ func (r *Resolver) memberTypeForCall(member *symbols.Symbol, file *parser.FileNo
 // declaredMemberType is the type member's PHPDoc or signature declares at a
 // call, empty when they declare none.
 func (r *Resolver) declaredMemberType(member *symbols.Symbol, file *parser.FileNode, callerFQN string, typeContext []ResolvedType, call *CallSite) ResolvedType {
-	raw := r.rawMemberReturnType(member)
+	pattern := r.declaredType(member)
 	staticFQN := callerFQN
 	if staticFQN == "" {
 		staticFQN = member.ParentFQN
 	}
-	if raw == "" || raw == "void" {
+	if pattern.saysNothing() || pattern.isVoid() {
 		return ResolvedType{}
 	}
-	pattern := r.parseType(raw)
 
 	classTmpls := r.templatesOf(member.ParentFQN)
 	subst := r.classSubst(member.ParentFQN, staticFQN, typeContext)
@@ -368,11 +363,10 @@ func (r *Resolver) FunctionTypeForCall(fn *symbols.Symbol, file *parser.FileNode
 }
 
 func (r *Resolver) functionTypeForCall(fn *symbols.Symbol, file *parser.FileNode, call *CallSite) ResolvedType {
-	raw := r.functionReturnType(fn)
-	if raw == "" || raw == "void" {
+	pattern := r.functionReturnType(fn)
+	if pattern.saysNothing() || pattern.isVoid() {
 		return ResolvedType{}
 	}
-	pattern := r.parseType(raw)
 	var params []paramPattern
 	var subst map[string]ResolvedType
 	if len(fn.Templates()) > 0 || pattern.hasConditional() {
@@ -390,9 +384,11 @@ func (r *Resolver) functionTypeForCall(fn *symbols.Symbol, file *parser.FileNode
 
 // functionReturnType is a function's return type, preferring PHPDoc where it
 // says more than the signature.
-func (r *Resolver) functionReturnType(fn *symbols.Symbol) string {
-	return r.preferDocType(fn.ReturnType.Text(), r.parseDoc(fn.DocComment).Return.Type, fn.Templates(), "")
+func (r *Resolver) functionReturnType(fn *symbols.Symbol) ResolvedType {
+	return r.preferDocType(r.readShared(fn.ReturnType), r.parseType(r.parseDoc(fn.DocComment).Return.Type), fn.Templates(), "")
 }
+
+func (rt ResolvedType) isVoid() bool { return rt.FQN == "void" && len(rt.Union) == 0 }
 
 // hasConditional reports whether a conditional type appears anywhere in rt.
 func (rt ResolvedType) hasConditional() bool {

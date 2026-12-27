@@ -1,9 +1,8 @@
 package resolve
 
 import (
-	"strings"
+	"slices"
 
-	"github.com/Tusk-PHP/lsp/internal/parser"
 	"github.com/Tusk-PHP/lsp/internal/symbols"
 )
 
@@ -35,44 +34,26 @@ func (r *Resolver) mappedTemplateReturn(classFQN, methodName string, typeParams 
 			subst[paramName] = typeParams[i]
 		}
 	}
-	return substituteTemplate(retTemplate, subst)
+	return substituteTemplate(r.parseType(retTemplate), subst)
 }
 
-// substituteTemplate parses a return type template and replaces template
-// parameter names with their concrete types.
-func substituteTemplate(template string, subst map[string]ResolvedType) ResolvedType {
-	template = strings.TrimSpace(template)
-
-	nullable := false
-	if strings.HasPrefix(template, "?") {
-		nullable = true
-		template = template[1:]
+// substituteTemplate puts the types subst gives in place of the template
+// parameters rt names, itself or as its arguments.
+func substituteTemplate(rt ResolvedType, subst map[string]ResolvedType) ResolvedType {
+	if out, ok := subst[rt.FQN]; ok {
+		if rt.isPlainName() {
+			out.Nullable = out.Nullable || rt.Nullable
+			return out
+		}
+		rt.FQN = out.FQN
 	}
-
-	// Check if the entire template is a single param name (e.g., "TModel")
-	if rt, ok := subst[template]; ok {
-		result := rt
-		result.Nullable = result.Nullable || nullable
-		return result
-	}
-
-	// Parse as generic type and substitute params recursively
-	parsed := ParseGenericType(template)
-	parsed.Nullable = parsed.Nullable || nullable
-
-	// Substitute the base FQN if it's a template param
-	if rt, ok := subst[parsed.FQN]; ok {
-		parsed.FQN = rt.FQN
-	}
-
-	// Substitute params
-	for i, p := range parsed.Params {
-		if rt, ok := subst[p.FQN]; ok {
-			parsed.Params[i] = rt
+	rt.Params = slices.Clone(rt.Params)
+	for i, p := range rt.Params {
+		if arg, ok := subst[p.FQN]; ok {
+			rt.Params[i] = arg
 		}
 	}
-
-	return parsed
+	return rt
 }
 
 // ResolveSymbolTemplateReturn resolves a method return type using the symbol's
@@ -97,16 +78,9 @@ func (r *Resolver) ResolveSymbolTemplateReturn(sym *symbols.Symbol, methodName s
 		return ResolvedType{}
 	}
 
-	retType := member.ReturnType.Text()
-	if retType == "" && member.DocComment != "" {
-		if doc := parser.ParseDocBlock(member.DocComment); doc.Return.Type != "" {
-			retType = doc.Return.Type
-		}
+	declared := r.readShared(member.ReturnType)
+	if member.ReturnType == nil {
+		declared = r.parseType(r.parseDoc(member.DocComment).Return.Type)
 	}
-	if retType == "" {
-		return ResolvedType{}
-	}
-	retType = r.expandTypeAliases(retType, sym.FQN, nil)
-
-	return substituteTemplate(retType, subst)
+	return substituteTemplate(r.expandTypeAliases(declared, sym.FQN), subst)
 }

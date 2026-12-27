@@ -115,5 +115,5 @@ func (t *syntaxTree) docsBetween(from, to uint32) []ast.DocComment {
 // enclosing class's type aliases and namespace.
 func (r *Resolver) declaredVarType(declared string, pos textpos.Position, file *parser.FileNode) ResolvedType {
 	owner := FindEnclosingClass(file, pos)
-	return r.resolveDocTypeIn(r.expandTypeAliases(declared, owner, file), owner, file)
+	return r.resolveWrittenIn(r.expandTypeAliases(r.parseType(declared), owner), owner, file)
 }

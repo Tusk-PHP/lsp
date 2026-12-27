@@ -63,7 +63,7 @@ func (r *Resolver) written(raw string) writtenType {
 	}
 	shared := types.Share(raw)
 	t = writtenType{Shared: shared, read: sync.OnceValue(func() ResolvedType {
-		return resolvedTypeFromDocType(*shared.Expr())
+		return TypeOf(shared)
 	})}
 	c.mu.Lock()
 	if c.types == nil || len(c.types) >= parseCacheSize {
@@ -79,4 +79,14 @@ func (r *Resolver) written(raw string) writtenType {
 // changing it.
 func (r *Resolver) parseType(raw string) ResolvedType {
 	return r.written(raw).read()
+}
+
+// TypeOf reads a type the index holds, with its names as the index has them.
+func TypeOf(t *types.Shared) ResolvedType {
+	return resolvedTypeFromDocType(*t.Expr())
+}
+
+// readShared is parseType of a type the index holds.
+func (r *Resolver) readShared(t *types.Shared) ResolvedType {
+	return r.parseType(t.Text())
 }

@@ -175,18 +175,23 @@ func (r *Resolver) enterGuard(key string, counted bool) (func(), bool) {
 }
 
 func (r *Resolver) resolveDocType(raw string, file *parser.FileNode) ResolvedType {
-	return r.applyEnv(r.parseType(raw), typeEnv{file: file, fileFirst: true})
+	return r.resolveWritten(r.parseType(raw), file)
 }
 
-// resolveDocTypeIn resolves a PHPDoc type written in the file being edited,
-// inside class owner: names go through the file's imports, and self and
+// resolveWritten resolves the names of a type written in the file being
+// edited, through its imports.
+func (r *Resolver) resolveWritten(rt ResolvedType, file *parser.FileNode) ResolvedType {
+	return r.applyEnv(rt, typeEnv{file: file, fileFirst: true})
+}
+
+// resolveWrittenIn is resolveWritten for a type written inside class owner: names go through the file's imports, and self and
 // static stand for owner.
-func (r *Resolver) resolveDocTypeIn(raw, owner string, file *parser.FileNode) ResolvedType {
+func (r *Resolver) resolveWrittenIn(rt ResolvedType, owner string, file *parser.FileNode) ResolvedType {
 	env := typeEnv{owner: owner, file: file}
 	if owner != "" {
 		env.static = ResolvedType{FQN: owner}
 	}
-	return r.applyEnv(r.parseType(raw), envWithFileFirst(env))
+	return r.applyEnv(rt, envWithFileFirst(env))
 }
 
 func (r *Resolver) resolveResolvedType(rt ResolvedType, file *parser.FileNode) ResolvedType {

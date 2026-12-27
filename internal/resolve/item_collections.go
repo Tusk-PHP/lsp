@@ -41,7 +41,7 @@ func (r *Resolver) builtCollection(item, factory, base string) string {
 	if method == nil {
 		return ""
 	}
-	class := r.parseType(r.rawMemberReturnType(method)).FQN
+	class := r.declaredType(method).FQN
 	if class == "" || IsBuiltinTypeName(class) {
 		return ""
 	}

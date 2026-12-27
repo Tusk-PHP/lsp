@@ -44,7 +44,7 @@ class Consumer {
 	if users == nil {
 		t.Fatal("expected App\\Consumer::users symbol")
 	}
-	if got := r.rawMemberReturnType(users); got != "App\\Collection<int, App\\User>" {
+	if got := r.declaredType(users).FullString(); got != "App\\Collection<int, App\\User>" {
 		t.Fatalf("unexpected expanded users return type %q", got)
 	}
 	usersRT := r.MemberTypeResolved(users, file, "", nil)
@@ -59,7 +59,7 @@ class Consumer {
 	if payload == nil {
 		t.Fatal("expected App\\Consumer::payload symbol")
 	}
-	if got := r.rawMemberReturnType(payload); got != "array{id: int, user: App\\User}" {
+	if got := r.declaredType(payload).FullString(); got != "array{id: int, user: App\\User}" {
 		t.Fatalf("unexpected expanded payload return type %q", got)
 	}
 	if got := r.MemberType(payload, file); got != "array" {

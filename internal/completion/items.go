@@ -108,7 +108,7 @@ func fmtParams(sym *symbols.Symbol) string {
 	for _, p := range sym.Params {
 		s := ""
 		if p.Type != nil {
-			s += types.RenderTypeExpr(p.Type.Text()) + " "
+			s += p.Type.Expr().String() + " "
 		}
 		if p.IsVariadic {
 			s += "..."
@@ -123,7 +123,7 @@ func fmtParams(sym *symbols.Symbol) string {
 // Keeps generic type parameters (e.g. array<TKey, TValue>) intact.
 func resolveReturnType(sym *symbols.Symbol) string {
 	if sym.ReturnType != nil {
-		return types.RenderTypeExpr(sym.ReturnType.Text())
+		return sym.ReturnType.Expr().String()
 	}
 	if sym.DocComment != "" {
 		if doc := parser.ParseDocBlock(sym.DocComment); doc.Return.Type != "" {

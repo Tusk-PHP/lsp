@@ -12,7 +12,7 @@ import (
 // boxSource is the shared fixture for class-string<T> binding tests.
 // Box<T> accepts a class-string<T> constructor arg and returns T from make().
 // make() carries `: object` as a PHP type hint (realistic stub shape); the
-// rawMemberReturnType fix ensures @return T wins over the placeholder hint.
+// declaredType fix ensures @return T wins over the placeholder hint.
 const boxSource = `<?php
 namespace App;
 

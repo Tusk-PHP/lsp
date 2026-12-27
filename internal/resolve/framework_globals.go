@@ -17,7 +17,7 @@ func (r *Resolver) frameworkGlobalType(varName string, lines []string, file *par
 	if declared == "" {
 		return ResolvedType{}
 	}
-	return r.resolveDocTypeIn(declared, "", file)
+	return r.resolveWrittenIn(r.parseType(declared), "", file)
 }
 
 // declaredGlobal reports whether the value read is the one a `global`
