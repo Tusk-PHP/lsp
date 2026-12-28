@@ -8,7 +8,6 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -481,8 +480,8 @@ func (ws *Bootstrapped) IndexWorkspace() IndexedFiles {
 // FilesIndexed is how many files IndexWorkspace and the Composer pass have
 // put in the index since the workspace was made, both counted as each file
 // is committed. It only grows, so a caller reporting progress reads it at the
-// start and subtracts. The total isn't known ahead: the walk runs only a few
-// files ahead of the parsing.
+// start and subtracts. The total isn't known ahead: the project's walk runs only
+// a few files ahead of the parsing.
 func (ws *Bootstrapped) FilesIndexed() int64 {
 	if ws == nil {
 		return 0
@@ -596,7 +595,9 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 				}
 			})
 		}
-		for _, entry := range ws.autoload() {
+		entries := ws.autoload()
+		walk := ws.walkVendorClasses(entries)
+		for _, entry := range entries {
 			switch {
 			case entry.IsFile && entry.IsVendor:
 				indexVendorFile(entry.Path)
@@ -621,11 +622,7 @@ func (ws *Bootstrapped) indexComposerDependencies(editorOwns func(path string) b
 					}
 				})
 			case entry.IsVendor:
-				indexing.WalkFiles(entry.Path, indexing.Workers(), func(path string, _ fs.DirEntry) {
-					if strings.HasSuffix(path, ".php") || ws.Sources.Has(path) && !indexing.IsTemplate(path) {
-						indexVendorFile(path)
-					}
-				})
+				walk.next(indexVendorFile)
 			}
 		}
 		if ws.Framework == "drupal" {

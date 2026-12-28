@@ -4,6 +4,7 @@ import (
 	"github.com/Tusk-PHP/parser/token"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 const loaderAttemptLimit = 10000
@@ -23,6 +24,8 @@ type classLoaderHolder struct {
 	loader   ClassLoader
 	mu       sync.Mutex
 	attempts map[string]chan struct{}
+	// loadable holds the classes SetLoadableClasses named, by short name.
+	loadable atomic.Pointer[[]string]
 }
 
 type loadAttempt int

@@ -114,6 +114,10 @@ func (a *Analyzer) GetFoldingRanges(uri, source string) []protocol.FoldingRange 
 
 const maxWorkspaceSymbols = 500
 
+// maxLoadedByName is how many classes a search reads the files of while the
+// project is still being indexed.
+const maxLoadedByName = 50
+
 func emptyQueryScore(sym *symbols.Symbol) int {
 	if sym.IsClassLike() {
 		return 0
@@ -196,6 +200,7 @@ func (a *Analyzer) matchingSymbols(query string) []scoredSymbol {
 			candidates = append(candidates, fqns...)
 		}
 	default:
+		a.index.LoadClassesByPrefix(query, maxLoadedByName)
 		candidates = a.index.SearchByPrefix(query)
 	}
 
