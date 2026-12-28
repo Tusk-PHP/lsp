@@ -29,7 +29,7 @@
 
 |   |   |
 |---|---|
-| ⚡ **First answer in 92 ms** | On the 23,800-file Filament demo app, Tusk PHP answers its first cross-file request in 92 ms and peaks at 279 MB. Intelephense needs 3.8 s and 1116 MB. [See the benchmarks](#benchmarks). |
+| ⚡ **First answer in 95 ms** | On the 23,800-file Filament demo app, Tusk PHP answers its first cross-file request in 95 ms and peaks at 272 MB. Intelephense needs 4.1 s and 1220 MB. [See the benchmarks](#benchmarks). |
 | 🧠 **Understands your framework** | `app('request')->`, `$container->get(...)`, `#[Autowire]` and interface bindings resolve to the concrete class, also through your own `resolve($class)` helpers that call the container, for completion, hover and go-to-definition. |
 | 🌍 **Works where you work** | Local projects, **Remote SSH** in VS Code and Zed, **vscode.dev** (in the browser, through WebAssembly), and any editor that speaks LSP. |
 | 🤖 **Talks to your AI agent** | `tusk-php mcp` gives Claude Code, Codex and Cursor the same index your editor uses: symbols, diagnostics, routes, models, test coverage and your database schema. Claude Code gets it all from one [plugin](https://github.com/Tusk-PHP/claude-plugin). |
@@ -108,37 +108,37 @@ Zed (as a dev extension for now), installing without a package manager, building
 
 ## Benchmarks
 
-The same LSP requests at the same cursor positions, in the six reference apps (one real project per framework, with its full `vendor/`) and two small fixtures, one server at a time with a cold cache, on a GitHub Actions runner (4 vCPU). Tusk PHP 0.25.0, Intelephense 1.18.5 (licensed), Phpactor 2026.11.22.0, php-lsp 0.34.0 and PHPantom 1.1.0. [How it's measured](bench/README.md#the-numbers-in-the-readme).
+The same LSP requests at the same cursor positions, in the six reference apps (one real project per framework, with its full `vendor/`) and two small fixtures, one server at a time with a cold cache, on a GitHub Actions runner (4 vCPU). Tusk PHP 1.0.0, Intelephense 1.18.5 (licensed), Phpactor 2026.11.22.0, php-lsp 0.34.0 and PHPantom 1.1.0. [How it's measured](bench/README.md#the-numbers-in-the-readme).
 
 **Time to ready, and peak memory**
 
 | Workspace | Tusk PHP | Intelephense | Phpactor | php-lsp | PHPantom |
 |---|---|---|---|---|---|
-| Filament demo (23.8k files) | **92 ms · 279 MB** | 3819 ms · 1116 MB | 3315 ms · 1504 MB | 467 ms · 947 MB | 611 ms · 597 MB |
-| Sylius (29.6k files) | 1435 ms · **327 MB** | over 5 min · 1040 MB | 35.3 s · 1052 MB | 2186 ms · 1079 MB | **664 ms** · 428 MB |
-| WooCommerce (5.2k files) | 867 ms · **251 MB** | over 5 min · 1377 MB | 5905 ms · 764 MB | 1563 ms · 672 MB | **588 ms** · 489 MB |
-| Mage-OS (55k files) | 4659 ms · 569 MB | over 5 min · 1951 MB | 34.3 s · 1283 MB | 9107 ms · 1598 MB | **1260 ms · 412 MB** |
-| Drupal CMS (21.5k files) | 3314 ms · **321 MB** | over 5 min · 1002 MB | 8612 ms · 875 MB | 2517 ms · 946 MB | **1667 ms** · 526 MB |
-| Shopware (20.8k files) | **337 ms** · 279 MB | over 5 min · 1037 MB | 5084 ms · 818 MB | over 5 min · 809 MB | 642 ms · **175 MB** |
-| Symfony fixture (1.1k files) | **26 ms · 48 MB** | 1977 ms · 224 MB | 2488 ms · 604 MB | 338 ms · 204 MB | 300 ms · 65 MB |
-| Small project (6 files) | **30 ms · 29 MB** | 783 ms · 210 MB | 3519 ms · 602 MB | 425 ms · 117 MB | 38 ms · 49 MB |
+| Filament demo (23.8k files) | **95 ms · 272 MB** | 4130 ms · 1220 MB | 3559 ms · 1504 MB | 454 ms · 1013 MB | 615 ms · 608 MB |
+| Sylius (29.6k files) | 1398 ms · **316 MB** | over 5 min · 1164 MB | 14.2 s · 938 MB | 2884 ms · 1116 MB | **438 ms** · 424 MB |
+| WooCommerce (5.2k files) | 574 ms · **265 MB** | over 5 min · 1291 MB | 1167 ms · 736 MB | 529 ms · 706 MB | **465 ms** · 491 MB |
+| Mage-OS (55k files) | 5133 ms · 567 MB | over 5 min · 1955 MB | 44.3 s · 1265 MB | 9791 ms · 1568 MB | **1485 ms · 403 MB** |
+| Drupal CMS (21.5k files) | 3015 ms · **319 MB** | over 5 min · 985 MB | 8064 ms · 883 MB | 3557 ms · 972 MB | **1801 ms** · 523 MB |
+| Shopware (20.8k files) | **333 ms** · 300 MB | over 5 min · 1057 MB | 4338 ms · 822 MB | over 5 min · 814 MB | 662 ms · **171 MB** |
+| Symfony fixture (1.1k files) | **46 ms · 49 MB** | 1969 ms · 227 MB | 3559 ms · 598 MB | 469 ms · 214 MB | 329 ms · 66 MB |
+| Small project (6 files) | **32 ms · 29 MB** | 692 ms · 210 MB | 3967 ms · 589 MB | 269 ms · 124 MB | 39 ms · 49 MB |
 
 **Correct answers** (completion, definition, hover, references, signature help, symbols and diagnostics)
 
 | Workspace | Tusk PHP | Intelephense | Phpactor | php-lsp | PHPantom |
 |---|---|---|---|---|---|
-| Filament demo | **34/36** | 21/36 | 24/36 | 31/36 | 33/36 |
-| Sylius | **53/56** | 46/56 | 41/56 | 43/56 | 45/56 |
-| WooCommerce | **55/56** | 46/56 | 16/56 | 0/56¹ | 49/56 |
-| Mage-OS | **51/54** | 39/54 | 34/54 | 39/54 | 37/54 |
-| Drupal CMS | **20/21** | 10/21 | 6/21 | 11/21 | 18/21 |
+| Filament demo | **36/36** | 21/36 | 23/36 | 31/36 | 33/36 |
+| Sylius | **56/56** | 46/56 | 41/56 | 44/56 | 46/56 |
+| WooCommerce | **56/56** | 46/56 | 15/56 | 0/56¹ | 49/56 |
+| Mage-OS | **54/54** | 39/54 | 34/54 | 39/54 | 37/54 |
+| Drupal CMS | **21/21** | 10/21 | 7/21 | 11/21 | 19/21 |
 | Shopware | **15/15** | 10/15 | 10/15 | 8/15 | 11/15 |
 | Symfony fixture | 11/11 | 11/11 | 11/11 | 11/11 | 11/11 |
 | Small project | 6/6 | 6/6 | 5/6 | 6/6 | 6/6 |
 
 ¹ php-lsp stopped running on WooCommerce right after it was ready, so none of its 56 requests got an answer.
 
-On the six reference apps Tusk PHP answers 228 of 238 correctly, PHPantom 193, Intelephense 172, php-lsp 132 and Phpactor 131, and it has the most correct answers in each of them. Tusk PHP has the lowest peak memory in six of the eight workspaces. PHPantom is ready first on Sylius, WooCommerce, Mage-OS and Drupal CMS, and uses the least memory on Mage-OS and Shopware. Intelephense's index didn't finish within five minutes on five of the six apps. Tusk PHP's completion, hover, definition and signature help answer in 2 ms or less at p95 in every workspace, and in 0.7 ms or less apart from completion.
+On the six reference apps Tusk PHP answers all 238 correctly, PHPantom 195, Intelephense 172, php-lsp 133 and Phpactor 130. Tusk PHP has the lowest peak memory in six of the eight workspaces. PHPantom is ready first on Sylius, WooCommerce, Mage-OS and Drupal CMS, and uses the least memory on Mage-OS and Shopware. Intelephense's index didn't finish within five minutes on five of the six apps. Tusk PHP's completion, hover, definition and signature help answer in 2.1 ms or less at p95 in every workspace, and in 0.8 ms or less apart from completion.
 
 ## Contributing
 
