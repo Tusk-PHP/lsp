@@ -156,13 +156,9 @@ jobs:
   # Opens the pull request that adds this release to winget (microsoft/winget-pkgs)
   # as OpenSoutheners.TuskPHP. WINGET_TOKEN is a classic token with the
   # public_repo scope, whose account has a fork of winget-pkgs.
-  #
-  # Off until the package is in winget-pkgs: Komac can only update one that is
-  # there. Once https://github.com/microsoft/winget-pkgs/pull/513178 is merged,
-  # put back `if: ${{ !contains(github.ref_name, '-') }}`.
   winget:
     needs: release
-    if: false
+    if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
